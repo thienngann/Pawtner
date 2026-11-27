@@ -1,7 +1,7 @@
 ﻿# Pawtner
 
-- `fe/` chứa ứng dụng React, TypeScript và Vite.
-- `be/` chứa API Java dùng HTTP server có sẵn trong JDK.
+- `frontend/` chứa ứng dụng React, TypeScript và Vite.
+- `backend/` chứa API Java dùng HTTP server có sẵn trong JDK.
 
 ## Chạy backend
 
@@ -19,7 +19,7 @@ API kiểm tra trạng thái tại `http://127.0.0.1:8080/api/health` trả về
 Dùng Node.js và npm. Từ thư mục gốc, mở terminal khác và chạy:
 
 ```powershell
-cd fe
+cd frontend
 npm ci
 npm run dev
 ```
