@@ -1,122 +1,78 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import ForgotPassword from './features/auth/ForgotPassword'
+import Register from './features/auth/Register'
+import ResetPassword from './features/auth/ResetPassword'
+import ResetSuccess from './features/auth/ResetSuccess'
+import Login from './features/auth/Login'
+import Home from './features/feed/Home'
+import Search from './features/search/Search'
+import CreatePost from './features/feed/CreatePost'
+import VerifyOtp from './features/auth/VerifyOtp'
+import Chat from './features/chat/Chat'
+import Booking from './features/booking/Booking'
+import MapPage from './features/places/Map'
+import Profile from './features/profile/Profile'
+import Friends from './features/profile/Friends'
+import SavedPlaces from './features/places/SavedPlaces'
+import PetProfiles, { PetProfileDetails } from './features/pets/PetProfiles'
+import { HealthRecordFormPage, PetProfileFormPage } from './features/pets/PetProfileForms'
+import { petsPath } from './features/pets/petProfileStore'
+import { settingsPath } from './features/settings/accountPreferences'
+import { EditProfileSettings, PasswordSettings } from './features/settings/AccountPreferencePages'
+import { BlockedAccountsSettings, LanguageSettings, NotificationSettings, PrivacySettings } from './features/settings/SystemPreferencePages'
+import HelpCenter from './features/settings/HelpCenter'
 
-function App() {
-  const [count, setCount] = useState(0)
-
+export default function App() {
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<Login />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/home/comments?" element={<Home />} />
+        <Route path="/search" element={<Search />} />
+        <Route path="/booking" element={<Booking />} />
+        <Route path="/map" element={<MapPage />} />
+        <Route path="/profile" element={<Profile />} />
+        <Route path={settingsPath}>
+          <Route index element={<Profile showSettings />} />
+          <Route path="edit-profile" element={<EditProfileSettings />} />
+          <Route path="password" element={<PasswordSettings />} />
+          <Route path="privacy" element={<PrivacySettings />} />
+          <Route path="privacy/blocked" element={<BlockedAccountsSettings />} />
+          <Route path="notifications" element={<NotificationSettings />} />
+          <Route path="language" element={<LanguageSettings />} />
+          <Route path="help" element={<HelpCenter />} />
+        </Route>
+        <Route path={petsPath}>
+          <Route index element={<PetProfiles />} />
+          <Route path="new" element={<PetProfileFormPage />} />
+          <Route path=":petId" element={<PetProfileDetails />} />
+          <Route path=":petId/edit" element={<PetProfileFormPage />} />
+          <Route path=":petId/health/new" element={<HealthRecordFormPage />} />
+          <Route path=":petId/health/:recordId/edit" element={<HealthRecordFormPage />} />
+        </Route>
+        <Route path="/profile/saved-places" element={<SavedPlaces />} />
+        <Route path="/profile/:accountId" element={<Profile />} />
+        <Route path="/profile/:accountId/pets" element={<PetProfiles />} />
+        <Route path="/profile/friends" element={<Friends />} />
+        <Route path="/profile/friends/requests" element={<Friends />} />
+        <Route path="/profile/:accountId/friends" element={<Friends />} />
+        <Route path="/chat" element={<Chat />}>
+          <Route path=":conversationId" element={<></>}>
+            <Route path="options" element={<></>} />
+          </Route>
+        </Route>
+        <Route path="/posts/new" element={<CreatePost />}>
+          <Route path="tags" element={<></>} />
+          <Route path="location" element={<></>} />
+        </Route>
+        <Route path="/register" element={<Register />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/reset-success" element={<ResetSuccess />} />
+        <Route path="/verify-otp" element={<VerifyOtp />} />
+        <Route path="*" element={<Login />} />
+      </Routes>
+    </BrowserRouter>
   )
 }
-
-export default App

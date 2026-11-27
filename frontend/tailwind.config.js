@@ -1,0 +1,41 @@
+/** @type {import('tailwindcss').Config} */
+export default {
+  content: {
+    relative: true,
+    files: ['./index.html', './src/**/*.{ts,tsx}'],
+  },
+  theme: {
+    extend: {
+      colors: {
+        ink: '#292134',
+        cocoa: '#4d1500',
+        caramel: '#703800',
+        muted: '#78717f',
+        'field-border': '#e3d5bf',
+        'field-placeholder': '#9a8b78',
+        amber: '#f5a623',
+        'auth-cream': '#fff1d7',
+        'auth-line': '#e8e1d8',
+        'auth-secondary': '#6b5b7b',
+        'auth-tab': '#fcecd1',
+        'search-surface': '#f0f0f0',
+        'search-icon': 'rgb(0 0 0 / 40%)',
+        'search-inactive': '#808080',
+        'search-query': '#606060',
+        'filter-border': '#dfdcd7',
+        'filter-text': '#0e0d0d',
+        'post-cream': '#fcf8f2',
+        'booking-danger': '#c65b50',
+        'booking-surface': '#f8f7f4',
+        'booking-accent': '#995d00',
+        'settings-copy': '#62594b',
+        'settings-toggle': '#ceccc5',
+      },
+      fontFamily: { sans: ['Quicksand Variable', 'sans-serif'] },
+      fontSize: { 'login-title': ['34px', { lineHeight: '1.25', letterSpacing: '-1px' }] },
+      spacing: { 'login-column': '348px', 'field-height': '55px', 'field-gap': '8px' },
+      borderRadius: { field: '10px', hero: '16px', pill: '100px' },
+      dropShadow: { login: '0 10px 12px rgb(245 166 35 / 20%)' },
+    },
+  },
+}
