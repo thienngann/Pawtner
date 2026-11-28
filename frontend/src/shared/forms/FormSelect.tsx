@@ -3,12 +3,13 @@ import { useRef, useState } from 'react'
 import FieldPopover from './FieldPopover'
 import { formControlClass } from './formControlClass'
 
-export default function FormSelect({ id, label, name, options, initialValue, onChange, inline = false, required = true, className = '', labelClassName = '', popoverMinWidth, chevron }: {
+export default function FormSelect({ id, label, name, options, initialValue, value, onChange, inline = false, required = true, className = '', labelClassName = '', popoverMinWidth, chevron }: {
   id: string
   label: string
   name: string
   options: { value: string; label: string }[]
   initialValue?: string
+  value?: string
   onChange?: (value: string) => void
   inline?: boolean
   required?: boolean
@@ -18,7 +19,8 @@ export default function FormSelect({ id, label, name, options, initialValue, onC
   chevron?: string
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null)
-  const [selected, setSelected] = useState(() => options.find(({ value }) => value === initialValue) ?? options[0])
+  const [selection, setSelection] = useState(initialValue)
+  const selected = options.find((option) => option.value === (value ?? selection)) ?? options[0]
   const [open, setOpen] = useState(false)
   const listId = `${id}-options`
 
@@ -49,7 +51,7 @@ export default function FormSelect({ id, label, name, options, initialValue, onC
               type="button"
               aria-pressed={option.value === selected.value}
               onClick={() => {
-                setSelected(option)
+                if (value === undefined) setSelection(option.value)
                 onChange?.(option.value)
                 setOpen(false)
                 triggerRef.current?.focus()

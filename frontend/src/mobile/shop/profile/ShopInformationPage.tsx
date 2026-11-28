@@ -8,7 +8,7 @@ import { readPreference } from '../../../features/settings/accountPreferences'
 import { InformationCard, ShopHoursCard, ShopInformationHeader, ShopLocationCard } from './ShopInformationSections'
 import ShopPhotoGallery from './ShopPhotoGallery'
 import ShopServiceList from './ShopServiceList'
-import { ownShopManagementPath, ownShopProfilePath, ownShopReviewsPath, publicShopLocationPath, publicShopProfilePath, publicShopReviewsPath, publicShopServicesPath, readShopServices, shopInformation, shopRating } from '../../../features/profile/shop/shopProfileData'
+import { ownShopManagementPath, ownShopProfilePath, ownShopReviewsPath, publicShopLocationPath, publicShopProfilePath, publicShopReviewsPath, publicShopServicesPath, readShopServices, readPublishedShop, shopRating } from '../../../features/profile/shop/shopProfileData'
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -21,6 +21,7 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
 
 export default function ShopInformationPage({ visitor = false }: { visitor?: boolean }) {
   const navigate = useNavigate()
+  const shopInformation = readPublishedShop()
   const [services] = useState(() => readShopServices().filter(({ active }) => active))
   const profilePath = visitor ? publicShopProfilePath : ownShopProfilePath
   if (!visitor && !readPreference('shop-owner', false)) return <Navigate to={publicShopProfilePath} replace />
@@ -32,7 +33,7 @@ export default function ShopInformationPage({ visitor = false }: { visitor?: boo
       <div className="flex flex-1 flex-col gap-4 px-4 pb-6 pt-5 text-[15px] font-medium leading-[22px] text-[#302b23]">
         <section className="space-y-3">
           <h2 className="text-2xl font-bold leading-8">Giới thiệu</h2>
-          <p className="text-sm text-settings-copy">{visitor ? 'Giờ mở cửa, vị trí và thông tin PetLover Shop.' : 'Thông tin công khai trên hồ sơ cửa hàng của bạn.'}</p>
+          <p className="text-sm text-settings-copy">{visitor ? `Giờ mở cửa, vị trí và thông tin ${shopInformation.name}.` : 'Thông tin công khai trên hồ sơ cửa hàng của bạn.'}</p>
         </section>
         {!visitor && <Button size="large" onClick={() => navigate(ownShopManagementPath)}>Chỉnh sửa thông tin</Button>}
 

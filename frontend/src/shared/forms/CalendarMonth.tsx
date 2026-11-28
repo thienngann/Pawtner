@@ -4,7 +4,7 @@ const weekdays = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
 const monthLabel = new Intl.DateTimeFormat('vi-VN', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 const isoDate = (date: Date) => date.toISOString().slice(0, 10)
 const displayDate = (date: string) => date.split('-').reverse().join('/')
-const navigationClass = 'grid size-9 place-items-center rounded-pill text-cocoa hover:bg-auth-cream focus-visible:outline-amber disabled:opacity-40'
+const navigationClass = 'grid size-9 place-items-center rounded-pill text-cocoa max-lg:hover:bg-auth-cream focus-visible:outline-amber disabled:opacity-40'
 
 export default function CalendarMonth({ month, selected, today, minimum, maximum, onMonthChange, onSelect }: {
   month: Date
@@ -48,7 +48,7 @@ export default function CalendarMonth({ month, selected, today, minimum, maximum
               aria-current={date === today ? 'date' : undefined}
               disabled={Boolean((minimum && date < minimum) || (maximum && date > maximum))}
               onClick={() => onSelect(date)}
-              className={`mx-auto grid size-9 max-w-full place-items-center rounded-full border text-sm font-semibold focus-visible:outline-amber disabled:text-search-inactive disabled:opacity-50 ${isSelected ? 'border-amber bg-auth-cream font-bold text-cocoa' : 'border-transparent hover:bg-post-cream'}`}
+              className={`mx-auto grid size-9 max-w-full place-items-center rounded-full border text-sm font-semibold focus-visible:outline-amber disabled:text-search-inactive disabled:opacity-50 ${isSelected ? 'border-amber bg-auth-cream font-bold text-cocoa' : 'border-transparent max-lg:hover:bg-post-cream'}`}
             >
               {day}
             </button>

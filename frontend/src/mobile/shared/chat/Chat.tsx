@@ -197,7 +197,7 @@ function ChatList({ items, shopOwner, desktop = false, active }: { items: Conver
         <ul className={`flex flex-col ${desktop ? 'gap-2 p-2.5' : 'gap-4 py-4 pl-2.5 pr-4'}`}>
           {matches.map(({ id, name, initials, time, unread, messages }) => (
             <li key={id}>
-              <Link to={`/chat/${id}`} aria-current={active?.id === id ? 'true' : undefined} className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 rounded-hero px-2.5 hover:bg-search-surface focus-visible:outline-amber aria-[current=true]:bg-search-surface ${desktop ? 'min-h-14 py-2' : 'min-h-[70px] py-2.5'}`}>
+              <Link to={`/chat/${id}`} aria-current={active?.id === id ? 'true' : undefined} className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 rounded-hero px-2.5 max-lg:hover:bg-search-surface focus-visible:outline-amber aria-[current=true]:bg-search-surface ${desktop ? 'min-h-14 py-2' : 'min-h-[70px] py-2.5'}`}>
                 <ChatAvatar initials={initials} size={desktop ? 'small' : 'default'} />
                 <div className="min-w-0 space-y-0.5">
                   <h2 className={`truncate font-bold ${desktop ? 'text-sm leading-5' : 'text-base leading-6'}`}>{name}</h2>
@@ -256,7 +256,7 @@ function ChatThread({ conversation, shopOwner, desktop, optionsOpen, onSend, onR
         {!desktop && <ChatBack to="/chat" />}
         <ChatProfileLink name={name} initials={initials} size={desktop ? 'default' : 'small'} />
         <h1 className={`min-w-0 flex-1 truncate font-bold ${desktop ? 'text-sm' : 'text-lg'}`}>{name}</h1>
-        <Link to={`/chat/${id}${optionsOpen ? '' : '/options'}${search}`} aria-label={optionsOpen ? 'Đóng tùy chọn đoạn chat' : 'Tùy chọn đoạn chat'} aria-expanded={optionsOpen} className={`${backClass} hover:bg-search-surface ${optionsOpen ? 'bg-search-surface' : ''}`}>
+        <Link to={`/chat/${id}${optionsOpen ? '' : '/options'}${search}`} aria-label={optionsOpen ? 'Đóng tùy chọn đoạn chat' : 'Tùy chọn đoạn chat'} aria-expanded={optionsOpen} className={`${backClass} max-lg:hover:bg-search-surface ${optionsOpen ? 'bg-search-surface' : ''}`}>
           <EllipsisVertical size={desktop ? 18 : 22} />
         </Link>
       </header>
@@ -268,7 +268,7 @@ function ChatThread({ conversation, shopOwner, desktop, optionsOpen, onSend, onR
               <span className="rounded-pill bg-auth-cream px-2.5 py-1 text-xs font-bold text-cocoa">{appointment.status}</span>
             </div>
             <p className="mt-2 font-medium text-muted">#{appointment.id} · {appointment.service} · {appointment.price ?? appointment.date}</p>
-            <Link to={`/booking?appointment=${encodeURIComponent(appointment.id)}`} className="mt-2 inline-block font-bold text-cocoa hover:underline focus-visible:outline-amber">
+            <Link to={`/booking?appointment=${encodeURIComponent(appointment.id)}`} className="mt-2 inline-block font-bold text-cocoa max-lg:hover:underline focus-visible:outline-amber">
               Xem lịch hẹn
             </Link>
           </article>
@@ -282,7 +282,7 @@ function ChatThread({ conversation, shopOwner, desktop, optionsOpen, onSend, onR
                 <div className={`flex items-end ${desktop ? 'gap-3' : 'gap-2'} ${outgoing ? 'justify-end' : ''}`}>
                   {showAvatar && <ChatProfileLink name={name} initials={initials} size="small" />}
                   {sentAt && index === messages.length - 1 && (
-                    <button type="button" aria-label="Xóa tin nhắn mới nhất" onClick={onRemoveLatest} className="grid size-9 shrink-0 place-items-center self-center rounded-pill text-muted hover:bg-auth-cream hover:text-cocoa focus-visible:outline-amber">
+                    <button type="button" aria-label="Xóa tin nhắn mới nhất" onClick={onRemoveLatest} className="grid size-9 shrink-0 place-items-center self-center rounded-pill text-muted max-lg:hover:bg-auth-cream hover:text-cocoa focus-visible:outline-amber">
                       <Trash2 size={16} aria-hidden="true" />
                     </button>
                   )}
@@ -332,7 +332,7 @@ function ChatOptions({ conversation, desktop = false }: { conversation: Conversa
           <h2 className="break-words text-center text-base font-bold">{name}</h2>
         </header>
         <div className="mt-10 border-t border-gray-200 pt-2">
-          <Link to={accountProfile(name)} className="flex min-h-11 items-center gap-5 rounded-field px-1 text-[13px] font-semibold hover:bg-search-surface focus-visible:outline-amber">
+          <Link to={accountProfile(name)} className="flex min-h-11 items-center gap-5 rounded-field px-1 text-[13px] font-semibold max-lg:hover:bg-search-surface focus-visible:outline-amber">
             <CircleUserRound size={24} className="shrink-0 text-cocoa" />
             Trang cá nhân
           </Link>

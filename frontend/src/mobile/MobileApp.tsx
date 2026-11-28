@@ -1,4 +1,7 @@
-import { useState } from 'react'
+import AdminWorkspace from '../desktop/admin/AdminWorkspace'
+import { isAdmin, signedInEmail } from '../features/moderation/session'
+import { readModeration } from '../features/moderation/moderation'
+import { useEffect, useState } from 'react'
 import { NotificationReadContext } from '../features/feed/notificationReadContext'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useMatch } from 'react-router-dom'
 import ForgotPassword from './shared/auth/ForgotPassword'
@@ -37,17 +40,9 @@ import { BlockedAccountsSettings, LanguageSettings, NotificationSettings, Privac
 import HelpCenter from './shared/settings/HelpCenter'
 import LandingPage from '../desktop/user/LandingPage'
 import DesktopSettings from '../desktop/user/DesktopSettings'
+import DesktopShopLayout from '../desktop/user/DesktopShopLayout'
 import useDesktopViewport from '../shared/layout/useDesktopViewport'
 import { DesktopComposerContext } from '../shared/layout/desktopComposerContext'
-
-function EntryPage() {
-  return (
-    <>
-      <div className="hidden lg:block"><LandingPage /></div>
-      <div className="lg:hidden"><Login /></div>
-    </>
-  )
-}
 
 export default function MobileApp() {
   const notificationReadState = useState<string[]>([])
@@ -62,46 +57,61 @@ export default function MobileApp() {
 }
 
 function AppRoutes() {
+  const [, refresh] = useState(0)
+  useEffect(() => {
+    const update = (event: StorageEvent) => {
+      if (event.key === 'pawtner:settings:moderation' || event.key === 'pawtner:settings:shop-review') refresh((n) => n + 1)
+    }
+    window.addEventListener('storage', update)
+    return () => window.removeEventListener('storage', update)
+  }, [])
   const desktop = useDesktopViewport()
   const location = useLocation()
   const composer = useMatch('/posts/new/:picker?')
   const showComposerModal = desktop && Boolean(composer)
   const composerBackground = showComposerModal ? location.state?.composerBackground ?? '/home' : undefined
 
+  const locked = !isAdmin() && readModeration().accounts[signedInEmail()]?.lockReason
+  if (locked && location.pathname !== '/login') return <Navigate to="/login" replace />
+  if (isAdmin() && ['/home', '/home/comments', '/'].includes(location.pathname)) return <Navigate to="/admin" replace />
+
   return (
     <DesktopComposerContext.Provider value={showComposerModal}>
       <Routes location={composerBackground}>
-        <Route path="/" element={<EntryPage />} />
+        <Route path="/" element={desktop ? <LandingPage /> : <Login />} />
+        <Route path="/admin/*" element={isAdmin() ? <AdminWorkspace desktop={desktop} /> : <Navigate to="/login" replace />} />
         <Route path="/login" element={<Login />} />
         <Route path="/home/comments?" element={<Home />} />
         <Route path="/search" element={<Search />} />
         <Route path="/booking" element={<BookingRoute />} />
         <Route path="/map" element={<MapPage />} />
         <Route path="/profile" element={<Profile />} />
-        <Route path={ownShopProfilePath} element={<ShopProfile />} />
-        <Route path={ownShopOverviewPath} element={<ShopOverview />} />
-        <Route path={publicShopProfilePath} element={<ShopProfile visitor />} />
-        <Route path="/shops/:placeId/profile" element={<PlaceShopProfile />} />
-        <Route path={ownShopInformationPath} element={<ShopInformationPage />} />
-        <Route path={ownShopManagementPath} element={<ShopManagementPage />} />
-        <Route path={shopRegistrationPath} element={<ShopRegistrationPage />} />
-        <Route path={publicShopInformationPath} element={<ShopInformationPage visitor />} />
-        <Route path={publicShopLocationPath} element={<ShopLocationPage />} />
-        <Route path={publicShopServicesPath} element={<ShopServicesPage />} />
-        <Route path={ownShopReviewsPath} element={<ShopReviews key="owner" />} />
-        <Route path={publicShopReviewsPath} element={<ShopReviews key="visitor" visitor />} />
-        <Route path={shopSettingsPath} element={<ShopSettingsGuard />}>
-          <Route index element={<ShopProfile showSettings />} />
-          <Route path="personal" element={<EditProfileSettings shop />} />
-          <Route path="information" element={<ShopInformationSettings />} />
-          <Route path="notifications" element={<ShopNotificationSettings />} />
-          <Route path="security" element={<ShopSecuritySettings />} />
-          <Route path="security/password" element={<PasswordSettings shop />} />
-          <Route path="security/two-step" element={<ShopTwoStepSettings />} />
-          <Route path="language" element={<ShopLanguageSettings />} />
-          <Route path="privacy" element={<PrivacySettings shop />} />
-          <Route path="privacy/blocked" element={<BlockedAccountsSettings shop />} />
-          <Route path="help" element={<HelpCenter backTo={shopSettingsPath} />} />
+        <Route element={desktop ? <DesktopShopLayout /> : undefined}>
+          <Route path={ownShopProfilePath} element={<ShopProfile />} />
+          <Route path={ownShopOverviewPath} element={<ShopOverview />} />
+          <Route path={publicShopProfilePath} element={<ShopProfile visitor />} />
+          <Route path="/shops/:placeId/profile" element={<PlaceShopProfile />} />
+          <Route path={ownShopInformationPath} element={<ShopInformationPage />} />
+          <Route path={ownShopManagementPath} element={<ShopManagementPage />} />
+          <Route path={shopRegistrationPath} element={<ShopRegistrationPage />} />
+          <Route path={publicShopInformationPath} element={<ShopInformationPage visitor />} />
+          <Route path={publicShopLocationPath} element={<ShopLocationPage />} />
+          <Route path={publicShopServicesPath} element={<ShopServicesPage />} />
+          <Route path={ownShopReviewsPath} element={<ShopReviews key="owner" />} />
+          <Route path={publicShopReviewsPath} element={<ShopReviews key="visitor" visitor />} />
+          <Route path={shopSettingsPath} element={<ShopSettingsGuard />}>
+            <Route index element={<ShopProfile showSettings />} />
+            <Route path="personal" element={<EditProfileSettings shop />} />
+            <Route path="information" element={<ShopInformationSettings />} />
+            <Route path="notifications" element={<ShopNotificationSettings />} />
+            <Route path="security" element={<ShopSecuritySettings />} />
+            <Route path="security/password" element={<PasswordSettings shop />} />
+            <Route path="security/two-step" element={<ShopTwoStepSettings />} />
+            <Route path="language" element={<ShopLanguageSettings />} />
+            <Route path="privacy" element={<PrivacySettings shop />} />
+            <Route path="privacy/blocked" element={<BlockedAccountsSettings shop />} />
+            <Route path="help" element={<HelpCenter backTo={shopSettingsPath} />} />
+          </Route>
         </Route>
         <Route path={settingsPath} element={desktop ? <DesktopSettings /> : undefined}>
           <Route index element={desktop ? <Navigate to="edit-profile" replace /> : <Profile showSettings />} />

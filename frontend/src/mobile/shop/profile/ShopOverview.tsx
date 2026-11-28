@@ -64,7 +64,7 @@ function OverviewDatePicker({ range, onChange }: { range: DateRange; onChange: (
       <button ref={trigger} id={`${id}-trigger`} type="button" aria-label={`Chọn thời gian, ${label}`} aria-expanded={open} aria-controls={id} onClick={() => {
         if (!open) setDraft(range)
         setOpen(!open)
-      }} className="flex w-full items-center gap-2 rounded-field border border-auth-line px-4 py-3 text-left text-sm font-bold hover:bg-auth-cream focus-visible:outline-amber">
+      }} className="flex w-full items-center gap-2 rounded-field border border-auth-line px-4 py-3 text-left text-sm font-bold max-lg:hover:bg-auth-cream focus-visible:outline-amber">
         <CalendarDays size={16} className={mutedClass} aria-hidden="true" />
         <span className="flex-1">{label}</span>
         <ChevronDown size={16} className={mutedClass} aria-hidden="true" />
@@ -72,7 +72,7 @@ function OverviewDatePicker({ range, onChange }: { range: DateRange; onChange: (
       <FieldPopover id={id} triggerId={`${id}-trigger`} open={open} onClose={() => setOpen(false)}>
         <div role="group" aria-label="Kiểu khoảng thời gian" className="grid grid-cols-3 gap-1 p-2">
           {(Object.keys(modes) as Mode[]).map((item) => (
-            <button key={item} type="button" aria-pressed={mode === item} onClick={() => setMode(item)} className="rounded-field px-1 py-2 text-xs font-bold text-cocoa hover:bg-auth-cream focus-visible:outline-amber aria-pressed:bg-auth-cream">
+            <button key={item} type="button" aria-pressed={mode === item} onClick={() => setMode(item)} className="rounded-field px-1 py-2 text-xs font-bold text-cocoa max-lg:hover:bg-auth-cream focus-visible:outline-amber aria-pressed:bg-auth-cream">
               {modes[item]}
             </button>
           ))}

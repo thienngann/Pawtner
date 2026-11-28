@@ -103,7 +103,7 @@ export function PetSelect({ options, placeholder, defaultValue = '', value: cont
                 onChange?.(option)
                 close()
               }}
-              className="flex min-h-10 items-center justify-between gap-2 rounded-field px-3 py-2 text-left text-sm font-semibold text-ink hover:bg-post-cream focus-visible:outline-amber aria-pressed:bg-amber/20 aria-pressed:text-cocoa"
+              className="flex min-h-10 items-center justify-between gap-2 rounded-field px-3 py-2 text-left text-sm font-semibold text-ink max-lg:hover:bg-post-cream focus-visible:outline-amber aria-pressed:bg-amber/20 aria-pressed:text-cocoa"
             >
               {option}
               {option === value && <Check size={17} aria-hidden="true" />}

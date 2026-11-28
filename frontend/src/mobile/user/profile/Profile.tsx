@@ -128,18 +128,19 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
 
         {desktop ? (
           <div className="desktop-profile-actions">
-            <Button size="social" className="gap-2" onClick={() => navigate(accountId ? `/profile/${accountId}/pets` : petsPath)}>
-              <PawPrint size={17} aria-hidden="true" /> Xem hồ sơ thú cưng
-            </Button>
             {accountId ? (
-              <Button size="social" className="gap-2 disabled:opacity-60" aria-haspopup="dialog" disabled={sent} onClick={() => setFriendDialog(connected ? 'remove' : 'invite')}>
-                {connected ? <UserRoundMinus size={17} aria-hidden="true" /> : <UserRoundPlus size={17} aria-hidden="true" />}
-                {connected ? 'Hủy kết bạn' : sent ? 'Đã gửi' : 'Kết bạn'}
-              </Button>
+              <>
+                <ProfileShortcut icon={PawPrint} title="Xem hồ sơ thú cưng" to={`/profile/${accountId}/pets`} />
+                <Button size="social" variant="socialOutline" className="min-h-11 gap-1.5 bg-post-cream !px-4 !text-xs !font-bold disabled:opacity-60" aria-haspopup="dialog" disabled={sent} onClick={() => setFriendDialog(connected ? 'remove' : 'invite')}>
+                  {connected ? <UserRoundMinus size={16} aria-hidden="true" /> : <UserRoundPlus size={16} aria-hidden="true" />}
+                  {connected ? 'Hủy kết bạn' : sent ? 'Đã gửi' : 'Kết bạn'}
+                </Button>
+              </>
             ) : (
-              <Button size="social" className="gap-2" onClick={() => navigate('/profile/saved-places')}>
-                <MapPin size={17} aria-hidden="true" /> Địa điểm đã lưu
-              </Button>
+              <>
+                <ProfileShortcut icon={PawPrint} title="Hồ sơ thú cưng" to={petsPath} />
+                <ProfileShortcut icon={MapPin} title="Địa điểm đã lưu" to="/profile/saved-places" />
+              </>
             )}
             <Button size="icon" variant="outline" aria-label={accountId ? 'Menu hồ sơ' : 'Cài đặt tài khoản'}
               aria-haspopup={accountId ? 'dialog' : undefined} aria-expanded={accountId ? accountActionsOpen : undefined} onClick={openMenu}>

@@ -94,7 +94,7 @@ export default function SavedPlaces() {
   return desktop ? (
     <div className="desktop-home desktop-profile">
       <DesktopSidebar />
-      <main className="desktop-profile-main"><div className="mx-auto max-w-[880px] translate-x-3">{content}</div></main>
+      <main className="desktop-profile-main"><div className="mx-auto max-w-[920px] translate-x-3">{content}</div></main>
     </div>
   ) : <AuthLayout lockViewport>{content}</AuthLayout>
 }

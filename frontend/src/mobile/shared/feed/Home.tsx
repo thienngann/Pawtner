@@ -1,3 +1,5 @@
+import { contentHidden, demoPost, readModeration, reviseDemoPost } from '../../../features/moderation/moderation'
+import { signedInEmail } from '../../../features/moderation/session'
 import { useContext, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Bell, Bookmark, Check, Heart, MapPin, MessageSquare, Play, Plus, Search, Send } from 'lucide-react'
@@ -17,6 +19,10 @@ import { readSamplePostReactions, saveSamplePostReactions } from '../../../featu
 import { readPreference, shopNotificationDefaults, shopNotificationKey } from '../../../features/settings/accountPreferences'
 import DesktopHome from '../../../desktop/user/DesktopHome'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
+
+function untilDeadline(deadline: string) {
+  return Date.parse(deadline) - Date.now()
+}
 
 const actionClass = 'flex min-w-11 flex-col items-center gap-0.5 text-[13px] font-semibold'
 const sampleComments: Comment[] = [
@@ -42,14 +48,37 @@ function PostAction({ label, count, pressed, onClick, children }: {
 export default function Home() {
   const desktop = useDesktopViewport()
   const shopPreferences = readPreference(shopNotificationKey, shopNotificationDefaults)
-  const notificationItems = !desktop && readPreference('shop-owner', false)
+  const moderation = readModeration()
+  const email = signedInEmail()
+  const caption = moderation.captions[demoPost.id] ?? demoPost.text
+  const resolution = moderation.resolutions[demoPost.id]
+  const unavailable = contentHidden(demoPost.id)
+  const baseNotifications = !desktop && readPreference('shop-owner', false)
     ? shopNotifications.filter(({ category }) => shopPreferences.enabled && shopPreferences[category])
     : notifications
+  const notificationItems = [...moderation.notices.filter((item) => item.email === email), ...baseNotifications]
   const showComments = Boolean(useMatch('/home/comments'))
   const [following, setFollowing] = useState(false)
   const [reactions, setReactions] = useState(readSamplePostReactions)
   const { liked, saved } = reactions
-  const [comments, setComments] = useState(sampleComments)
+  const [comments, setComments] = useState(() => readPreference('home-comments', sampleComments))
+  const [, refresh] = useState(0)
+  const [revisionOpen, setRevisionOpen] = useState(false)
+  const [revisionError, setRevisionError] = useState('')
+  const revisionDialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    if (revisionOpen) revisionDialog.current?.showModal()
+  }, [revisionOpen])
+  useEffect(() => {
+    localStorage.setItem('pawtner:settings:home-comments', JSON.stringify(comments))
+  }, [comments])
+  useEffect(() => {
+    if (!resolution?.deadline) return
+    const delay = untilDeadline(resolution.deadline)
+    if (delay <= 0) return
+    const timer = window.setTimeout(() => refresh((n) => n + 1), Math.min(delay + 10, 2_147_483_647))
+    return () => window.clearTimeout(timer)
+  }, [resolution?.deadline])
   const [captionExpanded, setCaptionExpanded] = useState(false)
   const [shareOpen, setShareOpen] = useState(false)
   const [optionsOpen, setOptionsOpen] = useState(false)
@@ -68,12 +97,13 @@ export default function Home() {
   }
 
   function addComment(text: string, parent?: Comment) {
-    const id = `comment-${comments.length}`
+    const id = crypto.randomUUID()
     setComments((current) => {
       const activeThread = current.some((item) => item.id === parent?.threadId && !item.hidden)
       const comment: Comment = {
         id,
-        author: 'Bạn',
+        author: email === demoPost.email ? demoPost.author : email.split('@')[0] || 'Bạn',
+        email: email || undefined,
         text,
         likes: 0,
         parentAuthor: parent?.author,
@@ -95,16 +125,24 @@ export default function Home() {
   const commentsPanel = showComments && (
     <PostComments
       desktop={desktop}
-      comments={comments}
+      comments={comments.filter(({ id }) => !contentHidden(`home-comment:${id}`))}
       onAdd={addComment}
       onLike={(id) => setComments((current) => current.map((item) => item.id === id ? { ...item, liked: !item.liked } : item))}
       onHide={(id) => setComments((current) => current.map((item) => item.id === id ? { ...item, hidden: true, threadId: undefined } : item.threadId === id ? { ...item, threadId: undefined } : item))}
     />
   )
 
+  const revision = email === demoPost.email && resolution?.decision === 'revise' && !resolution.revised && !unavailable &&
+    <button type="button" className="my-2 block rounded-field bg-auth-cream px-3 py-1 text-sm font-bold text-cocoa" onClick={() => setRevisionOpen(true)}>Chỉnh sửa theo yêu cầu</button>
+
   const mobileHome = !desktop && (
     <AuthLayout lockViewport>
-      {blocked ? (
+      {unavailable ? (
+        <section className="grid flex-1 content-center justify-items-center gap-3 px-5 text-center">
+          <p>Bài viết hiện không khả dụng.</p>
+          <button type="button" className="font-bold text-caramel" onClick={() => setNotificationsOpen(true)}>Thông báo</button>
+        </section>
+      ) : blocked ? (
         <section className="grid flex-1 content-center justify-items-center gap-3 px-5 text-center">
           <p>Đã chặn Vitamin Mèo.</p>
           <button type="button" className="text-sm font-bold text-caramel" onClick={() => setBlocked(false)}>Hoàn tác</button>
@@ -186,7 +224,8 @@ export default function Home() {
                 <h1 className="text-lg font-bold">Vitamin Mèo</h1>
                 <span className="text-sm font-semibold text-white/80">· <time dateTime="2025-11-07">07-11-2025</time></span>
               </div>
-              <p className="mt-1 text-sm font-medium">Gia đình đông vui</p>
+              <p className="mt-1 text-sm font-medium">{caption}</p>
+              {revision}
               <div className="mt-0.5 text-xs font-semibold text-white/80">
                 <span>#VitaminMeo #Meo #Cho #xh #xuhuong</span>{' '}
                 <div id="caption-details" hidden={!captionExpanded}>#MeoMienTay</div>
@@ -243,6 +282,9 @@ export default function Home() {
       {desktop ? (
         <DesktopHome
           blocked={blocked}
+          unavailable={unavailable}
+          caption={caption}
+          revision={revision}
           following={following}
           liked={liked}
           saved={saved}
@@ -266,10 +308,31 @@ export default function Home() {
         onReadAll={() => setReadIds((current) => [...current, ...unreadIds])}
         onClose={() => setNotificationsOpen(false)}
       />}
+      {revisionOpen && <dialog ref={revisionDialog} onClose={() => { setRevisionOpen(false); setRevisionError('') }} aria-labelledby="revision-title" className="m-auto w-[min(90vw,500px)] rounded-hero bg-white p-5 backdrop:bg-black/50">
+        <form className="space-y-4" onSubmit={(event) => {
+          event.preventDefault()
+          const text = String(new FormData(event.currentTarget).get('caption'))
+          try {
+            if (reviseDemoPost(email, text)) { revisionDialog.current?.close(); refresh((n) => n + 1); return }
+            setRevisionError('Không thể lưu chỉnh sửa. Kiểm tra nội dung và hạn chỉnh sửa.')
+          } catch { setRevisionError('Không thể lưu chỉnh sửa trên thiết bị.') }
+        }}>
+          <h2 id="revision-title" className="text-lg font-bold">Chỉnh sửa bài viết</h2>
+          <p className="text-sm">{resolution?.note}</p>
+          {resolution?.deadline && <p className="text-sm">Hạn chỉnh sửa {new Date(resolution.deadline).toLocaleString('vi-VN')}</p>}
+          <textarea name="caption" aria-label="Nội dung bài viết" className="w-full rounded-field border border-auth-line p-3" rows={4} defaultValue={caption} maxLength={1000} required />
+          {revisionError && <p role="alert" className="text-sm text-booking-danger">{revisionError}</p>}
+          <div className="flex justify-end gap-3">
+            <button type="button" className="rounded-pill border border-auth-line px-4 py-2" onClick={() => revisionDialog.current?.close()}>Hủy</button>
+            <button type="submit" className="rounded-pill bg-amber px-4 py-2 font-bold text-white">Lưu chỉnh sửa</button>
+          </div>
+        </form>
+      </dialog>}
       {shareOpen && <VideoShare desktop={desktop} onClose={() => setShareOpen(false)} />}
       {optionsOpen && (
         <VideoOptions
           desktop={desktop}
+          target={{ ...demoPost, text: caption }}
           onClose={() => setOptionsOpen(false)}
           onBlock={() => {
             setBlocked(true)

@@ -28,7 +28,7 @@ export default function ShopManagementPage() {
 }
 
 export function ShopManagementWorkspace({ registration }: {
-  registration?: { email: string; onSubmit: (application: ShopRegistration) => Promise<void> }
+  registration?: { email: string; previous?: ShopRegistration; onSubmit: (application: ShopRegistration) => Promise<void> }
 }) {
   const registrationKey = registration && `shop-registration:${registration.email}`
   const servicesKey = registrationKey && `${registrationKey}:services`
@@ -91,7 +91,7 @@ export function ShopManagementWorkspace({ registration }: {
               <p className="flex-1 font-semibold">Hồ sơ đã được duyệt · Cửa hàng đang hiển thị trên bản đồ Pawtner.</p>
               <p className="shrink-0">Cập nhật<br /><time dateTime="2026-11-05">05/11/2026</time></p>
             </section>}
-            <ShopInformationForm onRegister={registration && (async (details, license) => {
+            <ShopInformationForm previousRegistration={registration?.previous} onRegister={registration && (async (details, license) => {
               const photos = await loadShopPhotos(registrationKey)
               await registration.onSubmit({ email: registration.email, details, license, photos, services: loadServices() })
             })}>

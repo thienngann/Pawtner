@@ -6,13 +6,13 @@ import ScheduleBookingDialog from '../../user/booking/ScheduleBookingDialog'
 import type { MapPlace } from '../../../features/places/mapPlaces'
 import { ShopInformationHeader } from './ShopInformationSections'
 import ShopServiceList from './ShopServiceList'
-import { publicShopInformationPath, publicShopProfilePath, readShopInformationDraft, readShopServices, shopInformation, shopPlace } from '../../../features/profile/shop/shopProfileData'
+import { publicShopInformationPath, publicShopProfilePath, readPublishedShop, readShopServices, shopInformation, shopPlace } from '../../../features/profile/shop/shopProfileData'
 
 export default function ShopServicesPage() {
   const { state } = useLocation()
   const [bookingOpen, setBookingOpen] = useState(false)
   const [services] = useState(() => readShopServices().filter(({ active }) => active))
-  const { paused } = readShopInformationDraft()
+  const { paused } = readPublishedShop()
   useEffect(() => { window.scrollTo(0, 0) }, [])
 
   const [firstService, ...otherServices] = services.map((service) => ({ ...service, description: service.description || service.name }))

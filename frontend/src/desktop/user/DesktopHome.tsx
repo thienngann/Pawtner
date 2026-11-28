@@ -20,6 +20,9 @@ import DesktopSidebar from './DesktopSidebar'
 
 type DesktopHomeProps = {
   blocked: boolean
+  unavailable: boolean
+  caption: string
+  revision?: ReactNode
   following: boolean
   liked: boolean
   saved: boolean
@@ -36,14 +39,14 @@ type DesktopHomeProps = {
 }
 
 export default function DesktopHome({
-  blocked, following, liked, saved, expanded, commentCount, comments,
+  blocked, unavailable, caption, revision, following, liked, saved, expanded, commentCount, comments,
   onFollow, onLike, onSave, onExpand, onShare, onOptions, onUnblock,
 }: DesktopHomeProps) {
   return (
     <div className="desktop-home">
       <DesktopSidebar />
       <main className="desktop-home-main" data-comments={Boolean(comments)}>
-        {blocked ? (
+        {unavailable ? <p className="m-auto text-center">Bài viết hiện không khả dụng.</p> : blocked ? (
           <div className="m-auto text-center">
             <p>Đã chặn Vitamin Mèo.</p>
             <button type="button" className="mt-2 font-bold text-caramel" onClick={onUnblock}>Hoàn tác</button>
@@ -73,7 +76,8 @@ export default function DesktopHome({
                   </div>
                   <Link to={accountProfile('Vitamin Mèo')}>Vitamin Mèo</Link>
                 </div>
-                <p>Gia đình đông vui</p>
+                <p>{caption}</p>
+                {revision}
                 <div className="desktop-home-caption">
                   #VitaminMeo #Meo #Cho #xh #xuhuong
                   {expanded && ' #MeoMienTay'}{' '}

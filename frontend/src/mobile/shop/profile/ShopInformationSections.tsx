@@ -1,7 +1,7 @@
 import { ChevronLeft, MapPin } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { shopInformation } from '../../../features/profile/shop/shopProfileData'
+import { getShopHours, readPublishedShop, shopInformation } from '../../../features/profile/shop/shopProfileData'
 
 const days = ['Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy', 'Chủ nhật']
 
@@ -46,25 +46,30 @@ export function LocationPreview({ pin, children, shopName, compact = false }: { 
 }
 
 export function ShopLocationCard() {
+  const shopInformation = readPublishedShop()
   return (
     <InformationCard title="Vị trí cửa hàng">
-      <LocationPreview />
+      <LocationPreview pin={shopInformation.pin} shopName={shopInformation.name} />
       <p className="text-sm leading-5 text-settings-copy">{shopInformation.address}</p>
     </InformationCard>
   )
 }
 
 export function ShopHoursCard() {
+  const shopInformation = readPublishedShop()
   return (
     <InformationCard title="Giờ mở cửa">
       <p className="text-[13px] text-settings-copy">Phục vụ từ Thứ hai đến Chủ nhật</p>
       <dl className="border-y border-auth-line py-2 pr-2.5 text-sm">
-        {days.map((day) => (
+        {days.map((day, index) => {
+          const { opensAt, closesAt } = getShopHours(shopInformation, index)
+          return (
           <div key={day} className="flex min-h-9 items-center justify-between gap-2">
             <dt>{day}</dt>
-            <dd>{shopInformation.opensAt} – {shopInformation.closesAt}</dd>
+            <dd>{opensAt} – {closesAt}</dd>
           </div>
-        ))}
+          )
+        })}
       </dl>
     </InformationCard>
   )

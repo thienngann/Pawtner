@@ -11,7 +11,7 @@ import { readPreference, shopSettingsPath } from '../../../features/settings/acc
 import AccountSettings from '../../shared/settings/AccountSettings'
 import ProfileAccountActions from '../../shared/profile/ProfileAccountActions'
 import { ProfileHeader, ProfileIdentity, ProfileShortcut, ProfileShortcuts, VideoGrid } from '../../shared/profile/ProfileSections'
-import { likedShopVideos, ownShopInformationPath, ownShopProfilePath, ownShopReviewsPath, publicShopInformationPath, publicShopReviewsPath, publicShopServicesPath, savedShopVideos, setShopOwner, shopAccountId, shopPlace, shopProfile, shopVideos } from '../../../features/profile/shop/shopProfileData'
+import { likedShopVideos, ownShopInformationPath, ownShopProfilePath, ownShopReviewsPath, publicShopInformationPath, publicShopReviewsPath, publicShopServicesPath, readPublishedShop, savedShopVideos, setShopOwner, shopAccountId, shopPlace, shopProfile, shopVideos } from '../../../features/profile/shop/shopProfileData'
 
 const videoTab = `Video: ${shopVideos.length}` as const
 const tabs = [videoTab, 'Đã lưu', 'Đã thích'] as const
@@ -42,7 +42,9 @@ export default function ShopProfile({ visitor = false, showSettings = false }: {
 
   if (!visitor && !readPreference('shop-owner', false)) return <Navigate to="/profile" replace />
 
-  const email = (visitor ? undefined : readAccountEmail()) || shopProfile.email
+  const published = readPublishedShop()
+  const profile = { ...shopProfile, name: published.name }
+  const email = visitor ? published.email || shopProfile.email : readAccountEmail() || shopProfile.email
 
   function switchRole() {
     setShopOwner(false)
@@ -64,7 +66,7 @@ export default function ShopProfile({ visitor = false, showSettings = false }: {
           onMenu={(event) => visitor ? setMenuAnchor(event.currentTarget.getBoundingClientRect()) : navigate(shopSettingsPath)}
           onSwitchRole={switchRole}
         />
-        <ProfileIdentity profile={shopProfile} subtitle={email} friendCount={56} views="1,2M" likes="8,6K"
+        <ProfileIdentity profile={profile} subtitle={email} friendCount={56} views="1,2M" likes="8,6K"
           friendsPath={`/profile/${shopAccountId}/friends`} />
 
         {visitor && (
@@ -85,7 +87,7 @@ export default function ShopProfile({ visitor = false, showSettings = false }: {
       <HomeNavigation onProfile />
       {showSettings && <AccountSettings shopOwner onClose={() => navigate(ownShopProfilePath, { replace: true })}
         onSwitchRole={switchRole} onLogout={() => setShopOwner(false)} />}
-      {menuAnchor && <ProfileAccountActions anchor={menuAnchor} accountId={shopAccountId} {...shopProfile} onClose={() => setMenuAnchor(undefined)} />}
+      {menuAnchor && <ProfileAccountActions anchor={menuAnchor} accountId={shopAccountId} {...profile} onClose={() => setMenuAnchor(undefined)} />}
     </AuthLayout>
   )
 }

@@ -2,7 +2,9 @@ import { useContext, useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { X } from 'lucide-react'
 import avatar from '../../assets/search/pets.jpg'
-import { notifications } from '../../features/feed/notificationData'
+import { readModeration } from '../../features/moderation/moderation'
+import { signedInEmail } from '../../features/moderation/session'
+import { notifications as sampleNotifications } from '../../features/feed/notificationData'
 import { NotificationReadContext } from '../../features/feed/notificationReadContext'
 import UnderlineTabs from '../../shared/layout/UnderlineTabs'
 
@@ -15,6 +17,7 @@ export default function DesktopNotifications({ trigger, onClose }: {
   const panel = useRef<HTMLElement>(null)
   const [readIds, setReadIds] = useContext(NotificationReadContext)!
   const [filter, setFilter] = useState<(typeof filters)[number]>('Tất cả')
+  const notifications = [...readModeration().notices.filter(({ email }) => email === signedInEmail()), ...sampleNotifications]
   const unread = notifications.filter(({ id, unread }) => unread && !readIds.includes(id))
   const unreadIds = new Set(unread.map(({ id }) => id))
   const earlier = notifications.filter(({ id }) => !unreadIds.has(id))

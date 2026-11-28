@@ -4,6 +4,39 @@
 @tailwind components;
 @tailwind utilities;
 
+@media not all and (min-width: 1024px) {
+  :root {
+    --font-size-scale: 1.125;
+  }
+
+  body {
+    font-size: calc(100% * var(--font-size-scale));
+  }
+}
+
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  :where(
+    button, a[href], summary, [role='button'], [role='tab'],
+    label:has(> input.peer:is([type='radio'], [type='checkbox']):enabled) > span
+  ):where(:not(:disabled, [aria-disabled='true'], [inert] *)) {
+    &:hover {
+      color: #995d00;
+    }
+
+    &:where(.text-white, .landing-button):hover {
+      color: #fff1d7;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: color 150ms ease, translate 150ms ease;
+
+      &:hover {
+        translate: 0 -2px;
+      }
+    }
+  }
+}
+
 @screen lg {
   .desktop-action {
     /* Override mobile size utilities while preserving each action's width. */

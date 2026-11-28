@@ -13,7 +13,7 @@ import DesktopSidebar from '../../../desktop/user/DesktopSidebar'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import { places } from '../../../features/places/mapPlaces'
 import ScheduleBookingDialog from './ScheduleBookingDialog'
-import { readShopInformationDraft, readShopServices, shopPlace } from '../../../features/profile/shop/shopProfileData'
+import { readPublishedShop, readShopServices, shopPlace } from '../../../features/profile/shop/shopProfileData'
 import type { MapPlace } from '../../../features/places/mapPlaces'
 import clock from '../../../assets/booking/clock.svg'
 import clockAlt from '../../../assets/booking/clock-alt.svg'
@@ -120,7 +120,7 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
       ...service,
       description: service.description || shopPlace.services.find(({ name }) => name === service.name)?.description || '',
     }))
-    const shop = readShopInformationDraft()
+    const shop = readPublishedShop()
     const options: MapPlace[] = places.filter(({ id }) => id !== shopPlace.id)
     if (first) options.unshift({ ...shopPlace, name: shop.name, address: shop.address, services: [first, ...rest] })
     setNewBookingPlaces(options)
@@ -149,7 +149,7 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
         )}
       </header>
       {requestedId ? (
-        <Link to="/booking" className="mx-4 mb-3 mt-4 self-start text-sm font-bold text-cocoa hover:underline focus-visible:outline-amber">Xem tất cả lịch hẹn</Link>
+        <Link to="/booking" className="mx-4 mb-3 mt-4 self-start text-sm font-bold text-cocoa max-lg:hover:underline focus-visible:outline-amber">Xem tất cả lịch hẹn</Link>
       ) : <UnderlineTabs
         label="Trạng thái lịch hẹn"
         items={tabs}

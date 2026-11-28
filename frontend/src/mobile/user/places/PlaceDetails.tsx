@@ -105,7 +105,7 @@ export default function PlaceDetails({ place, desktop, saved, onToggleSave, onCl
           <header className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 px-3 py-2.5">
             <div className="space-y-1">
               <h2 id="place-details-title" className="break-words text-lg font-bold lg:text-base">{place.name}</h2>
-              <Link to={`/shops/${place.id}/profile`} className="block w-fit text-xs text-cocoa underline underline-offset-2 transition-colors hover:text-cocoa/75 hover:decoration-2 focus-visible:outline-amber motion-reduce:transition-none">
+              <Link to={`/shops/${place.id}/profile`} className="block w-fit text-xs text-cocoa underline underline-offset-2 transition-colors hover:text-cocoa/75 max-lg:hover:decoration-2 focus-visible:outline-amber motion-reduce:transition-none">
                 Đi tới trang cửa hàng
               </Link>
               <p className="text-sm text-muted lg:text-xs">{place.description}</p>

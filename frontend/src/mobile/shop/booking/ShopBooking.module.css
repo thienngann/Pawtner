@@ -117,6 +117,8 @@
   font-weight: 700;
 }
 
-.details:hover {
-  background: #df9020;
+@media not all and (min-width: 1024px) {
+  .details:hover {
+    background: #df9020;
+  }
 }

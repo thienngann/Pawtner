@@ -167,7 +167,7 @@ export default function ShopBooking({ requestedId }: { requestedId: string | nul
         <div className={`${styles.body} px-4 pt-4`}>
           {requestedId ? (
             <section aria-label="Chi tiết lịch hẹn" className="space-y-4">
-              <Link to="/booking" className="inline-block text-sm font-bold text-cocoa hover:underline">← Tất cả lịch hẹn</Link>
+              <Link to="/booking" className="inline-block text-sm font-bold text-cocoa max-lg:hover:underline">← Tất cả lịch hẹn</Link>
               {detail ? <AppointmentCard item={detail} detail /> : <p role="status">Không tìm thấy lịch hẹn.</p>}
             </section>
           ) : (
@@ -189,7 +189,7 @@ export default function ShopBooking({ requestedId }: { requestedId: string | nul
                 <aside className={`${styles.pending} mb-4 mt-6 px-4 py-2 text-xs`}>
                   <p className="text-[13px] font-bold">{pending.length} yêu cầu đang chờ xác nhận</p>
                   <p className="mt-0.5 truncate text-[#756f65]">{pending.map(({ pet }) => pet).join(', ').replace(/, ([^,]+)$/, ' và $1')} đang chờ phản hồi từ cửa hàng.</p>
-                  <button type="button" onClick={() => setTab('Chờ xác nhận')} className="font-semibold hover:underline focus-visible:outline-amber">Xem yêu cầu mới →</button>
+                  <button type="button" onClick={() => setTab('Chờ xác nhận')} className="font-semibold max-lg:hover:underline focus-visible:outline-amber">Xem yêu cầu mới →</button>
                 </aside>
               )}
               <section aria-labelledby="shop-booking-list" className="mt-4 rounded-hero border border-auth-line px-4 py-2.5">

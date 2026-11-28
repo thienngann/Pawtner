@@ -1,7 +1,10 @@
 import type { ShopPhoto } from './shopPhotos'
 import type { ShopService } from './shopProfileData'
 import { ownShopProfilePath, setShopOwner } from './shopProfileData'
+import { sampleRegistrations } from './sampleRegistrations'
 
+export const shopStatuses = { pending: 'Chờ duyệt', approved: 'Đã phê duyệt', rejected: 'Đã từ chối', revision: 'Cần chỉnh sửa' }
+export type ShopReviewDecision = Exclude<keyof typeof shopStatuses, 'pending'>
 export const shopRegistrationPath = '/shop/register'
 const registrationEmailKey = 'pawtner:demo-shop-registration-email'
 
@@ -36,6 +39,8 @@ export type ShopRegistration = {
   license: File
   photos?: ShopPhoto[]
   services?: ShopService[]
+  created?: string
+  review?: { status: ShopReviewDecision; note: string; date: string }
 }
 
 function accessRegistrations<T>(mode: IDBTransactionMode, request: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
@@ -58,16 +63,50 @@ export function readShopRegistration(email: string): Promise<ShopRegistration | 
   return accessRegistrations('readonly', (store) => store.get(email))
 }
 
-export async function submitShopRegistration(application: ShopRegistration) {
-  try {
-    await accessRegistrations('readwrite', (store) => store.add(application))
-    return application
-  } catch (error) {
-    if (error instanceof DOMException && error.name === 'ConstraintError') {
-      const existing = await readShopRegistration(application.email)
-      if (existing) return existing
+export async function listShopRegistrations(): Promise<ShopRegistration[]> {
+  let applications: ShopRegistration[] = []
+  await accessRegistrations('readwrite', (store) => {
+    const read = store.getAll()
+    read.onsuccess = () => {
+      applications = read.result
+      const emails = new Set(applications.map(({ email }) => email))
+      for (const sample of sampleRegistrations()) {
+        if (emails.has(sample.email)) continue
+        store.add(sample)
+        applications.push(sample)
+      }
     }
-    throw error
-  }
+    return read
+  })
+  return applications
+}
+
+export async function reviewShopRegistration(email: string, status: ShopReviewDecision, note: string) {
+  await accessRegistrations('readwrite', (store) => {
+    const read = store.get(email)
+    read.onsuccess = () => {
+      const application = read.result as ShopRegistration | undefined
+      if (!application || application.review) {
+        store.transaction.abort()
+        return
+      }
+      store.put({ ...application, review: { status, note, date: new Date().toISOString() } })
+    }
+    return read
+  })
+}
+
+export async function submitShopRegistration(application: ShopRegistration) {
+  let saved = { ...application, created: new Date().toISOString(), review: undefined } as ShopRegistration
+  await accessRegistrations('readwrite', (store) => {
+    const read = store.get(application.email)
+    read.onsuccess = () => {
+      const existing = read.result as ShopRegistration | undefined
+      if (existing && (!existing.review || existing.review.status === 'approved')) saved = existing
+      else store.put(saved)
+    }
+    return read
+  })
+  return saved
 }
 

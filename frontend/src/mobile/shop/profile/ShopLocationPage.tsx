@@ -1,11 +1,11 @@
 import { useEffect } from 'react'
 import { AuthLayout } from '../../shared/layout/AuthLayout'
 import { ShopHoursCard, ShopInformationHeader, ShopLocationCard } from './ShopInformationSections'
-import { publicShopInformationPath, shopInformation } from '../../../features/profile/shop/shopProfileData'
+import { publicShopInformationPath, readPublishedShop } from '../../../features/profile/shop/shopProfileData'
 
-const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(shopInformation.address)}`
 
 export default function ShopLocationPage() {
+  const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(readPublishedShop().address)}`
   useEffect(() => { window.scrollTo(0, 0) }, [])
 
   return (

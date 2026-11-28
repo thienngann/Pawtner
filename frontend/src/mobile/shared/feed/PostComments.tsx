@@ -15,6 +15,7 @@ import expandIcon from '../../../assets/desktop-home/comments-expand.svg'
 export type Comment = {
   id: string
   author: string
+  email?: string
   text: string
   parentAuthor?: string
   threadId?: string
@@ -180,8 +181,11 @@ export default function PostComments({ comments, onAdd, onLike, onHide, desktop 
           <SendButton label={replying ? 'Gửi phản hồi' : 'Gửi bình luận'} disabled={!draft.trim()} />
         </div>
       </form>
-      {optionsId && (
-        <VideoOptions comment desktop={desktop} onClose={() => setOptionsId(undefined)} onBlock={() => {
+      {optionsId && comments.find((comment) => comment.id === optionsId) && (
+        <VideoOptions target={(() => {
+          const comment = comments.find((item) => item.id === optionsId)!
+          return { ...comment, id: `home-comment:${comment.id}`, kind: 'comment' }
+        })()} desktop={desktop} onClose={() => setOptionsId(undefined)} onBlock={() => {
           onHide(optionsId)
           if (replying?.id === optionsId) setReplying(undefined)
           setOptionsId(undefined)

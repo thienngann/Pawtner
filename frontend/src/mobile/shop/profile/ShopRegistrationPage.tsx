@@ -4,7 +4,7 @@ import { AuthLayout } from '../../shared/layout/AuthLayout'
 import Button from '../../../shared/ui/Button'
 import { ShopManagementWorkspace } from './ShopManagementPage'
 import { ShopInformationHeader } from './ShopInformationSections'
-import { getShopRegistrationEmail, readShopRegistration, submitShopRegistration } from '../../../features/profile/shop/shopRegistration'
+import { getShopRegistrationEmail, readShopRegistration, shopStatuses, submitShopRegistration } from '../../../features/profile/shop/shopRegistration'
 import type { ShopRegistration } from '../../../features/profile/shop/shopRegistration'
 
 export default function ShopRegistrationPage() {
@@ -15,23 +15,32 @@ export default function ShopRegistrationPage() {
 function ShopRegistrationForm({ email }: { email: string }) {
   const navigate = useNavigate()
   const [application, setApplication] = useState<ShopRegistration | null>()
+  const [retry, setRetry] = useState(false)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let active = true
-    readShopRegistration(email).then((result) => {
-      if (active) setApplication(result ?? null)
-    }).catch(() => {
-      if (active) setFailed(true)
-    })
-    return () => { active = false }
+    const load = () => {
+      readShopRegistration(email).then((result) => {
+        if (active) { setApplication(result ?? null); setFailed(false) }
+      }).catch(() => {
+        if (active) setFailed(true)
+      })
+    }
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === 'pawtner:settings:moderation') load()
+    }
+    load()
+    window.addEventListener('storage', onStorage)
+    return () => { active = false; window.removeEventListener('storage', onStorage) }
   }, [email, attempt])
 
-  if (application === null) {
-    return <ShopManagementWorkspace registration={{ email, onSubmit: async (draft) => {
+  if (application === null || retry) {
+    return <ShopManagementWorkspace registration={{ email, previous: application ?? undefined, onSubmit: async (draft) => {
       const saved = await submitShopRegistration(draft)
       setApplication(saved)
+      setRetry(false)
       window.scrollTo(0, 0)
     } }} />
   }
@@ -50,7 +59,8 @@ function ShopRegistrationForm({ email }: { email: string }) {
         {application && (
           <>
             <section role="status" className="space-y-3 rounded-hero border border-auth-line p-4">
-              <p className="text-sm font-bold text-cocoa">Chờ xét duyệt</p>
+              <p className="text-sm font-bold text-cocoa">{shopStatuses[application.review?.status ?? 'pending']}</p>
+              {application.review?.note && <p className="whitespace-pre-line text-sm">{application.review.note}</p>}
               <h2 className="break-words text-lg font-bold">{application.details.name}</h2>
               <p className="break-words text-sm text-muted">{application.details.address}</p>
               <p className="break-words text-sm text-muted">Giấy phép kinh doanh · {application.license.name}</p>
@@ -59,6 +69,7 @@ function ShopRegistrationForm({ email }: { email: string }) {
               )}
               <p className="text-sm text-muted">Hồ sơ đăng ký đã được lưu trên thiết bị trong bản mô phỏng.</p>
             </section>
+            {(application.review?.status === 'rejected' || application.review?.status === 'revision') && <Button onClick={() => setRetry(true)}>Cập nhật và gửi lại hồ sơ</Button>}
             <Button onClick={() => navigate('/profile', { replace: true })}>Về hồ sơ cá nhân</Button>
           </>
         )}

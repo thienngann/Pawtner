@@ -32,7 +32,6 @@
 }
 
 .desktop-settings-nav button { justify-content: space-between; gap: 8px; text-align: left; }
-.desktop-settings-nav :is(a, button):hover { background: #f4f2ef; }
 .desktop-settings-nav :is(a, button):focus-visible { outline: 2px solid #f5a623; outline-offset: -2px; }
 .desktop-settings-nav a[aria-current] {
   color: #703800;

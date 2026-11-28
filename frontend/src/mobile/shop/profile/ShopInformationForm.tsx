@@ -8,8 +8,8 @@ import BottomSheet from '../../shared/ui/BottomSheet'
 import Button from '../../../shared/ui/Button'
 import { placeTypes } from '../../../features/places/mapPlaces'
 import { LocationPreview } from './ShopInformationSections'
-import { readShopInformationDraft, shopInformation, shopInformationDraftKey } from '../../../features/profile/shop/shopProfileData'
-import type { ShopRegistrationDetails } from '../../../features/profile/shop/shopRegistration'
+import { readShopInformationDraft, shopInformation, submitShopChange } from '../../../features/profile/shop/shopProfileData'
+import type { ShopRegistration, ShopRegistrationDetails } from '../../../features/profile/shop/shopRegistration'
 
 const inputClass = '!h-11 !border-auth-line !px-3'
 const rowClass = 'flex items-center gap-2 text-xs font-bold'
@@ -19,13 +19,14 @@ type Pin = { x: number; y: number }
 const licenseTypes = ['application/pdf', 'image/jpeg', 'image/png']
 const maxLicenseSize = 5 * 1024 * 1024
 
-export default function ShopInformationForm({ children, onRegister }: {
+export default function ShopInformationForm({ children, onRegister, previousRegistration }: {
   children?: ReactNode
   onRegister?: (details: ShopRegistrationDetails, license: File) => Promise<void>
+  previousRegistration?: ShopRegistration
 }) {
   const formId = useId()
   const [draft] = useState(() => onRegister
-    ? { name: '', phone: '', address: '', category: shopInformation.category, opensAt: shopInformation.opensAt, closesAt: shopInformation.closesAt, pin: undefined, submitted: false }
+    ? { name: '', phone: '', address: '', category: shopInformation.category, opensAt: shopInformation.opensAt, closesAt: shopInformation.closesAt, pin: undefined, ...previousRegistration?.details, submitted: false }
     : readShopInformationDraft())
   const [pin, setPin] = useState(draft.pin ?? { x: 39, y: 28 })
   const [address, setAddress] = useState(draft.address)
@@ -43,7 +44,8 @@ export default function ShopInformationForm({ children, onRegister }: {
       return
     }
     if (onRegister) {
-      const license = form.get('business-license')
+      const selected = form.get('business-license')
+      const license = selected instanceof File && selected.size ? selected : previousRegistration?.license
       if (!(license instanceof File) || !licenseTypes.includes(license.type) || license.size === 0 || license.size > maxLicenseSize) {
         setError('Chọn giấy phép dạng PDF, JPG hoặc PNG, tối đa 5 MB.')
         return
@@ -66,9 +68,13 @@ export default function ShopInformationForm({ children, onRegister }: {
       }
       return
     }
-    localStorage.setItem(`pawtner:settings:${shopInformationDraftKey}`, JSON.stringify({ ...readShopInformationDraft(), ...Object.fromEntries(form), pin, submitted: true }))
-    setError('')
-    setStatus('Đã lưu yêu cầu xét duyệt trên thiết bị (mô phỏng).')
+    try {
+      const changed = submitShopChange({ ...readShopInformationDraft(), ...Object.fromEntries(form), pin })
+      setError('')
+      setStatus(changed ? 'Đã gửi các trường thay đổi để xét duyệt.' : 'Không có thay đổi mới để gửi.')
+    } catch {
+      setError('Không thể lưu yêu cầu trên thiết bị. Vui lòng thử lại.')
+    }
   }
 
   return (
@@ -117,9 +123,10 @@ export default function ShopInformationForm({ children, onRegister }: {
             <h3 className="text-sm font-bold">Giấy phép kinh doanh</h3>
             <label className="grid gap-2 text-xs font-bold">
               Tải giấy phép kinh doanh *
-              <input type="file" name="business-license" accept={licenseTypes.join(',')} aria-describedby="shop-license-hint" required
+              <input type="file" name="business-license" accept={licenseTypes.join(',')} aria-describedby="shop-license-hint" required={!previousRegistration}
                 className="w-full rounded-field border border-auth-line p-2 font-medium file:mr-2 file:rounded-pill file:border-0 file:bg-auth-cream file:px-3 file:py-1.5 file:font-bold file:text-cocoa focus-visible:outline-amber" />
             </label>
+            {previousRegistration && <p className="text-xs text-settings-copy">Tệp hiện tại · {previousRegistration.license.name}</p>}
             <p id="shop-license-hint" className="text-xs leading-[17px] text-settings-copy">PDF, JPG hoặc PNG, tối đa 5 MB. Chỉ dùng tệp mẫu trong bản mô phỏng.</p>
           </div>
         ) : <p className="text-xs leading-[17px] text-settings-copy">Thay đổi thông tin sẽ được Pawtner xét duyệt trước khi hiển thị. Hồ sơ hiện tại vẫn hoạt động bình thường.</p>}

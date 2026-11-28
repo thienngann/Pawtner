@@ -12,7 +12,7 @@ import { formControlClass } from '../../../shared/forms/formControlClass'
 import GestureBar from '../../shared/layout/GestureBar'
 import { formatServicePrice } from '../../../features/places/mapPlaces'
 import type { MapPlace, PlaceService } from '../../../features/places/mapPlaces'
-import { getShopHours, readShopInformationDraft, shopInformation, shopPlace } from '../../../features/profile/shop/shopProfileData'
+import { getShopHours, readPublishedShop, shopInformation, shopPlace } from '../../../features/profile/shop/shopProfileData'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import { normalizeSearch } from '../../../shared/utils/normalizeSearch'
 import scheduleClose from '../../../assets/booking/schedule-close.svg'
@@ -63,7 +63,7 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
   const desktop = useDesktopViewport() && Boolean(onBooked)
   const service = place?.services.find(({ name }) => name === serviceName) ?? place?.services[0]
   const navigate = useNavigate()
-  const shopDraft = place?.id === shopPlace.id ? readShopInformationDraft() : undefined
+  const shopDraft = place?.id === shopPlace.id ? readPublishedShop() : undefined
   const operatingHours = shopDraft && getShopHours(shopDraft, weekdayIndex(bookingDate))
   const customizedHours = operatingHours && (operatingHours.opensAt !== shopInformation.opensAt || operatingHours.closesAt !== shopInformation.closesAt)
   const mapHours = bookingPlaces && place?.hours?.match(/^(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})$/)
@@ -106,7 +106,7 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
       return
     }
     if (place.id === shopPlace.id) {
-      const draft = readShopInformationDraft()
+      const draft = readPublishedShop()
       const { opensAt, closesAt } = getShopHours(draft, weekdayIndex(selectedDate))
       if (draft.paused || selectedHour < opensAt || selectedHour >= closesAt) {
         setError(draft.paused ? 'Cửa hàng đang tạm ngưng nhận lịch.' : 'Giờ đã chọn nằm ngoài giờ hoạt động của cửa hàng.')
@@ -144,7 +144,7 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
               <h2 id={titleId} className="text-[26px] font-bold">Đặt lịch chăm sóc</h2>
               <p className="mt-1 text-sm text-muted">Chọn thời gian phù hợp cho bé yêu của bạn.</p>
             </div>
-            <button type="button" onClick={onClose} aria-label="Đóng" className="grid size-10 shrink-0 place-items-center rounded-pill hover:bg-booking-surface focus-visible:outline-amber">
+            <button type="button" onClick={onClose} aria-label="Đóng" className="grid size-10 shrink-0 place-items-center rounded-pill max-lg:hover:bg-booking-surface focus-visible:outline-amber">
               <img src={scheduleClose} alt="" width={16} height={16} />
             </button>
           </header>
@@ -177,7 +177,7 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
                     <ul aria-label="Cửa hàng phù hợp" className="max-h-40 overflow-y-auto rounded-field border border-auth-line p-1">
                       {matchingShops.map((shop) => (
                         <li key={shop.id}>
-                          <button type="button" className="w-full rounded-field px-3 py-2 text-left hover:bg-booking-surface focus-visible:outline-amber" onClick={() => {
+                          <button type="button" className="w-full rounded-field px-3 py-2 text-left max-lg:hover:bg-booking-surface focus-visible:outline-amber" onClick={() => {
                             setSelectedPlace(shop)
                             setShopQuery(shop.name)
                             document.getElementById('booking-shop')?.focus()

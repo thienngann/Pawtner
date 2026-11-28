@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 
-export const optionRowClass = 'flex min-h-8 w-full items-center gap-2.5 rounded-lg px-2 text-left text-sm font-medium hover:bg-booking-surface focus-visible:outline-amber'
+export const optionRowClass = 'flex min-h-8 w-full items-center gap-2.5 rounded-lg px-2 text-left text-sm font-medium max-lg:hover:bg-booking-surface focus-visible:outline-amber'
 
 export default function OptionsDialog({ label, onClose, children, className, style }: {
   label: string

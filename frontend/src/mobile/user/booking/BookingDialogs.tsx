@@ -81,7 +81,7 @@ export function CancelBookingDialog({ appointment, onClose, onConfirm }: {
           <h2 id={titleId} className="text-xl font-bold lg:text-[23px]">Hủy lịch hẹn</h2>
           <p className="mt-1 text-xs text-muted">Mã lịch hẹn #{appointment.id}</p>
         </div>
-        <button type="button" onClick={onClose} aria-label="Đóng" className="grid size-9 shrink-0 place-items-center rounded-pill hover:bg-booking-surface focus-visible:outline-amber">
+        <button type="button" onClick={onClose} aria-label="Đóng" className="grid size-9 shrink-0 place-items-center rounded-pill max-lg:hover:bg-booking-surface focus-visible:outline-amber">
           <img src={cancelClose} width={20} height={20} alt="" />
         </button>
       </header>
@@ -133,7 +133,7 @@ export function ReviewBookingDialog({ appointment, photo, onClose, onSubmit }: {
       }}>
         <header className="flex shrink-0 items-center justify-between border-b border-auth-line px-5 py-3 lg:px-[22px] lg:py-[19px]">
           <h2 id={titleId} className="text-base font-semibold lg:text-lg">ĐÁNH GIÁ DỊCH VỤ</h2>
-          <button type="button" onClick={onClose} aria-label="Đóng" className="grid size-[34px] place-items-center rounded-pill bg-neutral-100 hover:bg-neutral-200 focus-visible:outline-amber">
+          <button type="button" onClick={onClose} aria-label="Đóng" className="grid size-[34px] place-items-center rounded-pill bg-neutral-100 max-lg:hover:bg-neutral-200 focus-visible:outline-amber">
             <img src={reviewClose} width={22} height={22} alt="" />
           </button>
         </header>

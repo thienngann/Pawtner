@@ -1,3 +1,7 @@
+import { readModeration, trackAccount, demoPost } from '../../../features/moderation/moderation'
+import { setAdmin } from '../../../features/moderation/session'
+import { shopProfile } from '../../../features/profile/shop/shopProfileData'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import loginPets from '../../../assets/login-pets.png'
 import { AuthBrand, AuthButton } from './AuthControls'
@@ -10,6 +14,7 @@ import { setShopRegistrationEmail } from '../../../features/profile/shop/shopReg
 
 export default function Login() {
   const navigate = useNavigate()
+  const [error, setError] = useState('')
 
   return (
     <AuthLayout screen="login">
@@ -33,10 +38,18 @@ export default function Login() {
           const fields = new FormData(event.currentTarget)
           const password = fields.get('password')
           const email = String(fields.get('email')).trim().toLowerCase()
+          const locked = readModeration().accounts[email]?.lockReason
+          if (locked) {
+            setError(`Tài khoản đã bị khóa. Lý do: ${locked}`)
+            return
+          }
+          const admin = password === '3'
+          setAdmin(admin)
+          if (!admin) trackAccount(email, password === '1' ? shopProfile.name : email === demoPost.email ? demoPost.author : email.split('@')[0], password === '1' ? 'Chủ cửa hàng' : 'Thành viên')
           setAccountEmail(email)
           setShopRegistrationEmail(password === '2' ? email : undefined)
           setShopOwner(password === '1')
-          navigate('/home', { replace: true })
+          navigate(admin ? '/admin' : '/home', { replace: true })
         }}
       >
         <FormField id="email" name="email" type="email" autoComplete="email" label="Email" placeholder="Nhập địa chỉ email của bạn" required />
@@ -46,6 +59,7 @@ export default function Login() {
             <Link to="/forgot-password">Quên mật khẩu?</Link>
           </div>
         </div>
+        {error && <p role="alert" className="mt-3 text-sm text-booking-danger">{error}</p>}
         <AuthButton className="ml-2 mt-7 w-[calc(100%-4px)] drop-shadow-login">
           Đăng nhập
         </AuthButton>

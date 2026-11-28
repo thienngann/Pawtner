@@ -71,10 +71,11 @@ export function SettingsCard({ title, description, children }: {
   )
 }
 
-export function SettingsForm({ children, saveLabel = 'Lưu thay đổi', storageKey, value, onValidate, note, backTo = settingsPath, primaryOnly = false }: {
+export function SettingsForm({ children, saveLabel = 'Lưu thay đổi', storageKey, value, onValidate, note, backTo = settingsPath, primaryOnly = false, onSave }: {
   children: ReactNode
   saveLabel?: string
   storageKey?: string
+  onSave?: () => void
   value?: unknown
   onValidate?: (data: FormData) => string
   note?: string
@@ -101,6 +102,7 @@ export function SettingsForm({ children, saveLabel = 'Lưu thay đổi', storage
       return
     }
     try {
+      onSave?.()
       if (storageKey) localStorage.setItem(`pawtner:settings:${storageKey}`, JSON.stringify(value))
     } catch {
       setError('Không thể lưu thay đổi trên thiết bị này.')

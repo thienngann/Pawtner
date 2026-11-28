@@ -54,17 +54,14 @@
   min-height: 40px;
   padding-inline: 9px;
   border-radius: 10px;
-  transition: background-color 150ms ease, color 150ms ease;
 }
 
 .desktop-home-sidebar :is(nav :is(a, button), .desktop-home-search, .desktop-home-logout) > img,
 .desktop-search .desktop-home-sidebar form img { width: 21px; height: 21px; flex: none; opacity: 0.65; }
 
-.desktop-home-sidebar :is(nav :is(a, button), .desktop-home-search, .desktop-home-logout):hover { background: #f4f2ef; }
 .desktop-home-sidebar :is(a, button):focus-visible { outline: 2px solid #f5a623; outline-offset: 2px; }
-.desktop-home-sidebar nav :is([aria-current], [aria-expanded="true"]),
-.desktop-home-sidebar nav :is([aria-current], [aria-expanded="true"]):hover { background: #fff1d7; color: #703800; font-weight: 750; }
-
+.desktop-home-sidebar nav :is([aria-current], [aria-expanded="true"]) { background: #fff1d7; color: #703800; font-weight: 750; }
+.desktop-home-sidebar nav :is([aria-current], [aria-expanded="true"]):hover { color: #995d00; }
 .desktop-home-sidebar nav :is([aria-current], [aria-expanded="true"]) > img { filter: invert(23%) sepia(54%) saturate(1564%) hue-rotate(17deg); opacity: 1; }
 .desktop-home-sidebar .desktop-home-logout { margin-top: auto; }
 
@@ -125,12 +122,12 @@
 
 .desktop-notifications h2 { font-size: 27px; font-weight: 750; }
 .desktop-notifications-close { display: grid; width: 36px; height: 36px; place-items: center; }
-.desktop-notifications-close:hover { background: #f4f2ef; }
 .desktop-notifications-filters { flex: none; margin: 0 18px 8px; }
 .desktop-notifications-filters button > span { border-radius: 0; }
 .desktop-notifications button:focus-visible { outline: 2px solid #f5a623; outline-offset: -2px; }
 .desktop-notifications-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .desktop-notifications-list h3 { padding: 12px 18px 4px; font-size: 15px; font-weight: 750; }
+.desktop-notifications-list li + li { margin-top: 4px; }
 .desktop-notifications-list button {
   display: flex;
   width: 100%;
@@ -142,9 +139,7 @@
   font-size: 14px;
   font-weight: 650;
 }
-.desktop-notifications-list button:hover { background: #f4f2ef; }
 .desktop-notifications-list button[aria-disabled="false"] { background: #fff8eb; }
-.desktop-notifications-list button[aria-disabled="false"]:hover { background: #fff1d7; }
 .desktop-notifications-list button[aria-disabled="true"] { cursor: default; }
 .desktop-notifications-list img { flex: none; width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
 .desktop-notifications-list small { display: block; margin-top: 3px; color: #625a50; font-size: 12px; }

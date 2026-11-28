@@ -62,7 +62,7 @@ function AccountReport({ name, initials, email, image, onClose }: {
               <p id={`${noteId}-hint`} className="mt-1 text-[10px] text-muted">Tối đa 500 ký tự</p>
             </div>
           </div>
-          <Button type="submit" size="compact" className="self-end !min-h-8 px-2.5 !text-[13px]">Xác nhận báo cáo</Button>
+          <Button type="submit" size="compact" className="self-end !min-h-8 px-2.5 !text-[13px] max-lg:!min-h-10 max-lg:px-4">Xác nhận báo cáo</Button>
         </form>
       )}
     </ProfileDialog>

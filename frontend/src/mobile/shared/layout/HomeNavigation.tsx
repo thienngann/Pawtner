@@ -14,7 +14,7 @@ export default function HomeNavigation({ onHome = false, onChat = false, onBooki
   const shopOwner = readPreference('shop-owner', false)
   const highlightHome = !onChat && !onBooking && !onMap && !onProfile && !onOverview
   return (
-    <nav aria-label="Điều hướng chính" className="grid h-12 shrink-0 grid-cols-5 items-center bg-white px-3 text-black/70">
+    <nav aria-label="Điều hướng chính" className="mobile-home-navigation grid h-12 shrink-0 grid-cols-5 items-center bg-white px-3 text-black/70">
       <Link to="/home" aria-label="Trang chủ" aria-current={onHome ? 'page' : undefined} className={`grid h-full place-items-center ${highlightHome ? 'text-black' : ''}`}>
         <House size={24} fill={highlightHome ? 'currentColor' : 'none'} />
       </Link>

@@ -52,7 +52,7 @@ export default function Notifications({ items, open, unreadIds, onRead, onReadAl
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {visibleNotifications.length ? (
-            <ul>
+            <ul className="flex flex-col gap-1">
               {visibleNotifications.map(({ id, message, time }) => {
                 const unread = unreadIds.includes(id)
                 return (

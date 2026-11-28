@@ -38,7 +38,10 @@
   gap: 10px;
   margin-top: 14px;
 }
-
+.desktop-profile-actions > a {
+  min-width: 160px;
+  padding-inline: 16px;
+}
 
 .desktop-profile-actions button:last-child {
   width: 34px;
@@ -173,7 +176,6 @@ dialog.desktop-pet-health-dialog {
 }
 .desktop-pet-dialog h2 { font-size: 20px; text-transform: uppercase; }
 .desktop-pet-dialog h2 + div button { width: 36px; height: 36px; }
-.desktop-pet-dialog h2 + div button:hover { background: #f4f2ef; }
 .desktop-pet-dialog .desktop-pet-form { gap: 10px; padding: 12px 18px 0; }
 .desktop-pet-health-dialog .desktop-pet-form { gap: 14px; padding-top: 16px; }
 

@@ -3,7 +3,9 @@ import { useCallback, useContext, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { DesktopComposerContext } from '../../shared/layout/desktopComposerContext'
 import petsIcon from '../../assets/desktop-home/pets.png'
-import { setShopOwner } from '../../features/profile/shop/shopProfileData'
+import { ownShopOverviewPath, ownShopProfilePath, setShopOwner } from '../../features/profile/shop/shopProfileData'
+import { readPreference, shopSettingsPath } from '../../features/settings/accountPreferences'
+import { LayoutDashboard } from 'lucide-react'
 import { setAccountEmail } from '../../features/profile/accountEmail'
 import { setShopRegistrationEmail } from '../../features/profile/shop/shopRegistration'
 import brandIcon from '../../assets/desktop-home/brand.svg'
@@ -33,6 +35,7 @@ export default function DesktopSidebar({ search, compact = false }: {
   compact?: boolean
 }) {
   const location = useLocation()
+  const shopOwner = readPreference('shop-owner', false)
   const composerOpen = useContext(DesktopComposerContext)
   const trigger = useRef<HTMLButtonElement>(null)
   const [notificationLocation, setNotificationLocation] = useState<string | null>(null)
@@ -48,15 +51,23 @@ export default function DesktopSidebar({ search, compact = false }: {
       <nav aria-label="Điều hướng chính">
         {navigation.map(({ label, icon, to }) => {
           const uploads = to === '/posts/new'
-          const active = composerOpen ? uploads : !notificationsOpen && Boolean(to && (location.pathname === to || location.pathname.startsWith(`${to}/`)))
+          const profile = to === '/profile'
+          const target = profile && shopOwner ? ownShopProfilePath : to
+          const profileSettings = profile && shopOwner && (location.pathname === shopSettingsPath || location.pathname.startsWith(`${shopSettingsPath}/`))
+          const active = composerOpen ? uploads : !notificationsOpen && Boolean(profileSettings || (target && (location.pathname === target || location.pathname.startsWith(`${target}/`))))
           const image = <img src={icon} alt="" />
-          const content = <>{to === '/profile' ? <span className="desktop-home-avatar">{image}</span> : image}<span>{label}</span></>
-          return to ? (
-            <Link key={label} to={to} state={uploads ? { composerBackground: location } : undefined} aria-haspopup={uploads ? 'dialog' : undefined} aria-current={active ? 'page' : undefined}>{content}</Link>
+          const content = <>{profile ? <span className="desktop-home-avatar">{image}</span> : image}<span>{label}</span></>
+          return target ? (
+            <Link key={label} to={target} state={uploads ? { composerBackground: location } : undefined} aria-haspopup={uploads ? 'dialog' : undefined} aria-current={active ? 'page' : undefined}>{content}</Link>
           ) : (
             <button key={label} ref={trigger} type="button" onClick={() => setNotificationLocation(notificationsOpen ? null : location.key)} aria-haspopup="dialog" aria-expanded={notificationsOpen} aria-controls={notificationsOpen ? 'desktop-notifications' : undefined}>{content}</button>
           )
         })}
+        {shopOwner && (
+          <Link to={ownShopOverviewPath} aria-current={!composerOpen && !notificationsOpen && location.pathname === ownShopOverviewPath ? 'page' : undefined}>
+            <LayoutDashboard size={21} className="shrink-0" aria-hidden="true" /><span>Tổng quan</span>
+          </Link>
+        )}
       </nav>
       <Link className="desktop-home-logout" to="/login" replace onClick={() => {
         setShopOwner(false)

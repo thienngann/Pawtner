@@ -31,7 +31,6 @@
   font-weight: 700;
 }
 
-.landing-button:hover { background: #ed9913; }
 .landing-page :is(a, summary):focus-visible { outline: 2px solid var(--landing-accent); outline-offset: 4px; }
 .landing-hero { padding-block: clamp(70px, 8vw, 140px); }
 .landing-page h1, .landing-page h2, .landing-page h3 { font-weight: 700; }

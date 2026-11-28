@@ -1,3 +1,6 @@
+import { demoPost, sendReport } from '../../../features/moderation/moderation'
+import type { ReportTarget } from '../../../features/moderation/moderation'
+import { signedInEmail } from '../../../features/moderation/session'
 import { useEffect, useRef, useState } from 'react'
 import { AuthButton } from '../auth/AuthControls'
 import DialogHeader from '../../../shared/ui/DialogHeader'
@@ -29,12 +32,14 @@ const commentReasons = [
   'Cổ xúy hành vi ngược đãi, bạo hành động vật',
 ]
 
-export default function VideoOptions({ onClose, onBlock, comment = false, desktop = false }: {
+export default function VideoOptions({ onClose, onBlock, target = demoPost, desktop = false }: {
   onClose: () => void
   onBlock: () => void
-  comment?: boolean
+  target?: ReportTarget
   desktop?: boolean
 }) {
+  const comment = target.kind === 'comment'
+  const [feedback, setFeedback] = useState('')
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [view, setView] = useState<'options' | 'report' | 'sent' | 'block'>('options')
   const [reason, setReason] = useState('')
@@ -91,7 +96,17 @@ export default function VideoOptions({ onClose, onBlock, comment = false, deskto
       {view === 'report' && (
         <form onSubmit={(event) => {
           event.preventDefault()
-          if (reason) setView('sent')
+          const email = signedInEmail()
+          if (!email) { setFeedback('Đăng nhập để gửi báo cáo.'); return }
+          if (!reason) return
+          try {
+            const details = String(new FormData(event.currentTarget).get('report-details') ?? '').trim()
+            const saved = sendReport(target, email, reason, details)
+            setFeedback(saved ? 'Đã gửi báo cáo. Bạn sẽ nhận được kết quả trong Thông báo.' : 'Bạn đã báo cáo nội dung này.')
+            setView('sent')
+          } catch {
+            setFeedback('Không thể gửi báo cáo. Vui lòng thử lại.')
+          }
         }}>
           <fieldset className="min-w-0">
             <legend className="text-sm font-bold">Tại sao bạn báo cáo {subject} này?</legend>
@@ -110,17 +125,19 @@ export default function VideoOptions({ onClose, onBlock, comment = false, deskto
             <textarea
               name="report-details"
               rows={3}
+              maxLength={1000}
               placeholder="Mô tả thêm về nội dung bạn muốn báo cáo…"
               className={`${formControlClass} min-h-16 resize-y py-2`}
             />
           </label>
+          {feedback && <p role="alert" className="mb-2 text-sm text-booking-danger">{feedback}</p>}
           <div className="flex justify-end border-t border-auth-line pt-1.5">
             <SendButton label="Gửi báo cáo" disabled={!reason} />
           </div>
         </form>
       )}
 
-      {view === 'sent' && <p role="status" className="py-3 text-center text-sm">Đã gửi báo cáo (mô phỏng).</p>}
+      {view === 'sent' && <p role="status" className="py-3 text-center text-sm">{feedback}</p>}
 
       {view === 'block' && (
         <div className="space-y-3">

@@ -65,21 +65,21 @@ function MapFilters({ filters, query, desktop, savedPlaces, onApply, onClose }: 
     <FilterSheet
       desktop={desktop}
       compact
-      className={mapSheetClass}
+      className={`${mapSheetClass} max-lg:[&_h2]:text-lg max-lg:[&_legend]:text-[15px] max-lg:[&_form_.desktop-action]:text-xs`}
       onClose={onClose}
       onReset={() => { setDraft(resetFilters); setDraftQuery('') }}
       onApply={() => onApply(draft, draftQuery)}
       afterActions={<>
-        <h3 className="mx-4 mt-1 border-t border-auth-line pt-3 text-sm font-bold">Địa điểm đã lưu</h3>
+        <h3 className="mx-4 mt-1 border-t border-auth-line pt-3 text-sm font-bold max-lg:text-[15px]">Địa điểm đã lưu</h3>
         {savedPlaces}
       </>}
     >
-      <div className="px-4">
+      <div className="px-4 max-lg:[&_input]:text-[13px]">
         <SearchBar value={draftQuery} onChange={setDraftQuery} onClear={() => setDraftQuery('')} placeholder="Tìm địa điểm" asField compact />
       </div>
       <fieldset className="min-w-0">
         <legend className="mb-2 px-4 text-sm font-bold">Loại địa điểm</legend>
-        <div className="flex flex-wrap gap-1.5 px-3 [&_label]:text-xs [&_label>span]:h-7 [&_label>span]:px-2.5">
+        <div className="flex flex-wrap gap-1.5 px-3 [&_label]:text-xs [&_label>span]:h-7 [&_label>span]:px-2.5 max-lg:[&_label]:text-[13px]">
           <FilterChip type="checkbox" name="map-place-type" value="all" checked={draft.types.length === 0} onChange={() => setDraft((current) => ({ ...current, types: [] }))}>
             Tất cả
           </FilterChip>
@@ -99,7 +99,7 @@ function MapFilters({ filters, query, desktop, savedPlaces, onApply, onClose }: 
                 type="radio" name="map-distance" value={index} checked={draft.distance === index}
                 onChange={() => setDraft({ ...draft, distance: index })} className="peer sr-only"
               />
-              <span className={index === distances.length - 1 ? 'text-[9px] font-bold' : 'text-xs font-semibold'}>{distance}</span>
+              <span className={index === distances.length - 1 ? 'text-[9px] font-bold max-lg:text-[10px]' : 'text-xs font-semibold max-lg:text-[13px]'}>{distance}</span>
               <span aria-hidden="true" className={`h-2 rounded-pill border border-amber peer-focus-visible:ring-2 peer-focus-visible:ring-cocoa ${index <= draft.distance ? 'bg-amber' : 'bg-auth-tab'}`} />
             </label>
           ))}
@@ -123,14 +123,15 @@ function MapFilters({ filters, query, desktop, savedPlaces, onApply, onClose }: 
   )
 }
 
-function SavedPlaceList({ items, onSelect, onRemove, onSaveDefault }: {
+function SavedPlaceList({ items, onSelect, onRemove, onSaveDefault, enlarged }: {
   items: MapPlace[]
   onSelect: (place: MapPlace) => void
   onRemove: (id: string) => void
   onSaveDefault: () => void
+  enlarged: boolean
 }) {
   return (
-    <div className="flex flex-col gap-2.5 py-3">
+    <div className={`flex flex-col ${enlarged ? 'gap-3 py-4' : 'gap-2.5 py-3'}`}>
       {items.length === 0 && (
         <div className="flex flex-col items-start gap-3 px-4">
           <p className="text-sm text-muted">Bạn chưa lưu địa điểm nào.</p>
@@ -142,8 +143,8 @@ function SavedPlaceList({ items, onSelect, onRemove, onSaveDefault }: {
       {items.map((place) => (
         <article key={place.id} className="flex items-center gap-2 px-3">
           <button type="button" onClick={() => onSelect(place)} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-field text-left focus-visible:outline-amber">
-            <img src={place.id === defaultSavedId ? savedThumbnail : place.photos[0]} alt="" className="size-14 shrink-0 rounded-field object-cover" />
-            <span className="flex min-w-0 flex-col gap-0.5 text-xs">
+            <img src={place.id === defaultSavedId ? savedThumbnail : place.photos[0]} alt="" className={`shrink-0 rounded-field object-cover ${enlarged ? 'size-16' : 'size-14'}`} />
+            <span className={`flex min-w-0 flex-col gap-0.5 ${enlarged ? 'text-[13px]' : 'text-xs'}`}>
               <span className="font-bold">{place.name}</span>
               <span>{place.description}</span>
               {place.rating !== undefined && (
@@ -156,7 +157,7 @@ function SavedPlaceList({ items, onSelect, onRemove, onSaveDefault }: {
             </span>
           </button>
           <button type="button" aria-label={`Bỏ lưu ${place.name}`} onClick={() => onRemove(place.id)} className="grid size-9 shrink-0 place-items-center rounded-pill text-cocoa focus-visible:outline-amber">
-            <Heart size={16} fill="currentColor" aria-hidden="true" />
+            <Heart size={enlarged ? 18 : 16} fill="currentColor" aria-hidden="true" />
           </button>
         </article>
       ))}
@@ -234,6 +235,7 @@ export default function MapPage() {
   )
   const savedPlaces = (
     <SavedPlaceList
+      enlarged={!desktop && panel === 'saved'}
       items={places.filter(({ id }) => savedIds.includes(id))}
       onSelect={(place) => openDetails(place, panel)}
       onRemove={toggleSaved}
@@ -298,7 +300,7 @@ export default function MapPage() {
                   {visiblePlaces.map((place) => (
                     <li key={place.id}>
                       <button type="button" onClick={() => openDetails(place)}
-                        className="flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-post-cream focus-visible:outline-amber">
+                        className="flex w-full items-start gap-3 px-4 py-3 text-left max-lg:hover:bg-post-cream focus-visible:outline-amber">
                         <span className="min-w-0 flex-1 space-y-1 text-xs text-muted">
                           <strong className="block text-sm text-ink">{place.name}</strong>
                           {place.rating !== undefined && (
@@ -366,7 +368,7 @@ export default function MapPage() {
           onApply={(next, nextQuery) => { setFilters(next); updateQuery(nextQuery); closePanel() }} onClose={closePanel} />
       )}
       {panel === 'saved' && (
-        <BottomSheet title="Địa điểm đã lưu" desktop={desktop} className={`${mapSheetClass} lg:top-[5dvh] lg:mt-0`} onClose={closePanel}>{savedPlaces}</BottomSheet>
+        <BottomSheet title="Địa điểm đã lưu" desktop={desktop} className={`${mapSheetClass} max-lg:[&_h2]:text-lg lg:top-[5dvh] lg:mt-0`} onClose={closePanel}>{savedPlaces}</BottomSheet>
       )}
       {!desktop && placeDetails}
     </>

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import ShopPhotoGallery from '../profile/ShopPhotoGallery'
-import { getShopHours, readShopInformationDraft, shopInformationDraftKey, shopWeekdays } from '../../../features/profile/shop/shopProfileData'
+import { getShopHours, readShopInformationDraft, submitShopChange, shopWeekdays } from '../../../features/profile/shop/shopProfileData'
 import { shopSettingsPath } from '../../../features/settings/accountPreferences'
 import { SettingsCard, SettingsField, SettingsForm, SettingsLayout } from '../../shared/settings/SettingsLayout'
 import { ShopSettingsNote, ShopSettingsToggle } from './ShopSettings'
@@ -19,8 +19,8 @@ export default function ShopInformationSettings() {
   return (
     <SettingsLayout title="Thông tin cửa hàng" backTo={shopSettingsPath}>
       <ShopPhotoGallery />
-      <SettingsForm backTo={shopSettingsPath} primaryOnly storageKey={shopInformationDraftKey}
-        value={{ ...draft, name: draft.name.trim(), address: draft.address.trim(), ...hours[0], weeklyHours: daily ? hours : undefined, submitted: true }}
+      <SettingsForm backTo={shopSettingsPath} primaryOnly saveLabel="Gửi duyệt thay đổi"
+        onSave={() => { submitShopChange({ ...draft, name: draft.name.trim(), address: draft.address.trim(), ...hours[0], weeklyHours: daily ? hours : undefined }) }}
         onValidate={() => {
           if (!draft.name.trim() || !draft.address.trim()) return 'Nhập tên và địa chỉ cửa hàng.'
           if (displayedHours.some(({ opensAt, closesAt }) => opensAt >= closesAt)) return 'Giờ đóng cửa phải sau giờ mở cửa.'
