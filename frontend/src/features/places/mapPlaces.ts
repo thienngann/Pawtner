@@ -10,11 +10,11 @@ export type PlaceService = {
   name: string
   description: string
   duration: string
-  price: number
+  price: number | null
 }
 
-export function formatServicePrice(price: number) {
-  return `${price.toLocaleString('vi-VN')} đ`
+export function formatServicePrice(price: number | null) {
+  return price === null ? 'Liên hệ báo giá' : `${price.toLocaleString('vi-VN')} đ`
 }
 
 export type MapPlace = {

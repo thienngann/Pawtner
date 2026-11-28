@@ -1,4 +1,7 @@
 export const settingsPath = '/profile/settings'
+export const shopSettingsPath = '/shop/profile/settings'
+export const shopNotificationKey = 'shop-notifications'
+export const shopNotificationDefaults = { enabled: true, appointments: true, changes: true, messages: true, reviews: true, email: true, news: false }
 export const blockedAccountsKey = 'pawtner:blocked-accounts'
 
 export function readBlockedAccounts() {

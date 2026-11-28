@@ -1,0 +1,197 @@
+import { ChevronLeft, MessageCircle, Send, Star, Store, ThumbsUp } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
+import { Link, Navigate, useLocation } from 'react-router-dom'
+import { formControlClass } from '../../../shared/forms/formControlClass'
+import { AuthLayout } from '../../shared/layout/AuthLayout'
+import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
+import Button from '../../../shared/ui/Button'
+import InitialAvatar from '../../../shared/ui/InitialAvatar'
+import { readPreference } from '../../../features/settings/accountPreferences'
+import { ownShopInformationPath, ownShopProfilePath, publicShopInformationPath, publicShopProfilePath, publicShopReviewsPath, shopProfile, shopRating } from '../../../features/profile/shop/shopProfileData'
+
+const reviews = [
+  {
+    id: 'thien-ngan', name: 'Đỗ Thiên Ngân', initials: 'ĐN', date: '05/11/2026', score: 5,
+    text: 'Miu lần đầu đi spa mà rất hợp tác. Các bạn nhẹ nhàng, vệ sinh sạch sẽ, còn gửi ảnh cho mình trong lúc chờ. Chắc chắn sẽ quay lại!',
+    draft: 'Cảm ơn chị Ngân đã tin tưởng PetLover! Miu rất ngoan và đáng yêu. Hẹn gặp lại hai mẹ con trong lần chăm sóc tới nhé.',
+  },
+  {
+    id: 'mai-chi', name: 'Lê Mai Chi', initials: 'LM', date: '07/11/2026, 16:40', score: 5,
+    text: 'Bé Cua về thơm tho, lông mềm và không bị sợ. Mình rất thích cách shop hỏi kỹ thói quen của bé trước khi làm.',
+    reply: 'Cảm ơn chị Chi! Được chăm sóc Cua là niềm vui của PetLover. Shop đã lưu lại những lưu ý của bé cho lần sau ạ.',
+  },
+  {
+    id: 'minh-tuan', name: 'Vũ Minh Tuấn', initials: 'VT', date: '06/11/2026, 15:20', score: 4,
+    text: 'Cắt tỉa đẹp, nhân viên thân thiện. Mình phải chờ thêm khoảng 15 phút lúc đón bé, mong shop chủ động báo giờ hơn nhé.',
+  },
+]
+const ratings = [115, 11, 2, 0, 0]
+const tabs = ['Tất cả', 'Đã trả lời', 'Chưa trả lời'] as const
+const repliesKey = 'shop-review-replies'
+const cardClass = 'rounded-hero border border-auth-line bg-white'
+
+function readReplies() {
+  const saved = readPreference<Record<string, string | string[]>>(repliesKey, {})
+
+  return Object.fromEntries(reviews.map(({ id, reply }) => {
+    const value = saved[id] ?? reply
+    return [id, typeof value === 'string' ? [value] : value ?? []]
+  }))
+}
+
+function RatingStars({ score }: { score: number }) {
+  return (
+    <span role="img" aria-label={`${score} trên 5 sao`} className="flex shrink-0 gap-1.5 text-cocoa min-[375px]:gap-2">
+      {ratings.map((_, index) => <Star key={index} size={14} fill={index < score ? 'currentColor' : 'none'} aria-hidden="true" />)}
+    </span>
+  )
+}
+
+function RatingSummary() {
+  return (
+    <section aria-label="Tổng quan đánh giá" className={`${cardClass} p-4`}>
+      <div className="flex flex-wrap items-center gap-3.5">
+        <p className="flex items-center gap-3 text-2xl text-settings-copy"><strong className="text-[40px] leading-tight text-[#302b23]">{shopRating.score}</strong> / 5</p>
+        <RatingStars score={5} />
+      </div>
+      <p className="mt-3.5 text-xs text-settings-copy">Từ {shopRating.reviews} đánh giá</p>
+      <p className="mt-1.5 rounded-pill bg-[#e8f3ed] px-2.5 py-1.5 text-xs font-bold text-[#347e66]">+12 đánh giá tháng này</p>
+      <ul className="mt-4 space-y-2">
+        {ratings.map((count, index) => (
+          <li key={index} className="grid grid-cols-[28px_minmax(0,1fr)_26px] items-center gap-2.5 pr-5">
+            <span className="flex items-center gap-1 text-sm">{5 - index}<Star size={13} className="fill-cocoa text-cocoa" aria-hidden="true" /></span>
+            <span aria-hidden="true" className="h-[7px] rounded-pill bg-booking-surface">
+              <span className="block h-full rounded-pill bg-amber" style={{ width: `${(count / shopRating.reviews) * 100}%` }} />
+            </span>
+            <span className="text-right text-xs text-settings-copy">{count}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function ReplyForm({ initialValue, onCancel, onSave }: { initialValue: string; onCancel: () => void; onSave: (reply: string) => void }) {
+  const [value, setValue] = useState(initialValue)
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (value.trim()) onSave(value.trim())
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-3 rounded-xl bg-booking-surface p-4 text-xs">
+      <label htmlFor="shop-review-reply" className="flex items-center gap-2 font-bold">
+        <Store size={16} className="shrink-0 text-booking-accent" aria-hidden="true" />Trả lời với tư cách {shopProfile.name}
+      </label>
+      <textarea id="shop-review-reply" value={value} onChange={(event) => setValue(event.target.value)} rows={3} required aria-describedby="shop-review-reply-hint" className={`${formControlClass} min-h-[74px] !border-auth-line !px-3 py-3 !text-xs !leading-[17px]`} />
+      <p id="shop-review-reply-hint" className="text-settings-copy">Phản hồi sẽ hiển thị công khai.</p>
+      <div className="flex flex-wrap gap-2">
+        <Button size="social" variant="cancel" className="h-11 !text-xs" onClick={onCancel}>Hủy</Button>
+        <Button type="submit" size="social" disabled={!value.trim()} className="h-11 gap-2 !text-xs !font-bold disabled:opacity-60"><Send size={16} className="text-cocoa" aria-hidden="true" />Gửi phản hồi</Button>
+      </div>
+    </form>
+  )
+}
+
+export default function ShopReviews({ visitor = false }: { visitor?: boolean }) {
+  const { state } = useLocation()
+  const [tab, setTab] = useState<(typeof tabs)[number]>('Tất cả')
+  const [replies, setReplies] = useState(readReplies)
+  const [editing, setEditing] = useState<{ id: string; index?: number } | undefined>(() =>
+    !visitor && replies[reviews[0].id].length === 0 ? { id: reviews[0].id } : undefined,
+  )
+
+  useEffect(() => { window.scrollTo(0, 0) }, [])
+
+  if (!visitor && !readPreference('shop-owner', false)) return <Navigate to={publicShopReviewsPath} replace />
+
+  const profilePath = visitor ? publicShopProfilePath : ownShopProfilePath
+  const informationPath = visitor ? publicShopInformationPath : ownShopInformationPath
+  const pending = 4 - reviews.filter(({ id, reply }) => !reply && replies[id].length > 0).length
+  const responseRate = ((shopRating.reviews - pending) / shopRating.reviews).toLocaleString('vi-VN', { style: 'percent', maximumFractionDigits: 1 })
+  const visibleReviews = reviews.filter(({ id }) => visitor || tab === 'Tất cả' || (replies[id].length > 0) === (tab === 'Đã trả lời'))
+  function saveReply(id: string, reply: string, index?: number) {
+    const next = readReplies()
+    const thread = next[id]
+    next[id] = index === undefined ? [...thread, reply] : thread.map((text, position) => position === index ? reply : text)
+    localStorage.setItem(`pawtner:settings:${repliesKey}`, JSON.stringify(next))
+    setReplies(next)
+    setEditing(undefined)
+  }
+
+  return (
+    <AuthLayout>
+      <header className="flex min-h-14 items-center gap-3 px-4">
+        <Link to={state?.fromInformation ? informationPath : profilePath} aria-label="Quay lại" className="grid size-6 shrink-0 place-items-center rounded-pill focus-visible:outline-amber">
+          <ChevronLeft size={24} aria-hidden="true" />
+        </Link>
+        <h1 className="text-xl font-bold leading-7">{visitor ? 'Đánh giá cửa hàng' : 'Đánh giá từ khách hàng'}</h1>
+      </header>
+
+      <div className={`flex flex-1 flex-col gap-4 px-3 pb-6 text-[#302b23] ${visitor ? 'pt-5' : ''}`}>
+        <RatingSummary />
+        {!visitor && (
+          <>
+            <div className="grid grid-cols-2 gap-3">
+              <div className={`${cardClass} flex items-center gap-2.5 p-3`}>
+                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-auth-cream text-booking-accent"><MessageCircle size={22} aria-hidden="true" /></span>
+                <div><p className="text-[26px] font-bold leading-8">{pending}</p><p className="text-xs text-settings-copy">Chờ trả lời</p></div>
+              </div>
+              <div className={`${cardClass} flex items-center gap-2.5 p-3`}>
+                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-post-cream text-caramel"><ThumbsUp size={22} aria-hidden="true" /></span>
+                <div><p className="text-[26px] font-bold leading-8">{responseRate}</p><p className="text-xs text-settings-copy">Tỷ lệ phản hồi</p></div>
+              </div>
+            </div>
+            <h2 className="px-1 text-xl font-bold">Đánh giá gần đây</h2>
+            <UnderlineTabs label="Lọc đánh giá" items={tabs} selected={tab} onChange={(next) => { setTab(next); setEditing(undefined) }} variant="friends" className="gap-3 px-1" />
+          </>
+        )}
+
+        <ul aria-label="Danh sách đánh giá" className="space-y-4">
+          {visibleReviews.map((review) => {
+            const thread = replies[review.id]
+            const editor = editing?.id === review.id ? editing : undefined
+            return (
+              <li key={review.id} className={`${cardClass} space-y-3.5 p-4`}>
+                <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1.5">
+                  <div className="flex items-center gap-2.5">
+                    <InitialAvatar initials={review.initials} className="size-[38px] bg-auth-cream text-[13px] text-booking-accent" />
+                    <div><h3 className="text-[13px] font-bold">{review.name}</h3><p className="mt-1.5 text-xs text-settings-copy">{review.date}</p></div>
+                  </div>
+                  <RatingStars score={review.score} />
+                </div>
+                <p className="text-[13px] font-medium leading-[19px]">{review.text}</p>
+                {thread.map((reply, index) => (
+                  !visitor && editor?.index === index ? (
+                    <ReplyForm key={index} initialValue={reply} onCancel={() => setEditing(undefined)} onSave={(value) => saveReply(review.id, value, index)} />
+                  ) : (
+                    <div key={index} className="space-y-2 rounded-xl bg-booking-surface p-3.5 text-xs leading-[17px]">
+                      <div className="flex flex-wrap gap-x-3 gap-y-1">
+                        <p className="font-bold">{shopProfile.name} đã trả lời</p>
+                        {!visitor && <button type="button" className="text-booking-accent focus-visible:outline-amber" onClick={() => setEditing({ id: review.id, index })}>Chỉnh sửa</button>}
+                      </div>
+                      <p className="whitespace-pre-wrap break-words text-settings-copy">{reply}</p>
+                    </div>
+                  )
+                ))}
+                {!visitor && editor && editor.index === undefined && (
+                  <ReplyForm initialValue={thread.length === 0 ? review.draft ?? '' : ''} onCancel={() => setEditing(undefined)} onSave={(value) => saveReply(review.id, value)} />
+                )}
+                {!visitor && !editor && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button size="social" variant="outline" className="h-11 gap-2 rounded-field !text-[13px] !font-bold" onClick={() => setEditing({ id: review.id })}>
+                      <MessageCircle size={16} className="text-settings-copy" aria-hidden="true" />Trả lời
+                    </Button>
+                  </div>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+        {!visibleReviews.length && <p className="text-sm text-settings-copy">Không có đánh giá trong mục này.</p>}
+      </div>
+    </AuthLayout>
+  )
+}

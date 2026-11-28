@@ -1,12 +1,13 @@
 import { useEffectEvent, useLayoutEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 
-export default function FieldPopover({ id, triggerId, open, onClose, children }: {
+export default function FieldPopover({ id, triggerId, open, onClose, children, minWidth = 0 }: {
   id: string
   triggerId: string
   open: boolean
   onClose: () => void
   children: ReactNode
+  minWidth?: number
 }) {
   const panelRef = useRef<HTMLDivElement>(null)
   const dismiss = useEffectEvent(onClose)
@@ -24,10 +25,12 @@ export default function FieldPopover({ id, triggerId, open, onClose, children }:
       const gap = 6
       const below = window.innerHeight - rect.bottom - gap * 2
       const above = rect.top - gap * 2
+      const width = Math.min(Math.max(rect.width, minWidth), window.innerWidth - gap * 2)
+      const left = Math.max(gap, Math.min(rect.right - width, window.innerWidth - width - gap))
+      panel.style.width = `${width}px`
       const useAbove = below < Math.min(panel.scrollHeight, 200) && above > below
 
-      panel.style.left = `${rect.left}px`
-      panel.style.width = `${rect.width}px`
+      panel.style.left = `${left}px`
       panel.style.maxHeight = `${Math.max(0, useAbove ? above : below)}px`
       panel.style.top = useAbove ? 'auto' : `${rect.bottom + gap}px`
       panel.style.bottom = useAbove ? `${window.innerHeight - rect.top + gap}px` : 'auto'
@@ -57,7 +60,7 @@ export default function FieldPopover({ id, triggerId, open, onClose, children }:
       document.removeEventListener('pointerdown', dismissOutside)
       document.removeEventListener('keydown', dismissWithEscape, true)
     }
-  }, [open, triggerId])
+  }, [open, triggerId, minWidth])
 
   return (
     <div id={id} ref={panelRef} popover="manual" className="fixed inset-auto m-0 overflow-y-auto overscroll-contain rounded-hero bg-white p-0 text-ink shadow-lg">

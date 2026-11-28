@@ -1,0 +1,99 @@
+import { ArrowLeftRight, Menu, Play } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import Button from '../../../shared/ui/Button'
+import InitialAvatar from '../../../shared/ui/InitialAvatar'
+
+export function ProfileHeader({ role, menuLabel, menuOpen, onMenu, onSwitchRole }: {
+  role?: string
+  menuLabel: string
+  menuOpen: boolean
+  onMenu: () => void
+  onSwitchRole?: () => void
+}) {
+  return (
+    <header className="flex min-h-12 items-center justify-between gap-3 px-5">
+      <h1 className="text-2xl font-bold">Hồ sơ</h1>
+      {role && (
+        <Button variant="soft" size="social" onClick={onSwitchRole} className="ml-auto min-h-10 w-[148px] gap-2 border border-auth-line">
+          <span className="text-xs font-bold text-ink">{role}</span>
+          <ArrowLeftRight size={17} />
+        </Button>
+      )}
+      <button type="button" aria-label={menuLabel} aria-haspopup="dialog"
+        aria-expanded={menuOpen}
+        onClick={onMenu}
+        className="grid size-9 shrink-0 place-items-center rounded-pill focus-visible:outline-amber">
+        <Menu size={25} />
+      </button>
+    </header>
+  )
+}
+
+export function ProfileIdentity({ profile, subtitle, bio, friendsPath, friendCount, views, likes }: {
+  profile: { name: string; initials: string; image?: string; isShop?: boolean }
+  subtitle: string
+  bio?: string
+  friendsPath: string
+  friendCount: number
+  views: string
+  likes: string
+}) {
+  return (
+    <section aria-label="Thông tin hồ sơ" className="mt-5 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 px-5">
+      <div className="min-w-0">
+        <h2 className="break-words text-[22px] font-bold leading-7 text-ink">{profile.name}</h2>
+        <p className="mt-0.5 text-[13px] font-semibold text-muted">{subtitle}</p>
+        {bio && <p className="mt-2 break-words text-sm text-ink">{bio}</p>}
+        <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-center text-[11px] font-semibold text-muted">
+          <Link to={friendsPath} className="rounded-sm focus-visible:outline-amber">
+            <strong className="block text-lg font-bold leading-6 text-ink">{friendCount}</strong>
+            Bạn bè
+          </Link>
+          <div><strong className="block text-lg font-bold leading-6 text-ink">{views}</strong>Lượt xem</div>
+          <div><strong className="block text-lg font-bold leading-6 text-ink">{likes}</strong>Lượt thích</div>
+        </div>
+      </div>
+      {profile.image
+        ? <img src={profile.image} alt={profile.name} className="mt-1 size-[81px] rounded-full border-[3px] border-auth-cream object-cover" />
+        : <InitialAvatar initials={profile.initials} className={`mt-1 size-[81px] border-[3px] border-auth-cream text-2xl ${profile.isShop ? 'bg-cocoa text-white' : 'bg-amber'}`} />}
+    </section>
+  )
+}
+
+export function ProfileShortcuts({ children, compact = false }: { children: ReactNode; compact?: boolean }) {
+  return <div className={`mx-auto grid w-[calc(100%-1.5rem)] max-w-[340px] grid-cols-2 gap-3 min-[360px]:gap-5 ${compact ? 'mt-4' : 'mt-9'}`}>{children}</div>
+}
+
+export function ProfileShortcut({ icon: Icon, title, to, filled = false }: {
+  icon: LucideIcon
+  title: string
+  to: string
+  filled?: boolean
+}) {
+  return (
+    <Link to={to} className="flex min-h-11 items-center justify-center gap-1 whitespace-nowrap rounded-pill border border-auth-line bg-post-cream px-1.5 py-1 text-center text-xs font-bold leading-tight text-cocoa focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber min-[360px]:gap-1.5 min-[360px]:px-2">
+      <Icon size={16} className="shrink-0" fill={filled ? 'currentColor' : 'none'} aria-hidden="true" />
+      <span>{title}</span>
+    </Link>
+  )
+}
+
+export function VideoGrid({ videos }: { videos: { image: string; views?: string }[] }) {
+  return (
+    <ul aria-label="Video" className="grid grid-cols-3 gap-0.5">
+      {videos.map(({ image, views }, index) => (
+        <li key={index} className="grid aspect-[133/183] grid-cols-1 grid-rows-1 overflow-hidden">
+          <img src={image} alt="Thú cưng" className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover" />
+          {views && (
+            <span className="col-start-1 row-start-1 flex items-center gap-1 self-end bg-gradient-to-t from-black/70 to-transparent px-2 pb-2 pt-4 text-xs font-bold text-white">
+              <Play size={11} fill="currentColor" />
+              {views}
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}

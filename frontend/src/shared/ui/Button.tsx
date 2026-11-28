@@ -2,7 +2,7 @@ import type { ComponentPropsWithoutRef } from 'react'
 
 type ButtonProps = ComponentPropsWithoutRef<'button'> & {
   size?: 'default' | 'large' | 'compact' | 'social' | 'icon'
-  variant?: 'primary' | 'outline' | 'danger' | 'neutral' | 'socialOutline' | 'soft'
+  variant?: 'primary' | 'outline' | 'danger' | 'neutral' | 'socialOutline' | 'soft' | 'cancel'
 }
 
 const variants = {
@@ -12,6 +12,7 @@ const variants = {
   neutral: 'bg-auth-line text-black',
   socialOutline: 'border border-auth-line text-cocoa',
   soft: 'bg-auth-tab text-cocoa',
+  cancel: 'border border-auth-line bg-post-cream !font-bold text-black',
 }
 
 export default function Button({ size = 'default', variant = 'primary', type = 'button', className = size === 'icon' ? '' : 'w-full', ...props }: ButtonProps) {

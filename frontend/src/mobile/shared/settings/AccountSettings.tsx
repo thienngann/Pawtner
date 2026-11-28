@@ -1,0 +1,99 @@
+import { Bell, ChevronRight, CircleHelp, Globe, Languages, LockKeyhole, LogOut, Shield, ShieldCheck, Store, UserRound } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { settingsPath, shopSettingsPath } from '../../../features/settings/accountPreferences'
+import BottomSheet from '../ui/BottomSheet'
+
+const userGroups = [
+  {
+    title: 'Cài đặt tài khoản',
+    rows: [
+      { label: 'Chỉnh sửa hồ sơ', icon: UserRound, path: 'edit-profile' },
+      { label: 'Đổi mật khẩu', icon: LockKeyhole, path: 'password' },
+      { label: 'Quyền riêng tư', icon: Shield, path: 'privacy' },
+    ],
+  },
+  {
+    title: 'Cài đặt hệ thống',
+    rows: [
+      { label: 'Thông báo', icon: Bell, path: 'notifications' },
+      { label: 'Ngôn ngữ', icon: Languages, path: 'language' },
+      { label: 'Trung tâm trợ giúp', icon: CircleHelp, path: 'help' },
+    ],
+  },
+]
+
+const shopGroups = [
+  {
+    title: 'Tài khoản',
+    rows: [
+      { label: 'Thông tin cá nhân', icon: UserRound, path: 'personal' },
+      { label: 'Thông tin cửa hàng', icon: Store, path: 'information' },
+    ],
+  },
+  {
+    title: 'Tùy chọn & hỗ trợ',
+    rows: [
+      { label: 'Thông báo', icon: Bell, path: 'notifications' },
+      { label: 'Bảo mật', icon: ShieldCheck, path: 'security' },
+      { label: 'Ngôn ngữ & khu vực', icon: Globe, path: 'language' },
+      { label: 'Quyền riêng tư & dữ liệu', icon: LockKeyhole, path: 'privacy' },
+      { label: 'Trung tâm trợ giúp', icon: CircleHelp, path: 'help' },
+    ],
+  },
+]
+
+const rowClass = 'flex min-h-12 w-full items-center gap-5 px-3.5 py-2 text-left text-sm font-bold'
+const groupClass = 'rounded-hero border border-auth-line'
+
+function SettingsRow({ label, icon: Icon, path }: { label: string; icon: LucideIcon; path: string }) {
+  return (
+    <li>
+      <Link to={path} className={`${rowClass} rounded-hero focus-visible:outline-amber`}>
+        <Icon size={21} className="shrink-0 text-cocoa" aria-hidden="true" />
+        <span className="flex-1">{label}</span>
+        <ChevronRight size={18} className="shrink-0 text-muted" aria-hidden="true" />
+      </Link>
+    </li>
+  )
+}
+
+export default function AccountSettings({ onClose, onSwitchRole, onLogout, shopOwner }: {
+  onClose: () => void
+  onSwitchRole: () => void
+  onLogout?: () => void
+  shopOwner: boolean
+}) {
+  const groups = shopOwner ? shopGroups : userGroups
+  const basePath = shopOwner ? shopSettingsPath : settingsPath
+  const SwitchIcon = shopOwner ? UserRound : Store
+
+  return (
+    <BottomSheet title="Cài đặt" onClose={onClose}>
+      <div className="flex flex-col gap-3.5 px-5 pb-2 pt-6 text-ink">
+        {groups.map(({ title, rows }) => (
+          <section key={title}>
+            <h3 className="mb-2 text-[11px] font-bold uppercase text-muted">{title}</h3>
+            <ul className={groupClass}>
+              {rows.map((row) => <SettingsRow key={row.path} {...row} path={`${basePath}/${row.path}`} />)}
+            </ul>
+          </section>
+        ))}
+        <ul className={groupClass}>
+          <li>
+            <button type="button" onClick={onSwitchRole} className={`${rowClass} rounded-hero focus-visible:outline-amber`}>
+              <SwitchIcon size={21} className="shrink-0 text-cocoa" aria-hidden="true" />
+              {shopOwner ? 'Chuyển sang tài khoản cá nhân' : 'Chuyển sang tài khoản chủ cửa hàng'}
+            </button>
+          </li>
+          <li>
+            <Link to="/login" replace onClick={onLogout} className={`${rowClass} text-booking-danger`}>
+              <LogOut size={21} className="shrink-0" aria-hidden="true" />
+              Đăng xuất
+            </Link>
+          </li>
+        </ul>
+      </div>
+    </BottomSheet>
+  )
+}

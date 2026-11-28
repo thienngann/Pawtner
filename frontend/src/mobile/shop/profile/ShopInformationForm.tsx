@@ -1,0 +1,149 @@
+import { MapPin, Send } from 'lucide-react'
+import { useId, useState } from 'react'
+import type { FormEvent, ReactNode } from 'react'
+import { FormField } from '../../../shared/forms/FormField'
+import FormSelect from '../../../shared/forms/FormSelect'
+import { formControlClass } from '../../../shared/forms/formControlClass'
+import BottomSheet from '../../shared/ui/BottomSheet'
+import Button from '../../../shared/ui/Button'
+import { placeTypes } from '../../../features/places/mapPlaces'
+import { LocationPreview } from './ShopInformationSections'
+import { readShopInformationDraft, shopInformation, shopInformationDraftKey } from '../../../features/profile/shop/shopProfileData'
+import type { ShopRegistrationDetails } from '../../../features/profile/shop/shopRegistration'
+
+const inputClass = '!h-11 !border-auth-line !px-3'
+const rowClass = 'flex items-center gap-2 text-xs font-bold'
+const addressClass = `${formControlClass} col-start-1 row-start-1 min-w-0 !border-auth-line !px-3 !pr-8 py-2.5`
+type Pin = { x: number; y: number }
+
+const licenseTypes = ['application/pdf', 'image/jpeg', 'image/png']
+const maxLicenseSize = 5 * 1024 * 1024
+
+export default function ShopInformationForm({ children, onRegister }: {
+  children?: ReactNode
+  onRegister?: (details: ShopRegistrationDetails, license: File) => Promise<void>
+}) {
+  const formId = useId()
+  const [draft] = useState(() => onRegister
+    ? { name: '', phone: '', address: '', category: shopInformation.category, opensAt: shopInformation.opensAt, closesAt: shopInformation.closesAt, pin: undefined, submitted: false }
+    : readShopInformationDraft())
+  const [pin, setPin] = useState(draft.pin ?? { x: 39, y: 28 })
+  const [address, setAddress] = useState(draft.address)
+  const [adjustedPin, setAdjustedPin] = useState<Pin>()
+  const [status, setStatus] = useState(draft.submitted ? 'Thay đổi đang chờ duyệt (mô phỏng).' : '')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy) return
+    const form = new FormData(event.currentTarget)
+    if (String(form.get('opensAt')) >= String(form.get('closesAt'))) {
+      setError('Giờ đóng cửa phải sau giờ mở cửa.')
+      return
+    }
+    if (onRegister) {
+      const license = form.get('business-license')
+      if (!(license instanceof File) || !licenseTypes.includes(license.type) || license.size === 0 || license.size > maxLicenseSize) {
+        setError('Chọn giấy phép dạng PDF, JPG hoặc PNG, tối đa 5 MB.')
+        return
+      }
+      const details = {
+        name: String(form.get('name')).trim(), phone: String(form.get('phone')).trim(), address: String(form.get('address')).trim(),
+        category: String(form.get('category')), opensAt: String(form.get('opensAt')), closesAt: String(form.get('closesAt')), pin,
+      }
+      if (!details.name || !details.phone || !details.address) {
+        setError('Nhập tên, số điện thoại và địa chỉ cửa hàng.')
+        return
+      }
+      setBusy(true)
+      try {
+        await onRegister(details, license)
+      } catch {
+        setError('Không thể lưu hồ sơ đăng ký trên thiết bị. Vui lòng thử lại.')
+      } finally {
+        setBusy(false)
+      }
+      return
+    }
+    localStorage.setItem(`pawtner:settings:${shopInformationDraftKey}`, JSON.stringify({ ...readShopInformationDraft(), ...Object.fromEntries(form), pin, submitted: true }))
+    setError('')
+    setStatus('Đã lưu yêu cầu xét duyệt trên thiết bị (mô phỏng).')
+  }
+
+  return (
+    <>
+      <form id={formId} onSubmit={submit} onChange={() => { setStatus(''); setError('') }} className="space-y-4 rounded-hero border border-auth-line p-4 text-[#302b23]">
+        <div className="space-y-2">
+          <h2 className="text-lg font-bold">Thông tin cửa hàng</h2>
+          <p className="text-xs leading-[17px] text-settings-copy">Thông tin này được hiển thị công khai với khách hàng{onRegister ? ' sau khi hồ sơ được duyệt.' : '.'}</p>
+        </div>
+
+        <div className="space-y-4 [&>div]:flex-row [&>div]:items-center [&>div>label]:w-24 [&>div>label]:shrink-0 [&>div>label]:text-xs [&_input]:min-w-0">
+          <FormField id="shop-name" name="name" label="Tên Shop" defaultValue={draft.name} className={inputClass} required />
+          <FormField id="shop-phone" name="phone" type="tel" label="Số điện thoại" defaultValue={draft.phone} className={inputClass} required />
+
+          <FormSelect id="shop-category" name="category" label="Loại hình" inline required={false} className={inputClass}
+            labelClassName="!w-20" popoverMinWidth={260}
+            initialValue={draft.category} onChange={() => { setStatus(''); setError('') }}
+            options={[...new Set([shopInformation.category, ...placeTypes, draft.category])].map((category) => ({ value: category, label: category }))} />
+        </div>
+
+        <fieldset className="space-y-2">
+          <legend className="mb-2 text-xs font-bold">Giờ mở cửa *</legend>
+          <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
+            <input name="opensAt" aria-label="Giờ mở cửa" type="time" defaultValue={draft.opensAt} required className={`${formControlClass} ${inputClass} min-w-0`} />
+            <span aria-hidden="true" className="text-settings-copy">–</span>
+            <input name="closesAt" aria-label="Giờ đóng cửa" type="time" defaultValue={draft.closesAt} required className={`${formControlClass} ${inputClass} min-w-0`} />
+          </div>
+          <p className="text-xs text-settings-copy">Áp dụng từ Thứ hai đến Chủ nhật.</p>
+        </fieldset>
+
+        <label className={`${rowClass} border-t border-auth-line pt-4`}>
+          <span className="shrink-0">Vị trí trên bản đồ *</span>
+          <span className="grid min-w-0 flex-1">
+            <span aria-hidden="true" className={`${addressClass} invisible whitespace-pre-wrap [overflow-wrap:anywhere]`}>{address}{' '}</span>
+            <textarea name="address" rows={1} required value={address} onChange={(event) => setAddress(event.target.value)}
+              className={`${addressClass} resize-none overflow-hidden [overflow-wrap:anywhere]`} />
+            <MapPin size={17} className="pointer-events-none col-start-1 row-start-1 mr-3 self-center justify-self-end text-settings-copy" aria-hidden="true" />
+          </span>
+        </label>
+
+        <LocationPreview pin={pin} compact shopName={onRegister ? 'Cửa hàng của bạn' : undefined}>
+          <button type="button" className="col-start-1 row-start-1 mb-2 ml-2 self-end justify-self-start rounded bg-white p-1 text-[9px] font-bold focus-visible:outline-amber" aria-haspopup="dialog" onClick={() => setAdjustedPin(pin)}>Điều chỉnh ghim vị trí</button>
+        </LocationPreview>
+        {onRegister ? (
+          <div className="space-y-2 border-t border-auth-line pt-4">
+            <h3 className="text-sm font-bold">Giấy phép kinh doanh</h3>
+            <label className="grid gap-2 text-xs font-bold">
+              Tải giấy phép kinh doanh *
+              <input type="file" name="business-license" accept={licenseTypes.join(',')} aria-describedby="shop-license-hint" required
+                className="w-full rounded-field border border-auth-line p-2 font-medium file:mr-2 file:rounded-pill file:border-0 file:bg-auth-cream file:px-3 file:py-1.5 file:font-bold file:text-cocoa focus-visible:outline-amber" />
+            </label>
+            <p id="shop-license-hint" className="text-xs leading-[17px] text-settings-copy">PDF, JPG hoặc PNG, tối đa 5 MB. Chỉ dùng tệp mẫu trong bản mô phỏng.</p>
+          </div>
+        ) : <p className="text-xs leading-[17px] text-settings-copy">Thay đổi thông tin sẽ được Pawtner xét duyệt trước khi hiển thị. Hồ sơ hiện tại vẫn hoạt động bình thường.</p>}
+        {error && <p role="alert" className="text-xs text-booking-danger">{error}</p>}
+      </form>
+      {children}
+      <div className="space-y-2 pt-1">
+        <Button type="submit" form={formId} size="large" disabled={busy} className={`${onRegister ? 'ml-auto' : 'mx-auto'} gap-2 px-5 !text-sm disabled:opacity-60`}>
+          <Send size={17} aria-hidden="true" />{busy ? 'Đang lưu hồ sơ…' : onRegister ? 'Gửi hồ sơ đăng ký' : 'Gửi duyệt thay đổi'}
+        </Button>
+        {status && <p role="status" className="text-center text-xs text-settings-copy">{status}</p>}
+      </div>
+
+      {adjustedPin && (
+        <BottomSheet title="Điều chỉnh ghim vị trí" onClose={() => setAdjustedPin(undefined)}>
+          <div className="space-y-4 p-4">
+            <LocationPreview pin={adjustedPin} shopName={onRegister ? 'Cửa hàng của bạn' : undefined} />
+            <label className="block text-xs font-bold">Vị trí ngang<input className="mt-2 block w-full accent-amber" type="range" min={4} max={70} value={adjustedPin.x} onChange={(event) => setAdjustedPin({ ...adjustedPin, x: Number(event.target.value) })} /></label>
+            <label className="block text-xs font-bold">Vị trí dọc<input className="mt-2 block w-full accent-amber" type="range" min={4} max={70} value={adjustedPin.y} onChange={(event) => setAdjustedPin({ ...adjustedPin, y: Number(event.target.value) })} /></label>
+            <Button onClick={() => { setPin(adjustedPin); setAdjustedPin(undefined); setStatus('') }}>Lưu vị trí</Button>
+          </div>
+        </BottomSheet>
+      )}
+    </>
+  )
+}
+
