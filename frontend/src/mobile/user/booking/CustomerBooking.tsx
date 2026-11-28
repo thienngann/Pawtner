@@ -1,4 +1,4 @@
-import { Clock, MapPin, MessageCircle, PawPrint, Store } from 'lucide-react'
+import { PawPrint } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { AuthLayout } from '../../shared/layout/AuthLayout'
@@ -6,70 +6,90 @@ import { CancelBookingDialog, ReviewBookingDialog } from './BookingDialogs'
 import type { Appointment, BookingReview } from '../../../features/booking/bookingTypes'
 import Button from '../../../shared/ui/Button'
 import HomeNavigation from '../../shared/layout/HomeNavigation'
-import PageHeader from '../../../shared/layout/PageHeader'
 import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
 import { cancelCustomerAppointment, readCustomerAppointments } from '../../../features/booking/scheduledAppointments'
 import type { BookingItem } from '../../../features/booking/scheduledAppointments'
+import DesktopSidebar from '../../../desktop/user/DesktopSidebar'
+import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
+import { places } from '../../../features/places/mapPlaces'
+import ScheduleBookingDialog from './ScheduleBookingDialog'
+import { readShopInformationDraft, readShopServices, shopPlace } from '../../../features/profile/shop/shopProfileData'
+import type { MapPlace } from '../../../features/places/mapPlaces'
+import clock from '../../../assets/booking/clock.svg'
+import clockAlt from '../../../assets/booking/clock-alt.svg'
+import location from '../../../assets/booking/location.svg'
+import locationAlt from '../../../assets/booking/location-alt.svg'
+import store from '../../../assets/booking/store.svg'
+import storeAlt from '../../../assets/booking/store-alt.svg'
+import message from '../../../assets/booking/message.svg'
 
 const tabs = ['Tất cả', 'Chờ xác nhận', 'Đã xác nhận', 'Hoàn thành', 'Đã hủy'] as const
 const statusStyles: Record<Appointment['status'], string> = {
   'Chờ xác nhận': 'bg-auth-cream text-cocoa',
   'Đã xác nhận': 'bg-blue-100 text-blue-800',
   'Hoàn thành': 'bg-emerald-100 text-emerald-800',
-  'Đã hủy': 'bg-red-100 text-red-800',
+  'Đã hủy': 'bg-neutral-100 text-neutral-600',
 }
 
-function BookingCard({ appointment, review, onAction, onMessage }: {
+function BookingCard({ appointment, review, onAction, onMessage, onRebook }: {
   appointment: BookingItem
   review?: BookingReview
   onAction: (mode: 'cancel' | 'review') => void
   onMessage: () => void
+  onRebook: () => void
 }) {
   const { id, service, status, photo, pet, shop, date } = appointment
   const completed = status === 'Hoàn thành'
+  const canceled = status === 'Đã hủy'
+  const pending = status === 'Chờ xác nhận'
   const details = [
-    { icon: Clock, text: date },
-    ...(appointment.address ? [{ icon: MapPin, text: appointment.address }] : []),
-    { icon: Store, text: shop },
+    { icon: pending ? clock : clockAlt, text: date },
+    ...(appointment.address ? [{ icon: pending ? location : locationAlt, text: appointment.address }] : []),
+    { icon: pending ? store : storeAlt, text: shop },
   ]
 
   return (
-    <li>
-      <article className="overflow-hidden rounded-hero border border-auth-line bg-white shadow-[0_8px_20px_rgb(77_21_0/5%)]">
+    <li className="min-w-0">
+      <article className="flex h-full flex-col overflow-hidden rounded-hero border border-auth-line bg-white shadow-[0_8px_20px_rgb(77_21_0/5%)]">
         <header className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 px-[18px] pb-3.5 pt-4">
           <p className="self-center text-[10px] font-bold tracking-[0.08em] text-cocoa">DỊCH VỤ CHĂM SÓC</p>
           <span className={`row-span-2 rounded-pill px-2.5 py-1.5 text-[10px] font-bold ${statusStyles[status]}`}>{status}</span>
           <h2 className="col-start-1 mt-1.5 text-base font-bold leading-tight text-neutral-800">{service}</h2>
           <p className="col-span-2 mt-1.5 text-[10px] text-cocoa">Mã đơn: {id}</p>
         </header>
-        <div className="grid grid-cols-[2fr_3fr] items-center gap-2.5 border-y border-auth-line px-3.5 py-3.5">
-          <img src={photo} alt="" className="aspect-[12/13] w-full rounded-field object-cover" />
-          <div className="flex min-w-0 flex-col items-start gap-3.5 text-[11px] font-bold leading-tight text-neutral-800">
+        <div className="grid flex-1 grid-cols-[2fr_3fr] items-center gap-2.5 border-y border-auth-line px-3.5 py-3.5 lg:grid-cols-[minmax(0,155px)_minmax(0,1fr)] lg:items-start lg:gap-4 lg:px-[18px] lg:py-4">
+          <img src={photo} alt="" className="aspect-[155/168] w-full rounded-field object-cover" />
+          <div className="flex min-w-0 flex-col items-start gap-3.5 text-[11px] font-bold leading-tight text-neutral-800 lg:gap-6">
             <p className="inline-flex items-center gap-2 rounded-pill bg-post-cream px-2.5 py-1.5 text-[10px] text-caramel">
-              <PawPrint aria-hidden="true" size={13} className="shrink-0" />
+              <PawPrint aria-hidden="true" size={13} className="shrink-0 lg:hidden" />
               {pet}
             </p>
-            {details.map(({ icon: Icon, text }) => (
-              <p key={text} className="flex items-center gap-2">
-                <Icon aria-hidden="true" size={16} className="shrink-0 text-caramel" />
+            {details.map(({ icon, text }) => (
+              <p key={icon} className="flex items-center gap-2">
+                <img src={icon} alt="" width={17} height={17} className="shrink-0" />
                 <span>{text}</span>
               </p>
             ))}
           </div>
         </div>
-        <footer className="flex items-center gap-1.5 px-2.5 py-3.5">
-          <p className="min-w-0 flex-1 text-[10px] leading-tight text-ink">
+        <footer className="flex flex-wrap items-center justify-end gap-1.5 bg-post-cream/30 px-2.5 py-3.5 lg:min-h-[62px] lg:px-[18px] lg:py-2 lg:[&>button]:min-h-11">
+          <p className="min-w-[72px] flex-1 text-[10px] leading-tight text-ink">
             {review ? `Đã đánh giá ${review.rating}/5 sao` : completed ? 'Dịch vụ đã hoàn thành' : status === 'Đã hủy' ? 'Lịch hẹn đã hủy' : 'Cần hỗ trợ? Hãy nhắn với shop'}
           </p>
-          {(status === 'Chờ xác nhận' || completed) && !review && (
-            <Button size="compact" variant="outline" aria-haspopup="dialog" className="px-2.5" onClick={() => onAction(completed ? 'review' : 'cancel')}>
-              {completed ? 'Đánh giá dịch vụ' : 'Hủy lịch hẹn'}
-            </Button>
+          {completed ? (
+            <>
+              <Button size="compact" variant="outline" aria-haspopup="dialog" className="px-2.5" onClick={onRebook}>Đặt lại</Button>
+              {!review && <Button size="compact" aria-haspopup="dialog" className="px-2.5" onClick={() => onAction('review')}>Đánh giá</Button>}
+            </>
+          ) : !canceled && (
+            <>
+              <Button size="compact" variant="outline" aria-haspopup="dialog" className="px-2.5" onClick={() => onAction('cancel')}>Hủy lịch hẹn</Button>
+              <Button size="compact" className="gap-1.5 px-2.5" onClick={onMessage}>
+                <img src={message} alt="" width={18} height={18} />
+                Nhắn với shop
+              </Button>
+            </>
           )}
-          <Button size="compact" className="gap-1.5 px-2.5" onClick={onMessage}>
-            <MessageCircle aria-hidden="true" size={16} />
-            Nhắn với shop
-          </Button>
         </footer>
       </article>
     </li>
@@ -78,67 +98,111 @@ function BookingCard({ appointment, review, onAction, onMessage }: {
 
 export default function CustomerBooking({ requestedId }: { requestedId: string | null }) {
   const navigate = useNavigate()
+  const desktop = useDesktopViewport()
   const [selectedTab, setSelectedTab] = useState<(typeof tabs)[number]>('Tất cả')
   const [appointments, setAppointments] = useState(readCustomerAppointments)
   const [reviews, setReviews] = useState<Partial<Record<string, BookingReview>>>({})
-  const [active, setActive] = useState<{ id: string; mode: 'cancel' | 'review' }>()
+  const [active, setActive] = useState<{ id: string; mode: 'cancel' | 'review' | 'rebook' }>()
+  const [newBookingPlaces, setNewBookingPlaces] = useState<MapPlace[]>()
   const visible = requestedId
     ? appointments.filter(({ id }) => id === requestedId)
     : appointments.filter(({ status }) => selectedTab === 'Tất cả' || selectedTab === status)
   const activeAppointment = appointments.find(({ id }) => id === active?.id)
+  const rebookPlace = active?.mode === 'rebook' && places.find(({ id }) => id === activeAppointment?.shopId)
 
   function closeDialog() {
     setActive(undefined)
+    setNewBookingPlaces(undefined)
   }
 
+  function startBooking() {
+    const [first, ...rest] = readShopServices().filter(({ active }) => active).map((service) => ({
+      ...service,
+      description: service.description || shopPlace.services.find(({ name }) => name === service.name)?.description || '',
+    }))
+    const shop = readShopInformationDraft()
+    const options: MapPlace[] = places.filter(({ id }) => id !== shopPlace.id)
+    if (first) options.unshift({ ...shopPlace, name: shop.name, address: shop.address, services: [first, ...rest] })
+    setNewBookingPlaces(options)
+  }
+
+  function refreshAppointments() {
+    setAppointments(readCustomerAppointments())
+    setSelectedTab('Tất cả')
+    closeDialog()
+    if (requestedId) navigate('/booking')
+  }
+
+  const content = (
+    <div className="flex min-h-0 flex-1 flex-col lg:h-dvh lg:px-5 lg:pt-4">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-4 pt-3 lg:pt-0">
+        <h1 className="text-xl font-bold text-black lg:text-[25px]">Lịch hẹn của tôi</h1>
+        <Button aria-haspopup="dialog" size="compact" className="px-3 lg:min-h-11 lg:px-5 lg:text-sm" onClick={startBooking}>
+          Đặt lịch mới
+        </Button>
+      </header>
+      {requestedId ? (
+        <Link to="/booking" className="mx-4 mb-3 mt-4 self-start text-sm font-bold text-cocoa hover:underline focus-visible:outline-amber">Xem tất cả lịch hẹn</Link>
+      ) : <UnderlineTabs
+        label="Trạng thái lịch hẹn"
+        items={tabs}
+        selected={selectedTab}
+        onChange={setSelectedTab}
+        scrollable
+        className="mb-3 mt-6 shrink-0 lg:mt-3 lg:gap-2 lg:px-1 lg:[&>button]:w-auto lg:[&>button]:px-3"
+      />}
+      <section aria-label="Danh sách lịch hẹn" className="flex-1 overflow-y-auto bg-booking-surface/40 px-1.5 py-1.5 lg:bg-white lg:px-1 lg:pb-6">
+        {visible.length === 0 ? (
+          <p role="status" className="py-4 text-center text-sm text-muted">{requestedId ? 'Không tìm thấy lịch hẹn.' : 'Chưa có lịch hẹn.'}</p>
+        ) : (
+          <ul className="grid gap-4 lg:grid-cols-2">
+            {visible.map((appointment) => (
+              <BookingCard
+                key={appointment.id}
+                appointment={appointment}
+                review={reviews[appointment.id]}
+                onAction={(mode) => setActive({ id: appointment.id, mode })}
+                onMessage={() => navigate(`/chat/${appointment.shopId}?appointment=${encodeURIComponent(appointment.id)}`)}
+                onRebook={() => setActive({ id: appointment.id, mode: 'rebook' })}
+              />
+            ))}
+          </ul>
+        )}
+      </section>
+      {!desktop && <HomeNavigation onBooking />}
+    </div>
+  )
+
   return (
-    <AuthLayout lockViewport>
-      <div className="flex min-h-0 flex-1 flex-col">
-        <PageHeader title="Lịch hẹn của tôi" />
-        {requestedId ? (
-          <Link to="/booking" className="mx-4 mb-3 mt-4 self-start text-sm font-bold text-cocoa hover:underline focus-visible:outline-amber">Xem tất cả lịch hẹn</Link>
-        ) : <UnderlineTabs
-          label="Trạng thái lịch hẹn"
-          items={tabs}
-          selected={selectedTab}
-          onChange={setSelectedTab}
-          scrollable
-          className="mb-3 mt-6 shrink-0"
-        />}
-        <section aria-label="Danh sách lịch hẹn" className="flex-1 overflow-y-auto bg-booking-surface/40 px-1.5 py-1.5">
-          {visible.length === 0 ? (
-            <p role="status" className="py-4 text-center text-sm text-muted">{requestedId ? 'Không tìm thấy lịch hẹn.' : 'Chưa có lịch hẹn.'}</p>
-          ) : (
-            <ul className="flex flex-col gap-4">
-              {visible.map((appointment) => (
-                <BookingCard
-                  key={appointment.id}
-                  appointment={appointment}
-                  review={reviews[appointment.id]}
-                  onAction={(mode) => setActive({ id: appointment.id, mode })}
-                  onMessage={() => navigate(`/chat/${appointment.shopId}?appointment=${encodeURIComponent(appointment.id)}`)}
-                />
-              ))}
-            </ul>
-          )}
-        </section>
-        <HomeNavigation onBooking />
-      </div>
-      {active?.mode === 'cancel' && activeAppointment?.status === 'Chờ xác nhận' && (
+    <>
+      {desktop ? (
+        <div className="desktop-home">
+          <DesktopSidebar onNotifications={() => navigate('/home', { state: { openNotifications: true } })} />
+          <main className="min-w-0">{content}</main>
+        </div>
+      ) : <AuthLayout lockViewport>{content}</AuthLayout>}
+      {active?.mode === 'cancel' && activeAppointment && (
         <CancelBookingDialog appointment={activeAppointment} onClose={closeDialog} onConfirm={() => {
           cancelCustomerAppointment(active.id)
-          setAppointments((items) => items.map((item) =>
-            item.id === active.id && item.status === 'Chờ xác nhận' ? { ...item, status: 'Đã hủy' } : item,
-          ))
+          setAppointments(readCustomerAppointments())
           closeDialog()
         }} />
       )}
       {active?.mode === 'review' && activeAppointment && (
-        <ReviewBookingDialog appointment={activeAppointment} onClose={closeDialog} onSubmit={(review) => {
+        <ReviewBookingDialog appointment={activeAppointment} photo={activeAppointment.photo} onClose={closeDialog} onSubmit={(review) => {
           setReviews((items) => ({ ...items, [active.id]: review }))
           closeDialog()
         }} />
       )}
-    </AuthLayout>
+      {newBookingPlaces && <ScheduleBookingDialog bookingPlaces={newBookingPlaces} onClose={closeDialog} onBooked={refreshAppointments} />}
+      {rebookPlace && (
+        <ScheduleBookingDialog
+          place={rebookPlace}
+          initialService={rebookPlace.services.find(({ name }) => name === activeAppointment?.service)}
+          onClose={closeDialog}
+          onBooked={refreshAppointments}
+        />
+      )}
+    </>
   )
 }

@@ -13,6 +13,12 @@ import GestureBar from '../../shared/layout/GestureBar'
 import { formatServicePrice } from '../../../features/places/mapPlaces'
 import type { MapPlace, PlaceService } from '../../../features/places/mapPlaces'
 import { getShopHours, readShopInformationDraft, shopInformation, shopPlace } from '../../../features/profile/shop/shopProfileData'
+import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
+import { normalizeSearch } from '../../../shared/utils/normalizeSearch'
+import scheduleClose from '../../../assets/booking/schedule-close.svg'
+import scheduleChevron from '../../../assets/booking/schedule-chevron.svg'
+import scheduleDuration from '../../../assets/booking/schedule-duration.svg'
+import scheduleLocation from '../../../assets/booking/schedule-location.svg'
 
 const hours = [
   { title: 'Buổi sáng', slots: ['08:00', '09:00', '10:00', '11:00'] },
@@ -37,18 +43,45 @@ function shopSlots(opensAt: string, closesAt: string) {
   ].filter(({ slots }) => slots.length > 0)
 }
 
-export default function ScheduleBookingDialog({ place, initialService = place.services[0], onClose }: { place: MapPlace; initialService?: PlaceService; onClose: () => void }) {
+export default function ScheduleBookingDialog({ place: initialPlace, initialService, bookingPlaces, onClose, onBooked }: (
+  { place: MapPlace; initialService?: PlaceService; bookingPlaces?: never }
+  | { place?: never; initialService?: never; bookingPlaces: MapPlace[] }
+) & {
+  onClose: () => void
+  onBooked?: () => void
+}) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const [error, setError] = useState('')
-  const [serviceName, setServiceName] = useState(initialService.name)
+  const [selectedPlace, setSelectedPlace] = useState<MapPlace>()
+  const [shopQuery, setShopQuery] = useState('')
+  const [serviceName, setServiceName] = useState(initialService?.name)
   const [bookingDate, setBookingDate] = useState(shopToday)
-  const service = place.services.find(({ name }) => name === serviceName) ?? place.services[0]
+  const place = initialPlace ?? selectedPlace
+  const query = normalizeSearch(shopQuery.trim())
+  const matchingShops = bookingPlaces?.filter(({ name, address }) => normalizeSearch(`${name} ${address ?? ''}`).includes(query))
+  const desktop = useDesktopViewport() && Boolean(onBooked)
+  const service = place?.services.find(({ name }) => name === serviceName) ?? place?.services[0]
   const navigate = useNavigate()
-  const shopDraft = place.id === shopPlace.id ? readShopInformationDraft() : undefined
+  const shopDraft = place?.id === shopPlace.id ? readShopInformationDraft() : undefined
   const operatingHours = shopDraft && getShopHours(shopDraft, weekdayIndex(bookingDate))
   const customizedHours = operatingHours && (operatingHours.opensAt !== shopInformation.opensAt || operatingHours.closesAt !== shopInformation.closesAt)
-  const availableHours = customizedHours ? shopSlots(operatingHours.opensAt, operatingHours.closesAt) : hours
+  const mapHours = bookingPlaces && place?.hours?.match(/^(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})$/)
+  const selectedHours = bookingPlaces && operatingHours
+    || (mapHours ? { opensAt: mapHours[1], closesAt: mapHours[2] } : undefined)
+    || (customizedHours ? operatingHours : undefined)
+  const availableHours = selectedHours ? shopSlots(selectedHours.opensAt, selectedHours.closesAt) : hours
+  const price = service && formatServicePrice(service.price)
+  const openingHours = operatingHours ? `${operatingHours.opensAt} – ${operatingHours.closesAt}` : place?.hours
+  const servicePets = service && 'pets' in service && typeof service.pets === 'string' ? service.pets : undefined
+  const serviceField = place && (
+    <FormSelect key={place.id} id="booking-service" name="service" label="Dịch vụ" initialValue={serviceName} onChange={setServiceName}
+      options={place.services.map(({ name, duration }) => ({ value: name, label: desktop ? name : `${name} · ${duration}` }))}
+      chevron={desktop ? scheduleChevron : undefined}
+      labelClassName={desktop ? 'sr-only' : undefined}
+      className={desktop ? '!h-9 !rounded-none !border-0 !px-0 !text-base !font-bold' : undefined}
+    />
+  )
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -58,6 +91,7 @@ export default function ScheduleBookingDialog({ place, initialService = place.se
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!place || !service) return
     const fields = new FormData(event.currentTarget)
     const customer = String(fields.get('customer')).trim()
     const phone = String(fields.get('phone')).trim()
@@ -67,6 +101,10 @@ export default function ScheduleBookingDialog({ place, initialService = place.se
     }
     const selectedDate = String(fields.get('date'))
     const selectedHour = String(fields.get('hour'))
+    if (!availableHours.some(({ slots }) => slots.includes(selectedHour))) {
+      setError('Vui lòng chọn giờ hẹn.')
+      return
+    }
     if (place.id === shopPlace.id) {
       const draft = readShopInformationDraft()
       const { opensAt, closesAt } = getShopHours(draft, weekdayIndex(selectedDate))
@@ -88,7 +126,8 @@ export default function ScheduleBookingDialog({ place, initialService = place.se
       setError('Chưa lưu được lịch hẹn. Vui lòng thử lại.')
       return
     }
-    navigate('/booking')
+    if (onBooked) onBooked()
+    else navigate('/booking')
   }
 
   return (
@@ -96,57 +135,146 @@ export default function ScheduleBookingDialog({ place, initialService = place.se
       ref={dialogRef}
       aria-labelledby={titleId}
       onCancel={(event) => { event.preventDefault(); event.stopPropagation(); onClose() }}
-      className="fixed inset-0 m-0 mx-auto h-dvh max-h-none w-full max-w-[402px] overflow-hidden bg-white p-0 text-ink backdrop:bg-black/55"
+      className={`fixed inset-0 m-0 mx-auto h-dvh max-h-none w-full max-w-[402px] overflow-hidden bg-white p-0 text-ink backdrop:bg-black/55 ${desktop ? 'lg:m-auto lg:h-auto lg:max-h-[calc(100dvh-32px)] lg:w-[calc(100%-32px)] lg:max-w-[920px] lg:rounded-hero lg:shadow-xl' : ''}`}
     >
-      <form onSubmit={submit} onChange={() => { if (error) setError('') }} className="flex h-full min-h-0 flex-col">
-        <header className="shrink-0 border-b border-auth-line pb-3">
-          <DialogHeader title="Đặt lịch chăm sóc" titleId={titleId} centered autoFocus onClose={onClose} />
-          <p className="px-5 text-center text-xs text-muted">Chọn thời gian phù hợp cho bé yêu của bạn.</p>
-        </header>
-        <section aria-label="Thông tin đặt lịch" className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-5 py-4">
-          <FormField id="booking-name" name="customer" label="Họ và tên" autoComplete="name" defaultValue="Đỗ Mỹ Diệu" required />
-          <FormField id="booking-phone" name="phone" label="Số điện thoại" type="tel" autoComplete="tel" placeholder="Nhập số điện thoại" required />
-          <FormSelect id="booking-pet" name="pet" label="Thú cưng" options={pets.map((pet) => ({ value: pet, label: pet }))} />
-          <FormSelect id="booking-service" name="service" label="Dịch vụ" initialValue={initialService.name} onChange={setServiceName} options={place.services.map(({ name, duration }) => ({ value: name, label: `${name} · ${duration}` }))} />
-          <BookingDateField onChange={shopDraft ? setBookingDate : undefined} />
-          <fieldset key={bookingDate} disabled={shopDraft?.paused} className="flex min-w-0 flex-col gap-2">
-            <legend className="mb-2 text-sm font-bold">Giờ hẹn *</legend>
-            {availableHours.map(({ title, slots }) => (
-              <div key={title} className="space-y-1.5">
-                <p className="pl-1 text-xs text-muted">{title}</p>
-                <div className="grid grid-cols-4 gap-2 p-0.5">
-                  {slots.map((slot) => (
-                    <FilterChip key={slot} compact name="hour" value={slot} defaultChecked={slot === availableHours[0]?.slots[0]} disabled={!customizedHours && slot === '14:00'} required>
-                      {slot}
-                    </FilterChip>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </fieldset>
-          {shopDraft?.paused && <p role="status" className="text-xs font-semibold text-booking-danger">Cửa hàng đang tạm ngưng nhận lịch.</p>}
-          <label htmlFor="booking-notes" className="flex flex-col gap-field-gap text-sm font-bold">
-            Ghi chú (không bắt buộc)
-            <textarea id="booking-notes" name="notes" rows={2} placeholder="Tình trạng sức khỏe, dị ứng, yêu cầu riêng..." className={`resize-y py-3 ${formControlClass}`} />
-          </label>
-          <aside className="space-y-2 rounded-field bg-post-cream p-3">
-            <p className="text-sm font-bold">{place.name}</p>
-            {place.address && <p className="text-xs text-muted">{place.address}</p>}
-            <p className="text-xs text-muted">Giá có thể thay đổi theo cân nặng của bé.</p>
-          </aside>
-        </section>
-        <footer className="shrink-0 space-y-2 border-t border-auth-line px-5 pt-3">
-          {error && <p role="alert" className="text-xs font-semibold text-booking-danger">{error}</p>}
-          <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
+      <form onSubmit={submit} onChange={() => { if (error) setError('') }} className={`flex min-h-0 flex-col ${desktop ? 'max-h-[calc(100dvh-32px)]' : 'h-full'}`}>
+        {desktop ? (
+          <header className="flex shrink-0 items-start justify-between gap-3 border-b border-auth-line px-7 pb-5 pt-6">
             <div>
-              <p className="text-xs text-muted">Tạm tính</p>
-              <p className="whitespace-nowrap text-xl font-bold text-caramel">{formatServicePrice(service.price)}</p>
+              <h2 id={titleId} className="text-[26px] font-bold">Đặt lịch chăm sóc</h2>
+              <p className="mt-1 text-sm text-muted">Chọn thời gian phù hợp cho bé yêu của bạn.</p>
             </div>
-            <Button type="submit" size="large" disabled={shopDraft?.paused} className="w-full disabled:opacity-60">Xác nhận đặt lịch</Button>
+            <button type="button" onClick={onClose} aria-label="Đóng" className="grid size-10 shrink-0 place-items-center rounded-pill hover:bg-booking-surface focus-visible:outline-amber">
+              <img src={scheduleClose} alt="" width={16} height={16} />
+            </button>
+          </header>
+        ) : <header className="shrink-0 border-b border-auth-line pb-3">
+          <DialogHeader title="Đặt lịch chăm sóc" titleId={titleId} centered autoFocus={!bookingPlaces} onClose={onClose} />
+          <p className="px-5 text-center text-xs text-muted">Chọn thời gian phù hợp cho bé yêu của bạn.</p>
+        </header>}
+        <section aria-label="Thông tin đặt lịch" className={`min-h-0 flex-1 overflow-y-auto overscroll-contain ${desktop ? 'grid grid-cols-[minmax(0,1fr)_minmax(0,304px)] items-start gap-6 px-7 py-6' : 'px-5 py-4'}`}>
+          <div className="flex min-w-0 flex-col gap-4">
+            {desktop && <h3 className="font-bold">Thông tin đặt lịch</h3>}
+            {bookingPlaces && (
+              <div className="space-y-2">
+                <FormField
+                  id="booking-shop"
+                  label="Cửa hàng"
+                  type="search"
+                  autoFocus
+                  autoComplete="off"
+                  placeholder="Nhập tên cửa hàng"
+                  value={shopQuery}
+                  onChange={(event) => {
+                    setShopQuery(event.target.value)
+                    setSelectedPlace(undefined)
+                    setServiceName(undefined)
+                    setBookingDate(shopToday())
+                  }}
+                />
+                {!selectedPlace && (
+                  matchingShops?.length ? (
+                    <ul aria-label="Cửa hàng phù hợp" className="max-h-40 overflow-y-auto rounded-field border border-auth-line p-1">
+                      {matchingShops.map((shop) => (
+                        <li key={shop.id}>
+                          <button type="button" className="w-full rounded-field px-3 py-2 text-left hover:bg-booking-surface focus-visible:outline-amber" onClick={() => {
+                            setSelectedPlace(shop)
+                            setShopQuery(shop.name)
+                            document.getElementById('booking-shop')?.focus()
+                          }}>
+                            <span className="block text-sm font-bold">{shop.name}</span>
+                            {shop.address && <span className="block text-xs text-muted">{shop.address}</span>}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : <p role="status" className="text-sm text-muted">Không tìm thấy cửa hàng phù hợp.</p>
+                )}
+              </div>
+            )}
+            <div className={`grid gap-3 ${desktop ? 'grid-cols-2' : ''}`}>
+              <FormField id="booking-name" name="customer" label="Họ và tên" autoComplete="name" defaultValue="Đỗ Mỹ Diệu" required />
+              <FormField id="booking-phone" name="phone" label="Số điện thoại" type="tel" autoComplete="tel" placeholder="Nhập số điện thoại" required />
+            </div>
+            <FormSelect id="booking-pet" name="pet" label="Thú cưng" chevron={desktop ? scheduleChevron : undefined} options={pets.map((pet) => ({ value: pet, label: pet }))} />
+            {!desktop && serviceField}
+            {place && <>
+              <BookingDateField key={place.id} onChange={setBookingDate} desktop={desktop} />
+              <fieldset key={`${place.id}-${bookingDate}`} disabled={shopDraft?.paused} className="flex min-w-0 flex-col gap-2">
+                <legend className="mb-2 text-sm font-bold">Giờ hẹn *</legend>
+                {availableHours.map(({ title, slots }) => (
+                  <div key={title} className="space-y-1.5">
+                    <p className="pl-1 text-xs text-muted">{title}</p>
+                    <div className={`grid grid-cols-4 gap-2 p-0.5 ${desktop ? '[&_label>span]:h-11' : ''}`}>
+                      {slots.map((slot) => (
+                        <FilterChip key={slot} compact name="hour" value={slot} defaultChecked={slot === availableHours[0]?.slots[0]} disabled={!selectedHours && slot === '14:00'} required>
+                          {slot}
+                        </FilterChip>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </fieldset>
+            </>}
+            {shopDraft?.paused && <p role="status" className="text-xs font-semibold text-booking-danger">Cửa hàng đang tạm ngưng nhận lịch.</p>}
+            <label htmlFor="booking-notes" className="flex flex-col gap-field-gap text-sm font-bold">
+              Ghi chú (không bắt buộc)
+              <textarea id="booking-notes" name="notes" rows={2} placeholder="Tình trạng sức khỏe, dị ứng, yêu cầu riêng..." className={`resize-y py-3 ${formControlClass}`} />
+            </label>
+            {!desktop && place && <aside className="space-y-2 rounded-field bg-post-cream p-3">
+              <p className="text-sm font-bold">{place.name}</p>
+              {place.address && <p className="text-xs text-muted">{place.address}</p>}
+              <p className="text-xs text-muted">Giá có thể thay đổi theo cân nặng của bé.</p>
+            </aside>}
           </div>
-          <p className="text-xs text-muted">Thanh toán tại cửa hàng • Chờ cửa hàng xác nhận</p>
+          {desktop && (place && service ? (
+            <aside className="space-y-4 rounded-hero bg-booking-surface p-[18px]">
+              <h3 className="font-bold">Dịch vụ đã chọn</h3>
+              <div className="space-y-1 rounded-field border border-auth-line bg-white px-3.5 pb-3 pt-1">
+                {serviceField}
+                {service.description && <p className="text-xs text-muted">{service.description}</p>}
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
+                  <img src={scheduleDuration} alt="" width={18} height={18} />
+                  {service.duration}{servicePets && ` • ${servicePets}`}
+                </p>
+              </div>
+              <div className="space-y-3 border-y border-auth-line py-4">
+                <h4 className="font-bold">{place.name}</h4>
+                {place.address && <p className="flex items-start gap-2 text-[13px] text-muted"><img src={scheduleLocation} alt="" width={18} height={18} className="shrink-0" />{place.address}</p>}
+                {openingHours && <p className="text-xs text-muted">Mở cửa {openingHours}</p>}
+              </div>
+              <dl className="space-y-3 text-[13px] text-muted">
+                <div className="flex items-center justify-between gap-2"><dt>Giá dịch vụ</dt><dd className="font-semibold text-ink">{price}</dd></div>
+                <div className="flex items-center justify-between gap-2"><dt>Tạm tính</dt><dd className="text-right text-xl font-bold text-cocoa">{price}</dd></div>
+              </dl>
+              <p className="text-xs text-muted">Thanh toán tại cửa hàng. Giá có thể thay đổi theo cân nặng và tình trạng của bé.</p>
+              <div className="space-y-1 rounded-field bg-auth-cream p-3 text-xs text-cocoa">
+                <p className="font-bold">Cửa hàng sẽ xác nhận lịch hẹn</p>
+                <p>Bạn có thể theo dõi tại Lịch hẹn của tôi.</p>
+              </div>
+            </aside>
+          ) : <p className="rounded-hero bg-booking-surface p-[18px] text-sm text-muted">Chọn cửa hàng để xem dịch vụ và giá.</p>)}
+        </section>
+        <footer className={`shrink-0 space-y-2 border-t border-auth-line ${desktop ? 'px-7 py-[18px]' : 'px-5 pt-3'}`}>
+          {error && <p role="alert" className="text-xs font-semibold text-booking-danger">{error}</p>}
+          {desktop ? (
+            <div className="flex items-center gap-4">
+              <p className="mr-auto text-xs text-muted">Lịch hẹn sẽ được gửi đến cửa hàng để xác nhận.</p>
+              <Button variant="outline" className="px-4" onClick={onClose}>Hủy</Button>
+              <Button type="submit" size="large" disabled={!place || shopDraft?.paused} className="px-8 disabled:opacity-60">Xác nhận đặt lịch</Button>
+            </div>
+          ) : <>
+            <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
+              <div>
+                <p className="text-xs text-muted">Tạm tính</p>
+                <p className="whitespace-nowrap text-xl font-bold text-caramel">{price ?? '—'}</p>
+              </div>
+              <Button type="submit" size="large" disabled={!place || shopDraft?.paused} className="w-full disabled:opacity-60">Xác nhận đặt lịch</Button>
+            </div>
+            <p className="text-xs text-muted">Thanh toán tại cửa hàng • Chờ cửa hàng xác nhận</p>
+          </>}
         </footer>
-        <GestureBar />
+        {!desktop && <GestureBar />}
       </form>
     </dialog>
   )

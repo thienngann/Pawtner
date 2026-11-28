@@ -7,6 +7,10 @@ import { AuthButton } from '../auth/AuthControls'
 import DialogHeader from '../../../shared/ui/DialogHeader'
 import InitialAvatar from '../../../shared/ui/InitialAvatar'
 import VideoOptions from './VideoOptions'
+import closeIcon from '../../../assets/desktop-home/comments-close.svg'
+import optionsIcon from '../../../assets/desktop-home/comments-options.svg'
+import likeIcon from '../../../assets/desktop-home/comments-like.svg'
+import expandIcon from '../../../assets/desktop-home/comments-expand.svg'
 
 export type Comment = {
   id: string
@@ -19,8 +23,9 @@ export type Comment = {
   hidden?: boolean
 }
 
-function CommentRow({ comment, onLike, onReply, onOptions }: {
+function CommentRow({ comment, desktop, onLike, onReply, onOptions }: {
   comment: Comment
+  desktop: boolean
   onLike: () => void
   onReply: () => void
   onOptions: () => void
@@ -35,7 +40,7 @@ function CommentRow({ comment, onLike, onReply, onOptions }: {
   useEffect(() => cancelHold, [])
 
   return (
-    <article className="flex items-start gap-3">
+    <article className="relative flex items-start gap-3">
       <Link to={comment.author === 'Bạn' ? '/profile' : accountProfile(comment.author)} aria-label={`Xem hồ sơ ${comment.author}`} className="shrink-0 rounded-full focus-visible:outline-amber">
         <InitialAvatar initials={comment.author[0]} className="size-[35px] bg-amber" />
       </Link>
@@ -43,7 +48,7 @@ function CommentRow({ comment, onLike, onReply, onOptions }: {
         <button
           type="button"
           aria-haspopup="dialog"
-          className="block w-full touch-pan-y select-none text-left"
+          className={`block w-full touch-pan-y select-none text-left ${desktop ? 'pr-8' : ''}`}
           onPointerDown={(event) => {
             if (!event.isPrimary || event.button !== 0) return
             cancelHold()
@@ -61,16 +66,21 @@ function CommentRow({ comment, onLike, onReply, onOptions }: {
             if (event.detail === 0) onOptions()
           }}
         >
-          <span className="flex flex-wrap items-center gap-x-1 text-sm font-bold">
+          <span className={`flex flex-wrap items-center gap-x-1 font-bold ${desktop ? 'text-[13px]' : 'text-sm'}`}>
             {comment.author}
             {comment.parentAuthor && <><ChevronRight size={13} aria-label="trả lời" /><span>{comment.parentAuthor}</span></>}
             {comment.id === 'original' && <span className="text-xs font-normal">1 giờ</span>}
           </span>
           <span className="mt-1 block break-words text-sm">{comment.text}</span>
         </button>
+        {desktop && (
+          <button type="button" onClick={onOptions} aria-label={`Tùy chọn bình luận của ${comment.author}`} aria-haspopup="dialog" className="absolute right-0 top-0 grid size-8 place-items-center">
+            <img src={optionsIcon} alt="" />
+          </button>
+        )}
         <div className="mt-1.5 flex items-center gap-3 text-[11px]">
           <button type="button" aria-label={`Thích bình luận của ${comment.author}`} aria-pressed={Boolean(comment.liked)} onClick={onLike} className="flex min-h-6 items-center gap-1 font-bold">
-            <Heart size={13} className={comment.liked ? 'fill-amber text-amber' : undefined} />
+            {desktop && !comment.liked ? <img src={likeIcon} alt="" /> : <Heart size={13} className={comment.liked ? 'fill-amber text-amber' : undefined} />}
             {comment.likes + Number(Boolean(comment.liked))}
           </button>
           <button type="button" onClick={onReply} className="min-h-6">Trả lời</button>
@@ -80,8 +90,9 @@ function CommentRow({ comment, onLike, onReply, onOptions }: {
   )
 }
 
-export default function PostComments({ comments, onAdd, onLike, onHide }: {
+export default function PostComments({ comments, onAdd, onLike, onHide, desktop = false }: {
   comments: Comment[]
+  desktop?: boolean
   onAdd: (text: string, parent?: Comment) => void
   onLike: (id: string) => void
   onHide: (id: string) => void
@@ -94,10 +105,11 @@ export default function PostComments({ comments, onAdd, onLike, onHide }: {
   const inputRef = useRef<HTMLInputElement>(null)
   const visible = comments.filter((comment) => !comment.hidden)
   const visibleIds = new Set(visible.map(({ id }) => id))
+  const threads = visible.filter(({ threadId }) => !threadId || !visibleIds.has(threadId))
 
   function renderRow(comment: Comment) {
     return (
-      <CommentRow comment={comment} onLike={() => onLike(comment.id)} onOptions={() => setOptionsId(comment.id)} onReply={() => {
+      <CommentRow comment={comment} desktop={desktop} onLike={() => onLike(comment.id)} onOptions={() => setOptionsId(comment.id)} onReply={() => {
         setReplying(comment)
         inputRef.current?.focus()
       }} />
@@ -106,11 +118,16 @@ export default function PostComments({ comments, onAdd, onLike, onHide }: {
 
   return (
     <section aria-labelledby="post-comments-title" className="flex min-h-0 flex-1 flex-col rounded-t-[26px] bg-white px-2.5 text-black">
-      <div className="-mx-2.5">
+      {desktop ? (
+        <header className="desktop-comments-header">
+          <h2 id="post-comments-title">Bình luận <span>{String(threads.length).padStart(2, '0')}</span></h2>
+          <Link to="/home" aria-label="Đóng bình luận"><img src={closeIcon} alt="" /></Link>
+        </header>
+      ) : <div className="-mx-2.5">
         <DialogHeader title="Bình luận" titleId="post-comments-title" onClose={() => navigate('/home')} />
-      </div>
+      </div>}
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pb-2">
-        {visible.filter(({ threadId }) => !threadId || !visibleIds.has(threadId)).map((comment) => {
+        {threads.map((comment) => {
           const replies = visible.filter(({ threadId }) => threadId === comment.id)
           const open = expanded.includes(comment.id)
           return (
@@ -121,7 +138,7 @@ export default function PostComments({ comments, onAdd, onLike, onHide }: {
                   <button type="button" aria-expanded={open} aria-controls={`replies-${comment.id}`} className="flex items-center gap-2 text-xs" onClick={() => {
                     setExpanded((current) => open ? current.filter((id) => id !== comment.id) : [...current, comment.id])
                   }}>
-                    <ChevronDown size={12} className={open ? 'rotate-180' : undefined} />
+                    {desktop ? <img src={expandIcon} alt="" className={open ? 'rotate-180' : undefined} /> : <ChevronDown size={12} className={open ? 'rotate-180' : undefined} />}
                     {open ? 'Ẩn phản hồi' : `Xem thêm ${replies.length} phản hồi`}
                   </button>
                   <ul id={`replies-${comment.id}`} hidden={!open} className="mt-2 space-y-2 border-l border-auth-line pl-3">
@@ -166,7 +183,7 @@ export default function PostComments({ comments, onAdd, onLike, onHide }: {
         </div>
       </form>
       {optionsId && (
-        <VideoOptions comment onClose={() => setOptionsId(undefined)} onBlock={() => {
+        <VideoOptions comment desktop={desktop} onClose={() => setOptionsId(undefined)} onBlock={() => {
           onHide(optionsId)
           if (replying?.id === optionsId) setReplying(undefined)
           setOptionsId(undefined)

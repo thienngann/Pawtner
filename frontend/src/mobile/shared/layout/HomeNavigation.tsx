@@ -1,5 +1,6 @@
 import { Calendar, House, LayoutDashboard, MapPin, MessageCircle, UserRound } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import { ownShopOverviewPath } from '../../../features/profile/shop/shopProfileData'
 import { readPreference } from '../../../features/settings/accountPreferences'
 
@@ -11,7 +12,8 @@ export default function HomeNavigation({ onHome = false, onChat = false, onBooki
   onProfile?: boolean
   onOverview?: boolean
 }) {
-  const shopOwner = readPreference('shop-owner', false)
+  const desktop = useDesktopViewport()
+  const shopOwner = !desktop && readPreference('shop-owner', false)
   const highlightHome = !onChat && !onBooking && !onMap && !onProfile && !onOverview
   return (
     <nav aria-label="Điều hướng chính" className="grid h-12 shrink-0 grid-cols-5 items-center bg-white px-3 text-black/70">

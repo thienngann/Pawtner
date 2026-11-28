@@ -3,9 +3,12 @@ import statusBattery from '../../../assets/status-battery.svg'
 import statusSignal from '../../../assets/status-signal.svg'
 import statusWifi from '../../../assets/status-wifi.svg'
 import GestureBar from './GestureBar'
+import { DesktopAuthAside, type AuthScreen } from '../../../desktop/shared/auth/DesktopAuthAside'
+import '../../../desktop/shared/auth/desktopAuth.css'
 
-export function AuthLayout({ children, lockViewport = false, compactStatusBar = false, gestureClassName }: {
+export function AuthLayout({ children, screen, lockViewport = false, compactStatusBar = false, gestureClassName }: {
   children: ReactNode
+  screen?: AuthScreen
   lockViewport?: boolean
   compactStatusBar?: boolean
   gestureClassName?: string
@@ -13,8 +16,8 @@ export function AuthLayout({ children, lockViewport = false, compactStatusBar = 
   const height = lockViewport ? 'h-dvh' : 'min-h-dvh'
 
   return (
-    <main className={`mx-auto flex w-full max-w-[402px] flex-col bg-white ${height}`}>
-      <div aria-hidden="true" className={`flex shrink-0 items-center justify-between pl-[26px] font-semibold text-ink ${compactStatusBar ? 'h-[34px] pr-[26px] text-xs' : 'h-12 pr-[38px] text-sm'}`}>
+    <main className={`${screen ? `auth-layout auth-layout--${screen}` : ''} mx-auto flex w-full max-w-[402px] flex-col bg-white ${height}`}>
+      <div aria-hidden="true" className={`auth-mobile-status flex shrink-0 items-center justify-between pl-[26px] font-semibold text-ink ${compactStatusBar ? 'h-[34px] pr-[26px] text-xs' : 'h-12 pr-[38px] text-sm'}`}>
         <span>9:41</span>
         <div className="flex items-center gap-1.5">
           <img src={statusSignal} width={compactStatusBar ? 13 : 20} alt="" />
@@ -22,8 +25,18 @@ export function AuthLayout({ children, lockViewport = false, compactStatusBar = 
           <img src={statusBattery} width={compactStatusBar ? 20 : 24} alt="" />
         </div>
       </div>
-      {children}
-      <GestureBar className={gestureClassName} />
+      {screen ? (
+        <>
+          <DesktopAuthAside screen={screen} />
+          <div className="auth-content">
+            <div className="auth-content-inner">{children}</div>
+            <footer className="desktop-auth-footer">
+              © {new Date().getFullYear()} Pawtner{screen === 'register' && ' · Quyền riêng tư'}
+            </footer>
+          </div>
+        </>
+      ) : children}
+      <div className="auth-mobile-gesture"><GestureBar className={gestureClassName} /></div>
     </main>
   )
 }

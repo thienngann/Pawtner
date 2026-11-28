@@ -1,5 +1,7 @@
-import groomingPhoto from '../../assets/search/window-pets.jpg'
-import checkupPhoto from '../../assets/search/pets.jpg'
+import groomingPhoto from '../../assets/booking/grooming.png'
+import stylingPhoto from '../../assets/booking/styling.png'
+import checkupPhoto from '../../assets/booking/checkup.png'
+import nailsPhoto from '../../assets/booking/nails.png'
 import { bookingShops } from './bookingShops'
 import type { Appointment } from './bookingTypes'
 import { readPreference } from '../settings/accountPreferences'
@@ -33,6 +35,17 @@ const initialAppointments: BookingItem[] = [
     status: 'Chờ xác nhận',
   },
   {
+    id: 'PWT-241108-03',
+    service: 'Cắt tỉa lông',
+    shop: bookingShops['petcare-pawpaw'].name,
+    shopId: 'petcare-pawpaw',
+    photo: stylingPhoto,
+    address: '128 Nguyễn Thị Minh Khai, Quận 3',
+    pet: 'Việt Việt • Corgi',
+    date: '09:00 • 08/11/2025',
+    status: 'Đã xác nhận',
+  },
+  {
     id: 'PWT-241029-12',
     service: 'Khám sức khỏe tổng quát',
     shop: bookingShops.petpro.name,
@@ -44,22 +57,11 @@ const initialAppointments: BookingItem[] = [
     status: 'Hoàn thành',
   },
   {
-    id: 'PWT-241108-03',
-    service: 'Cắt tỉa lông',
-    shop: bookingShops['petcare-pawpaw'].name,
-    shopId: 'petcare-pawpaw',
-    photo: groomingPhoto,
-    address: '128 Nguyễn Thị Minh Khai, Quận 3',
-    pet: 'Việt Việt • Corgi',
-    date: '09:00 • 08/11/2025',
-    status: 'Đã xác nhận',
-  },
-  {
     id: 'PWT-241031-06',
     service: 'Vệ sinh tai và cắt móng',
     shop: bookingShops['petcare-pawpaw'].name,
     shopId: 'petcare-pawpaw',
-    photo: groomingPhoto,
+    photo: nailsPhoto,
     address: '128 Nguyễn Thị Minh Khai, Quận 3',
     pet: 'Việt Việt • Corgi',
     date: '15:30 • 31/10/2025',
@@ -89,12 +91,14 @@ export function addScheduledAppointment(appointment: ScheduledAppointment) {
 }
 
 export function cancelCustomerAppointment(id: string) {
+  const canCancel = (item: BookingItem) => item.id === id
+    && (item.status === 'Chờ xác nhận' || item.status === 'Đã xác nhận')
   const items = readScheduledAppointments()
-  if (items.some((item) => item.id === id)) {
+  if (items.some(canCancel)) {
     localStorage.setItem(storageKey, JSON.stringify(items.map((item) =>
-      item.id === id ? { ...item, status: 'Đã hủy' } : item,
+      canCancel(item) ? { ...item, status: 'Đã hủy' } : item,
     )))
-  } else if (initialAppointments.some((item) => item.id === id && item.status === 'Chờ xác nhận')) {
+  } else if (initialAppointments.some(canCancel)) {
     const canceled = readPreference<string[]>(canceledSamplesKey, [])
     localStorage.setItem(`pawtner:settings:${canceledSamplesKey}`, JSON.stringify([...new Set([...canceled, id])]))
   }

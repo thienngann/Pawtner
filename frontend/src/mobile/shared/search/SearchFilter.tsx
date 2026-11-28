@@ -10,7 +10,12 @@ const filterGroups = [
 
 const defaults = Object.fromEntries(filterGroups.map(({ name, options }) => [name, options[0]]))
 
-export default function SearchFilter({ open, onClose }: { open: boolean; onClose: () => void }) {
+export default function SearchFilter({ open, onClose, onApply, desktop = false }: {
+  open: boolean
+  onClose: () => void
+  onApply: (values: Record<string, string>) => void
+  desktop?: boolean
+}) {
   const [applied, setApplied] = useState(defaults)
   const [draft, setDraft] = useState(defaults)
 
@@ -18,9 +23,10 @@ export default function SearchFilter({ open, onClose }: { open: boolean; onClose
 
   return (
     <FilterSheet
+      desktop={desktop}
       onClose={() => { setDraft(applied); onClose() }}
       onReset={() => setDraft(defaults)}
-      onApply={() => { setApplied(draft); onClose() }}
+      onApply={() => { setApplied(draft); onApply(draft); onClose() }}
     >
       {filterGroups.map(({ name, title, options }) => (
         <fieldset key={name} className="min-w-0">

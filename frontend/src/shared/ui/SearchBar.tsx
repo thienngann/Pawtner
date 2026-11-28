@@ -1,5 +1,5 @@
 import { Search, X } from 'lucide-react'
-import type { FormEventHandler, Ref } from 'react'
+import type { FormEventHandler, ReactNode, Ref } from 'react'
 
 type SearchBarProps = {
   value: string
@@ -8,10 +8,10 @@ type SearchBarProps = {
   onSubmit?: FormEventHandler<HTMLFormElement>
   onClear?: () => void
   inputRef?: Ref<HTMLInputElement>
+  icon?: ReactNode
 }
 
-export default function SearchBar({ value, onChange, placeholder = 'Tìm kiếm', onSubmit, onClear, inputRef }: SearchBarProps) {
-  const icon = <Search size={22} aria-hidden="true" />
+export default function SearchBar({ value, onChange, placeholder = 'Tìm kiếm', onSubmit, onClear, inputRef, icon = <Search size={22} aria-hidden="true" /> }: SearchBarProps) {
   const iconClass = 'grid size-6 shrink-0 place-items-center text-search-icon'
 
   return (

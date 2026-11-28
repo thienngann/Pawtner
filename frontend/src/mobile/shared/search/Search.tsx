@@ -1,7 +1,25 @@
 import { ChevronLeft, Funnel, Play, Search as SearchIcon, Star, UserRoundPlus, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import DesktopSidebar from '../../../desktop/user/DesktopSidebar'
+import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
+import desktopPets from '../../../assets/desktop-home/pets.png'
+import sidebarSearch from '../../../assets/desktop-home/sidebar-search.svg'
+import searchFriend from '../../../assets/desktop-home/search-friend.svg'
+import searchShop from '../../../assets/desktop-home/search-shop.png'
+import searchFood from '../../../assets/desktop-home/search-food.png'
+import searchChow from '../../../assets/desktop-home/search-chow.png'
+import searchCat from '../../../assets/desktop-home/search-cat.png'
+import searchMarket from '../../../assets/desktop-home/search-market.png'
+import searchDalat from '../../../assets/desktop-home/search-dalat.png'
+import searchGarden from '../../../assets/desktop-home/search-garden.png'
+import searchTemple from '../../../assets/desktop-home/search-temple.png'
+import searchPines from '../../../assets/desktop-home/search-pines.png'
+import searchFilter from '../../../assets/desktop-home/search-filter.svg'
+import searchStar from '../../../assets/desktop-home/search-star.svg'
+import searchFollow from '../../../assets/desktop-home/search-follow.svg'
+import searchPlay from '../../../assets/desktop-home/search-play.svg'
 import { accountProfile } from '../../../features/profile/user/profileData'
 import petsImage from '../../../assets/login-pets.png'
 import pawPrint from '../../../assets/paw-print.svg'
@@ -26,21 +44,57 @@ const shopName = 'Vitamin Chó Mèo'
 const catQuery = 'Mèo tây chân ngắn'
 const initialRecent = [profileName, catQuery]
 const thumbnails = [
-  { src: pets, alt: 'Chó corgi và đàn mèo' },
-  { src: chowChow, alt: 'Chó Chow Chow giữa vườn hoa tím' },
-  { src: shorthair, alt: 'Mèo Anh lông ngắn màu xám' },
-  { src: daLat, alt: 'Quảng trường Đà Lạt lúc hoàng hôn' },
-  { src: hydrangeas, alt: 'Vườn cẩm tú cầu bên nhà gỗ' },
-  { src: temple, alt: 'Ngôi chùa nhìn qua cổng vòm' },
-  { src: market, alt: 'Quầy ớt chuông ở chợ' },
-  { src: pineSky, alt: 'Bầu trời xanh qua tán thông' },
-  { src: windowPets, alt: 'Chó và mèo nằm cạnh cửa sổ' },
+  { src: pets, alt: 'Chó corgi và đàn mèo', daysAgo: 2, likes: 711, group: 'Đã thích' },
+  { src: chowChow, alt: 'Chó Chow Chow giữa vườn hoa tím', daysAgo: 4, likes: 580, group: 'Bạn bè' },
+  { src: shorthair, alt: 'Mèo Anh lông ngắn màu xám', daysAgo: 0, likes: 680, group: 'Đã thích' },
+  { src: daLat, alt: 'Quảng trường Đà Lạt lúc hoàng hôn', daysAgo: 26, likes: 440, group: 'Bạn bè' },
+  { src: hydrangeas, alt: 'Vườn cẩm tú cầu bên nhà gỗ', daysAgo: 130, likes: 110, group: 'Cửa hàng đã follow' },
+  { src: temple, alt: 'Ngôi chùa nhìn qua cổng vòm', daysAgo: 55, likes: 235, group: 'Bạn bè' },
+  { src: market, alt: 'Quầy ớt chuông ở chợ', daysAgo: 8, likes: 330, group: 'Cửa hàng đã follow' },
+  { src: pineSky, alt: 'Bầu trời xanh qua tán thông', daysAgo: 1, likes: 540, group: 'Bạn bè' },
+  { src: windowPets, alt: 'Chó và mèo nằm cạnh cửa sổ', daysAgo: 65, likes: 420, group: 'Đã thích' },
 ]
 
-function ResultProfile({ name, image, isShop = false, children }: {
+const desktopThumbnails = [
+  { src: searchFood, alt: 'Các hộp thức ăn', daysAgo: 18, likes: 420, group: 'Cửa hàng đã follow' },
+  { ...thumbnails[0], src: desktopPets },
+  { ...thumbnails[1], src: searchChow },
+  { ...thumbnails[2], src: searchCat },
+  { ...thumbnails[0], src: desktopPets },
+  { ...thumbnails[6], src: searchMarket },
+  { ...thumbnails[3], src: searchDalat },
+  { ...thumbnails[4], src: searchGarden },
+  { ...thumbnails[5], src: searchTemple },
+  { ...thumbnails[7], src: searchPines },
+]
+
+function filterVideos(videos: typeof thumbnails, filters: Record<string, string>) {
+  const today = new Date()
+  const year = today.getFullYear()
+  const month = today.getMonth()
+  const day = today.getDate()
+  const dateRanges: Record<string, number> = {
+    '24 giờ qua': today.getTime() - 86_400_000,
+    'Tuần này': new Date(year, month, day - (today.getDay() + 6) % 7).getTime(),
+    'Tháng này': new Date(year, month, 1).getTime(),
+    '3 tháng qua': new Date(year, month - 3, day).getTime(),
+    '6 tháng qua': new Date(year, month - 6, day).getTime(),
+  }
+  const group = filters['video-category']
+  const cutoff = dateRanges[filters.date] ?? -Infinity
+  const results = videos.map((video, index) => ({ ...video, index }))
+    .filter((video) => new Date(year, month, day - video.daysAgo).getTime() >= cutoff
+      && (!group || group === 'Tất cả' || video.group === group))
+  if (filters.sort === 'Số lượt thích') results.sort((a, b) => b.likes - a.likes)
+  if (filters.sort === 'Ngày đăng') results.sort((a, b) => a.daysAgo - b.daysAgo)
+  return results
+}
+
+function ResultProfile({ name, image, isShop = false, desktop, children }: {
   name: string
   image: string
   isShop?: boolean
+  desktop: boolean
   children: ReactNode
 }) {
   const [active, setActive] = useState(false)
@@ -50,7 +104,7 @@ function ResultProfile({ name, image, isShop = false, children }: {
       <h2 className="text-sm font-bold">{isShop ? 'Cửa hàng' : 'Người dùng'}</h2>
       <div className="mt-3.5 flex items-center gap-2.5 pr-1.5">
         <Link to={accountProfile(name)} aria-label={`Xem hồ sơ ${name}`} className="shrink-0 rounded-full focus-visible:outline-amber">
-          <img src={image} alt="" className={`size-[45px] rounded-full ${isShop ? 'bg-auth-tab object-contain p-2' : 'object-cover'}`} />
+          <img src={image} alt="" className={`size-[45px] rounded-full ${isShop && !desktop ? 'bg-auth-tab object-contain p-2' : 'object-cover'}`} />
         </Link>
         <div className="min-w-0 flex-1">
           <h3 className="text-sm font-semibold">
@@ -60,13 +114,13 @@ function ResultProfile({ name, image, isShop = false, children }: {
         </div>
         <button
           type="button"
-          aria-label={`Kết bạn với ${name}`}
+          aria-label={desktop && isShop ? `Theo dõi ${name}` : `Kết bạn với ${name}`}
           aria-pressed={active}
           onClick={() => setActive((current) => !current)}
           className="inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-pill border border-auth-line bg-auth-cream/30 px-2.5 text-sm font-bold text-cocoa aria-pressed:border-amber aria-pressed:bg-auth-cream"
         >
-          <UserRoundPlus size={20} aria-hidden="true" />
-          Kết bạn
+          {desktop ? <img src={isShop ? searchFollow : searchFriend} alt="" /> : <UserRoundPlus size={20} aria-hidden="true" />}
+          {desktop && isShop ? (active ? 'Đang theo dõi' : 'Theo dõi') : (desktop && active ? 'Đã gửi lời mời' : 'Kết bạn')}
         </button>
       </div>
     </section>
@@ -74,17 +128,21 @@ function ResultProfile({ name, image, isShop = false, children }: {
 }
 
 export default function Search() {
+  const desktop = useDesktopViewport()
+  const navigate = useNavigate()
   const inputRef = useRef<HTMLInputElement>(null)
   const [draft, setDraft] = useState('')
   const [query, setQuery] = useState('')
   const [recent, setRecent] = useState(initialRecent)
   const [category, setCategory] = useState(categories[0])
   const [filterOpen, setFilterOpen] = useState(false)
+  const [filters, setFilters] = useState<Record<string, string>>({})
   const term = normalizeSearch(query)
   const matches = (value: string) => normalizeSearch(value).includes(term)
   const showUser = matches(profileName) && (category === 'Tất cả' || category === 'Người dùng')
   const showShop = (matches(shopName) || matches(profileName)) && (category === 'Tất cả' || category === 'Cửa hàng')
   const showVideos = (matches(profileName) || matches(catQuery)) && (category === 'Tất cả' || category === 'Video')
+  const videos = filterVideos(desktop ? desktopThumbnails : thumbnails, filters)
 
   function submitSearch(value: string) {
     const next = value.trim()
@@ -101,57 +159,67 @@ export default function Search() {
     inputRef.current?.focus()
   }
 
-  return (
-    <AuthLayout>
-      <header className="flex items-center gap-1.5 px-2.5 pt-1.5 text-black">
+  const searchBar = (
+    <SearchBar
+      inputRef={inputRef}
+      icon={desktop ? <img src={sidebarSearch} alt="" /> : undefined}
+      value={draft}
+      onChange={(next) => {
+        setDraft(next)
+        if (!next.trim()) setQuery('')
+      }}
+      onClear={clearSearch}
+      onSubmit={(event) => {
+        event.preventDefault()
+        submitSearch(draft)
+        inputRef.current?.blur()
+      }}
+    />
+  )
+  const filterButton = query && (
+    <button type="button" aria-label="Bộ lọc" aria-haspopup="dialog" className="grid size-[21px] shrink-0 place-items-center" onClick={() => setFilterOpen(true)}>
+      {desktop ? <img src={searchFilter} alt="" /> : <Funnel size={22} strokeWidth={2.25} />}
+    </button>
+  )
+  const mobileHeader = !desktop && (
+    <header className="flex items-center gap-1.5 px-2.5 pt-1.5 text-black">
         {query ? (
           <button type="button" aria-label="Quay lại" className="grid h-[30px] w-[22px] shrink-0 place-items-center" onClick={clearSearch}><ChevronLeft size={24} /></button>
         ) : (
           <Link to="/home" aria-label="Về trang chủ" className="grid h-[30px] w-[18px] shrink-0 place-items-center"><ChevronLeft size={24} /></Link>
         )}
-        <SearchBar
-          inputRef={inputRef}
-          value={draft}
-          onChange={(next) => {
-            setDraft(next)
-            if (!next.trim()) setQuery('')
-          }}
-          onClear={clearSearch}
-          onSubmit={(event) => {
-            event.preventDefault()
-            submitSearch(draft)
-            inputRef.current?.blur()
-          }}
-        />
-        {query && (
-          <button type="button" aria-label="Bộ lọc" aria-haspopup="dialog" className="grid size-[21px] shrink-0 place-items-center" onClick={() => setFilterOpen(true)}>
-            <Funnel size={22} strokeWidth={2.25} />
-          </button>
-        )}
-      </header>
-
+        {searchBar}
+        {filterButton}
+    </header>
+  )
+  const content = (
+    <>
       {query ? (
         <>
-          <UnderlineTabs label="Loại kết quả" items={categories} selected={category} onChange={setCategory} className="mt-3" />
-          <div className="mt-2.5 flex flex-col gap-4">
-            {showUser && <ResultProfile name={profileName} image={petsImage}>Sống tại Cần Thơ</ResultProfile>}
+          <div className={desktop ? 'desktop-search-toolbar' : undefined}>
+            <UnderlineTabs label="Loại kết quả" items={categories} selected={category} onChange={setCategory} className="mt-3" />
+            {desktop && filterButton}
+          </div>
+          <div className={`mt-2.5 flex flex-col gap-4 ${desktop ? 'desktop-search-results' : ''}`}>
+            {showUser && <ResultProfile desktop={desktop} name={profileName} image={desktop ? desktopPets : petsImage}>Sống tại Cần Thơ</ResultProfile>}
             {showShop && (
-              <ResultProfile name={shopName} image={pawPrint} isShop>
+              <ResultProfile desktop={desktop} name={shopName} image={desktop ? searchShop : pawPrint} isShop>
                 <span className="flex flex-wrap items-center gap-1.5">
-                  <Star size={12} className="fill-cocoa text-cocoa" strokeWidth={0} />
-                  <strong>4.9</strong> Đồ chơi thú cưng
+                  {desktop ? <img src={searchStar} alt="" /> : <Star size={12} className="fill-cocoa text-cocoa" strokeWidth={0} />}
+                  <strong>4.9</strong> <span className={desktop ? 'basis-full' : undefined}>Đồ chơi thú cưng</span>
                 </span>
               </ResultProfile>
             )}
             {showVideos && (
-              <section className={showShop || showUser ? 'pt-1' : undefined}>
-                <h2 className="mb-2.5 px-3.5 text-sm font-bold">Video</h2>
-                <div className="grid grid-cols-3 gap-0.5">
-                  {thumbnails.map(({ src, alt }) => (
-                    <div key={src} className="grid aspect-[133/183] overflow-hidden bg-search-query text-white">
+              <section className={desktop ? 'desktop-search-videos' : showShop || showUser ? 'pt-1' : undefined}>
+                <h2 className={desktop ? 'sr-only' : 'mb-2.5 px-3.5 text-sm font-bold'}>Video</h2>
+                {videos.length === 0 && <p role="status" className="px-3.5 text-sm">Không có video phù hợp với bộ lọc.</p>}
+                <div className={`grid gap-0.5 ${desktop ? 'grid-cols-5' : 'grid-cols-3'}`}>
+                  {videos.map(({ src, alt, index }) => (
+                    <div key={index} className="grid aspect-[133/183] overflow-hidden bg-search-query text-white">
                       <img src={src} alt={alt} className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover" />
                       <span className="col-start-1 row-start-1 flex items-center gap-0.5 self-end bg-gradient-to-t from-black/50 to-transparent px-2 pb-2 pt-3 text-xs font-bold">
-                        <Play size={12} fill="currentColor" strokeWidth={0} /> 12,4K
+                        {desktop ? <img src={searchPlay} alt="" /> : <Play size={12} fill="currentColor" strokeWidth={0} />} 12,4K
                       </span>
                     </div>
                   ))}
@@ -184,9 +252,15 @@ export default function Search() {
           </ul>
         </section>
       )}
-      <SearchFilter open={filterOpen} onClose={() => setFilterOpen(false)} />
-    </AuthLayout>
+      <SearchFilter desktop={desktop} open={filterOpen} onClose={() => setFilterOpen(false)} onApply={setFilters} />
+    </>
   )
+  return desktop ? (
+    <div className="desktop-home desktop-search">
+      <DesktopSidebar search={searchBar} onNotifications={() => navigate('/home', { state: { openNotifications: true } })} />
+      <main className="desktop-search-main">{content}</main>
+    </div>
+  ) : <AuthLayout>{mobileHeader}{content}</AuthLayout>
 }
 
 function matchesProfile(value: string) {

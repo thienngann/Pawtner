@@ -3,6 +3,10 @@ import { useEffect, useRef, useState } from 'react'
 import { AuthButton } from '../auth/AuthControls'
 import DialogHeader from '../../../shared/ui/DialogHeader'
 import GestureBar from '../layout/GestureBar'
+import searchIcon from '../../../assets/desktop-home/search.svg'
+import closeIcon from '../../../assets/desktop-home/share-close.svg'
+import checkboxIcon from '../../../assets/desktop-home/checkbox.svg'
+import copyLinkIcon from '../../../assets/desktop-home/copy-link.svg'
 
 const recipients = [
   { name: 'Vịt kêu cạp', handle: 'vitkeucapcap', initials: 'V', color: 'bg-[#f87922]' },
@@ -16,7 +20,7 @@ function RecipientAvatar({ recipient }: { recipient: (typeof recipients)[number]
   return <span aria-hidden="true" className={`grid size-[35px] shrink-0 place-items-center rounded-full text-base font-semibold ${recipient.color}`}>{recipient.initials}</span>
 }
 
-export default function VideoShare({ onClose }: { onClose: () => void }) {
+export default function VideoShare({ onClose, desktop = false }: { onClose: () => void, desktop?: boolean }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [searching, setSearching] = useState(false)
   const [query, setQuery] = useState('')
@@ -53,13 +57,21 @@ export default function VideoShare({ onClose }: { onClose: () => void }) {
       ref={dialogRef}
       aria-labelledby="video-share-title"
       onClose={onClose}
-      className="fixed inset-x-0 bottom-0 top-auto m-0 mx-auto max-h-[85dvh] w-full max-w-[402px] overflow-y-auto rounded-t-[26px] bg-white px-2.5 pb-3 text-black backdrop:bg-black/55"
+      closedby={desktop ? 'any' : undefined}
+      className={`fixed inset-x-0 bottom-0 top-auto m-0 mx-auto max-h-[85dvh] w-full max-w-[402px] overflow-y-auto rounded-t-[26px] bg-white px-2.5 pb-3 text-black backdrop:bg-black/55 ${desktop ? 'desktop-home-dialog desktop-home-share' : ''}`}
+      data-searching={searching}
     >
-      <DialogHeader title="Gửi đến" titleId="video-share-title" onClose={() => dialogRef.current?.close()} actions={
+      {desktop ? (
+        <header className="desktop-home-share-header">
+          <button type="button" aria-label="Tìm người nhận" aria-expanded={searching} onClick={() => setSearching(!searching)}><img src={searchIcon} alt="" /></button>
+          <h2 id="video-share-title">Gửi đến</h2>
+          <button type="button" aria-label="Đóng" onClick={() => dialogRef.current?.close()}><img src={closeIcon} alt="" /></button>
+        </header>
+      ) : <DialogHeader title="Gửi đến" titleId="video-share-title" onClose={() => dialogRef.current?.close()} actions={
         <button type="button" aria-label="Tìm người nhận" aria-expanded={searching} onClick={() => setSearching(!searching)} className="grid size-10 place-items-center rounded-pill focus-visible:outline-amber">
           <Search size={19} />
         </button>
-      } />
+      } />}
 
       {searching ? (
         <div>
@@ -81,7 +93,8 @@ export default function VideoShare({ onClose }: { onClose: () => void }) {
                     <span className="block font-semibold">{recipient.name}</span>
                     @{recipient.handle}
                   </span>
-                  <input type="checkbox" checked={selected.includes(recipient.handle)} onChange={() => toggleRecipient(recipient.handle)} className="mr-1 size-4 accent-amber" />
+                  <input type="checkbox" checked={selected.includes(recipient.handle)} onChange={() => toggleRecipient(recipient.handle)} className={`mr-1 size-4 accent-amber ${desktop ? 'peer desktop-home-recipient-checkbox' : ''}`} />
+                  {desktop && <img src={checkboxIcon} alt="" className="desktop-home-checkbox-icon" />}
                 </label>
               </li>
             ))}
@@ -91,8 +104,8 @@ export default function VideoShare({ onClose }: { onClose: () => void }) {
       ) : (
         <div className="grid grid-cols-6 gap-1">
           <button type="button" onClick={copyLink} className="flex flex-col items-center gap-1 text-center text-[11px] leading-tight">
-            <span className="grid size-[35px] place-items-center rounded-full bg-amber text-white"><LinkIcon size={16} /></span>
-            Sao chép liên kết
+            <span className="grid size-[35px] place-items-center rounded-full bg-amber text-white">{desktop ? <img src={copyLinkIcon} alt="" /> : <LinkIcon size={16} />}</span>
+            {desktop ? <span>Sao chép<br />Liên kết</span> : 'Sao chép liên kết'}
           </button>
           {recipients.map((recipient) => (
             <button
@@ -106,7 +119,7 @@ export default function VideoShare({ onClose }: { onClose: () => void }) {
               className="flex flex-col items-center gap-1 text-center text-[11px] leading-tight"
             >
               <RecipientAvatar recipient={recipient} />
-              {recipient.name}
+              <span className={desktop ? 'desktop-home-recipient-name' : undefined}>{recipient.name}</span>
             </button>
           ))}
         </div>
@@ -120,7 +133,7 @@ export default function VideoShare({ onClose }: { onClose: () => void }) {
         </AuthButton>
       )}
       <p role="status" className={feedback ? 'mt-2 text-center text-xs text-muted' : 'sr-only'}>{feedback}</p>
-      <GestureBar />
+      {!desktop && <GestureBar />}
     </dialog>
   )
 }

@@ -3,11 +3,12 @@ import { useId, useRef, useState } from 'react'
 import CalendarMonth from '../../../shared/forms/CalendarMonth'
 import FieldPopover from '../../../shared/forms/FieldPopover'
 import { formControlClass } from '../../../shared/forms/formControlClass'
+import scheduleCalendar from '../../../assets/booking/schedule-calendar.svg'
 
 const displayDate = (date: string) => date.split('-').reverse().join('/')
 const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())
 
-export default function BookingDateField({ onChange }: { onChange?: (date: string) => void }) {
+export default function BookingDateField({ onChange, desktop = false }: { onChange?: (date: string) => void; desktop?: boolean }) {
   const calendarId = useId()
   const triggerRef = useRef<HTMLButtonElement>(null)
   const [minimum] = useState(today)
@@ -33,7 +34,7 @@ export default function BookingDateField({ onChange }: { onChange?: (date: strin
         className={`flex h-field-height items-center justify-between text-left ${formControlClass}`}
       >
         {displayDate(selected)}
-        <CalendarDays size={18} className="text-muted" aria-hidden="true" />
+        {desktop ? <img src={scheduleCalendar} alt="" width={18} height={18} /> : <CalendarDays size={18} className="text-muted" aria-hidden="true" />}
       </button>
       <FieldPopover id={calendarId} triggerId={`${calendarId}-trigger`} open={open} onClose={() => setOpen(false)}>
         <CalendarMonth month={month} selected={selected} today={minimum} minimum={minimum} onMonthChange={setMonth} onSelect={(date) => {

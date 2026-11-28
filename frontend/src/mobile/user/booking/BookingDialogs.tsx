@@ -1,39 +1,46 @@
-import { Dog, Info, Star, Upload, X } from 'lucide-react'
+import { Star } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import pets from '../../../assets/search/pets.jpg'
 import Button from '../../../shared/ui/Button'
+import { formControlClass } from '../../../shared/forms/formControlClass'
+import cancelClose from '../../../assets/booking/cancel-close.svg'
+import cancelDog from '../../../assets/booking/cancel-dog.svg'
+import cancelInfo from '../../../assets/booking/cancel-info.svg'
+import reviewClose from '../../../assets/booking/review-close.svg'
+import reviewStar from '../../../assets/booking/review-star.svg'
+import reviewUpload from '../../../assets/booking/review-upload.svg'
 
 import type { Appointment, BookingReview } from '../../../features/booking/bookingTypes'
 
-export function BookingSummary({ appointment, withPhoto = false }: {
+function BookingSummary({ appointment, photo }: {
   appointment: Appointment
-  withPhoto?: boolean
+  photo?: string
 }) {
   const { service, shop, pet, date } = appointment
 
   return (
     <div className="flex min-w-0 items-center gap-3">
-      {withPhoto ? (
-        <img src={pets} alt="" className="h-[70px] w-[76px] shrink-0 rounded-field object-cover" />
+      {photo ? (
+        <img src={photo} alt="" className="h-[70px] w-[76px] shrink-0 rounded-field object-cover" />
       ) : (
-        <Dog aria-hidden="true" size={24} className="shrink-0 text-booking-accent" />
+        <img src={cancelDog} width={28} height={28} alt="" className="shrink-0" />
       )}
       <div className="min-w-0">
-        {withPhoto && <p className="mb-1 text-xs font-bold text-booking-accent">{shop}</p>}
+        {photo && <p className="mb-1 text-[13px] font-bold text-cocoa">{shop}</p>}
         <p className="text-sm font-bold">{service}</p>
-        {!withPhoto && <p className="mt-1 text-xs text-muted">{pet} · {shop}</p>}
-        <p className={withPhoto ? 'mt-1 text-[11px] text-caramel' : 'mt-1 text-xs text-muted'}>
-          {date}{withPhoto && ` • ${pet}`}
+        {!photo && <p className="mt-1 text-xs text-muted">{pet} · {shop}</p>}
+        <p className={photo ? 'mt-1 text-[11px] text-caramel' : 'mt-1 text-xs text-muted'}>
+          {date}{photo && ` • ${pet}`}
         </p>
       </div>
     </div>
   )
 }
 
-function BookingDialog({ labelId, onClose, children }: {
+function BookingDialog({ labelId, onClose, className, children }: {
   labelId: string
   onClose: () => void
+  className: string
   children: ReactNode
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -52,25 +59,10 @@ function BookingDialog({ labelId, onClose, children }: {
         event.preventDefault()
         onClose()
       }}
-      className="max-h-[90dvh] w-[calc(100%-16px)] max-w-[402px] overflow-hidden rounded-hero bg-white text-ink backdrop:bg-black/40 open:flex open:flex-col"
+      className={`max-h-[90dvh] w-[calc(100%-16px)] max-w-[402px] overflow-hidden rounded-hero bg-white text-ink shadow-xl backdrop:bg-black/55 open:flex open:flex-col ${className}`}
     >
       {children}
     </dialog>
-  )
-}
-
-function BookingDialogHeader({ titleId, title, onClose }: {
-  titleId: string
-  title: string
-  onClose: () => void
-}) {
-  return (
-    <header className="flex shrink-0 items-center justify-between border-b border-auth-line px-5 py-2.5">
-      <h2 id={titleId} className="text-base font-bold">{title}</h2>
-      <button type="button" onClick={onClose} aria-label="Đóng" className="grid size-9 place-items-center text-black focus-visible:outline-amber">
-        <X size={20} />
-      </button>
-    </header>
   )
 }
 
@@ -80,12 +72,20 @@ export function CancelBookingDialog({ appointment, onClose, onConfirm }: {
   onConfirm: () => void
 }) {
   const titleId = useId()
+  const [error, setError] = useState('')
 
   return (
-    <BookingDialog labelId={titleId} onClose={onClose}>
-      <BookingDialogHeader titleId={titleId} title="Hủy lịch hẹn?" onClose={onClose} />
-      <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-5 pb-4 pt-5">
-        <p className="text-xs text-muted">Mã lịch hẹn #{appointment.id}</p>
+    <BookingDialog labelId={titleId} onClose={onClose} className="border border-auth-line p-5 lg:max-w-[560px] lg:p-7">
+      <header className="flex shrink-0 items-center justify-between gap-3">
+        <div>
+          <h2 id={titleId} className="text-xl font-bold lg:text-[23px]">Hủy lịch hẹn</h2>
+          <p className="mt-1 text-xs text-muted">Mã lịch hẹn #{appointment.id}</p>
+        </div>
+        <button type="button" onClick={onClose} aria-label="Đóng" className="grid size-9 shrink-0 place-items-center rounded-pill hover:bg-booking-surface focus-visible:outline-amber">
+          <img src={cancelClose} width={20} height={20} alt="" />
+        </button>
+      </header>
+      <div className="flex min-h-0 flex-col gap-4 overflow-y-auto py-5 lg:gap-5">
         <p className="text-sm font-medium leading-[21px]">
           Bạn có chắc muốn hủy lịch hẹn này?<br />
           Nếu cần đổi thời gian, bạn có thể nhắn với cửa hàng.
@@ -93,20 +93,29 @@ export function CancelBookingDialog({ appointment, onClose, onConfirm }: {
         <div className="rounded-[24px] bg-booking-surface px-4 py-5">
           <BookingSummary appointment={appointment} />
         </div>
-        <p className="flex items-start gap-2.5 rounded-[24px] bg-auth-cream p-3 text-[13px] font-medium leading-5 text-booking-accent">
-          <Info aria-hidden="true" size={16} className="shrink-0" />
+        <p className="flex items-start gap-2.5 rounded-[24px] bg-auth-cream p-3 text-xs font-medium leading-5 text-cocoa">
+          <img src={cancelInfo} width={17} height={17} alt="" className="shrink-0" />
           <span>Cửa hàng sẽ nhận được thông báo hủy. Bạn cần đặt lịch mới nếu muốn sử dụng dịch vụ sau này.</span>
         </p>
       </div>
-      <footer className="flex shrink-0 justify-end gap-2.5 border-t border-auth-line px-5 py-2.5">
-        <Button size="compact" variant="danger" className="px-2.5" onClick={onConfirm}>Xác nhận hủy</Button>
+      {error && <p role="alert" className="mb-3 text-sm text-booking-danger">{error}</p>}
+      <footer className="flex shrink-0 justify-end gap-2.5 border-t border-auth-line pt-4 lg:pt-5">
+        <Button size="compact" variant="outline" className="px-4 lg:h-[42px] lg:text-sm" autoFocus onClick={onClose}>Giữ lịch hẹn</Button>
+        <Button size="compact" variant="danger" className="px-4 lg:h-[42px] lg:text-sm" onClick={() => {
+          try {
+            onConfirm()
+          } catch {
+            setError('Chưa hủy được lịch hẹn. Vui lòng thử lại.')
+          }
+        }}>Xác nhận hủy</Button>
       </footer>
     </BookingDialog>
   )
 }
 
-export function ReviewBookingDialog({ appointment, onClose, onSubmit }: {
+export function ReviewBookingDialog({ appointment, photo, onClose, onSubmit }: {
   appointment: Appointment
+  photo: string
   onClose: () => void
   onSubmit: (review: BookingReview) => void
 }) {
@@ -117,15 +126,20 @@ export function ReviewBookingDialog({ appointment, onClose, onSubmit }: {
   const [files, setFiles] = useState<File[]>([])
 
   return (
-    <BookingDialog labelId={titleId} onClose={onClose}>
+    <BookingDialog labelId={titleId} onClose={onClose} className="lg:max-w-[610px]">
       <form className="flex min-h-0 flex-col" onSubmit={(event) => {
         event.preventDefault()
         if (rating) onSubmit({ rating, comment: comment.trim(), files })
       }}>
-        <BookingDialogHeader titleId={titleId} title="ĐÁNH GIÁ DỊCH VỤ" onClose={onClose} />
-        <div className="flex min-h-0 flex-col gap-5 overflow-y-auto px-2.5 pb-3 pt-5">
-          <div className="rounded-field bg-auth-tab p-3">
-            <BookingSummary appointment={appointment} withPhoto />
+        <header className="flex shrink-0 items-center justify-between border-b border-auth-line px-5 py-3 lg:px-[22px] lg:py-[19px]">
+          <h2 id={titleId} className="text-base font-semibold lg:text-lg">ĐÁNH GIÁ DỊCH VỤ</h2>
+          <button type="button" onClick={onClose} aria-label="Đóng" className="grid size-[34px] place-items-center rounded-pill bg-neutral-100 hover:bg-neutral-200 focus-visible:outline-amber">
+            <img src={reviewClose} width={22} height={22} alt="" />
+          </button>
+        </header>
+        <div className="flex min-h-0 flex-col gap-5 overflow-y-auto px-4 py-5 lg:px-[22px]">
+          <div className="rounded-field bg-auth-tab p-[11px]">
+            <BookingSummary appointment={appointment} photo={photo} />
           </div>
           <fieldset className="text-center">
             <legend className="mx-auto text-sm font-bold">Bạn đánh giá dịch vụ này thế nào?</legend>
@@ -133,16 +147,18 @@ export function ReviewBookingDialog({ appointment, onClose, onSubmit }: {
               {[1, 2, 3, 4, 5].map((value) => (
                 <label key={value} className="flex size-9 cursor-pointer items-center justify-center rounded-field text-cocoa focus-within:outline focus-within:outline-amber">
                   <input className="sr-only" type="radio" name="rating" aria-label={`${value} sao`} value={value} checked={rating === value} onChange={() => setRating(value)} required />
-                  <Star aria-hidden="true" size={29} strokeWidth={1.25} className={value <= rating ? 'fill-amber' : ''} />
+                  {value <= rating
+                    ? <Star aria-hidden="true" size={29} strokeWidth={1.25} className="fill-amber" />
+                    : <img src={reviewStar} width={35} height={35} alt="" />}
                 </label>
               ))}
             </div>
           </fieldset>
           <div className="flex flex-col gap-1">
             <label htmlFor={commentId} className="text-sm font-bold">Chia sẻ cảm nhận của bạn</label>
-            <textarea id={commentId} value={comment} onChange={(event) => setComment(event.target.value)} placeholder="Dịch vụ có điều gì khiến bạn hài lòng?" className="min-h-[78px] resize-y rounded-field border border-filter-border bg-booking-surface p-3 text-sm placeholder:text-muted focus-visible:outline-amber" />
+            <textarea id={commentId} value={comment} onChange={(event) => setComment(event.target.value)} placeholder="Dịch vụ có điều gì khiến bạn hài lòng?" className={`${formControlClass} min-h-[78px] resize-y !border-filter-border !bg-booking-surface !px-3 py-3 placeholder:!text-muted lg:text-base`} />
             <p className="text-sm font-bold">Ảnh đính kèm</p>
-            <label className="mt-2 flex cursor-pointer flex-col items-center gap-2 rounded-field border border-dashed border-amber/60 bg-auth-cream/50 p-3 text-center focus-within:outline focus-within:outline-amber">
+            <label className="mt-2 flex cursor-pointer flex-col items-center gap-1 rounded-field border border-dashed border-amber/60 bg-auth-cream/50 p-3 text-center text-cocoa focus-within:outline focus-within:outline-amber">
               <input
                 type="file"
                 accept="image/*,video/*"
@@ -151,9 +167,9 @@ export function ReviewBookingDialog({ appointment, onClose, onSubmit }: {
                 className="sr-only"
                 onChange={(event) => setFiles(Array.from(event.target.files ?? []).slice(0, 5))}
               />
-              <Upload aria-hidden="true" size={20} />
-              <span className="text-sm font-bold">Tải ảnh hoặc video lên</span>
-              <span className="text-xs">Thêm tối đa 5 tệp</span>
+              <img src={reviewUpload} width={22} height={22} alt="" />
+              <span className="text-sm font-bold lg:text-base">Tải ảnh hoặc video lên</span>
+              <span className="text-[11px] text-muted">Thêm tối đa 5 tệp</span>
             </label>
             {files.length > 0 && (
               <ul aria-label="Tệp đã chọn" className="space-y-1 break-all px-1 text-xs text-muted">
@@ -162,8 +178,9 @@ export function ReviewBookingDialog({ appointment, onClose, onSubmit }: {
             )}
           </div>
         </div>
-        <footer className="flex shrink-0 justify-end gap-2.5 border-t border-auth-line px-5 py-2.5">
-          <Button size="compact" type="submit" disabled={!rating} className="px-2.5 disabled:opacity-60">Gửi đánh giá</Button>
+        <footer className="flex shrink-0 justify-end gap-2.5 border-t border-auth-line px-5 py-3 lg:px-[22px] lg:py-4">
+          <Button size="compact" variant="outline" className="px-3 lg:h-[42px] lg:text-sm" onClick={onClose}>Bỏ qua</Button>
+          <Button size="compact" type="submit" disabled={!rating} className="px-4 disabled:opacity-60 lg:h-[42px] lg:text-sm">Gửi đánh giá</Button>
         </footer>
       </form>
     </BookingDialog>

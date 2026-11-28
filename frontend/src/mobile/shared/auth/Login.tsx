@@ -10,10 +10,10 @@ export default function Login() {
   const navigate = useNavigate()
 
   return (
-    <AuthLayout>
+    <AuthLayout screen="login">
       <AuthBrand />
       <img
-        className="ml-[6%] mt-[14.5px] h-[195px] w-[88%] max-w-login-column rounded-hero object-cover"
+        className="auth-mobile-photo ml-[6%] mt-[14.5px] h-[195px] w-[88%] max-w-login-column rounded-hero object-cover"
         src={loginPets}
         alt=""
       />
@@ -21,6 +21,7 @@ export default function Login() {
       <h1 className="relative -left-1 mt-[27px] text-center text-login-title font-bold text-cocoa" id="login-title">
         Đăng nhập
       </h1>
+      <p className="desktop-auth-description">Nhập thông tin tài khoản để tiếp tục.</p>
 
       <form
         aria-labelledby="login-title"
@@ -47,7 +48,7 @@ export default function Login() {
         </AuthButton>
       </form>
 
-      <p className="relative -left-2.5 mt-[13px] flex justify-center gap-3.5 text-sm text-muted">
+      <p className="auth-login-switch relative -left-2.5 mt-[13px] flex justify-center gap-3.5 text-sm text-muted">
         <span>Bạn chưa có tài khoản?</span>
         <Link className="font-semibold text-caramel" to="/register">Đăng ký</Link>
       </p>

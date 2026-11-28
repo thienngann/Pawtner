@@ -7,7 +7,7 @@ import { AuthLayout } from '../layout/AuthLayout'
 
 export default function ResetSuccess() {
   return (
-    <AuthLayout>
+    <AuthLayout screen="recovery">
       <AuthBrand />
       <section aria-labelledby="reset-success-title" className="mx-6 mt-[114.5px] max-w-[342px] text-center">
         <div className="mx-auto grid size-[136px] place-items-center rounded-full bg-auth-cream">

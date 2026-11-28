@@ -22,9 +22,9 @@ export function RecoveryLayout({ step, title, icon, backState, description, chil
   const { to, label } = backLinks[step]
 
   return (
-    <AuthLayout>
-      <section aria-labelledby="recovery-title" className="pt-[18px]">
-        <div className="ml-[34px] flex items-center gap-6 text-sm font-medium text-ink">
+    <AuthLayout screen="recovery">
+      <section aria-labelledby="recovery-title" className="auth-recovery pt-[18px]">
+        <div className="auth-mobile-recovery-nav ml-[34px] flex items-center gap-6 text-sm font-medium text-ink">
           <Link to={to} state={backState} aria-label={label}>
             <img src={authBack} width={20} height={20} alt="" />
           </Link>
@@ -37,13 +37,14 @@ export function RecoveryLayout({ step, title, icon, backState, description, chil
             ))}
           </div>
           <p className="mt-4 text-[10px] font-semibold leading-[15px] text-caramel">BƯỚC {step} / 3</p>
-          <div className="mt-[33px] grid size-[72px] place-items-center rounded-[24px] bg-auth-cream">
+          <div className="auth-mobile-recovery-icon mt-[33px] grid size-[72px] place-items-center rounded-[24px] bg-auth-cream">
             <img src={icon} width={36} height={36} alt="" />
           </div>
           <h1 id="recovery-title" className="mt-6 text-login-title font-bold text-cocoa">{title}</h1>
           {description}
         </div>
         {children}
+        <Link className="desktop-auth-back" to={to} state={backState}>← {label}</Link>
       </section>
     </AuthLayout>
   )

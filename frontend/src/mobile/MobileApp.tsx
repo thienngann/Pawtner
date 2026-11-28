@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useMatch } from 'react-router-dom'
 import ForgotPassword from './shared/auth/ForgotPassword'
 import Register from './shared/auth/Register'
 import ResetPassword from './shared/auth/ResetPassword'
@@ -33,30 +33,57 @@ import ShopInformationSettings from './shop/settings/ShopInformationSettings'
 import { EditProfileSettings, PasswordSettings } from './shared/settings/AccountPreferencePages'
 import { BlockedAccountsSettings, LanguageSettings, NotificationSettings, PrivacySettings } from './shared/settings/SystemPreferencePages'
 import HelpCenter from './shared/settings/HelpCenter'
+import LandingPage from '../desktop/user/LandingPage'
+import useDesktopViewport from '../shared/layout/useDesktopViewport'
+import { DesktopComposerContext } from '../shared/layout/desktopComposerContext'
+
+function EntryPage() {
+  return (
+    <>
+      <div className="hidden lg:block"><LandingPage /></div>
+      <div className="lg:hidden"><Login /></div>
+    </>
+  )
+}
 
 export default function MobileApp() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<Login />} />
+      <AppRoutes />
+    </BrowserRouter>
+  )
+}
+
+function AppRoutes() {
+  const desktop = useDesktopViewport()
+  const location = useLocation()
+  const composer = useMatch('/posts/new/:picker?')
+  const userProfileRedirect = <Navigate to="/profile" replace />
+  const showComposerModal = desktop && Boolean(composer)
+  const composerBackground = showComposerModal ? location.state?.composerBackground ?? '/home' : undefined
+
+  return (
+    <DesktopComposerContext.Provider value={showComposerModal}>
+      <Routes location={composerBackground}>
+        <Route path="/" element={<EntryPage />} />
         <Route path="/login" element={<Login />} />
         <Route path="/home/comments?" element={<Home />} />
         <Route path="/search" element={<Search />} />
         <Route path="/booking" element={<BookingRoute />} />
         <Route path="/map" element={<MapPage />} />
         <Route path="/profile" element={<Profile />} />
-        <Route path={ownShopProfilePath} element={<ShopProfile />} />
-        <Route path={ownShopOverviewPath} element={<ShopOverview />} />
+        <Route path={ownShopProfilePath} element={desktop ? userProfileRedirect : <ShopProfile />} />
+        <Route path={ownShopOverviewPath} element={desktop ? userProfileRedirect : <ShopOverview />} />
         <Route path={publicShopProfilePath} element={<ShopProfile visitor />} />
-        <Route path={ownShopInformationPath} element={<ShopInformationPage />} />
-        <Route path={ownShopManagementPath} element={<ShopManagementPage />} />
-        <Route path={shopRegistrationPath} element={<ShopRegistrationPage />} />
+        <Route path={ownShopInformationPath} element={desktop ? userProfileRedirect : <ShopInformationPage />} />
+        <Route path={ownShopManagementPath} element={desktop ? userProfileRedirect : <ShopManagementPage />} />
+        <Route path={shopRegistrationPath} element={desktop ? userProfileRedirect : <ShopRegistrationPage />} />
         <Route path={publicShopInformationPath} element={<ShopInformationPage visitor />} />
         <Route path={publicShopLocationPath} element={<ShopLocationPage />} />
         <Route path={publicShopServicesPath} element={<ShopServicesPage />} />
-        <Route path={ownShopReviewsPath} element={<ShopReviews key="owner" />} />
+        <Route path={ownShopReviewsPath} element={desktop ? userProfileRedirect : <ShopReviews key="owner" />} />
         <Route path={publicShopReviewsPath} element={<ShopReviews key="visitor" visitor />} />
-        <Route path={shopSettingsPath} element={<ShopSettingsGuard />}>
+        <Route path={shopSettingsPath} element={desktop ? <Navigate to={settingsPath} replace /> : <ShopSettingsGuard />}>
           <Route index element={<ShopProfile showSettings />} />
           <Route path="personal" element={<EditProfileSettings shop />} />
           <Route path="information" element={<ShopInformationSettings />} />
@@ -109,6 +136,11 @@ export default function MobileApp() {
         <Route path="/verify-otp" element={<VerifyOtp />} />
         <Route path="*" element={<Login />} />
       </Routes>
-    </BrowserRouter>
+      {showComposerModal && (
+        <Routes>
+          <Route path="/posts/new/:picker?" element={<CreatePost desktop />} />
+        </Routes>
+      )}
+    </DesktopComposerContext.Provider>
   )
 }

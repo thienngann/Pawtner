@@ -3,7 +3,7 @@ import { useRef, useState } from 'react'
 import FieldPopover from './FieldPopover'
 import { formControlClass } from './formControlClass'
 
-export default function FormSelect({ id, label, name, options, initialValue, onChange, inline = false, required = true, className = '', labelClassName = '', popoverMinWidth }: {
+export default function FormSelect({ id, label, name, options, initialValue, onChange, inline = false, required = true, className = '', labelClassName = '', popoverMinWidth, chevron }: {
   id: string
   label: string
   name: string
@@ -15,6 +15,7 @@ export default function FormSelect({ id, label, name, options, initialValue, onC
   className?: string
   labelClassName?: string
   popoverMinWidth?: number
+  chevron?: string
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null)
   const [selected, setSelected] = useState(() => options.find(({ value }) => value === initialValue) ?? options[0])
@@ -36,7 +37,9 @@ export default function FormSelect({ id, label, name, options, initialValue, onC
         className={`flex h-field-height items-center justify-between gap-2 text-left ${formControlClass} ${inline ? 'min-w-0 flex-1' : ''} ${className}`}
       >
         <span className="min-w-0 truncate">{selected.label}</span>
-        <ChevronDown size={17} aria-hidden="true" className={`shrink-0 text-muted ${open ? 'rotate-180' : ''}`} />
+        {chevron
+          ? <img src={chevron} alt="" width={18} height={18} className={`shrink-0 ${open ? 'rotate-180' : ''}`} />
+          : <ChevronDown size={17} aria-hidden="true" className={`shrink-0 text-muted ${open ? 'rotate-180' : ''}`} />}
       </button>
       <FieldPopover id={listId} triggerId={id} open={open} onClose={() => setOpen(false)} minWidth={popoverMinWidth}>
         <div role="group" aria-labelledby={`${id}-label`} className="space-y-1 rounded-hero border border-auth-line bg-white p-1.5">

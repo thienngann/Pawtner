@@ -3,6 +3,10 @@ import { useEffect, useRef, useState } from 'react'
 import { AuthButton } from '../auth/AuthControls'
 import DialogHeader from '../../../shared/ui/DialogHeader'
 import GestureBar from '../layout/GestureBar'
+import reportIcon from '../../../assets/desktop-home/report.svg'
+import blockIcon from '../../../assets/desktop-home/block.svg'
+import closeIcon from '../../../assets/desktop-home/report-close.svg'
+import hideIcon from '../../../assets/desktop-home/comments-hide.svg'
 
 const reportReasons = [
   'Ngược đãi, bạo hành hoặc gây tổn hại động vật',
@@ -23,10 +27,11 @@ const commentReasons = [
   'Cổ xúy hành vi ngược đãi, bạo hành động vật',
 ]
 
-export default function VideoOptions({ onClose, onBlock, comment = false }: {
+export default function VideoOptions({ onClose, onBlock, comment = false, desktop = false }: {
   onClose: () => void
   onBlock: () => void
   comment?: boolean
+  desktop?: boolean
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [view, setView] = useState<'options' | 'report' | 'sent' | 'block'>('options')
@@ -49,20 +54,30 @@ export default function VideoOptions({ onClose, onBlock, comment = false }: {
       ref={dialogRef}
       aria-labelledby="video-options-title"
       onClose={onClose}
-      className="fixed inset-x-0 bottom-0 top-auto m-0 mx-auto max-h-[85dvh] w-full max-w-[402px] overflow-y-auto rounded-t-[26px] bg-white px-4 pb-3 text-black backdrop:bg-black/55"
+      closedby={desktop ? 'any' : undefined}
+      className={`fixed inset-x-0 bottom-0 top-auto m-0 mx-auto max-h-[85dvh] w-full max-w-[402px] overflow-y-auto rounded-t-[26px] bg-white px-4 pb-3 text-black backdrop:bg-black/55 ${desktop ? 'desktop-home-dialog desktop-home-options' : ''}`}
+      data-view={view}
+      data-comment={comment}
     >
-      <div className="-mx-4">
+      {desktop && comment && view === 'options' ? (
+        <h2 id="video-options-title" className="sr-only">{titles.options}</h2>
+      ) : desktop && (view === 'options' || view === 'report') ? (
+        <header className="desktop-home-options-header">
+          <h2 id="video-options-title">{view === 'options' ? 'Tùy chọn' : titles[view]}</h2>
+          {view === 'report' && <button type="button" aria-label="Đóng" onClick={() => dialogRef.current?.close()}><img src={closeIcon} alt="" /></button>}
+        </header>
+      ) : <div className="-mx-4">
         <DialogHeader title={titles[view]} titleId="video-options-title" onClose={() => dialogRef.current?.close()} autoFocus />
-      </div>
+      </div>}
 
       {view === 'options' && (
         <div className="flex flex-col">
           <button type="button" onClick={() => setView('report')} className="flex min-h-9 items-center gap-4 text-left text-sm font-semibold">
-            <CircleAlert size={18} />
+            {desktop ? <img src={reportIcon} alt="" /> : <CircleAlert size={18} />}
             Báo cáo {subject}
           </button>
           <button type="button" onClick={comment ? onBlock : () => setView('block')} className="flex min-h-9 items-center gap-4 text-left text-sm font-semibold">
-            {comment ? <SquareX size={18} /> : <UserRoundX size={18} />}
+            {desktop ? <img src={comment ? hideIcon : blockIcon} alt="" /> : comment ? <SquareX size={18} /> : <UserRoundX size={18} />}
             {comment ? 'Ẩn bình luận' : 'Chặn người dùng này'}
           </button>
         </div>
@@ -97,7 +112,7 @@ export default function VideoOptions({ onClose, onBlock, comment = false }: {
           <AuthButton type="button" onClick={onBlock}>Chặn người dùng</AuthButton>
         </div>
       )}
-      <GestureBar />
+      {!desktop && <GestureBar />}
     </dialog>
   )
 }

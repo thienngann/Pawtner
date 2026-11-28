@@ -60,7 +60,7 @@ function SettingsRow({ label, icon: Icon, path }: { label: string; icon: LucideI
 
 export default function AccountSettings({ onClose, onSwitchRole, onLogout, shopOwner }: {
   onClose: () => void
-  onSwitchRole: () => void
+  onSwitchRole?: () => void
   onLogout?: () => void
   shopOwner: boolean
 }) {
@@ -80,12 +80,12 @@ export default function AccountSettings({ onClose, onSwitchRole, onLogout, shopO
           </section>
         ))}
         <ul className={groupClass}>
-          <li>
+          {onSwitchRole && <li>
             <button type="button" onClick={onSwitchRole} className={`${rowClass} rounded-hero focus-visible:outline-amber`}>
               <SwitchIcon size={21} className="shrink-0 text-cocoa" aria-hidden="true" />
               {shopOwner ? 'Chuyển sang tài khoản cá nhân' : 'Chuyển sang tài khoản chủ cửa hàng'}
             </button>
-          </li>
+          </li>}
           <li>
             <Link to="/login" replace onClick={onLogout} className={`${rowClass} text-booking-danger`}>
               <LogOut size={21} className="shrink-0" aria-hidden="true" />

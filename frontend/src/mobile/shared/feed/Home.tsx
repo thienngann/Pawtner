@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Bell, Bookmark, Check, Heart, MapPin, MessageSquare, Play, Plus, Search, Send } from 'lucide-react'
-import { Link, useMatch } from 'react-router-dom'
+import { Link, useLocation, useMatch } from 'react-router-dom'
 import postImage from '../../../assets/login-pets.png'
 import { AuthBrand } from '../auth/AuthControls'
 import { AuthLayout } from '../layout/AuthLayout'
@@ -13,6 +13,8 @@ import VideoShare from './VideoShare'
 import VideoOptions from './VideoOptions'
 import { notifications, shopNotifications } from '../../../features/feed/notificationData'
 import { readPreference, shopNotificationDefaults, shopNotificationKey } from '../../../features/settings/accountPreferences'
+import DesktopHome from '../../../desktop/user/DesktopHome'
+import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 
 const actionClass = 'flex min-w-11 flex-col items-center gap-0.5 text-[13px] font-semibold'
 const sampleComments: Comment[] = [
@@ -36,8 +38,10 @@ function PostAction({ label, count, pressed, onClick, children }: {
 }
 
 export default function Home() {
+  const desktop = useDesktopViewport()
+  const location = useLocation()
   const shopPreferences = readPreference(shopNotificationKey, shopNotificationDefaults)
-  const notificationItems = readPreference('shop-owner', false)
+  const notificationItems = !desktop && readPreference('shop-owner', false)
     ? shopNotifications.filter(({ category }) => shopPreferences.enabled && shopPreferences[category])
     : notifications
   const showComments = Boolean(useMatch('/home/comments'))
@@ -48,10 +52,9 @@ export default function Home() {
   const [captionExpanded, setCaptionExpanded] = useState(false)
   const [shareOpen, setShareOpen] = useState(false)
   const [optionsOpen, setOptionsOpen] = useState(false)
-  const [notificationsOpen, setNotificationsOpen] = useState(false)
-  const [unreadIds, setUnreadIds] = useState(() =>
-    notificationItems.filter(({ unread }) => unread).map(({ id }) => id),
-  )
+  const [notificationsOpen, setNotificationsOpen] = useState(() => location.state?.openNotifications === true)
+  const [readIds, setReadIds] = useState<string[]>([])
+  const unreadIds = notificationItems.filter(({ id, unread }) => unread && !readIds.includes(id)).map(({ id }) => id)
   const [blocked, setBlocked] = useState(false)
   const hold = useRef<{ timer: number; x: number; y: number } | null>(null)
   const commentCount = 36 + comments.length - sampleComments.length
@@ -81,7 +84,17 @@ export default function Home() {
     return cancelHold
   }, [])
 
-  return (
+  const commentsPanel = showComments && (
+    <PostComments
+      desktop={desktop}
+      comments={comments}
+      onAdd={addComment}
+      onLike={(id) => setComments((current) => current.map((item) => item.id === id ? { ...item, liked: !item.liked } : item))}
+      onHide={(id) => setComments((current) => current.map((item) => item.id === id ? { ...item, hidden: true, threadId: undefined } : item.threadId === id ? { ...item, threadId: undefined } : item))}
+    />
+  )
+
+  const mobileHome = !desktop && (
     <AuthLayout lockViewport>
       {blocked ? (
         <section className="grid flex-1 content-center justify-items-center gap-3 px-5 text-center">
@@ -95,12 +108,7 @@ export default function Home() {
             alt="Chó và mèo nằm cạnh nhau"
             className="mx-auto my-[5px] aspect-[250/355] w-[min(250px,75%)] max-h-[46dvh] rounded-[26px] object-cover"
           />
-          <PostComments
-            comments={comments}
-            onAdd={addComment}
-            onLike={(id) => setComments((current) => current.map((item) => item.id === id ? { ...item, liked: !item.liked } : item))}
-            onHide={(id) => setComments((current) => current.map((item) => item.id === id ? { ...item, hidden: true, threadId: undefined } : item.threadId === id ? { ...item, threadId: undefined } : item))}
-          />
+          {commentsPanel}
         </div>
       ) : (
         <section aria-label="Bài đăng của Vitamin Mèo" className="grid min-h-0 flex-1 overflow-hidden bg-black text-white">
@@ -219,17 +227,44 @@ export default function Home() {
         </section>
       )}
       <HomeNavigation onHome={!showComments} />
+    </AuthLayout>
+  )
+
+  return (
+    <>
+      {desktop ? (
+        <DesktopHome
+          blocked={blocked}
+          following={following}
+          liked={liked}
+          saved={saved}
+          expanded={captionExpanded}
+          commentCount={commentCount}
+          comments={commentsPanel}
+          onFollow={() => setFollowing(!following)}
+          onLike={() => setLiked(!liked)}
+          onSave={() => setSaved(!saved)}
+          onExpand={() => setCaptionExpanded(!captionExpanded)}
+          onShare={() => setShareOpen(true)}
+          onOptions={() => setOptionsOpen(true)}
+          onNotifications={() => setNotificationsOpen(true)}
+          notificationsOpen={notificationsOpen}
+          onUnblock={() => setBlocked(false)}
+        />
+      ) : mobileHome}
       <Notifications
+        desktop={desktop}
         items={notificationItems}
         open={notificationsOpen}
         unreadIds={unreadIds}
-        onRead={(id) => setUnreadIds((current) => current.filter((item) => item !== id))}
-        onReadAll={() => setUnreadIds([])}
+        onRead={(id) => setReadIds((current) => [...current, id])}
+        onReadAll={() => setReadIds((current) => [...current, ...unreadIds])}
         onClose={() => setNotificationsOpen(false)}
       />
-      {shareOpen && <VideoShare onClose={() => setShareOpen(false)} />}
+      {shareOpen && <VideoShare desktop={desktop} onClose={() => setShareOpen(false)} />}
       {optionsOpen && (
         <VideoOptions
+          desktop={desktop}
           onClose={() => setOptionsOpen(false)}
           onBlock={() => {
             setBlocked(true)
@@ -237,6 +272,6 @@ export default function Home() {
           }}
         />
       )}
-    </AuthLayout>
+    </>
   )
 }

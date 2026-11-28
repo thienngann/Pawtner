@@ -2,14 +2,15 @@ import type { ReactNode } from 'react'
 import BottomSheet from './BottomSheet'
 import Button from '../../../shared/ui/Button'
 
-export default function FilterSheet({ children, onClose, onReset, onApply }: {
+export default function FilterSheet({ children, onClose, onReset, onApply, desktop = false }: {
   children: ReactNode
   onClose: () => void
   onReset: () => void
   onApply: () => void
+  desktop?: boolean
 }) {
   return (
-    <BottomSheet title="Bộ lọc tìm kiếm" onClose={onClose}>
+    <BottomSheet title="Bộ lọc tìm kiếm" onClose={onClose} desktop={desktop} className={desktop ? 'desktop-search-filter' : undefined}>
       <form className="flex flex-col gap-5 pb-2.5 pt-5" onSubmit={(event) => {
         event.preventDefault()
         onApply()

@@ -2,6 +2,7 @@ import { MapPin, PawPrint, UserRoundMinus, UserRoundPlus } from 'lucide-react'
 import { useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { readPreference, settingsPath, shopSettingsPath } from '../../../features/settings/accountPreferences'
+import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import { AuthLayout } from '../../shared/layout/AuthLayout'
 import AccountSettings from '../../shared/settings/AccountSettings'
 import Button from '../../../shared/ui/Button'
@@ -20,14 +21,15 @@ const tabs = [videosTab, 'Đã lưu', 'Đã thích'] as const
 
 export default function Profile({ showSettings = false }: { showSettings?: boolean }) {
   const { accountId } = useParams()
+  const desktop = useDesktopViewport()
   if (accountId === shopAccountId) return <Navigate to={publicShopProfilePath} replace />
-  if (!accountId && readPreference('shop-owner', false)) {
+  if (!desktop && !accountId && readPreference('shop-owner', false)) {
     return <Navigate to={showSettings ? shopSettingsPath : ownShopProfilePath} replace />
   }
-  return <UserProfile key={accountId} showSettings={showSettings} />
+  return <UserProfile key={accountId} showSettings={showSettings} desktop={desktop} />
 }
 
-function UserProfile({ showSettings }: { showSettings: boolean }) {
+function UserProfile({ showSettings, desktop }: { showSettings: boolean; desktop: boolean }) {
   const { accountId } = useParams()
   const navigate = useNavigate()
   const [tab, setTab] = useState<(typeof tabs)[number]>(videosTab)
@@ -71,11 +73,11 @@ function UserProfile({ showSettings }: { showSettings: boolean }) {
     <AuthLayout lockViewport compactStatusBar>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <ProfileHeader
-          role={accountId ? undefined : 'Người dùng'}
+          role={accountId || desktop ? undefined : 'Người dùng'}
           menuLabel={accountId ? 'Menu hồ sơ' : 'Cài đặt tài khoản'}
           menuOpen={accountId ? accountActionsOpen : showSettings}
           onMenu={() => accountId ? setAccountActionsOpen(true) : navigate(settingsPath)}
-          onSwitchRole={switchRole}
+          onSwitchRole={desktop ? undefined : switchRole}
         />
 
         <ProfileIdentity
@@ -110,7 +112,7 @@ function UserProfile({ showSettings }: { showSettings: boolean }) {
       </div>
       <HomeNavigation onProfile />
       {accountId && accountActionsOpen && <ProfileAccountActions key={accountId} accountId={accountId} {...profile} onClose={() => setAccountActionsOpen(false)} />}
-      {!accountId && showSettings && <AccountSettings onClose={closeSettings} onSwitchRole={switchRole} onLogout={() => setShopRegistrationEmail()} shopOwner={false} />}
+      {!accountId && showSettings && <AccountSettings onClose={closeSettings} onSwitchRole={desktop ? undefined : switchRole} onLogout={() => setShopRegistrationEmail()} shopOwner={false} />}
       {accountId && friendDialog === 'invite' && (
         <FriendInviteDialog onClose={() => setFriendDialog(undefined)} onSend={(note) => updateFriendship(withFriendInvite(friendship, accountId, note))} />
       )}

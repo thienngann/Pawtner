@@ -1,5 +1,5 @@
 import { AtSign, ChevronLeft, MapPin, Square, SquareCheck, Video, X } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useMatch, useNavigate } from 'react-router-dom'
 import chowChow from '../../../assets/search/chow-chow.jpg'
 import shorthair from '../../../assets/search/shorthair.jpg'
@@ -117,7 +117,7 @@ function PostPicker({ tags, selectedTags, onToggleTag, onSelectLocation, onBack 
   )
 }
 
-export default function CreatePost() {
+export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
   const navigate = useNavigate()
   const { state } = useLocation()
   const pickingTags = Boolean(useMatch(`${composerPath}/tags`))
@@ -127,9 +127,21 @@ export default function CreatePost() {
   const [location, setLocation] = useState('')
   const [video, setVideo] = useState<File>()
   const videoInput = useRef<HTMLInputElement>(null)
+  const dialogRef = useRef<HTMLDialogElement>(null)
+
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (dialog && !dialog.open) dialog.showModal()
+  }, [])
+
+  function closeComposer() {
+    if (desktop && state?.composerBackground) navigate(-1)
+    else navigate('/home', { replace: true })
+  }
 
   function returnToDraft() {
-    if (state?.fromComposer) navigate(-1)
+    if (desktop) navigate(composerPath, { replace: true, state })
+    else if (state?.fromComposer) navigate(-1)
     else navigate(composerPath, { replace: true })
   }
 
@@ -139,8 +151,9 @@ export default function CreatePost() {
       : [...current, name])
   }
 
-  return (
-    <AuthLayout compactStatusBar>
+  const pickerState = desktop ? state : { fromComposer: true }
+  const content = (
+    <>
       {pickingTags || pickingLocation ? (
         <PostPicker
           key={pickingTags ? 'tags' : 'location'}
@@ -155,10 +168,10 @@ export default function CreatePost() {
         />
       ) : (
         <>
-          <DialogHeader title="Bài viết mới" as="h1" centered onClose={() => navigate('/home', { replace: true })} />
+          <DialogHeader title="Bài viết mới" as="h1" centered onClose={closeComposer} />
           <form className="flex w-full min-w-0 flex-1 flex-col px-5 pb-[15px] pt-3" onSubmit={(event) => {
             event.preventDefault()
-            if (caption.trim() || video) navigate('/home', { replace: true })
+            if (caption.trim() || video) closeComposer()
           }}>
             <div className="flex items-center gap-3 pl-0.5">
               <PostAvatar initials="U" size="size-[46px]" />
@@ -196,14 +209,30 @@ export default function CreatePost() {
             <div className="mt-2 flex flex-col gap-2">
               <div role="group" aria-label="Tùy chọn bài đăng" className="mx-auto flex h-[38px] w-[162px] items-center justify-center gap-0.5 rounded-pill border-2 border-auth-line text-cocoa">
                 <button type="button" aria-label="Thêm video" className={actionClass} onClick={() => videoInput.current?.click()}><Video size={21} fill="currentColor" /></button>
-                <Link to="tags" state={{ fromComposer: true }} aria-label="Gắn thẻ" className={actionClass}><AtSign size={20} strokeWidth={3} /></Link>
-                <Link to="location" state={{ fromComposer: true }} aria-label="Thêm địa điểm" className={actionClass}><MapPin size={20} strokeWidth={2.75} /></Link>
+                <Link to={`${composerPath}/tags`} replace={desktop} state={pickerState} aria-label="Gắn thẻ" className={actionClass}><AtSign size={20} strokeWidth={3} /></Link>
+                <Link to={`${composerPath}/location`} replace={desktop} state={pickerState} aria-label="Thêm địa điểm" className={actionClass}><MapPin size={20} strokeWidth={2.75} /></Link>
               </div>
               <Button type="submit" disabled={!caption.trim() && !video}>Đăng bài</Button>
             </div>
           </form>
         </>
       )}
-    </AuthLayout>
+    </>
+  )
+  return desktop ? (
+    <dialog
+      ref={dialogRef}
+      aria-label="Bài viết mới"
+      onCancel={(event) => {
+        event.preventDefault()
+        if (pickingTags || pickingLocation) returnToDraft()
+        else closeComposer()
+      }}
+      className="fixed inset-0 m-auto max-h-[calc(100dvh-32px)] w-[calc(100%-32px)] max-w-[560px] overflow-y-auto rounded-[25px] bg-white font-sans text-black backdrop:bg-black/50"
+    >
+      <div className="flex min-h-[440px] flex-col px-2 py-3">{content}</div>
+    </dialog>
+  ) : (
+    <AuthLayout compactStatusBar>{content}</AuthLayout>
   )
 }
