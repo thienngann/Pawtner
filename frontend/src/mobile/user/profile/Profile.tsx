@@ -1,40 +1,51 @@
-import { MapPin, PawPrint, UserRoundMinus, UserRoundPlus } from 'lucide-react'
-import { useState } from 'react'
+import { Bookmark, Grid2X2, Heart, MapPin, Menu, PawPrint, Settings, UserRoundMinus, UserRoundPlus } from 'lucide-react'
+import { useState, type MouseEvent, type ReactNode } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { readPreference, settingsPath, shopSettingsPath } from '../../../features/settings/accountPreferences'
+import { readAccountEmail } from '../../../features/profile/accountEmail'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import { AuthLayout } from '../../shared/layout/AuthLayout'
 import AccountSettings from '../../shared/settings/AccountSettings'
 import Button from '../../../shared/ui/Button'
-import { FriendInviteDialog, RemoveFriendDialog } from './FriendshipDialogs'
+import { FriendInviteDialog, FriendshipNotice, RemoveFriendDialog } from './FriendshipDialogs'
+import Friends from './Friends'
 import HomeNavigation from '../../shared/layout/HomeNavigation'
+import DesktopSidebar from '../../../desktop/user/DesktopSidebar'
+import '../../../desktop/user/desktopProfile.css'
 import { ProfileHeader, ProfileIdentity, ProfileShortcut, ProfileShortcuts, VideoGrid } from '../../shared/profile/ProfileSections'
-import { ownShopProfilePath, publicShopProfilePath, setShopOwner, shopAccountId } from '../../../features/profile/shop/shopProfileData'
-import { getShopRegistrationEmail, setShopRegistrationEmail, shopRegistrationPath } from '../../../features/profile/shop/shopRegistration'
+import { ownShopProfilePath, publicShopProfilePath, shopAccountId } from '../../../features/profile/shop/shopProfileData'
+import { setShopRegistrationEmail, switchToShopAccount } from '../../../features/profile/shop/shopRegistration'
 import ProfileAccountActions from '../../shared/profile/ProfileAccountActions'
 import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
 import { petsPath } from '../../../features/pets/petProfileStore'
-import { findProfile, isFriend, otherAccountFriends, ownAccountId, ownProfile, profileVideos, publicProfileVideos, readFriendshipChanges, saveFriendshipChanges, withFriendInvite, withoutFriend } from '../../../features/profile/user/profileData'
+import { readSamplePostReactions, samplePostPreview } from '../../../features/feed/samplePostReactions'
+import { accountId as getAccountId, findProfile, friends, isFriend, otherAccountFriends, ownAccountId, ownProfile, profileVideos, publicProfileVideos, readFriendshipChanges, saveFriendshipChanges, withFriendInvite, withoutFriend } from '../../../features/profile/user/profileData'
 
 const videosTab = `Video: ${profileVideos.length}` as const
 const tabs = [videosTab, 'Đã lưu', 'Đã thích'] as const
+const desktopTabs = ['Bài đăng', 'Đã lưu', 'Đã thích'] as const
+const desktopTabIcons = { 'Bài đăng': Grid2X2, 'Đã lưu': Bookmark, 'Đã thích': Heart }
 
-export default function Profile({ showSettings = false }: { showSettings?: boolean }) {
+export default function Profile({ showSettings = false, showFriends = false }: { showSettings?: boolean; showFriends?: boolean }) {
   const { accountId } = useParams()
   const desktop = useDesktopViewport()
+  if (showFriends && accountId === ownAccountId) return <Navigate to="/profile/friends" replace />
+  if (showFriends && !desktop) return <Friends />
   if (accountId === shopAccountId) return <Navigate to={publicShopProfilePath} replace />
-  if (!desktop && !accountId && readPreference('shop-owner', false)) {
+  if (!accountId && readPreference('shop-owner', false)) {
     return <Navigate to={showSettings ? shopSettingsPath : ownShopProfilePath} replace />
   }
-  return <UserProfile key={accountId} showSettings={showSettings} desktop={desktop} />
+  return <UserProfile key={accountId} showSettings={showSettings} showFriends={showFriends} desktop={desktop} />
 }
 
-function UserProfile({ showSettings, desktop }: { showSettings: boolean; desktop: boolean }) {
+function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boolean; showFriends: boolean; desktop: boolean }) {
   const { accountId } = useParams()
   const navigate = useNavigate()
   const [tab, setTab] = useState<(typeof tabs)[number]>(videosTab)
   const [friendship, setFriendship] = useState(readFriendshipChanges)
-  const [accountActionsOpen, setAccountActionsOpen] = useState(false)
+  const [accountActionsAnchor, setAccountActionsAnchor] = useState<DOMRect>()
+  const accountActionsOpen = Boolean(accountActionsAnchor)
+  const [notice, setNotice] = useState<{ message: string }>()
   const [savedProfile] = useState(() => readPreference<{ name: string; avatar?: string; bio?: string } | null>('profile', null))
   const [friendDialog, setFriendDialog] = useState<'invite' | 'remove'>()
   if (accountId === ownAccountId) return <Navigate to="/profile" replace />
@@ -46,9 +57,16 @@ function UserProfile({ showSettings, desktop }: { showSettings: boolean; desktop
   }
   if (!profile) return <Navigate to="/profile" replace />
 
+  const email = accountId
+    ? accountId.replaceAll('-', '') + '@gmail.com'
+    : readAccountEmail() || 'abc@gmail.com'
   const friendsPath = accountId ? `/profile/${accountId}/friends` : '/profile/friends'
   const connected = Boolean(accountId && isFriend(accountId, friendship))
   const sent = Boolean(accountId && !connected && friendship.sent.includes(accountId))
+  const reactions = readSamplePostReactions()
+  const videos = tab === videosTab
+    ? accountId ? publicProfileVideos : profileVideos
+    : !accountId && reactions[tab === 'Đã lưu' ? 'saved' : 'liked'] ? [samplePostPreview] : []
 
   function updateFriendship(next: typeof friendship) {
     saveFriendshipChanges(next)
@@ -61,36 +79,74 @@ function UserProfile({ showSettings, desktop }: { showSettings: boolean; desktop
   }
 
   function switchRole() {
-    if (getShopRegistrationEmail()) {
-      navigate(shopRegistrationPath, { replace: showSettings })
-      return
-    }
-    setShopOwner(true)
-    navigate(ownShopProfilePath, { replace: showSettings })
+    navigate(switchToShopAccount(), { replace: showSettings })
   }
 
-  return (
-    <AuthLayout lockViewport compactStatusBar>
-      <div className="min-h-0 flex-1 overflow-y-auto">
+  function openMenu(event: MouseEvent<HTMLButtonElement>) {
+    if (accountId) setAccountActionsAnchor(event.currentTarget.getBoundingClientRect())
+    else navigate(settingsPath)
+  }
+
+  function layout(content: ReactNode, dialogs: ReactNode) {
+    return desktop ? (
+      <div className="desktop-home desktop-profile">
+        <DesktopSidebar />
+        <main className="desktop-profile-main" aria-label={accountId ? 'Hồ sơ người khác' : 'Hồ sơ của tôi'}>{content}</main>
+        {dialogs}
+      </div>
+    ) : (
+      <AuthLayout lockViewport compactStatusBar>
+        <div className="min-h-0 flex-1 overflow-y-auto">{content}</div>
+        <HomeNavigation onProfile />
+        {dialogs}
+      </AuthLayout>
+    )
+  }
+
+  return layout(
+    <>
+      {!desktop && (
         <ProfileHeader
-          role={accountId || desktop ? undefined : 'Người dùng'}
+          role={accountId ? undefined : 'Người dùng'}
           menuLabel={accountId ? 'Menu hồ sơ' : 'Cài đặt tài khoản'}
           menuOpen={accountId ? accountActionsOpen : showSettings}
-          onMenu={() => accountId ? setAccountActionsOpen(true) : navigate(settingsPath)}
-          onSwitchRole={desktop ? undefined : switchRole}
+          onMenu={openMenu}
+          onSwitchRole={switchRole}
         />
-
+      )}
+      <div className={desktop ? 'desktop-profile-summary' : undefined}>
         <ProfileIdentity
           profile={profile}
-          subtitle={accountId ? `@${accountId.replaceAll('-', '')}` : 'abc@gmail.com'}
+          subtitle={email}
           bio={accountId ? undefined : savedProfile?.bio}
           friendsPath={friendsPath}
-          friendCount={accountId ? otherAccountFriends(accountId).length : 56}
+          friendCount={accountId ? otherAccountFriends(accountId).length : friends.filter(({ name }) => isFriend(getAccountId(name), friendship)).length}
           views={accountId ? '9,7K' : '1,2M'}
           likes={accountId ? '824' : '8,6K'}
+          desktop={desktop}
         />
 
-        {accountId ? (
+        {desktop ? (
+          <div className="desktop-profile-actions">
+            <Button size="social" className="gap-2" onClick={() => navigate(accountId ? `/profile/${accountId}/pets` : petsPath)}>
+              <PawPrint size={17} aria-hidden="true" /> Xem hồ sơ thú cưng
+            </Button>
+            {accountId ? (
+              <Button size="social" className="gap-2 disabled:opacity-60" aria-haspopup="dialog" disabled={sent} onClick={() => setFriendDialog(connected ? 'remove' : 'invite')}>
+                {connected ? <UserRoundMinus size={17} aria-hidden="true" /> : <UserRoundPlus size={17} aria-hidden="true" />}
+                {connected ? 'Hủy kết bạn' : sent ? 'Đã gửi' : 'Kết bạn'}
+              </Button>
+            ) : (
+              <Button size="social" className="gap-2" onClick={() => navigate('/profile/saved-places')}>
+                <MapPin size={17} aria-hidden="true" /> Địa điểm đã lưu
+              </Button>
+            )}
+            <Button size="icon" variant="outline" aria-label={accountId ? 'Menu hồ sơ' : 'Cài đặt tài khoản'}
+              aria-haspopup={accountId ? 'dialog' : undefined} aria-expanded={accountId ? accountActionsOpen : undefined} onClick={openMenu}>
+              {accountId ? <Menu size={19} aria-hidden="true" /> : <Settings size={19} aria-hidden="true" />}
+            </Button>
+          </div>
+        ) : accountId ? (
           <div className="mx-auto mt-7 grid w-full max-w-[352px] grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-2.5 px-4 min-[390px]:gap-4">
             <Button size="social" variant="socialOutline" onClick={() => navigate(`/profile/${accountId}/pets`)} className="min-h-[43px] gap-2 bg-post-cream !px-2 !text-xs">
               <PawPrint size={22} className="shrink-0 opacity-70" />
@@ -107,18 +163,31 @@ function UserProfile({ showSettings, desktop }: { showSettings: boolean; desktop
             <ProfileShortcut icon={MapPin} title="Địa điểm đã lưu" to="/profile/saved-places" />
           </ProfileShortcuts>
         )}
-        <UnderlineTabs label="Nội dung hồ sơ" items={tabs} selected={tab} onChange={setTab} variant="profile" className="mt-2.5 border-b border-auth-line" />
-        {tab === videosTab && <VideoGrid videos={accountId ? publicProfileVideos : profileVideos} />}
       </div>
-      <HomeNavigation onProfile />
-      {accountId && accountActionsOpen && <ProfileAccountActions key={accountId} accountId={accountId} {...profile} onClose={() => setAccountActionsOpen(false)} />}
-      {!accountId && showSettings && <AccountSettings onClose={closeSettings} onSwitchRole={desktop ? undefined : switchRole} onLogout={() => setShopRegistrationEmail()} shopOwner={false} />}
+      <FriendshipNotice notice={notice} onDismiss={() => setNotice(undefined)} />
+      {desktop ? (
+        <UnderlineTabs label="Nội dung hồ sơ" items={desktopTabs} selected={tab === videosTab ? 'Bài đăng' : tab}
+          onChange={(item) => setTab(item === 'Bài đăng' ? videosTab : item)} icons={desktopTabIcons} variant="profile" className="desktop-profile-tabs" />
+      ) : (
+        <UnderlineTabs label="Nội dung hồ sơ" items={tabs} selected={tab} onChange={setTab} variant="profile" className="mt-2.5 border-b border-auth-line" />
+      )}
+      {videos.length ? <VideoGrid desktop={desktop} videos={videos} /> : (
+        <p role="status" className="px-4 py-8 text-sm text-muted">{tab === 'Đã lưu' ? 'Chưa có video đã lưu.' : 'Chưa có video đã thích.'}</p>
+      )}
+    </>,
+    <>
+      {showFriends && <Friends desktopAccount={{ name: profile.name, email }} onFriendshipChange={setFriendship} />}
+      {accountId && accountActionsAnchor && <ProfileAccountActions anchor={accountActionsAnchor} key={accountId} accountId={accountId} {...profile} email={email} onClose={() => setAccountActionsAnchor(undefined)} />}
+      {!accountId && showSettings && <AccountSettings desktop={desktop} onClose={closeSettings} onSwitchRole={desktop ? undefined : switchRole} onLogout={() => setShopRegistrationEmail()} shopOwner={false} />}
       {accountId && friendDialog === 'invite' && (
-        <FriendInviteDialog onClose={() => setFriendDialog(undefined)} onSend={(note) => updateFriendship(withFriendInvite(friendship, accountId, note))} />
+        <FriendInviteDialog onClose={() => setFriendDialog(undefined)} onSend={(note) => {
+          updateFriendship(withFriendInvite(friendship, accountId, note))
+          setNotice({ message: `Đã gửi lời mời kết bạn cho ${profile.name}.` })
+        }} />
       )}
       {accountId && friendDialog === 'remove' && (
         <RemoveFriendDialog name={profile.name} onClose={() => setFriendDialog(undefined)} onConfirm={() => updateFriendship(withoutFriend(friendship, accountId))} />
       )}
-    </AuthLayout>
+    </>,
   )
 }

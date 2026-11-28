@@ -9,11 +9,11 @@ import checkboxIcon from '../../../assets/desktop-home/checkbox.svg'
 import copyLinkIcon from '../../../assets/desktop-home/copy-link.svg'
 
 const recipients = [
-  { name: 'Vịt kêu cạp', handle: 'vitkeucapcap', initials: 'V', color: 'bg-[#f87922]' },
-  { name: 'LanAnh nè', handle: 'lananhne', initials: 'LA', color: 'bg-[#1bd2ec]' },
-  { name: 'Mochi Maichi', handle: 'mochimaichi', initials: 'MC', color: 'bg-[#fac4f2]' },
-  { name: 'Ngân ngại ngùng', handle: 'nganngaingung', initials: 'TN', color: 'bg-[#eee438]' },
-  { name: 'Ohlavienn', handle: 'ohlavienn', initials: 'Oh', color: 'bg-[#ef4040]' },
+  { name: 'Vịt kêu cạp', email: 'vitkeucapcap@gmail.com', initials: 'V', color: 'bg-[#f87922]' },
+  { name: 'LanAnh nè', email: 'lananhne@gmail.com', initials: 'LA', color: 'bg-[#1bd2ec]' },
+  { name: 'Mochi Maichi', email: 'mochimaichi@gmail.com', initials: 'MC', color: 'bg-[#fac4f2]' },
+  { name: 'Ngân ngại ngùng', email: 'nganngaingung@gmail.com', initials: 'TN', color: 'bg-[#eee438]' },
+  { name: 'Ohlavienn', email: 'ohlavienn@gmail.com', initials: 'Oh', color: 'bg-[#ef4040]' },
 ]
 
 function RecipientAvatar({ recipient }: { recipient: (typeof recipients)[number] }) {
@@ -27,8 +27,8 @@ export default function VideoShare({ onClose, desktop = false }: { onClose: () =
   const [selected, setSelected] = useState<string[]>([])
   const [feedback, setFeedback] = useState('')
   const searchTerm = query.trim().toLocaleLowerCase('vi')
-  const visibleRecipients = recipients.filter(({ name, handle }) =>
-    name.toLocaleLowerCase('vi').includes(searchTerm) || `@${handle}`.includes(searchTerm),
+  const visibleRecipients = recipients.filter(({ name, email }) =>
+    name.toLocaleLowerCase('vi').includes(searchTerm) || email.includes(searchTerm),
   )
 
   useEffect(() => {
@@ -36,11 +36,11 @@ export default function VideoShare({ onClose, desktop = false }: { onClose: () =
     if (dialog && !dialog.open) dialog.showModal()
   }, [])
 
-  function toggleRecipient(handle: string) {
+  function toggleRecipient(email: string) {
     setFeedback('')
-    setSelected((current) => current.includes(handle)
-      ? current.filter((item) => item !== handle)
-      : [...current, handle])
+    setSelected((current) => current.includes(email)
+      ? current.filter((item) => item !== email)
+      : [...current, email])
   }
 
   async function copyLink() {
@@ -84,16 +84,16 @@ export default function VideoShare({ onClose, desktop = false }: { onClose: () =
             className="mb-2 h-9 w-full rounded-field border border-field-border px-3 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber"
           />
           {!searchTerm && <p className="mb-1 text-xs font-medium">Gần đây</p>}
-          <ul className="space-y-1">
+          <ul className={desktop ? 'space-y-3' : 'space-y-1'}>
             {visibleRecipients.map((recipient) => (
-              <li key={recipient.handle}>
+              <li key={recipient.email}>
                 <label className="flex min-h-11 cursor-pointer items-center gap-2">
                   <RecipientAvatar recipient={recipient} />
                   <span className="flex-1 text-xs">
                     <span className="block font-semibold">{recipient.name}</span>
-                    @{recipient.handle}
+                    {recipient.email}
                   </span>
-                  <input type="checkbox" checked={selected.includes(recipient.handle)} onChange={() => toggleRecipient(recipient.handle)} className={`mr-1 size-4 accent-amber ${desktop ? 'peer desktop-home-recipient-checkbox' : ''}`} />
+                  <input type="checkbox" checked={selected.includes(recipient.email)} onChange={() => toggleRecipient(recipient.email)} className={`mr-1 size-4 accent-amber ${desktop ? 'peer desktop-home-recipient-checkbox' : ''}`} />
                   {desktop && <img src={checkboxIcon} alt="" className="desktop-home-checkbox-icon" />}
                 </label>
               </li>
@@ -109,10 +109,10 @@ export default function VideoShare({ onClose, desktop = false }: { onClose: () =
           </button>
           {recipients.map((recipient) => (
             <button
-              key={recipient.handle}
+              key={recipient.email}
               type="button"
               onClick={() => {
-                toggleRecipient(recipient.handle)
+                toggleRecipient(recipient.email)
                 setQuery('')
                 setSearching(true)
               }}

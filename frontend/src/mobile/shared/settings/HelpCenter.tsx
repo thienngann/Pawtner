@@ -72,7 +72,7 @@ function IssueReport() {
           </label>
           {fileError && <p role="alert" className="text-xs text-booking-danger">{fileError}</p>}
         </div>
-        <div className="flex flex-col gap-2 border-t border-auth-line px-3 pb-3 pt-5">
+        <div className="settings-report-actions flex flex-col gap-2 border-t border-auth-line px-3 pb-3 pt-5">
           <p className="text-xs text-muted">* Thông tin bắt buộc</p>
           <Button type="submit" size="large">Gửi báo cáo</Button>
           {sent && <p role="status" className="text-center text-xs font-semibold text-cocoa">Đã gửi báo cáo (mô phỏng).</p>}

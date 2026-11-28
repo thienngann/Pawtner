@@ -3,3 +3,18 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@screen lg {
+  .desktop-action {
+    /* Override mobile size utilities while preserving each action's width. */
+    height: auto !important;
+    min-height: theme('spacing.9') !important;
+    padding-inline: theme('spacing.4') !important;
+    padding-block: 4px !important;
+    gap: 0.375rem;
+    border-radius: theme('borderRadius.pill') !important;
+    font-size: 12px !important;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+}

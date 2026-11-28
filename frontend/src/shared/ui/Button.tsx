@@ -1,6 +1,6 @@
-import type { ComponentPropsWithoutRef } from 'react'
+import type { ComponentPropsWithRef } from 'react'
 
-type ButtonProps = ComponentPropsWithoutRef<'button'> & {
+type ButtonProps = ComponentPropsWithRef<'button'> & {
   size?: 'default' | 'large' | 'compact' | 'social' | 'icon'
   variant?: 'primary' | 'outline' | 'danger' | 'neutral' | 'socialOutline' | 'soft' | 'cancel'
 }
@@ -27,7 +27,7 @@ export default function Button({ size = 'default', variant = 'primary', type = '
   return (
     <button
       type={type}
-      className={`flex shrink-0 items-center justify-center rounded-pill focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber ${variants[variant]} ${sizes[size]} ${className}`}
+      className={`flex shrink-0 items-center justify-center rounded-pill focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber ${variants[variant]} ${sizes[size]} ${size === 'icon' ? '' : 'desktop-action'} ${className}`}
       {...props}
     />
   )

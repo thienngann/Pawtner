@@ -3,6 +3,8 @@ import loginPets from '../../../assets/login-pets.png'
 import { AuthBrand, AuthButton } from './AuthControls'
 import { AuthLayout } from '../layout/AuthLayout'
 import { FormField } from '../../../shared/forms/FormField'
+import { PasswordField } from './PasswordFields'
+import { setAccountEmail } from '../../../features/profile/accountEmail'
 import { setShopOwner } from '../../../features/profile/shop/shopProfileData'
 import { setShopRegistrationEmail } from '../../../features/profile/shop/shopRegistration'
 
@@ -31,6 +33,7 @@ export default function Login() {
           const fields = new FormData(event.currentTarget)
           const password = fields.get('password')
           const email = String(fields.get('email')).trim().toLowerCase()
+          setAccountEmail(email)
           setShopRegistrationEmail(password === '2' ? email : undefined)
           setShopOwner(password === '1')
           navigate('/home', { replace: true })
@@ -38,7 +41,7 @@ export default function Login() {
       >
         <FormField id="email" name="email" type="email" autoComplete="email" label="Email" placeholder="Nhập địa chỉ email của bạn" required />
         <div className="mt-[24.5px]">
-          <FormField id="password" name="password" type="password" autoComplete="current-password" label="Mật khẩu" placeholder="Nhập mật khẩu của bạn" required />
+          <PasswordField id="password" name="password" autoComplete="current-password" label="Mật khẩu" placeholder="Nhập mật khẩu của bạn" required />
           <div className="mt-5 text-right text-sm font-semibold leading-[normal] text-cocoa">
             <Link to="/forgot-password">Quên mật khẩu?</Link>
           </div>

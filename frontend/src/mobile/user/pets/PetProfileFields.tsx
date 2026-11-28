@@ -31,7 +31,7 @@ type PetChoiceProps = {
   required?: boolean
 }
 
-function PetChoiceField({ label, name, value, displayValue = value, description, required, placeholder, icon: Icon, children }: {
+function PetChoiceField({ label, name, value, displayValue = value, description, required, placeholder, icon: Icon, minPopoverWidth, children }: {
   label: string
   name: string
   value: string
@@ -40,6 +40,7 @@ function PetChoiceField({ label, name, value, displayValue = value, description,
   required?: boolean
   placeholder: string
   icon: typeof ChevronDown
+  minPopoverWidth?: number
   children: (close: () => void) => ReactNode
 }) {
   const id = useId()
@@ -76,7 +77,7 @@ function PetChoiceField({ label, name, value, displayValue = value, description,
         <Icon size={17} className={`shrink-0 text-cocoa ${open && Icon === ChevronDown ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>
       {showError && <p id={`${id}-error`} role="alert" className="text-xs font-semibold text-booking-danger">Vui lòng chọn thông tin này.</p>}
-      <FieldPopover id={`${id}-options`} triggerId={`${id}-trigger`} open={open} onClose={() => setOpen(false)}>{open && children(close)}</FieldPopover>
+      <FieldPopover id={`${id}-options`} triggerId={`${id}-trigger`} minWidth={minPopoverWidth} open={open} onClose={() => setOpen(false)}>{open && children(close)}</FieldPopover>
     </div>
   )
 }
@@ -137,7 +138,7 @@ export function PetDateField({ defaultValue = '', value, onChange, placeholder =
   const [localDate, setDate] = useState(defaultValue)
   const date = value ?? localDate
   return (
-    <PetChoiceField {...field} value={date} displayValue={displayPetDate(date)} placeholder={placeholder} icon={CalendarDays}>
+    <PetChoiceField {...field} value={date} displayValue={displayPetDate(date)} placeholder={placeholder} icon={CalendarDays} minPopoverWidth={340}>
       {(close) => <PetCalendar value={date} required={field.required} limitToToday={limitToToday} close={close} onSelect={(next) => {
         if (value === undefined) setDate(next)
         onChange?.(next)
@@ -149,7 +150,7 @@ export function PetDateField({ defaultValue = '', value, onChange, placeholder =
 export function PetFormActions({ backTo, label, add = false }: { backTo: string; label: string; add?: boolean }) {
   const navigate = useNavigate()
   return (
-    <div className="mt-auto grid grid-cols-[2fr_5fr] gap-3 pt-4">
+    <div className="desktop-pet-form-actions mt-auto grid grid-cols-[2fr_5fr] gap-3 pt-4">
       <Button variant="cancel" className="w-full !h-12" onClick={() => navigate(backTo)}>Hủy</Button>
       <Button type="submit" className="w-full gap-1 !h-12">{add && <Plus size={16} />}{label}</Button>
     </div>
@@ -194,7 +195,7 @@ export function PetUpload({ type, file, preview, onChange }: {
           }}
         />
         {preview ? (
-          <label htmlFor={id} className="grid h-[150px] cursor-pointer overflow-hidden rounded-hero peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-amber">
+          <label htmlFor={id} className="desktop-pet-upload-preview grid h-[150px] cursor-pointer overflow-hidden rounded-hero peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-amber">
             <img src={preview} alt="Ảnh đại diện của bé" className="col-start-1 row-start-1 h-full min-h-0 w-full object-cover" />
             <span className="col-start-1 row-start-1 mb-2.5 mr-3.5 grid h-7 w-9 place-items-center self-end justify-self-end rounded-pill bg-auth-cream/80 text-cocoa">
               <Pencil size={16} />

@@ -1,3 +1,4 @@
+import { setAccountEmail } from '../../../features/profile/accountEmail'
 import { Bell, ChevronRight, CircleHelp, Globe, Languages, LockKeyhole, LogOut, Shield, ShieldCheck, Store, UserRound } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -58,19 +59,20 @@ function SettingsRow({ label, icon: Icon, path }: { label: string; icon: LucideI
   )
 }
 
-export default function AccountSettings({ onClose, onSwitchRole, onLogout, shopOwner }: {
+export default function AccountSettings({ onClose, onSwitchRole, onLogout, shopOwner, desktop = false }: {
   onClose: () => void
   onSwitchRole?: () => void
   onLogout?: () => void
   shopOwner: boolean
+  desktop?: boolean
 }) {
   const groups = shopOwner ? shopGroups : userGroups
   const basePath = shopOwner ? shopSettingsPath : settingsPath
   const SwitchIcon = shopOwner ? UserRound : Store
 
   return (
-    <BottomSheet title="Cài đặt" onClose={onClose}>
-      <div className="flex flex-col gap-3.5 px-5 pb-2 pt-6 text-ink">
+    <BottomSheet title="Cài đặt" onClose={onClose} desktop={desktop} className={desktop ? 'desktop-profile-dialog' : undefined}>
+      <div className={`flex flex-col gap-3.5 px-5 pt-6 text-ink ${desktop ? 'pb-5' : 'pb-2'}`}>
         {groups.map(({ title, rows }) => (
           <section key={title}>
             <h3 className="mb-2 text-[11px] font-bold uppercase text-muted">{title}</h3>
@@ -87,7 +89,10 @@ export default function AccountSettings({ onClose, onSwitchRole, onLogout, shopO
             </button>
           </li>}
           <li>
-            <Link to="/login" replace onClick={onLogout} className={`${rowClass} text-booking-danger`}>
+            <Link to="/login" replace onClick={() => {
+              setAccountEmail()
+              onLogout?.()
+            }} className={`${rowClass} text-booking-danger`}>
               <LogOut size={21} className="shrink-0" aria-hidden="true" />
               Đăng xuất
             </Link>

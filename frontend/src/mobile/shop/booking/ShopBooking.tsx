@@ -15,7 +15,7 @@ import styles from './ShopBooking.module.css'
 const tabs = ['Tất cả', 'Chờ xác nhận', 'Đã xác nhận'] as const
 const storageKey = 'pawtner-shop-booking-created'
 const money = new Intl.NumberFormat('vi-VN')
-const actionClass = `${styles.action} focus-visible:outline-amber`
+const actionClass = `${styles.action} desktop-action focus-visible:outline-amber`
 const fieldClass = 'w-full rounded-field border border-auth-line px-3 py-2 focus-visible:outline-amber'
 const statusClass: Record<ShopAppointment['status'], string> = {
   'Chờ xác nhận': styles.waiting,

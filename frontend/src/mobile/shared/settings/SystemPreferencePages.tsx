@@ -8,7 +8,7 @@ import { SettingsCard, SettingsForm, SettingsLayout, settingsCopyClass } from '.
 import { findProfile } from '../../../features/profile/user/profileData'
 
 const audiences = ['Mọi người', 'Bạn bè', 'Chỉ mình tôi']
-const privacyDefaults = { profile: audiences[0], posts: audiences[1], pets: audiences[2] }
+const privacyDefaults = { profile: audiences[0], posts: audiences[1], messages: audiences[1], pets: audiences[2] }
 
 function AudienceField({ name, label, description, value, onChange }: {
   name: string
@@ -18,14 +18,16 @@ function AudienceField({ name, label, description, value, onChange }: {
   onChange: (value: string) => void
 }) {
   return (
-    <PetSelect name={name} label={label} description={<p className={settingsCopyClass}>{description}</p>}
-      options={audiences} placeholder="Chọn người xem" value={value} onChange={onChange} />
+    <div className="desktop-settings-privacy-row">
+      <PetSelect name={name} label={label} description={<p className={settingsCopyClass}>{description}</p>}
+        options={audiences} placeholder="Chọn đối tượng" value={value} onChange={onChange} />
+    </div>
   )
 }
 
 export function PrivacySettings({ shop = false }: { shop?: boolean }) {
   const backTo = shop ? shopSettingsPath : settingsPath
-  const [privacy, setPrivacy] = useState(() => readPreference('privacy', privacyDefaults))
+  const [privacy, setPrivacy] = useState(() => ({ ...privacyDefaults, ...readPreference('privacy', privacyDefaults) }))
   const [blockedAccounts] = useState(readBlockedAccounts)
   const update = (key: keyof typeof privacy) => (value: string) => setPrivacy((current) => ({ ...current, [key]: value }))
 
@@ -35,6 +37,7 @@ export function PrivacySettings({ shop = false }: { shop?: boolean }) {
         <SettingsCard title="Hiển thị & kết nối" description="Chọn ai có thể xem thông tin và tương tác với bạn.">
           <AudienceField name="profile" label="Trang cá nhân" description="Ảnh đại diện, tên và phần giới thiệu." value={privacy.profile} onChange={update('profile')} />
           <AudienceField name="posts" label="Bài đăng mới" description="Lựa chọn mặc định khi đăng bài trong cộng đồng." value={privacy.posts} onChange={update('posts')} />
+          {!shop && <AudienceField name="messages" label="Tin nhắn" description="Ai có thể gửi tin nhắn cho bạn." value={privacy.messages} onChange={update('messages')} />}
         </SettingsCard>
         <SettingsCard title="Hồ sơ thú cưng" description="Thông tin chi tiết chỉ được chia sẻ với cơ sở khi bạn đính kèm vào lịch hẹn.">
           <AudienceField name="pets" label="Hiển thị hồ sơ thú cưng" description="Giới hạn người xem ngoài các lịch hẹn đã đặt." value={privacy.pets} onChange={update('pets')} />

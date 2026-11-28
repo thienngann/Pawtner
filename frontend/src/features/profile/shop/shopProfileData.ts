@@ -17,8 +17,7 @@ export const publicShopReviewsPath = `${publicShopProfilePath}/reviews`
 export const publicShopServicesPath = `${publicShopProfilePath}/services`
 export const shopAccountId = accountId(bookingShops.petlovers.name)
 
-export const shopProfile = { name: 'PetLover Shop', initials: 'PL', image: shopPhoto, isShop: true }
-export const shopHandle = 'petlovershop123'
+export const shopProfile = { name: 'PetLover Shop', initials: 'PL', image: shopPhoto, isShop: true, email: 'petlovershop123@gmail.com' }
 export const shopPlace = places.find(({ id }) => id === 'petlovers')!
 export const shopVideos = profileVideos.map((video, index) => index === 1 ? { ...video, image: corgi } : video)
 export const savedShopVideos = publicProfileVideos.slice(0, 6)

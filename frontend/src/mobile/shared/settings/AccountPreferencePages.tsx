@@ -55,10 +55,12 @@ export function EditProfileSettings({ shop = false }: { shop?: boolean }) {
             {avatarError && <p role="alert" className="mt-2 text-xs text-booking-danger">{avatarError}</p>}
           </div>
           <SettingsField id="profile-name" label="Họ và tên" autoComplete="name" value={profile.name} onChange={(event) => update('name', event.target.value)} />
-          {!shop && <><PetDateField name="birthday" label="Ngày sinh" placeholder="Chọn ngày sinh" limitToToday
-            value={profile.birthday} onChange={(value) => update('birthday', value)} />
-          <PetSelect name="gender" label="Giới tính" placeholder="Chọn giới tính" options={genders}
-            value={profile.gender} onChange={(value) => update('gender', value)} />
+          {!shop && <><div className="desktop-settings-profile-fields flex flex-col gap-4">
+            <PetDateField name="birthday" label="Ngày sinh" placeholder="Chọn ngày sinh" limitToToday
+              value={profile.birthday} onChange={(value) => update('birthday', value)} />
+            <PetSelect name="gender" label="Giới tính" placeholder="Chọn giới tính" options={genders}
+              value={profile.gender} onChange={(value) => update('gender', value)} />
+          </div>
           <SettingsField id="profile-bio" label="Giới thiệu" maxLength={160} value={profile.bio} onChange={(event) => update('bio', event.target.value)}
             placeholder="Chia sẻ một chút về bạn và các bé cưng..." hint="Tối đa 160 ký tự. Giới thiệu sẽ hiển thị trên trang cá nhân." /></>}
         </SettingsCard>

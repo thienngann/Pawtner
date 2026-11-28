@@ -32,18 +32,16 @@ type DesktopHomeProps = {
   onExpand: () => void
   onShare: () => void
   onOptions: () => void
-  onNotifications: () => void
-  notificationsOpen: boolean
   onUnblock: () => void
 }
 
 export default function DesktopHome({
   blocked, following, liked, saved, expanded, commentCount, comments,
-  onFollow, onLike, onSave, onExpand, onShare, onOptions, onNotifications, notificationsOpen, onUnblock,
+  onFollow, onLike, onSave, onExpand, onShare, onOptions, onUnblock,
 }: DesktopHomeProps) {
   return (
     <div className="desktop-home">
-      <DesktopSidebar onNotifications={onNotifications} notificationsOpen={notificationsOpen} />
+      <DesktopSidebar />
       <main className="desktop-home-main" data-comments={Boolean(comments)}>
         {blocked ? (
           <div className="m-auto text-center">

@@ -1,11 +1,18 @@
 import type { ShopPhoto } from './shopPhotos'
 import type { ShopService } from './shopProfileData'
+import { ownShopProfilePath, setShopOwner } from './shopProfileData'
 
 export const shopRegistrationPath = '/shop/register'
 const registrationEmailKey = 'pawtner:demo-shop-registration-email'
 
 export function getShopRegistrationEmail() {
   return sessionStorage.getItem(registrationEmailKey)
+}
+
+export function switchToShopAccount() {
+  if (getShopRegistrationEmail()) return shopRegistrationPath
+  setShopOwner(true)
+  return ownShopProfilePath
 }
 
 export function setShopRegistrationEmail(email?: string) {

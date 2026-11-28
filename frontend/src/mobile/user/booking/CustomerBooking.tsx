@@ -1,4 +1,4 @@
-import { PawPrint } from 'lucide-react'
+import { PawPrint, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { AuthLayout } from '../../shared/layout/AuthLayout'
@@ -72,7 +72,7 @@ function BookingCard({ appointment, review, onAction, onMessage, onRebook }: {
             ))}
           </div>
         </div>
-        <footer className="flex flex-wrap items-center justify-end gap-1.5 bg-post-cream/30 px-2.5 py-3.5 lg:min-h-[62px] lg:px-[18px] lg:py-2 lg:[&>button]:min-h-11">
+        <footer className="flex flex-wrap items-center justify-end gap-1.5 bg-post-cream/30 px-2.5 py-3.5 lg:min-h-[54px] lg:px-[18px] lg:py-2 lg:[&>button]:min-h-9">
           <p className="min-w-[72px] flex-1 text-[10px] leading-tight text-ink">
             {review ? `Đã đánh giá ${review.rating}/5 sao` : completed ? 'Dịch vụ đã hoàn thành' : status === 'Đã hủy' ? 'Lịch hẹn đã hủy' : 'Cần hỗ trợ? Hãy nhắn với shop'}
           </p>
@@ -85,7 +85,7 @@ function BookingCard({ appointment, review, onAction, onMessage, onRebook }: {
             <>
               <Button size="compact" variant="outline" aria-haspopup="dialog" className="px-2.5" onClick={() => onAction('cancel')}>Hủy lịch hẹn</Button>
               <Button size="compact" className="gap-1.5 px-2.5" onClick={onMessage}>
-                <img src={message} alt="" width={18} height={18} />
+                <img src={message} alt="" width={18} height={18} className="lg:size-4" />
                 Nhắn với shop
               </Button>
             </>
@@ -137,9 +137,16 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
     <div className="flex min-h-0 flex-1 flex-col lg:h-dvh lg:px-5 lg:pt-4">
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-4 pt-3 lg:pt-0">
         <h1 className="text-xl font-bold text-black lg:text-[25px]">Lịch hẹn của tôi</h1>
-        <Button aria-haspopup="dialog" size="compact" className="px-3 lg:min-h-11 lg:px-5 lg:text-sm" onClick={startBooking}>
-          Đặt lịch mới
-        </Button>
+        {desktop ? (
+          <Button aria-haspopup="dialog" size="compact" className="w-auto" onClick={startBooking}>
+            <Plus size={15} aria-hidden="true" />
+            Đặt lịch mới
+          </Button>
+        ) : (
+          <button type="button" aria-label="Đặt lịch mới" aria-haspopup="dialog" className="grid size-8 shrink-0 place-items-center rounded-pill focus-visible:outline-amber" onClick={startBooking}>
+            <Plus size={23} aria-hidden="true" />
+          </button>
+        )}
       </header>
       {requestedId ? (
         <Link to="/booking" className="mx-4 mb-3 mt-4 self-start text-sm font-bold text-cocoa hover:underline focus-visible:outline-amber">Xem tất cả lịch hẹn</Link>
@@ -177,7 +184,7 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
     <>
       {desktop ? (
         <div className="desktop-home">
-          <DesktopSidebar onNotifications={() => navigate('/home', { state: { openNotifications: true } })} />
+          <DesktopSidebar />
           <main className="min-w-0">{content}</main>
         </div>
       ) : <AuthLayout lockViewport>{content}</AuthLayout>}

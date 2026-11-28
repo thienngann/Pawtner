@@ -9,15 +9,17 @@ type SearchBarProps = {
   onClear?: () => void
   inputRef?: Ref<HTMLInputElement>
   icon?: ReactNode
+  asField?: boolean
+  compact?: boolean
 }
 
-export default function SearchBar({ value, onChange, placeholder = 'Tìm kiếm', onSubmit, onClear, inputRef, icon = <Search size={22} aria-hidden="true" /> }: SearchBarProps) {
-  const iconClass = 'grid size-6 shrink-0 place-items-center text-search-icon'
+export default function SearchBar({ value, onChange, placeholder = 'Tìm kiếm', onSubmit, onClear, inputRef, asField = false, compact = false, icon = <Search size={compact ? 16 : 22} aria-hidden="true" /> }: SearchBarProps) {
+  const iconClass = `grid shrink-0 place-items-center text-search-icon ${compact ? 'size-5' : 'size-6'}`
+  const containerClass = `flex min-w-0 grow items-center rounded-pill border-[1.5px] border-black/10 bg-search-surface ${compact ? 'h-[34px] gap-2 px-3' : 'h-12 gap-3 pl-4 pr-3'}`
 
-  return (
-    <form role="search" className="flex h-12 min-w-0 grow items-center gap-3 rounded-pill border-[1.5px] border-black/10 bg-search-surface pl-4 pr-3"
-      onSubmit={onSubmit ?? ((event) => event.preventDefault())}>
-      {onSubmit
+  const content = (
+    <>
+      {!asField && onSubmit
         ? <button type="submit" aria-label="Tìm kiếm" className={iconClass}>{icon}</button>
         : <span className={iconClass}>{icon}</span>}
       <input
@@ -25,11 +27,17 @@ export default function SearchBar({ value, onChange, placeholder = 'Tìm kiếm'
         aria-label={onSubmit ? 'Từ khóa tìm kiếm' : placeholder}
         placeholder={placeholder}
         enterKeyHint="search"
-        className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-search-query placeholder:text-search-icon focus-visible:outline-amber"
+        className={`min-w-0 flex-1 bg-transparent font-semibold text-search-query placeholder:text-search-icon focus-visible:outline-amber ${compact ? 'text-xs' : 'text-sm'}`}
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />
       {value && onClear && <button type="button" aria-label="Xóa từ khóa" onClick={onClear} className="grid size-5 shrink-0 place-items-center text-search-icon"><X size={17} /></button>}
+    </>
+  )
+
+  return asField ? <div className={containerClass}>{content}</div> : (
+    <form role="search" className={containerClass} onSubmit={onSubmit ?? ((event) => event.preventDefault())}>
+      {content}
     </form>
   )
 }

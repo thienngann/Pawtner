@@ -4,6 +4,9 @@ import { Link } from 'react-router-dom'
 import { petAge } from '../../../features/pets/petProfileStore'
 import type { PetProfile } from '../../../features/pets/petProfileStore'
 import { AuthLayout } from '../../shared/layout/AuthLayout'
+import DesktopSidebar from '../../../desktop/user/DesktopSidebar'
+import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
+import '../../../desktop/user/desktopProfile.css'
 
 export function PetProfileLayout({ title, backTo, addTo, children }: {
   title: string
@@ -11,7 +14,23 @@ export function PetProfileLayout({ title, backTo, addTo, children }: {
   addTo?: string
   children: ReactNode
 }) {
+  const desktop = useDesktopViewport()
   const iconClass = 'grid size-8 shrink-0 place-items-center rounded-pill focus-visible:outline-amber'
+  if (desktop) {
+    return (
+      <div className="desktop-home desktop-profile desktop-pet-profile">
+        <DesktopSidebar />
+        <main className="desktop-profile-main">
+          <header className="mb-3 flex max-w-[1000px] flex-wrap items-center gap-2">
+            <Link to={backTo} aria-label="Quay lại" className={iconClass}><ChevronLeft size={22} /></Link>
+            <h1 className="flex-1 text-[22px] font-bold leading-tight">{title}</h1>
+            {addTo && <Link to={addTo} className="desktop-action inline-flex h-[34px] items-center gap-1.5 rounded-pill bg-amber px-3.5 text-[13px] font-bold text-white focus-visible:outline-amber"><Plus size={15} aria-hidden="true" /> Thêm hồ sơ</Link>}
+          </header>
+          {children}
+        </main>
+      </div>
+    )
+  }
   return (
     <AuthLayout lockViewport gestureClassName="bg-post-cream">
       <header className="flex min-h-11 shrink-0 items-center gap-3 px-4 pb-1">

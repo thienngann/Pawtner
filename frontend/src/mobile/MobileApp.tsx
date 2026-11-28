@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { NotificationReadContext } from '../features/feed/notificationReadContext'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useMatch } from 'react-router-dom'
 import ForgotPassword from './shared/auth/ForgotPassword'
 import Register from './shared/auth/Register'
@@ -13,6 +15,7 @@ import BookingRoute from './BookingRoute'
 import MapPage from './user/places/Map'
 import Profile from './user/profile/Profile'
 import ShopProfile from './shop/profile/ShopProfile'
+import PlaceShopProfile from './user/places/PlaceShopProfile'
 import ShopOverview from './shop/profile/ShopOverview'
 import ShopInformationPage from './shop/profile/ShopInformationPage'
 import ShopLocationPage from './shop/profile/ShopLocationPage'
@@ -22,7 +25,6 @@ import ShopRegistrationPage from './shop/profile/ShopRegistrationPage'
 import { shopRegistrationPath } from '../features/profile/shop/shopRegistration'
 import ShopReviews from './shop/profile/ShopReviews'
 import { ownShopInformationPath, ownShopManagementPath, ownShopOverviewPath, ownShopProfilePath, ownShopReviewsPath, publicShopInformationPath, publicShopLocationPath, publicShopProfilePath, publicShopReviewsPath, publicShopServicesPath } from '../features/profile/shop/shopProfileData'
-import Friends from './user/profile/Friends'
 import SavedPlaces from './user/places/SavedPlaces'
 import PetProfiles, { PetProfileDetails } from './user/pets/PetProfiles'
 import { HealthRecordFormPage, PetProfileFormPage } from './user/pets/PetProfileForms'
@@ -34,6 +36,7 @@ import { EditProfileSettings, PasswordSettings } from './shared/settings/Account
 import { BlockedAccountsSettings, LanguageSettings, NotificationSettings, PrivacySettings } from './shared/settings/SystemPreferencePages'
 import HelpCenter from './shared/settings/HelpCenter'
 import LandingPage from '../desktop/user/LandingPage'
+import DesktopSettings from '../desktop/user/DesktopSettings'
 import useDesktopViewport from '../shared/layout/useDesktopViewport'
 import { DesktopComposerContext } from '../shared/layout/desktopComposerContext'
 
@@ -47,9 +50,13 @@ function EntryPage() {
 }
 
 export default function MobileApp() {
+  const notificationReadState = useState<string[]>([])
+
   return (
     <BrowserRouter>
-      <AppRoutes />
+      <NotificationReadContext.Provider value={notificationReadState}>
+        <AppRoutes />
+      </NotificationReadContext.Provider>
     </BrowserRouter>
   )
 }
@@ -58,7 +65,6 @@ function AppRoutes() {
   const desktop = useDesktopViewport()
   const location = useLocation()
   const composer = useMatch('/posts/new/:picker?')
-  const userProfileRedirect = <Navigate to="/profile" replace />
   const showComposerModal = desktop && Boolean(composer)
   const composerBackground = showComposerModal ? location.state?.composerBackground ?? '/home' : undefined
 
@@ -72,18 +78,19 @@ function AppRoutes() {
         <Route path="/booking" element={<BookingRoute />} />
         <Route path="/map" element={<MapPage />} />
         <Route path="/profile" element={<Profile />} />
-        <Route path={ownShopProfilePath} element={desktop ? userProfileRedirect : <ShopProfile />} />
-        <Route path={ownShopOverviewPath} element={desktop ? userProfileRedirect : <ShopOverview />} />
+        <Route path={ownShopProfilePath} element={<ShopProfile />} />
+        <Route path={ownShopOverviewPath} element={<ShopOverview />} />
         <Route path={publicShopProfilePath} element={<ShopProfile visitor />} />
-        <Route path={ownShopInformationPath} element={desktop ? userProfileRedirect : <ShopInformationPage />} />
-        <Route path={ownShopManagementPath} element={desktop ? userProfileRedirect : <ShopManagementPage />} />
-        <Route path={shopRegistrationPath} element={desktop ? userProfileRedirect : <ShopRegistrationPage />} />
+        <Route path="/shops/:placeId/profile" element={<PlaceShopProfile />} />
+        <Route path={ownShopInformationPath} element={<ShopInformationPage />} />
+        <Route path={ownShopManagementPath} element={<ShopManagementPage />} />
+        <Route path={shopRegistrationPath} element={<ShopRegistrationPage />} />
         <Route path={publicShopInformationPath} element={<ShopInformationPage visitor />} />
         <Route path={publicShopLocationPath} element={<ShopLocationPage />} />
         <Route path={publicShopServicesPath} element={<ShopServicesPage />} />
-        <Route path={ownShopReviewsPath} element={desktop ? userProfileRedirect : <ShopReviews key="owner" />} />
+        <Route path={ownShopReviewsPath} element={<ShopReviews key="owner" />} />
         <Route path={publicShopReviewsPath} element={<ShopReviews key="visitor" visitor />} />
-        <Route path={shopSettingsPath} element={desktop ? <Navigate to={settingsPath} replace /> : <ShopSettingsGuard />}>
+        <Route path={shopSettingsPath} element={<ShopSettingsGuard />}>
           <Route index element={<ShopProfile showSettings />} />
           <Route path="personal" element={<EditProfileSettings shop />} />
           <Route path="information" element={<ShopInformationSettings />} />
@@ -96,8 +103,8 @@ function AppRoutes() {
           <Route path="privacy/blocked" element={<BlockedAccountsSettings shop />} />
           <Route path="help" element={<HelpCenter backTo={shopSettingsPath} />} />
         </Route>
-        <Route path={settingsPath}>
-          <Route index element={<Profile showSettings />} />
+        <Route path={settingsPath} element={desktop ? <DesktopSettings /> : undefined}>
+          <Route index element={desktop ? <Navigate to="edit-profile" replace /> : <Profile showSettings />} />
           <Route path="edit-profile" element={<EditProfileSettings />} />
           <Route path="password" element={<PasswordSettings />} />
           <Route path="privacy" element={<PrivacySettings />} />
@@ -117,9 +124,9 @@ function AppRoutes() {
         <Route path="/profile/saved-places" element={<SavedPlaces />} />
         <Route path="/profile/:accountId" element={<Profile />} />
         <Route path="/profile/:accountId/pets" element={<PetProfiles />} />
-        <Route path="/profile/friends" element={<Friends />} />
-        <Route path="/profile/friends/requests" element={<Friends />} />
-        <Route path="/profile/:accountId/friends" element={<Friends />} />
+        <Route path="/profile/friends" element={<Profile showFriends />} />
+        <Route path="/profile/friends/requests" element={<Profile showFriends />} />
+        <Route path="/profile/:accountId/friends" element={<Profile showFriends />} />
         <Route path="/chat" element={<Chat />}>
           <Route path=":conversationId" element={<></>}>
             <Route path="options" element={<></>} />

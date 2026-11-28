@@ -29,10 +29,14 @@ type ProfileAccount = { name: string; initials: string; image?: string; isShop?:
 export const ownProfile: ProfileAccount = { name: 'Vitamin Mèo', initials: 'VM', image: pets }
 export const ownAccountId = accountId(ownProfile.name)
 
-const otherAccounts: ProfileAccount[] = [
-  ...friends,
+const publicListAccounts: ProfileAccount[] = [
   { name: 'Việt Việt', initials: 'VV', image: chowChow },
   { name: 'Milu', initials: 'M', image: shorthair },
+]
+
+const otherAccounts: ProfileAccount[] = [
+  ...friends,
+  ...publicListAccounts,
   { name: 'Vitamin Chó Mèo', initials: 'VC', image: pawPrint },
   ...Object.values(bookingShops),
 ]
@@ -42,7 +46,7 @@ export function findProfile(id: string): ProfileAccount | undefined {
 }
 
 export function otherAccountFriends(owner: string) {
-  return friends.filter(({ name }) => accountId(name) !== owner)
+  return [...publicListAccounts, ...friends].filter(({ name }) => accountId(name) !== owner)
 }
 
 export const profileVideos = [

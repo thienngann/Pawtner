@@ -4,7 +4,7 @@ export default function PlaceReview() {
   return (
     <article className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-base font-bold">Đỗ Thiên Ngân</h3>
+        <h3 className="text-base font-bold lg:text-xs">Đỗ Thiên Ngân</h3>
         <span className="rounded-pill bg-emerald-100 px-2 py-1 text-xs font-bold text-emerald-800">Đã sử dụng dịch vụ</span>
       </div>
       <p className="text-xs text-muted">Miu · Tắm vệ sinh · 08/11/2026, 10:15</p>

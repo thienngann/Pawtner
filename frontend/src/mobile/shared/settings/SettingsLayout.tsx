@@ -1,12 +1,13 @@
 import { ChevronLeft } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { settingsPath } from '../../../features/settings/accountPreferences'
 import { AuthLayout } from '../layout/AuthLayout'
 import Button from '../../../shared/ui/Button'
 import { FormField } from '../../../shared/forms/FormField'
 import type { ComponentProps } from 'react'
+import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 
 export const settingsCopyClass = 'text-[13px] font-medium leading-5 text-settings-copy'
 const settingsInputClass = '!rounded-lg !border-auth-line !px-3.5 text-settings-copy placeholder:!text-settings-copy'
@@ -21,6 +22,25 @@ export function SettingsLayout({ title, description, children, backTo = settings
   children: ReactNode
   backTo?: string
 }) {
+  const desktop = useDesktopViewport() && backTo.startsWith(settingsPath)
+  const location = useLocation()
+
+  if (desktop) {
+    return (
+      <main className="desktop-settings-main">
+        <header className="desktop-settings-header">
+          {backTo !== settingsPath && <Link to={backTo} aria-label="Quay lại" className="mb-2 inline-flex rounded-pill focus-visible:outline-amber"><ChevronLeft size={24} /></Link>}
+          <h1>{title}</h1>
+          {description && <p className={settingsCopyClass}>{description}</p>}
+        </header>
+        <div className="desktop-settings-content">
+          {location.state?.settingsSaved && <p role="status" className="text-sm font-bold text-cocoa">Đã lưu thay đổi.</p>}
+          {children}
+        </div>
+      </main>
+    )
+  }
+
   return (
     <AuthLayout>
       <header className="flex min-h-11 shrink-0 items-center gap-3 px-4 pb-1">
@@ -43,7 +63,7 @@ export function SettingsCard({ title, description, children }: {
   children: ReactNode
 }) {
   return (
-    <section className="flex flex-col gap-4 rounded-hero border border-auth-line p-4">
+    <section className="settings-card flex flex-col gap-4 rounded-hero border border-auth-line p-4">
       <h2 className="text-base font-bold leading-6">{title}</h2>
       {description && <p className={settingsCopyClass}>{description}</p>}
       {children}
@@ -62,8 +82,16 @@ export function SettingsForm({ children, saveLabel = 'Lưu thay đổi', storage
   primaryOnly?: boolean
 }) {
   const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const desktop = useDesktopViewport() && backTo.startsWith(settingsPath)
   const [error, setError] = useState('')
-  const close = () => navigate(backTo, { replace: true })
+  const close = (saved = false) => {
+    if (desktop) {
+      navigate(pathname, { replace: true, state: { settingsSaved: saved } })
+    } else {
+      navigate(backTo, { replace: true })
+    }
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -78,15 +106,15 @@ export function SettingsForm({ children, saveLabel = 'Lưu thay đổi', storage
       setError('Không thể lưu thay đổi trên thiết bị này.')
       return
     }
-    close()
+    close(true)
   }
 
   return (
     <form className="flex flex-col gap-4" onSubmit={submit} onChange={() => setError('')}>
       {children}
       {error && <p role="alert" className="text-sm font-semibold text-booking-danger">{error}</p>}
-      <div className={primaryOnly ? 'flex justify-end' : 'grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2.5'}>
-        {!primaryOnly && <Button variant="cancel" className="px-2 text-center !text-sm" onClick={close}>Hủy thay đổi</Button>}
+      <div className={desktop ? 'desktop-settings-actions' : primaryOnly ? 'flex justify-end' : 'grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2.5'}>
+        {!primaryOnly && <Button variant="cancel" className="px-2 text-center !text-sm" onClick={() => close()}>Hủy thay đổi</Button>}
         <Button type="submit" className={`min-h-11 !h-auto py-1 text-center ${primaryOnly ? 'min-w-[140px] max-w-full px-5' : 'px-3'}`}>{saveLabel}</Button>
       </div>
       {note && <p className={settingsCopyClass}>{note}</p>}

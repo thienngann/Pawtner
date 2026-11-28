@@ -1,6 +1,6 @@
 import { ArrowLeftRight, Menu, Play } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import type { ReactNode } from 'react'
+import type { MouseEventHandler, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import Button from '../../../shared/ui/Button'
 import InitialAvatar from '../../../shared/ui/InitialAvatar'
@@ -9,7 +9,7 @@ export function ProfileHeader({ role, menuLabel, menuOpen, onMenu, onSwitchRole 
   role?: string
   menuLabel: string
   menuOpen: boolean
-  onMenu: () => void
+  onMenu: MouseEventHandler<HTMLButtonElement>
   onSwitchRole?: () => void
 }) {
   return (
@@ -31,7 +31,7 @@ export function ProfileHeader({ role, menuLabel, menuOpen, onMenu, onSwitchRole 
   )
 }
 
-export function ProfileIdentity({ profile, subtitle, bio, friendsPath, friendCount, views, likes }: {
+export function ProfileIdentity({ profile, subtitle, bio, friendsPath, friendCount, views, likes, desktop = false }: {
   profile: { name: string; initials: string; image?: string; isShop?: boolean }
   subtitle: string
   bio?: string
@@ -39,11 +39,13 @@ export function ProfileIdentity({ profile, subtitle, bio, friendsPath, friendCou
   friendCount: number
   views: string
   likes: string
+  desktop?: boolean
 }) {
+  const Heading = desktop ? 'h1' : 'h2'
   return (
-    <section aria-label="Thông tin hồ sơ" className="mt-5 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 px-5">
+    <section aria-label="Thông tin hồ sơ" className={desktop ? 'desktop-profile-identity' : 'mt-5 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 px-5'}>
       <div className="min-w-0">
-        <h2 className="break-words text-[22px] font-bold leading-7 text-ink">{profile.name}</h2>
+        <Heading className="break-words text-[22px] font-bold leading-7 text-ink">{profile.name}</Heading>
         <p className="mt-0.5 text-[13px] font-semibold text-muted">{subtitle}</p>
         {bio && <p className="mt-2 break-words text-sm text-ink">{bio}</p>}
         <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-center text-[11px] font-semibold text-muted">
@@ -80,18 +82,16 @@ export function ProfileShortcut({ icon: Icon, title, to, filled = false }: {
   )
 }
 
-export function VideoGrid({ videos }: { videos: { image: string; views?: string }[] }) {
+export function VideoGrid({ videos, desktop = false }: { videos: { image: string; views?: string }[]; desktop?: boolean }) {
   return (
-    <ul aria-label="Video" className="grid grid-cols-3 gap-0.5">
-      {videos.map(({ image, views }, index) => (
+    <ul aria-label="Video" className={desktop ? 'desktop-profile-videos' : 'grid grid-cols-3 gap-0.5'}>
+      {videos.map(({ image, views = '0' }, index) => (
         <li key={index} className="grid aspect-[133/183] grid-cols-1 grid-rows-1 overflow-hidden">
           <img src={image} alt="Thú cưng" className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover" />
-          {views && (
-            <span className="col-start-1 row-start-1 flex items-center gap-1 self-end bg-gradient-to-t from-black/70 to-transparent px-2 pb-2 pt-4 text-xs font-bold text-white">
-              <Play size={11} fill="currentColor" />
-              {views}
-            </span>
-          )}
+          <span className="col-start-1 row-start-1 flex items-center gap-1 self-end bg-gradient-to-t from-black/70 to-transparent px-2 pb-2 pt-4 text-xs font-bold text-white">
+            <Play size={11} fill="currentColor" />
+            {views}
+          </span>
         </li>
       ))}
     </ul>

@@ -1,11 +1,11 @@
 import {
   Bell, ChevronLeft, CircleUserRound, EllipsisVertical, FileText, Image as ImageIcon,
-  Mic, OctagonAlert, Paperclip, Search, SendHorizontal, Smile, Trash2, Ban, CaseSensitive,
+  Mic, OctagonAlert, Paperclip, Search, Smile, Trash2, Ban, CaseSensitive,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, Navigate, useLocation, useMatch, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useMatch, useParams, useSearchParams } from 'react-router-dom'
 import chowChow from '../../../assets/search/chow-chow.jpg'
 import pets from '../../../assets/search/pets.jpg'
 import windowPets from '../../../assets/search/window-pets.jpg'
@@ -16,6 +16,7 @@ import { AuthLayout } from '../layout/AuthLayout'
 import HomeNavigation from '../layout/HomeNavigation'
 import InitialAvatar from '../../../shared/ui/InitialAvatar'
 import Button from '../../../shared/ui/Button'
+import SendButton from '../../../shared/ui/SendButton'
 import DesktopSidebar from '../../../desktop/user/DesktopSidebar'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import PageHeader from '../../../shared/layout/PageHeader'
@@ -126,13 +127,12 @@ const actions = [
   { label: 'Xóa đoạn chat', icon: Trash2 },
 ]
 
-type AvatarSize = 'small' | 'default' | 'header' | 'large'
+type AvatarSize = 'small' | 'default' | 'large'
 
 function ChatAvatar({ initials, size = 'default' }: { initials: string; size?: AvatarSize }) {
   const sizeClass = {
     small: 'size-9 text-sm',
     default: 'size-[50px] text-base',
-    header: 'size-[60px] text-base',
     large: 'size-[100px] text-5xl',
   }[size]
 
@@ -181,9 +181,9 @@ function ChatList({ items, shopOwner, desktop = false, active }: { items: Conver
   return (
     <div className={`${viewportClass} ${desktop ? 'overflow-hidden rounded-[25px] border border-gray-200 bg-white' : ''}`}>
       {desktop ? (
-        <header className="grid gap-4 border-b border-gray-200 px-5 pb-2.5 pt-3.5 [&_input]:text-[13px]">
-          <h1 className="text-[22px] font-bold leading-tight">{title}</h1>
-          <div className="[&_button]:min-h-10 [&_button]:text-base [&_button_span]:w-[97px]">{filters}</div>
+        <header className="grid gap-3 border-b border-gray-200 px-5 pb-2.5 pt-3.5 [&_form]:h-10 [&_form]:gap-2 [&_form_svg]:size-[18px] [&_input]:text-xs">
+          <h1 className="text-xl font-bold leading-tight">{title}</h1>
+          <div className="[&_button]:min-h-10 [&_button]:text-sm [&_button_span]:w-[97px]">{filters}</div>
           {searchBar}
         </header>
       ) : (
@@ -194,18 +194,18 @@ function ChatList({ items, shopOwner, desktop = false, active }: { items: Conver
       )}
       <section aria-label="Cuộc trò chuyện" className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {matches.length === 0 && <p role="status" className="mt-7 px-5 text-center text-sm text-muted">{query.trim() ? 'Không tìm thấy cuộc trò chuyện.' : shopOwner && customerTab === 'Chưa đọc' ? 'Không có cuộc trò chuyện chưa đọc.' : 'Chưa có cuộc trò chuyện.'}</p>}
-        <ul className={`flex flex-col ${desktop ? 'gap-3 p-2.5' : 'gap-4 px-5 py-4'}`}>
+        <ul className={`flex flex-col ${desktop ? 'gap-2 p-2.5' : 'gap-4 py-4 pl-2.5 pr-4'}`}>
           {matches.map(({ id, name, initials, time, unread, messages }) => (
             <li key={id}>
-              <Link to={`/chat/${id}`} aria-current={active?.id === id ? 'true' : undefined} className="grid min-h-[70px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 rounded-hero p-2.5 hover:bg-search-surface focus-visible:outline-amber aria-[current=true]:bg-search-surface">
-                <ChatAvatar initials={initials} />
+              <Link to={`/chat/${id}`} aria-current={active?.id === id ? 'true' : undefined} className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 rounded-hero px-2.5 hover:bg-search-surface focus-visible:outline-amber aria-[current=true]:bg-search-surface ${desktop ? 'min-h-14 py-2' : 'min-h-[70px] py-2.5'}`}>
+                <ChatAvatar initials={initials} size={desktop ? 'small' : 'default'} />
                 <div className="min-w-0 space-y-0.5">
-                  <h2 className={`truncate font-bold leading-6 ${desktop ? 'text-[15px]' : 'text-base'}`}>{name}</h2>
-                  <p className={`truncate leading-5 ${desktop ? 'text-[13px]' : 'text-sm'} ${unread > 0 ? 'font-bold' : 'font-medium text-black/75'}`}>{messages.at(-1)?.text}</p>
+                  <h2 className={`truncate font-bold ${desktop ? 'text-sm leading-5' : 'text-base leading-6'}`}>{name}</h2>
+                  <p className={`truncate ${desktop ? 'text-xs leading-4' : 'text-sm leading-5'} ${unread > 0 ? 'font-bold' : 'font-medium text-black/75'}`}>{messages.at(-1)?.text}</p>
                 </div>
-                <div className={`flex h-full flex-col items-end justify-start gap-1 pt-1.5 tabular-nums ${desktop ? 'text-xs' : 'text-sm'}`}>
+                <div className={`flex h-full flex-col items-end justify-start tabular-nums ${desktop ? 'gap-0.5 pt-0.5 text-[11px]' : 'gap-1 pt-1.5 text-sm'}`}>
                   <time>{time}</time>
-                  {unread > 0 && <span className="grid size-5 place-items-center rounded-full bg-amber text-xs text-white" aria-label={`${unread} tin nhắn chưa đọc`}>{unread}</span>}
+                  {unread > 0 && <span className={`grid place-items-center rounded-full bg-amber text-white ${desktop ? 'size-4 text-[10px]' : 'size-5 text-xs'}`} aria-label={`${unread} tin nhắn chưa đọc`}>{unread}</span>}
                 </div>
               </Link>
             </li>
@@ -254,10 +254,10 @@ function ChatThread({ conversation, shopOwner, desktop, optionsOpen, onSend, onR
     <div className={`${viewportClass} min-w-0 ${desktop ? 'rounded-[25px] bg-white px-2.5' : ''}`}>
       <header className={`flex shrink-0 items-center border-auth-line py-2.5 ${desktop ? 'gap-4 rounded-t-[25px] border px-5' : 'gap-2 border-b px-3'}`}>
         {!desktop && <ChatBack to="/chat" />}
-        <ChatProfileLink name={name} initials={initials} size={desktop ? 'header' : 'small'} />
-        <h1 className={`min-w-0 flex-1 truncate font-bold ${desktop ? 'text-base' : 'text-lg'}`}>{name}</h1>
+        <ChatProfileLink name={name} initials={initials} size={desktop ? 'default' : 'small'} />
+        <h1 className={`min-w-0 flex-1 truncate font-bold ${desktop ? 'text-sm' : 'text-lg'}`}>{name}</h1>
         <Link to={`/chat/${id}${optionsOpen ? '' : '/options'}${search}`} aria-label={optionsOpen ? 'Đóng tùy chọn đoạn chat' : 'Tùy chọn đoạn chat'} aria-expanded={optionsOpen} className={`${backClass} hover:bg-search-surface ${optionsOpen ? 'bg-search-surface' : ''}`}>
-          <EllipsisVertical size={22} />
+          <EllipsisVertical size={desktop ? 18 : 22} />
         </Link>
       </header>
       <section aria-label="Tin nhắn" className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4 pt-3 ${desktop ? 'rounded-b-[25px] border border-t-0 border-auth-line' : ''}`}>
@@ -279,14 +279,14 @@ function ChatThread({ conversation, shopOwner, desktop, optionsOpen, onSend, onR
             return (
               <li key={index}>
                 {before && <p className="mb-2 text-center text-xs font-semibold text-muted">{before}</p>}
-                <div className={`flex items-end ${desktop ? 'gap-4' : 'gap-2'} ${outgoing ? 'justify-end' : ''}`}>
-                  {showAvatar && <ChatProfileLink name={name} initials={initials} size={desktop ? 'default' : 'small'} />}
+                <div className={`flex items-end ${desktop ? 'gap-3' : 'gap-2'} ${outgoing ? 'justify-end' : ''}`}>
+                  {showAvatar && <ChatProfileLink name={name} initials={initials} size="small" />}
                   {sentAt && index === messages.length - 1 && (
                     <button type="button" aria-label="Xóa tin nhắn mới nhất" onClick={onRemoveLatest} className="grid size-9 shrink-0 place-items-center self-center rounded-pill text-muted hover:bg-auth-cream hover:text-cocoa focus-visible:outline-amber">
                       <Trash2 size={16} aria-hidden="true" />
                     </button>
                   )}
-                  <p className={`min-w-0 max-w-[80%] break-words rounded-hero px-4 font-semibold leading-5 ${desktop ? 'min-h-12 py-3.5 text-[13px]' : 'py-2.5 text-sm'} ${outgoing ? 'bg-amber/20' : 'bg-search-surface'} ${!outgoing && !showAvatar ? desktop ? 'ml-[66px]' : 'ml-11' : ''}`}>
+                  <p className={`min-w-0 max-w-[80%] break-words rounded-hero font-semibold ${desktop ? 'px-3 py-2.5 text-xs leading-4' : 'px-4 py-2.5 text-sm leading-5'} ${outgoing ? 'bg-amber/20' : 'bg-search-surface'} ${!outgoing && !showAvatar ? desktop ? 'ml-12' : 'ml-11' : ''}`}>
                     {text}
                   </p>
                 </div>
@@ -298,14 +298,14 @@ function ChatThread({ conversation, shopOwner, desktop, optionsOpen, onSend, onR
       </section>
       <form onSubmit={submit} className={`flex shrink-0 items-center gap-2 px-2 py-2.5 text-cocoa ${desktop ? 'pt-4' : 'border-t border-auth-line'} ${shopOwner ? 'flex-wrap' : ''}`}>
         {shopOwner && <p className="w-full text-xs font-medium text-muted">Đang trả lời với tư cách {shopProfile.name}</p>}
-        <div className="flex h-12 min-w-0 flex-1 items-center gap-1 rounded-pill border border-gray-200 bg-white px-2 focus-within:border-amber">
+        <div className={`flex min-w-0 flex-1 items-center gap-1 rounded-pill border border-gray-200 bg-white px-2 focus-within:border-amber ${desktop ? 'h-10 [&>button]:size-7 [&>button>svg]:size-4' : 'h-12'}`}>
           <Button size="icon" variant="soft" aria-label="Thêm biểu tượng cảm xúc" className="!bg-transparent" onClick={() => setDraft((current) => `${current}😊`)}><Smile size={20} /></Button>
-          <input aria-label="Nhập tin nhắn" placeholder="Nhập tin nhắn..." enterKeyHint="send" value={draft} onChange={(event) => setDraft(event.target.value)} className={`min-w-0 flex-1 bg-transparent font-semibold text-black placeholder:text-search-icon focus:outline-none ${desktop ? 'text-[13px]' : 'text-sm'}`} />
+          <input aria-label="Nhập tin nhắn" placeholder="Nhập tin nhắn..." enterKeyHint="send" value={draft} onChange={(event) => setDraft(event.target.value)} className={`min-w-0 flex-1 bg-transparent font-semibold text-black placeholder:text-search-icon focus:outline-none ${desktop ? 'text-xs' : 'text-sm'}`} />
           <Button size="icon" variant="soft" aria-label="Ghi âm" disabled className="!bg-transparent !text-black"><Mic size={18} /></Button>
           <Button size="icon" variant="soft" aria-label="Đính kèm" disabled className="!bg-transparent !text-black"><Paperclip size={18} /></Button>
           <Button size="icon" variant="soft" aria-label="Ảnh" disabled className="!bg-transparent !text-black"><ImageIcon size={18} /></Button>
         </div>
-        <Button type="submit" size="icon" variant="soft" aria-label="Gửi tin nhắn" disabled={!draft.trim()} className="!size-10 !bg-transparent hover:!bg-auth-tab disabled:hover:!bg-transparent"><SendHorizontal size={24} /></Button>
+        <SendButton label="Gửi tin nhắn" disabled={!draft.trim()} compact={desktop} />
       </form>
     </div>
   )
@@ -402,7 +402,6 @@ function ChatOptions({ conversation, desktop = false }: { conversation: Conversa
 export default function Chat() {
   const desktop = useDesktopViewport()
   const shopOwner = !desktop && readPreference('shop-owner', false)
-  const navigate = useNavigate()
   const [sent, setSent] = useState<Partial<Record<string, Message[]>>>({})
   const [readIds, setReadIds] = useState(() => (localStorage.getItem(readChatsKey) ?? '').split(',').filter(Boolean))
   const markRead = useCallback((id: string) => {
@@ -476,7 +475,7 @@ export default function Chat() {
   if (desktop) {
     return (
       <div className="grid h-dvh grid-cols-[83px_clamp(246px,calc(23vw+6px),346px)_minmax(0,1fr)] bg-[#f6f8fa] pr-6 font-sans text-black">
-        <DesktopSidebar compact onNotifications={() => navigate('/home', { state: { openNotifications: true } })} />
+        <DesktopSidebar compact />
         <ChatList desktop shopOwner={shopOwner} items={visibleItems} active={conversation} />
         <main aria-label="Nội dung đoạn chat" className={`grid min-h-0 min-w-0 pl-2.5 ${showOptions ? 'grid-cols-[minmax(0,1fr)_clamp(225px,22vw,330px)] gap-2.5' : ''}`}>
           {thread}

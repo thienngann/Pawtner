@@ -1,39 +1,35 @@
-import { X } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { Check, X } from 'lucide-react'
+import { useEffect, useId, useState } from 'react'
 import { ownProfile } from '../../../features/profile/user/profileData'
-import BottomSheet from '../../shared/ui/BottomSheet'
+import { readPreference } from '../../../features/settings/accountPreferences'
 import Button from '../../../shared/ui/Button'
+import ProfileDialog from '../../shared/profile/ProfileDialog'
 
 export function FriendInviteDialog({ onClose, onSend }: {
   onClose: () => void
   onSend: (note: string) => void
 }) {
   const noteId = useId()
-  const defaultNote = `Xin chào, mình là ${ownProfile.name}. Kết bạn với mình nhé!`
+  const sender = readPreference<{ name: string } | null>('profile', null)?.name ?? ownProfile.name
+  const defaultNote = `Xin chào, mình là ${sender}. Kết bạn với mình nhé!`.slice(0, 100)
   const [note, setNote] = useState('')
 
   return (
-    <BottomSheet title="Gửi lời mời kết bạn" onClose={onClose}>
-      <form className="flex flex-col gap-3 px-5 pb-2 pt-5" onSubmit={(event) => {
+    <ProfileDialog title="Gửi lời mời kết bạn" onClose={onClose}>
+      <form className="flex flex-col px-5 pb-3 pt-5" onSubmit={(event) => {
         event.preventDefault()
         onSend(note.trim() || defaultNote)
       }}>
-        <label htmlFor={noteId} className="text-xs font-bold">Mô tả lời mời kết bạn</label>
+        <label htmlFor={noteId} className="mb-2 text-xs font-bold">Mô tả lời mời kết bạn *</label>
         <div className="flex min-h-[138px] flex-col rounded-field border border-filter-border bg-booking-surface px-4 py-3.5 focus-within:outline focus-within:outline-amber">
-          <textarea
-            id={noteId}
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-            maxLength={100}
-            placeholder={defaultNote}
-            aria-describedby={`${noteId}-hint`}
-            className="min-h-[74px] w-full flex-1 resize-none bg-transparent text-xs font-medium leading-5 placeholder:text-muted focus:outline-none"
-          />
+          <textarea id={noteId} value={note} onChange={(event) => setNote(event.target.value)} maxLength={100}
+            placeholder={defaultNote} aria-describedby={`${noteId}-hint`}
+            className="min-h-[74px] w-full flex-1 resize-none bg-transparent text-xs font-medium leading-5 placeholder:text-muted focus:outline-none" />
           <p id={`${noteId}-hint`} className="mt-2 text-[10px] text-muted">Tối đa 100 ký tự</p>
         </div>
-        <Button type="submit" size="large" className="w-20 self-end !rounded-field drop-shadow-login">Gửi</Button>
+        <Button type="submit" size="compact" className="mt-3 w-16 self-end !rounded-field !text-[13px] drop-shadow-login">Gửi</Button>
       </form>
-    </BottomSheet>
+    </ProfileDialog>
   )
 }
 
@@ -42,33 +38,40 @@ export function RemoveFriendDialog({ name, onClose, onConfirm }: {
   onClose: () => void
   onConfirm: () => void
 }) {
-  const dialogRef = useRef<HTMLDialogElement>(null)
-  const labelId = useId()
-
-  useEffect(() => {
-    const dialog = dialogRef.current
-    dialog?.showModal()
-    return () => dialog?.close()
-  }, [])
-
   return (
-    <dialog
-      ref={dialogRef}
-      aria-labelledby={labelId}
-      onCancel={(event) => { event.preventDefault(); onClose() }}
-      onClick={(event) => { if (event.target === event.currentTarget) onClose() }}
-      className="m-auto w-[calc(100%-32px)] max-w-[346px] rounded-hero bg-white p-0 text-ink shadow-2xl backdrop:bg-black/40"
-    >
+    <ProfileDialog label={`Xác nhận hủy kết bạn với ${name}`} onClose={onClose}>
       <div className="flex justify-end border-b border-auth-line px-2">
         <button type="button" aria-label="Đóng" onClick={onClose} className="grid size-9 place-items-center rounded-pill text-black focus-visible:outline-amber">
           <X size={21} aria-hidden="true" />
         </button>
       </div>
-      <p id={labelId} className="px-3 pt-3 text-sm font-medium text-muted">Bạn có chắc chắn muốn xóa <strong className="text-ink">{name}</strong> khỏi danh sách bạn bè?</p>
+      <p className="px-3 pt-3 text-sm font-medium text-muted">Bạn có chắc chắn muốn xóa <strong className="text-ink">{name}</strong> khỏi danh sách bạn bè?</p>
       <div className="flex justify-end gap-2.5 px-3 pb-3 pt-5">
-        <Button size="social" variant="cancel" autoFocus className="min-w-16" onClick={onClose}>Hủy</Button>
-        <Button size="social" className="min-w-16" onClick={onConfirm}>Xóa</Button>
+        <Button size="social" variant="cancel" autoFocus className="min-w-16 !text-[13px]" onClick={onClose}>Hủy</Button>
+        <Button size="social" className="min-w-16 !text-[13px]" onClick={onConfirm}>Xóa</Button>
       </div>
-    </dialog>
+    </ProfileDialog>
+  )
+}
+
+export function FriendshipNotice({ notice, onDismiss }: {
+  notice?: { message: string }
+  onDismiss: () => void
+}) {
+  useEffect(() => {
+    if (!notice) return
+    const timeout = window.setTimeout(onDismiss, 4500)
+    return () => window.clearTimeout(timeout)
+  }, [notice, onDismiss])
+
+  return (
+    <div role="status" className="pointer-events-none relative z-10 mx-auto w-full max-w-[404px]">
+      {notice && (
+        <p className="absolute inset-x-4 top-2 flex items-center gap-2 rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800 shadow-md">
+          <Check size={18} aria-hidden="true" className="shrink-0" />
+          {notice.message}
+        </p>
+      )}
+    </div>
   )
 }

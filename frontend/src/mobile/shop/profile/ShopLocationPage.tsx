@@ -13,7 +13,7 @@ export default function ShopLocationPage() {
       <ShopInformationHeader title="Vị trí và giờ mở cửa" backTo={publicShopInformationPath} />
       <div className="flex flex-1 flex-col gap-4 px-4 pb-6 pt-3 text-[15px] font-medium leading-[22px] text-[#302b23]">
         <ShopLocationCard />
-        <a href={directionsUrl} target="_blank" rel="noopener noreferrer" className="flex min-h-10 items-center justify-center rounded-pill bg-amber px-4 text-sm font-bold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber">
+        <a href={directionsUrl} target="_blank" rel="noopener noreferrer" className="desktop-action flex min-h-10 items-center justify-center rounded-pill bg-amber px-4 text-sm font-bold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber">
           Xem chỉ đường
         </a>
         <ShopHoursCard />

@@ -7,14 +7,13 @@ import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
 
 const filters = ['Tất cả', 'Chưa đọc'] as const
 
-export default function Notifications({ items, open, unreadIds, onRead, onReadAll, onClose, desktop = false }: {
+export default function Notifications({ items, open, unreadIds, onRead, onReadAll, onClose }: {
   items: readonly NotificationItem[]
   open: boolean
   unreadIds: string[]
   onRead: (id: string) => void
   onReadAll: () => void
   onClose: () => void
-  desktop?: boolean
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [filter, setFilter] = useState<(typeof filters)[number]>(filters[0])
@@ -37,7 +36,7 @@ export default function Notifications({ items, open, unreadIds, onRead, onReadAl
         setFilter(filters[0])
         onClose()
       }}
-      className={`fixed inset-y-0 m-0 h-dvh max-h-none w-full max-w-[402px] overflow-hidden bg-white text-black backdrop:bg-black/55 ${desktop ? 'left-auto right-0 rounded-l-lg font-sans' : 'inset-x-0 mx-auto'}`}
+      className="fixed inset-y-0 inset-x-0 m-0 mx-auto h-dvh max-h-none w-full max-w-[402px] overflow-hidden bg-white text-black backdrop:bg-black/55"
     >
       <div className="flex h-full flex-col">
         <header className="shrink-0 pb-2.5">
@@ -93,7 +92,7 @@ export default function Notifications({ items, open, unreadIds, onRead, onReadAl
         >
           Đánh dấu tất cả đã đọc
         </button>
-        {!desktop && <GestureBar />}
+        <GestureBar />
       </div>
     </dialog>
   )

@@ -1,7 +1,7 @@
 import { ChevronLeft, Funnel, Play, Search as SearchIcon, Star, UserRoundPlus, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import DesktopSidebar from '../../../desktop/user/DesktopSidebar'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import desktopPets from '../../../assets/desktop-home/pets.png'
@@ -117,7 +117,7 @@ function ResultProfile({ name, image, isShop = false, desktop, children }: {
           aria-label={desktop && isShop ? `Theo dõi ${name}` : `Kết bạn với ${name}`}
           aria-pressed={active}
           onClick={() => setActive((current) => !current)}
-          className="inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-pill border border-auth-line bg-auth-cream/30 px-2.5 text-sm font-bold text-cocoa aria-pressed:border-amber aria-pressed:bg-auth-cream"
+          className="desktop-action inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-pill border border-auth-line bg-auth-cream/30 px-2.5 text-sm font-bold text-cocoa aria-pressed:border-amber aria-pressed:bg-auth-cream"
         >
           {desktop ? <img src={isShop ? searchFollow : searchFriend} alt="" /> : <UserRoundPlus size={20} aria-hidden="true" />}
           {desktop && isShop ? (active ? 'Đang theo dõi' : 'Theo dõi') : (desktop && active ? 'Đã gửi lời mời' : 'Kết bạn')}
@@ -129,7 +129,6 @@ function ResultProfile({ name, image, isShop = false, desktop, children }: {
 
 export default function Search() {
   const desktop = useDesktopViewport()
-  const navigate = useNavigate()
   const inputRef = useRef<HTMLInputElement>(null)
   const [draft, setDraft] = useState('')
   const [query, setQuery] = useState('')
@@ -257,7 +256,7 @@ export default function Search() {
   )
   return desktop ? (
     <div className="desktop-home desktop-search">
-      <DesktopSidebar search={searchBar} onNotifications={() => navigate('/home', { state: { openNotifications: true } })} />
+      <DesktopSidebar search={searchBar} />
       <main className="desktop-search-main">{content}</main>
     </div>
   ) : <AuthLayout>{mobileHeader}{content}</AuthLayout>

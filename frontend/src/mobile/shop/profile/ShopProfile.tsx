@@ -6,11 +6,12 @@ import { AuthLayout } from '../../shared/layout/AuthLayout'
 import HomeNavigation from '../../shared/layout/HomeNavigation'
 import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
 import Button from '../../../shared/ui/Button'
+import { readAccountEmail } from '../../../features/profile/accountEmail'
 import { readPreference, shopSettingsPath } from '../../../features/settings/accountPreferences'
 import AccountSettings from '../../shared/settings/AccountSettings'
 import ProfileAccountActions from '../../shared/profile/ProfileAccountActions'
 import { ProfileHeader, ProfileIdentity, ProfileShortcut, ProfileShortcuts, VideoGrid } from '../../shared/profile/ProfileSections'
-import { likedShopVideos, ownShopInformationPath, ownShopProfilePath, ownShopReviewsPath, publicShopInformationPath, publicShopReviewsPath, publicShopServicesPath, savedShopVideos, setShopOwner, shopAccountId, shopHandle, shopPlace, shopProfile, shopVideos } from '../../../features/profile/shop/shopProfileData'
+import { likedShopVideos, ownShopInformationPath, ownShopProfilePath, ownShopReviewsPath, publicShopInformationPath, publicShopReviewsPath, publicShopServicesPath, savedShopVideos, setShopOwner, shopAccountId, shopPlace, shopProfile, shopVideos } from '../../../features/profile/shop/shopProfileData'
 
 const videoTab = `Video: ${shopVideos.length}` as const
 const tabs = [videoTab, 'Đã lưu', 'Đã thích'] as const
@@ -36,10 +37,12 @@ function ShopAction({ icon: Icon, label, onClick, pressed }: {
 export default function ShopProfile({ visitor = false, showSettings = false }: { visitor?: boolean; showSettings?: boolean }) {
   const navigate = useNavigate()
   const [tab, setTab] = useState<(typeof tabs)[number]>(videoTab)
-  const [menuOpen, setMenuOpen] = useState(false)
+  const [menuAnchor, setMenuAnchor] = useState<DOMRect>()
   const [following, setFollowing] = useState(() => localStorage.getItem(followKey) === 'true')
 
   if (!visitor && !readPreference('shop-owner', false)) return <Navigate to="/profile" replace />
+
+  const email = (visitor ? undefined : readAccountEmail()) || shopProfile.email
 
   function switchRole() {
     setShopOwner(false)
@@ -57,11 +60,11 @@ export default function ShopProfile({ visitor = false, showSettings = false }: {
         <ProfileHeader
           role={visitor ? undefined : 'Cửa hàng'}
           menuLabel={visitor ? 'Menu hồ sơ' : 'Cài đặt tài khoản'}
-          menuOpen={visitor ? menuOpen : showSettings}
-          onMenu={() => visitor ? setMenuOpen(true) : navigate(shopSettingsPath)}
+          menuOpen={visitor ? Boolean(menuAnchor) : showSettings}
+          onMenu={(event) => visitor ? setMenuAnchor(event.currentTarget.getBoundingClientRect()) : navigate(shopSettingsPath)}
           onSwitchRole={switchRole}
         />
-        <ProfileIdentity profile={shopProfile} subtitle="abc@gmail.com" friendCount={56} views="1,2M" likes="8,6K"
+        <ProfileIdentity profile={shopProfile} subtitle={email} friendCount={56} views="1,2M" likes="8,6K"
           friendsPath={`/profile/${shopAccountId}/friends`} />
 
         {visitor && (
@@ -82,7 +85,7 @@ export default function ShopProfile({ visitor = false, showSettings = false }: {
       <HomeNavigation onProfile />
       {showSettings && <AccountSettings shopOwner onClose={() => navigate(ownShopProfilePath, { replace: true })}
         onSwitchRole={switchRole} onLogout={() => setShopOwner(false)} />}
-      {menuOpen && <ProfileAccountActions accountId={shopAccountId} {...shopProfile} handle={shopHandle} onClose={() => setMenuOpen(false)} />}
+      {menuAnchor && <ProfileAccountActions anchor={menuAnchor} accountId={shopAccountId} {...shopProfile} onClose={() => setMenuAnchor(undefined)} />}
     </AuthLayout>
   )
 }

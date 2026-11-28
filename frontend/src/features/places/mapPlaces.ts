@@ -22,6 +22,8 @@ export type MapPlace = {
   name: string
   description: string
   type: PlaceType
+  serviceCategory?: 'Spa & Grooming'
+  veterinaryFacility?: 'hospital' | 'clinic'
   distance: number
   photos: string[]
   rating?: number
@@ -51,14 +53,14 @@ export const places: (MapPlace & { pinClass: string })[] = [
       { name: 'Tắm vệ sinh', description: 'Tắm, sấy khô và chải lông cho bé.', duration: '60 phút', price: 250000 },
       ...grooming,
     ],
-    pinClass: 'col-start-2 row-start-4 -translate-x-1/2 -translate-y-full text-amber',
+    pinClass: 'col-start-2 row-start-4 -translate-x-1/2 -translate-y-full',
   },
   {
     id: 'petpro', name: bookingShops.petpro.name, description: 'Bệnh viện thú y',
-    type: 'Thú y', distance: 5, photos: [petsPhoto], rating: 4.5, reviews: 76,
+    type: 'Thú y', veterinaryFacility: 'hospital', distance: 5, photos: [petsPhoto], rating: 4.5, reviews: 76,
     address: '18, Nguyễn Cơ Thạch, TP. Thủ Đức', hours: '8:00 - 20:00', phone: '0000000001',
     services: vetServices,
-    pinClass: 'col-start-3 row-start-2 -translate-x-1/2 -translate-y-1/2 text-cocoa',
+    pinClass: 'col-start-3 row-start-2 -translate-x-1/2 -translate-y-1/2',
   },
   {
     id: 'petcare-pawpaw', name: bookingShops['petcare-pawpaw'].name, description: 'Cửa hàng thú cưng',
@@ -68,24 +70,24 @@ export const places: (MapPlace & { pinClass: string })[] = [
       { name: 'Tắm & vệ sinh toàn diện', description: 'Tắm, sấy và vệ sinh móng, tai cho bé.', duration: '60 phút', price: 250000 },
       ...grooming,
     ],
-    pinClass: 'col-start-1 row-start-6 -translate-x-1/4 -translate-y-1/2 text-cocoa',
+    pinClass: 'col-start-1 row-start-6 ml-[20%] -translate-y-1/2',
   },
   {
     id: 'pawcare-clinic', name: bookingShops['pawcare-clinic'].name, description: 'Phòng khám thú y',
-    type: 'Thú y', distance: 6, photos: [shopPhoto, windowPhoto], rating: 4.6, reviews: 94,
+    type: 'Thú y', veterinaryFacility: 'clinic', distance: 6, photos: [shopPhoto, windowPhoto], rating: 4.6, reviews: 94,
     address: '42, Nguyễn Duy Trinh, TP. Thủ Đức', hours: '8:00 - 20:00', phone: '0000000003',
     services: vetServices,
-    pinClass: 'col-start-3 row-start-5 -translate-x-1/2 -translate-y-1/2 text-cocoa',
+    pinClass: 'col-start-3 row-start-5 -translate-x-1/2 -translate-y-1/2',
   },
   {
     id: 'milu-pet-spa', name: bookingShops['milu-pet-spa'].name, description: 'Spa thú cưng',
-    type: 'Pet shop', distance: 4, photos: [windowPhoto, shopPhoto], rating: 4.8, reviews: 63,
+    type: 'Pet shop', serviceCategory: 'Spa & Grooming', distance: 4, photos: [windowPhoto, shopPhoto], rating: 4.8, reviews: 63,
     address: '27, Nguyễn Gia Trí, Bình Thạnh', hours: '9:00 - 20:00', phone: '0000000004',
     services: [
       { name: 'Tắm và cắt tỉa', description: 'Tắm, sấy và cắt tỉa lông theo dáng của bé.', duration: '90 phút', price: 250000 },
       ...grooming,
     ],
-    pinClass: 'col-start-2 row-start-3 -translate-x-1/2 -translate-y-1/2 text-cocoa',
+    pinClass: 'col-start-2 row-start-3 -translate-x-1/2 -translate-y-1/2',
   },
   {
     id: 'happy-paws-hotel', name: bookingShops['happy-paws-hotel'].name, description: 'Khách sạn thú cưng',
@@ -96,7 +98,7 @@ export const places: (MapPlace & { pinClass: string })[] = [
       { name: 'Lưu trú qua đêm', description: 'Chỗ nghỉ riêng và theo dõi bé trong thời gian lưu trú.', duration: '1 đêm', price: 350000 },
       { name: 'Trông giữ theo giờ', description: 'Trông bé trong thời gian ngắn khi bạn bận.', duration: '1 giờ', price: 60000 },
     ],
-    pinClass: 'col-start-1 row-start-3 -translate-x-1/4 -translate-y-1/2 text-cocoa',
+    pinClass: 'col-start-1 row-start-3 ml-[20%] -translate-y-1/2',
   },
 ]
 
@@ -104,9 +106,13 @@ const savedKey = 'pawtner-saved-places'
 const additionalSavedIds = ['milu-pet-spa', 'happy-paws-hotel']
 const savedVersionKey = 'pawtner-saved-places-version'
 export const defaultSavedId = 'petlovers'
+const defaultSavedIds = [defaultSavedId, 'pawcare-clinic', ...additionalSavedIds, 'petpro', 'petcare-pawpaw']
 
 export function readSavedPlaces() {
-  const ids = (localStorage.getItem(savedKey) ?? `${defaultSavedId},pawcare-clinic`).split(',').filter(Boolean)
+  const storedIds = localStorage.getItem(savedKey)
+  if (storedIds === null) return [...defaultSavedIds]
+
+  const ids = storedIds.split(',').filter(Boolean)
   return localStorage.getItem(savedVersionKey) === '2'
     ? ids
     : [...new Set([...ids, ...additionalSavedIds])]

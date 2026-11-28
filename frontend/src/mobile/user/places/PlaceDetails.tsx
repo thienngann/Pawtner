@@ -1,41 +1,53 @@
-import { Clock, Heart, MapPin, PawPrint, Phone, Star, X } from 'lucide-react'
+import { Heart, Clock, MapPin, PawPrint, Phone, Star } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import type { PointerEvent } from 'react'
+import coverPhoto from '../../../assets/desktop-home/search-chow.png'
 import { formatServicePrice } from '../../../features/places/mapPlaces'
 import type { MapPlace, PlaceService } from '../../../features/places/mapPlaces'
 import Button from '../../../shared/ui/Button'
-import PlaceReview from './PlaceReview'
 import GestureBar from '../../shared/layout/GestureBar'
 import ScheduleBookingDialog from '../booking/ScheduleBookingDialog'
-import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
+import PlaceReview from './PlaceReview'
 
-const tabs = ['Nhận xét', 'Dịch vụ'] as const
-const stops = [156, 414]
-const dragThreshold = 24
+const peekHeight = 'min(500px, 74dvh)'
 
-export default function PlaceDetails({ place, saved, onToggleSave, onClose }: {
+export default function PlaceDetails({ place, desktop, saved, onToggleSave, onClose }: {
   place: MapPlace
+  desktop: boolean
   saved: boolean
   onToggleSave: () => void
-  onClose: () => void
+  onClose: (outside?: boolean) => void
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const drag = useRef<{ y: number; height: number } | null>(null)
   const suppressClick = useRef(false)
-  const [level, setLevel] = useState(0)
+  const [full, setFull] = useState(false)
   const [dragHeight, setDragHeight] = useState<number>()
-  const [tab, setTab] = useState<(typeof tabs)[number]>('Nhận xét')
   const [bookingService, setBookingService] = useState<PlaceService>()
   const navigate = useNavigate()
-  const expanded = level > 0 || (dragHeight ?? 0) > stops[0]
-  const full = level === 2
+  const featured = place.id === 'petlovers'
+  const photos = featured ? [coverPhoto, ...place.photos] : place.photos
 
   useEffect(() => {
     const dialog = dialogRef.current
-    dialog?.showModal()
+    if (desktop) dialog?.show()
+    else dialog?.showModal()
     return () => dialog?.close()
-  }, [])
+  }, [desktop])
+
+  useEffect(() => {
+    if (!desktop) return
+
+    function dismissOnOutsideClick(event: MouseEvent) {
+      const dialog = dialogRef.current
+      if (!dialog || event.composedPath().includes(dialog) || document.querySelector('dialog:modal')) return
+      onClose(true)
+    }
+
+    document.addEventListener('click', dismissOnOutsideClick, true)
+    return () => document.removeEventListener('click', dismissOnOutsideClick, true)
+  }, [desktop, onClose])
 
   function startDrag(event: PointerEvent<HTMLButtonElement>) {
     if (!event.isPrimary || event.button !== 0 || !dialogRef.current) return
@@ -49,9 +61,9 @@ export default function PlaceDetails({ place, saved, onToggleSave, onClose }: {
     const distance = drag.current.y - event.clientY
     drag.current = null
     setDragHeight(undefined)
-    if (Math.abs(distance) < dragThreshold) return
+    if (Math.abs(distance) < 24) return
     suppressClick.current = true
-    setLevel((current) => Math.max(0, Math.min(2, current + Math.sign(distance))))
+    setFull(distance > 0)
   }
 
   return (
@@ -59,110 +71,111 @@ export default function PlaceDetails({ place, saved, onToggleSave, onClose }: {
       ref={dialogRef}
       aria-labelledby="place-details-title"
       onCancel={(event) => { event.preventDefault(); onClose() }}
-      onClick={(event) => { if (event.target === event.currentTarget) onClose() }}
-      style={{ height: dragHeight ?? (full ? '100dvh' : stops[level]) }}
-      className="fixed inset-x-0 bottom-0 top-auto mx-auto mb-0 max-h-dvh w-full max-w-[402px] overflow-hidden rounded-t-[26px] bg-white p-0 text-black backdrop:bg-black/55"
+      onKeyDown={(event) => {
+        if (desktop && event.key === 'Escape' && !event.defaultPrevented && !bookingService) onClose()
+      }}
+      onClick={(event) => { if (!desktop && event.target === event.currentTarget) onClose(true) }}
+      style={desktop ? undefined : { height: dragHeight ?? (full ? '100dvh' : peekHeight) }}
+      className={`overflow-hidden bg-white p-0 text-ink ${desktop
+        ? 'absolute left-0 right-auto top-0 z-[21] m-0 h-full w-[min(38vw,340px)] border-r border-auth-line shadow-sm'
+        : 'fixed inset-x-0 bottom-0 top-auto mx-auto mb-0 max-h-dvh w-full max-w-[402px] rounded-t-[26px] backdrop:bg-black/25'}`}
     >
-      <div className="flex h-full min-h-0 flex-col">
-        <header className="shrink-0">
-          <div className="grid grid-cols-[40px_minmax(0,1fr)_40px] items-center px-3">
-            <button
-              type="button"
-              aria-label={full ? 'Thu gọn chi tiết' : 'Mở rộng chi tiết'}
-              aria-expanded={level > 0}
-              onClick={(event) => {
-                if (event.detail > 0 && suppressClick.current) return
-                setLevel((current) => (current + 1) % 3)
-              }}
-              onPointerDown={startDrag}
-              onPointerMove={(event) => {
-                if (drag.current) setDragHeight(Math.max(stops[0], drag.current.height + drag.current.y - event.clientY))
-              }}
-              onPointerUp={finishDrag}
-              onPointerCancel={() => { drag.current = null; setDragHeight(undefined) }}
-              className="col-start-2 grid h-10 w-24 touch-none cursor-ns-resize place-items-center justify-self-center rounded-pill focus-visible:outline-amber"
-            >
-              <span aria-hidden="true" className="h-[5px] w-[75px] rounded-pill bg-search-icon" />
-            </button>
-            <button type="button" autoFocus aria-label="Đóng chi tiết địa điểm" onClick={onClose} className="grid size-10 place-items-center rounded-pill focus-visible:outline-amber">
-              <X size={20} aria-hidden="true" />
-            </button>
-          </div>
-          <div className="flex items-center justify-between gap-2 px-4">
-            <h2 id="place-details-title" className="min-w-0 text-2xl font-bold leading-8">{place.name}</h2>
-            <button
-              type="button"
-              aria-label="Lưu địa điểm"
-              aria-pressed={saved}
-              onClick={onToggleSave}
-              className="grid size-10 shrink-0 place-items-center rounded-pill text-cocoa focus-visible:outline-amber"
-            >
-              <Heart size={22} fill={saved ? 'currentColor' : 'none'} aria-hidden="true" />
-            </button>
-          </div>
-        </header>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" inert={!expanded}>
-          {expanded && (
-            <div className="flex flex-col gap-4 pb-4 pt-3">
-              <div className="space-y-2 px-4">
-                <p>{place.description}</p>
-                {place.rating !== undefined && (
-                  <p className="flex items-center gap-1.5 text-sm text-muted">
-                    {place.rating.toLocaleString('vi-VN', { minimumFractionDigits: 1 })} ·
-                    <span className="flex gap-0.5 text-cocoa" aria-hidden="true">
-                      {[1, 2, 3, 4, 5].map((star) => <Star key={star} size={14} fill={star <= Math.round(place.rating ?? 0) ? 'currentColor' : 'none'} />)}
-                    </span>
-                    ({place.reviews})
-                  </p>
-                )}
-              </div>
-              <div className={`grid gap-1.5 px-1.5 ${place.photos.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
-                {place.photos.map((photo) => <img key={photo} src={photo} alt="" className="aspect-square max-h-[194px] w-full rounded-field object-cover" />)}
-              </div>
-              {place.address && (
-                <ul className="space-y-3 px-6 text-sm">
-                  <li className="flex items-center gap-2"><MapPin size={16} className="text-cocoa" />{place.address}</li>
-                  <li className="flex items-center gap-2"><Clock size={16} className="text-cocoa" />{place.hours}</li>
-                  <li><a href={`tel:${place.phone}`} className="flex items-center gap-2"><Phone size={16} className="text-cocoa" />{place.phone}</a></li>
-                </ul>
+      <div className="relative flex h-full min-h-0 flex-col">
+        {!desktop && (
+          <button
+            type="button"
+            aria-label={full ? 'Thu gọn chi tiết' : 'Mở rộng chi tiết'}
+            aria-expanded={full}
+            onClick={(event) => {
+              if (event.detail === 0 || !suppressClick.current) setFull(!full)
+            }}
+            onPointerDown={startDrag}
+            onPointerMove={(event) => {
+              if (drag.current) setDragHeight(Math.max(280, drag.current.height + drag.current.y - event.clientY))
+            }}
+            onPointerUp={finishDrag}
+            onPointerCancel={() => { drag.current = null; setDragHeight(undefined) }}
+            className="grid h-8 w-24 shrink-0 touch-none cursor-ns-resize place-items-center self-center rounded-pill focus-visible:outline-amber"
+          >
+            <span aria-hidden="true" className="h-1 w-12 rounded-pill bg-search-icon" />
+          </button>
+        )}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <img src={photos[0]} alt="" className="h-[clamp(110px,21dvh,165px)] w-full object-cover" />
+          <header className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 px-3 py-2.5">
+            <div className="space-y-1">
+              <h2 id="place-details-title" className="break-words text-lg font-bold lg:text-base">{place.name}</h2>
+              <Link to={`/shops/${place.id}/profile`} className="block w-fit text-xs text-cocoa underline underline-offset-2 transition-colors hover:text-cocoa/75 hover:decoration-2 focus-visible:outline-amber motion-reduce:transition-none">
+                Đi tới trang cửa hàng
+              </Link>
+              <p className="text-sm text-muted lg:text-xs">{place.description}</p>
+              {place.rating !== undefined && (
+                <p className="flex flex-wrap items-center gap-1.5 text-sm text-muted lg:text-xs">
+                  {place.rating.toLocaleString('vi-VN', { minimumFractionDigits: 1 })}
+                  <span className="flex gap-0.5 text-cocoa" aria-hidden="true">
+                    {[1, 2, 3, 4, 5].map((star) => <Star key={star} size={14} fill={star <= Math.round(place.rating ?? 0) ? 'currentColor' : 'none'} />)}
+                  </span>
+                  {place.reviews !== undefined && <span>({place.reviews} đánh giá)</span>}
+                </p>
               )}
-              <UnderlineTabs label="Thông tin cửa hàng" items={tabs} selected={tab} onChange={setTab} className="mx-4" />
-              <div className="px-6 text-sm">
-                {tab === 'Dịch vụ' ? (
-                  <ul aria-label="Danh sách dịch vụ" className="flex flex-col gap-2.5">
-                    {place.services.map((service) => (
-                      <li key={service.name} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-hero border border-auth-line bg-post-cream p-3">
-                        <span className="grid size-9 place-items-center rounded-field bg-auth-cream text-cocoa">
-                          <PawPrint size={17} aria-hidden="true" />
-                        </span>
-                        <div className="min-w-0">
-                          <h3 className="break-words text-sm font-bold text-ink">{service.name}</h3>
-                          <p className="mt-1 text-xs leading-5 text-muted">{service.description}</p>
-                          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                              <span className="flex items-center gap-1 text-xs text-muted"><Clock size={13} aria-hidden="true" />{service.duration}</span>
-                              <span className="text-xs font-bold text-cocoa">{formatServicePrice(service.price)}</span>
-                            </div>
-                            <Button size="compact" variant="soft" className="px-3" aria-label={`Đặt lịch ${service.name}`} aria-haspopup="dialog" onClick={() => setBookingService(service)}>Chọn</Button>
-                          </div>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                ) : place.reviews ? (
-                  <PlaceReview />
-                ) : <p className="text-muted">Chưa có nhận xét.</p>}
-              </div>
             </div>
-          )}
+            <button type="button" className="grid size-9 place-items-center focus-visible:outline-amber" aria-label="Lưu địa điểm" aria-pressed={saved} onClick={onToggleSave}>
+              <Heart size={16} className="text-cocoa" fill={saved ? 'currentColor' : 'none'} aria-hidden="true" />
+            </button>
+          </header>
+          <div className="space-y-4 border-t border-auth-line px-3 py-3 text-sm lg:text-xs">
+            <ul className="space-y-3">
+              {place.address && <li className="flex items-start gap-3"><MapPin size={17} className="shrink-0 text-cocoa" aria-hidden="true" />{place.address}</li>}
+              {place.hours && <li className="flex items-center gap-3"><Clock size={17} className="shrink-0 text-cocoa" aria-hidden="true" />{place.hours}</li>}
+              {place.phone && <li><a href={`tel:${place.phone}`} className="flex items-center gap-3 rounded-field focus-visible:outline-amber"><Phone size={17} className="shrink-0 text-cocoa" aria-hidden="true" />{place.phone}</a></li>}
+            </ul>
+            <section className="space-y-2 border-t border-auth-line pt-3">
+              <h3 className="font-bold">Nhận xét</h3>
+              {featured ? <PlaceReview /> : <p className="text-muted">Chưa có nội dung nhận xét để hiển thị.</p>}
+            </section>
+            <section className="space-y-2 border-t border-auth-line pt-3">
+              <h3 className="font-bold">Dịch vụ</h3>
+              <ul aria-label="Danh sách dịch vụ" className="flex flex-col gap-2.5">
+                {place.services.map((service) => (
+                  <li key={service.name} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-hero border border-auth-line bg-post-cream p-3">
+                    <span className="grid size-9 place-items-center rounded-field bg-auth-cream text-cocoa">
+                      <PawPrint size={17} aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0">
+                      <h3 className="break-words font-bold">{service.name}</h3>
+                      <p className="mt-1 text-xs leading-5 text-muted lg:leading-4">{service.description}</p>
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                        <span className="flex flex-wrap items-center gap-2 text-xs text-muted">
+                          <Clock size={13} aria-hidden="true" />{service.duration}
+                          <strong className="text-cocoa">{formatServicePrice(service.price)}</strong>
+                        </span>
+                        <Button size="compact" variant="soft" className="px-3" aria-label={`Đặt lịch ${service.name}`} aria-haspopup="dialog" onClick={() => setBookingService(service)}>Chọn</Button>
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+            <section className="space-y-2 border-t border-auth-line pt-3">
+              <h3 className="font-bold">Ảnh</h3>
+              <div className="grid grid-cols-2 gap-2">
+                {photos.map((photo, index) => <img key={photo} src={photo} alt={`Ảnh ${index + 1} của ${place.name}`} className="aspect-square w-full rounded-field object-cover" loading="lazy" />)}
+              </div>
+            </section>
+          </div>
         </div>
-        <footer className="grid shrink-0 grid-cols-2 gap-1.5 bg-white px-2 pb-2 pt-1">
-          <Button size="large" aria-haspopup="dialog" onClick={() => setBookingService(place.services[0])}>Đặt lịch</Button>
-          <Button size="large" variant="outline" onClick={() => navigate(`/chat/${place.id}`)}>Liên hệ</Button>
+        <footer className="grid shrink-0 grid-cols-2 gap-2 border-t border-auth-line bg-white px-3 py-2">
+          <Button size="compact" aria-haspopup="dialog" onClick={() => setBookingService(place.services[0])}>Đặt lịch</Button>
+          <Button size="compact" variant="outline" onClick={() => navigate(`/chat/${place.id}`)}>Liên hệ</Button>
         </footer>
-        <GestureBar />
+        {!desktop && <GestureBar />}
       </div>
-      {bookingService && <ScheduleBookingDialog place={place} initialService={bookingService} onClose={() => setBookingService(undefined)} />}
+      {bookingService && (
+        <ScheduleBookingDialog place={place} initialService={bookingService}
+          onClose={() => setBookingService(undefined)}
+          onBooked={desktop ? () => navigate('/booking') : undefined}
+        />
+      )}
     </dialog>
   )
 }

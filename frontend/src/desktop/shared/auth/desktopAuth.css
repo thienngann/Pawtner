@@ -159,7 +159,7 @@
     font-size: var(--auth-button-font-size);
   }
 
-  .auth-layout--login form button {
+  .auth-layout--login form button[type='submit'] {
     width: 100%;
     margin-left: 0;
     margin-top: var(--auth-form-gap);

@@ -2,25 +2,29 @@ import type { ReactNode } from 'react'
 import BottomSheet from './BottomSheet'
 import Button from '../../../shared/ui/Button'
 
-export default function FilterSheet({ children, onClose, onReset, onApply, desktop = false }: {
+export default function FilterSheet({ children, afterActions, onClose, onReset, onApply, desktop = false, compact = false, className }: {
   children: ReactNode
+  afterActions?: ReactNode
+  className?: string
   onClose: () => void
   onReset: () => void
   onApply: () => void
   desktop?: boolean
+  compact?: boolean
 }) {
   return (
-    <BottomSheet title="Bộ lọc tìm kiếm" onClose={onClose} desktop={desktop} className={desktop ? 'desktop-search-filter' : undefined}>
-      <form className="flex flex-col gap-5 pb-2.5 pt-5" onSubmit={(event) => {
+    <BottomSheet title="Bộ lọc tìm kiếm" onClose={onClose} desktop={desktop} className={className ?? (desktop ? 'desktop-search-filter' : undefined)}>
+      <form className={`flex flex-col ${compact ? 'gap-3 py-3' : 'gap-5 pb-2.5 pt-5'}`} onSubmit={(event) => {
         event.preventDefault()
         onApply()
       }}>
         {children}
         <div className="grid grid-cols-2 items-center gap-1.5 px-4">
-          <Button variant="outline" onClick={onReset}>Đặt lại</Button>
-          <Button type="submit">Áp dụng bộ lọc</Button>
+          <Button size={compact ? 'compact' : 'default'} variant="outline" onClick={onReset}>Đặt lại</Button>
+          <Button size={compact ? 'compact' : 'default'} type="submit">Áp dụng bộ lọc</Button>
         </div>
       </form>
+      {afterActions}
     </BottomSheet>
   )
 }

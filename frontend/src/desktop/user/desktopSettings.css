@@ -1,0 +1,87 @@
+.desktop-settings {
+  grid-template-columns: 83px 236px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  height: 100dvh;
+  background: #f4f6f8;
+}
+
+.desktop-settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+  border-right: 1px solid #eee9e2;
+  background: white;
+  padding: 26px 16px;
+}
+
+.desktop-settings-nav h2 {
+  margin-bottom: 20px;
+  font-size: 20px;
+  font-weight: 750;
+}
+
+.desktop-settings-nav :is(a, button) {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  padding-inline: 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.desktop-settings-nav button { justify-content: space-between; gap: 8px; text-align: left; }
+.desktop-settings-nav :is(a, button):hover { background: #f4f2ef; }
+.desktop-settings-nav :is(a, button):focus-visible { outline: 2px solid #f5a623; outline-offset: -2px; }
+.desktop-settings-nav a[aria-current] {
+  color: #703800;
+  font-weight: 750;
+  text-decoration: underline;
+  text-underline-offset: 8px;
+}
+
+.desktop-settings-main {
+  min-width: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding: 28px clamp(24px, 4vw, 80px) 36px;
+}
+
+.desktop-settings-header { margin: 0 auto 22px; max-width: 960px; }
+.desktop-settings-header h1 { margin-bottom: 6px; font-size: 25px; font-weight: 750; line-height: 1.2; }
+.desktop-settings-content { display: grid; gap: 20px; max-width: 808px; margin-inline: auto; }
+.desktop-settings-content > form { gap: 20px; }
+.desktop-settings-content .settings-card { background: white; padding: clamp(20px, 2vw, 28px); }
+.desktop-settings-content .settings-card h2 { font-size: 17px; }
+
+.desktop-settings .desktop-settings-profile-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+.desktop-settings-privacy-row > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 176px;
+}
+
+.desktop-settings-privacy-row > div > [id$="-description"] { grid-column: 1; }
+.desktop-settings-privacy-row > div > button {
+  grid-area: 1 / 2 / 3 / 3;
+  align-self: center;
+}
+
+.desktop-settings-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 145px) minmax(0, 200px);
+  justify-content: end;
+  gap: 12px;
+}
+
+.desktop-settings-actions button[type="submit"] { font-size: 14px; }
+
+.desktop-settings .settings-report-actions {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 185px);
+  align-items: center;
+  padding-inline: 0;
+}
+
+.desktop-settings .settings-report-actions [role="status"] { grid-column: 1 / -1; text-align: right; }

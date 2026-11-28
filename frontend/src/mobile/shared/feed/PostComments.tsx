@@ -1,9 +1,9 @@
-import { ChevronDown, ChevronRight, Heart, Send } from 'lucide-react'
+import { ChevronDown, ChevronRight, Heart } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { accountProfile } from '../../../features/profile/user/profileData'
 import Button from '../../../shared/ui/Button'
-import { AuthButton } from '../auth/AuthControls'
+import SendButton from '../../../shared/ui/SendButton'
 import DialogHeader from '../../../shared/ui/DialogHeader'
 import InitialAvatar from '../../../shared/ui/InitialAvatar'
 import VideoOptions from './VideoOptions'
@@ -177,9 +177,7 @@ export default function PostComments({ comments, onAdd, onLike, onHide, desktop 
             onChange={(event) => setDraft(event.target.value)}
             className="h-10 min-w-0 flex-1 rounded-field border border-field-border px-4 text-sm placeholder:text-field-placeholder focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber"
           />
-          <AuthButton aria-label={replying ? 'Gửi phản hồi' : 'Gửi bình luận'} disabled={!draft.trim()} className="w-[52px] shrink-0 disabled:opacity-50">
-            <Send size={19} />
-          </AuthButton>
+          <SendButton label={replying ? 'Gửi phản hồi' : 'Gửi bình luận'} disabled={!draft.trim()} />
         </div>
       </form>
       {optionsId && (

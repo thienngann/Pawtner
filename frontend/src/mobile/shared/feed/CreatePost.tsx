@@ -47,7 +47,8 @@ function PostAvatar({ initials, image, size = 'size-10', color = 'bg-amber' }: {
     : <InitialAvatar initials={initials ?? ''} className={`${size} ${color} text-base`} />
 }
 
-function PostPicker({ tags, selectedTags, onToggleTag, onSelectLocation, onBack }: {
+function PostPicker({ desktop, tags, selectedTags, onToggleTag, onSelectLocation, onBack }: {
+  desktop: boolean
   tags: boolean
   selectedTags: string[]
   onToggleTag: (name: string) => void
@@ -57,6 +58,7 @@ function PostPicker({ tags, selectedTags, onToggleTag, onSelectLocation, onBack 
   const [query, setQuery] = useState('')
   const term = normalizeSearch(query.trim())
   const matches = (name: string) => normalizeSearch(name).includes(term)
+  const avatarSize = desktop ? 'size-8' : 'size-10'
   const groups = [
     { title: 'Thú cưng của bạn', entries: pets, gap: 'gap-1.5' },
     { title: 'Danh sách bạn bè', entries: friends, gap: 'gap-4' },
@@ -65,7 +67,7 @@ function PostPicker({ tags, selectedTags, onToggleTag, onSelectLocation, onBack 
   return (
     <div className="flex w-full min-w-0 flex-1 flex-col bg-white">
       <PostHeader title={tags ? 'Gắn thẻ' : 'Thêm địa điểm'} onBack={onBack} />
-      <div className="flex min-w-0 flex-col gap-2 px-[15px] pt-2.5">
+      <div className={`flex min-w-0 flex-col gap-2 px-[15px] pt-2.5 ${desktop ? '[&_form]:h-10 [&_input]:text-xs' : ''}`}>
         <SearchBar value={query} onChange={setQuery} onClear={() => setQuery('')} placeholder={tags ? 'Tìm kiếm' : 'Tìm kiếm địa điểm'} />
         {tags ? groups.map(({ title, entries, gap }) => {
           const visible = entries.filter(({ name }) => matches(name))
@@ -82,9 +84,9 @@ function PostPicker({ tags, selectedTags, onToggleTag, onSelectLocation, onBack 
                   return (
                     <li key={entry.name} className="flex items-center gap-2.5">
                       <Link to={accountProfile(entry.name)} aria-label={`Xem hồ sơ ${entry.name}`} className="shrink-0 rounded-full focus-visible:outline-amber">
-                        <PostAvatar image={'image' in entry ? entry.image : undefined} initials={'initials' in entry ? entry.initials : undefined} />
+                        <PostAvatar size={avatarSize} image={'image' in entry ? entry.image : undefined} initials={'initials' in entry ? entry.initials : undefined} />
                       </Link>
-                      <label className="flex min-h-10 min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-base font-medium">
+                      <label className={`flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 font-medium ${desktop ? 'min-h-8 text-sm' : 'min-h-10 text-base'}`}>
                         <span className="flex-1">{entry.name}</span>
                         <span className="mr-0.5 grid size-5 place-items-center">
                           <input type="checkbox" checked={checked} onChange={() => onToggleTag(entry.name)} className="peer sr-only" />
@@ -104,7 +106,7 @@ function PostPicker({ tags, selectedTags, onToggleTag, onSelectLocation, onBack 
               {locations.filter(matches).map((name) => (
                 <li key={name}>
                   <button type="button" onClick={() => onSelectLocation(name)} className="flex w-full items-center gap-2.5 text-left text-sm font-medium focus-visible:outline-amber">
-                    <PostAvatar color={`border-2 border-white ${name === locations[0] ? 'bg-amber' : 'bg-caramel'}`} />
+                    <PostAvatar size={avatarSize} color={`border-2 border-white ${name === locations[0] ? 'bg-amber' : 'bg-caramel'}`} />
                     {name}
                   </button>
                 </li>
@@ -152,11 +154,13 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
   }
 
   const pickerState = desktop ? state : { fromComposer: true }
+  const toolbarActionClass = desktop ? `${actionClass} !size-8 [&>svg]:size-[17px]` : actionClass
   const content = (
     <>
       {pickingTags || pickingLocation ? (
         <PostPicker
           key={pickingTags ? 'tags' : 'location'}
+          desktop={desktop}
           tags={pickingTags}
           selectedTags={selectedTags}
           onToggleTag={toggleTag}
@@ -174,9 +178,9 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
             if (caption.trim() || video) closeComposer()
           }}>
             <div className="flex items-center gap-3 pl-0.5">
-              <PostAvatar initials="U" size="size-[46px]" />
+              <PostAvatar initials="U" size={desktop ? 'size-9' : 'size-[46px]'} />
               <div className="min-w-0">
-                <p className="text-lg font-medium">{authorName}</p>
+                <p className={`font-medium ${desktop ? 'text-sm' : 'text-lg'}`}>{authorName}</p>
                 {(location || selectedTags.length > 0) && (
                   <p className="break-words text-sm text-cocoa">{[location, ...selectedTags].filter(Boolean).join(' · ')}</p>
                 )}
@@ -187,7 +191,7 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
               placeholder="Thú cưng của bạn hôm nay thế nào?"
               value={caption}
               onChange={(event) => setCaption(event.target.value)}
-              className="mt-[15px] min-h-20 w-full min-w-0 flex-1 resize-none bg-transparent text-xl font-medium placeholder:text-search-icon focus-visible:outline-amber"
+              className={`mt-[15px] min-h-20 w-full min-w-0 flex-1 resize-none bg-transparent font-medium placeholder:text-search-icon focus-visible:outline-amber ${desktop ? 'text-base' : 'text-xl'}`}
             />
             <input
               ref={videoInput}
@@ -207,12 +211,12 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
               </div>
             )}
             <div className="mt-2 flex flex-col gap-2">
-              <div role="group" aria-label="Tùy chọn bài đăng" className="mx-auto flex h-[38px] w-[162px] items-center justify-center gap-0.5 rounded-pill border-2 border-auth-line text-cocoa">
-                <button type="button" aria-label="Thêm video" className={actionClass} onClick={() => videoInput.current?.click()}><Video size={21} fill="currentColor" /></button>
-                <Link to={`${composerPath}/tags`} replace={desktop} state={pickerState} aria-label="Gắn thẻ" className={actionClass}><AtSign size={20} strokeWidth={3} /></Link>
-                <Link to={`${composerPath}/location`} replace={desktop} state={pickerState} aria-label="Thêm địa điểm" className={actionClass}><MapPin size={20} strokeWidth={2.75} /></Link>
+              <div role="group" aria-label="Tùy chọn bài đăng" className={`mx-auto flex items-center justify-center gap-0.5 rounded-pill border-2 border-auth-line text-cocoa ${desktop ? 'h-9 w-32' : 'h-[38px] w-[162px]'}`}>
+                <button type="button" aria-label="Thêm video" className={toolbarActionClass} onClick={() => videoInput.current?.click()}><Video size={21} fill="currentColor" /></button>
+                <Link to={`${composerPath}/tags`} replace={desktop} state={pickerState} aria-label="Gắn thẻ" className={toolbarActionClass}><AtSign size={20} strokeWidth={3} /></Link>
+                <Link to={`${composerPath}/location`} replace={desktop} state={pickerState} aria-label="Thêm địa điểm" className={toolbarActionClass}><MapPin size={20} strokeWidth={2.75} /></Link>
               </div>
-              <Button type="submit" disabled={!caption.trim() && !video}>Đăng bài</Button>
+              <Button type="submit" className={desktop ? 'w-full !h-9 !text-sm' : undefined} disabled={!caption.trim() && !video}>Đăng bài</Button>
             </div>
           </form>
         </>
@@ -228,9 +232,9 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
         if (pickingTags || pickingLocation) returnToDraft()
         else closeComposer()
       }}
-      className="fixed inset-0 m-auto max-h-[calc(100dvh-32px)] w-[calc(100%-32px)] max-w-[560px] overflow-y-auto rounded-[25px] bg-white font-sans text-black backdrop:bg-black/50"
+      className="fixed inset-0 m-auto max-h-[calc(100dvh-32px)] w-[calc(100%-32px)] max-w-[450px] overflow-y-auto rounded-hero bg-white font-sans text-black backdrop:bg-black/50"
     >
-      <div className="flex min-h-[440px] flex-col px-2 py-3">{content}</div>
+      <div className="flex min-h-[420px] flex-col px-2 py-2 [&_h1]:text-base">{content}</div>
     </dialog>
   ) : (
     <AuthLayout compactStatusBar>{content}</AuthLayout>

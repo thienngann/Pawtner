@@ -1,17 +1,19 @@
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Bell, Bookmark, Check, Heart, MapPin, MessageSquare, Play, Plus, Search, Send } from 'lucide-react'
-import { Link, useLocation, useMatch } from 'react-router-dom'
+import { Link, useMatch } from 'react-router-dom'
 import postImage from '../../../assets/login-pets.png'
 import { AuthBrand } from '../auth/AuthControls'
 import { AuthLayout } from '../layout/AuthLayout'
 import HomeNavigation from '../layout/HomeNavigation'
 import Notifications from './Notifications'
+import { NotificationReadContext } from '../../../features/feed/notificationReadContext'
 import PostComments from './PostComments'
 import type { Comment } from './PostComments'
 import VideoShare from './VideoShare'
 import VideoOptions from './VideoOptions'
 import { notifications, shopNotifications } from '../../../features/feed/notificationData'
+import { readSamplePostReactions, saveSamplePostReactions } from '../../../features/feed/samplePostReactions'
 import { readPreference, shopNotificationDefaults, shopNotificationKey } from '../../../features/settings/accountPreferences'
 import DesktopHome from '../../../desktop/user/DesktopHome'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
@@ -39,25 +41,31 @@ function PostAction({ label, count, pressed, onClick, children }: {
 
 export default function Home() {
   const desktop = useDesktopViewport()
-  const location = useLocation()
   const shopPreferences = readPreference(shopNotificationKey, shopNotificationDefaults)
   const notificationItems = !desktop && readPreference('shop-owner', false)
     ? shopNotifications.filter(({ category }) => shopPreferences.enabled && shopPreferences[category])
     : notifications
   const showComments = Boolean(useMatch('/home/comments'))
   const [following, setFollowing] = useState(false)
-  const [liked, setLiked] = useState(false)
-  const [saved, setSaved] = useState(false)
+  const [reactions, setReactions] = useState(readSamplePostReactions)
+  const { liked, saved } = reactions
   const [comments, setComments] = useState(sampleComments)
   const [captionExpanded, setCaptionExpanded] = useState(false)
   const [shareOpen, setShareOpen] = useState(false)
   const [optionsOpen, setOptionsOpen] = useState(false)
-  const [notificationsOpen, setNotificationsOpen] = useState(() => location.state?.openNotifications === true)
-  const [readIds, setReadIds] = useState<string[]>([])
+  const [notificationsOpen, setNotificationsOpen] = useState(false)
+  const [readIds, setReadIds] = useContext(NotificationReadContext)!
   const unreadIds = notificationItems.filter(({ id, unread }) => unread && !readIds.includes(id)).map(({ id }) => id)
   const [blocked, setBlocked] = useState(false)
   const hold = useRef<{ timer: number; x: number; y: number } | null>(null)
   const commentCount = 36 + comments.length - sampleComments.length
+
+  function toggleReaction(reaction: keyof typeof reactions) {
+    const current = readSamplePostReactions()
+    const next = { ...current, [reaction]: !current[reaction] }
+    saveSamplePostReactions(next)
+    setReactions(next)
+  }
 
   function addComment(text: string, parent?: Comment) {
     const id = `comment-${comments.length}`
@@ -208,7 +216,7 @@ export default function Home() {
                   {following ? <Check size={12} strokeWidth={3} /> : <Plus size={13} strokeWidth={3} />}
                 </button>
               </div>
-              <PostAction label="Thích bài đăng" count={liked ? 712 : 711} pressed={liked} onClick={() => setLiked(!liked)}>
+              <PostAction label="Thích bài đăng" count={liked ? 712 : 711} pressed={liked} onClick={() => toggleReaction('liked')}>
                 <Heart size={33} className={liked ? 'fill-amber text-amber' : 'fill-current'} />
               </PostAction>
               <Link to="/home/comments" aria-label={`Xem ${commentCount} bình luận`} className={actionClass}>
@@ -216,7 +224,7 @@ export default function Home() {
                 {commentCount}
               </Link>
               <PostAction label="Chia sẻ" count={44} onClick={() => setShareOpen(true)}><Send size={28} fill="currentColor" /></PostAction>
-              <PostAction label="Lưu bài đăng" count={saved ? 70 : 69} pressed={saved} onClick={() => setSaved(!saved)}>
+              <PostAction label="Lưu bài đăng" count={saved ? 70 : 69} pressed={saved} onClick={() => toggleReaction('saved')}>
                 <Bookmark size={32} className={saved ? 'fill-amber text-amber' : 'fill-current'} />
               </PostAction>
             </aside>
@@ -242,25 +250,22 @@ export default function Home() {
           commentCount={commentCount}
           comments={commentsPanel}
           onFollow={() => setFollowing(!following)}
-          onLike={() => setLiked(!liked)}
-          onSave={() => setSaved(!saved)}
+          onLike={() => toggleReaction('liked')}
+          onSave={() => toggleReaction('saved')}
           onExpand={() => setCaptionExpanded(!captionExpanded)}
           onShare={() => setShareOpen(true)}
           onOptions={() => setOptionsOpen(true)}
-          onNotifications={() => setNotificationsOpen(true)}
-          notificationsOpen={notificationsOpen}
           onUnblock={() => setBlocked(false)}
         />
       ) : mobileHome}
-      <Notifications
-        desktop={desktop}
+      {!desktop && <Notifications
         items={notificationItems}
         open={notificationsOpen}
         unreadIds={unreadIds}
         onRead={(id) => setReadIds((current) => [...current, id])}
         onReadAll={() => setReadIds((current) => [...current, ...unreadIds])}
         onClose={() => setNotificationsOpen(false)}
-      />
+      />}
       {shareOpen && <VideoShare desktop={desktop} onClose={() => setShareOpen(false)} />}
       {optionsOpen && (
         <VideoOptions
