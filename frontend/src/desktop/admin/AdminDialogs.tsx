@@ -200,8 +200,8 @@ export function ReportDecision({ group, onClose }: { group: ReportGroup; onClose
     <form onSubmit={submit}>
       <div className="admin-dialog-body space-y-5">
         <div className="admin-note flex items-start gap-4">
-          {target.id === demoPost.id && <a href={postImage} target="_blank" rel="noreferrer" aria-label="Mở ảnh bài viết" className="shrink-0">
-            <img src={postImage} alt="Ảnh trong bài viết" className="size-20 rounded-field object-cover" />
+          {target.id === demoPost.id && <a href={postImage} target="_blank" rel="noreferrer" aria-label="Mở ảnh bài đăng" className="shrink-0">
+            <img src={postImage} alt="Ảnh trong bài đăng" className="size-20 rounded-field object-cover" />
           </a>}
           <div className="min-w-0 flex-1 break-words"><strong>{target.author} · {target.kind === 'post' ? 'Bài đăng' : 'Bình luận'}</strong><p>{target.text}</p></div>
         </div>

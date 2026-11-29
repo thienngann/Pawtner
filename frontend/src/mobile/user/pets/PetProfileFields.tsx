@@ -151,8 +151,8 @@ export function PetFormActions({ backTo, label, add = false }: { backTo: string;
   const navigate = useNavigate()
   return (
     <div className="desktop-pet-form-actions mt-auto grid grid-cols-[2fr_5fr] gap-3 pt-4">
-      <Button variant="cancel" className="w-full !h-12" onClick={() => navigate(backTo)}>Hủy</Button>
-      <Button type="submit" className="w-full gap-1 !h-12">{add && <Plus size={16} />}{label}</Button>
+      <Button variant="cancel" className="w-full lg:!h-12" onClick={() => navigate(backTo)}>Hủy</Button>
+      <Button type="submit" className="w-full gap-1 lg:!h-12">{add && <Plus size={16} />}{label}</Button>
     </div>
   )
 }

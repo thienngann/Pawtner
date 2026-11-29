@@ -48,7 +48,7 @@ export default function Login() {
           if (!admin) trackAccount(email, password === '1' ? shopProfile.name : email === demoPost.email ? demoPost.author : email.split('@')[0], password === '1' ? 'Chủ cửa hàng' : 'Thành viên')
           setAccountEmail(email)
           setShopRegistrationEmail(password === '2' ? email : undefined)
-          setShopOwner(password === '1')
+          setShopOwner(false)
           navigate(admin ? '/admin' : '/home', { replace: true })
         }}
       >

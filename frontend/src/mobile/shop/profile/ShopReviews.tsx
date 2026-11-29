@@ -52,7 +52,7 @@ function RatingSummary() {
   return (
     <section aria-label="Tổng quan đánh giá" className={`${cardClass} p-4`}>
       <div className="flex flex-wrap items-center gap-3.5">
-        <p className="flex items-center gap-3 text-2xl text-settings-copy"><strong className="text-[40px] leading-tight text-[#302b23]">{shopRating.score}</strong> / 5</p>
+        <p className="flex items-center gap-3 text-2xl text-settings-copy max-lg:text-xl"><strong className="text-[40px] leading-tight max-lg:text-[34px] text-[#302b23]">{shopRating.score}</strong> / 5</p>
         <RatingStars score={5} />
       </div>
       <p className="mt-3.5 text-xs text-settings-copy">Từ {shopRating.reviews} đánh giá</p>
@@ -137,14 +137,14 @@ export default function ShopReviews({ visitor = false }: { visitor?: boolean }) 
             <div className="grid grid-cols-2 gap-3">
               <div className={`${cardClass} flex items-center gap-2.5 p-3`}>
                 <span className="grid size-10 shrink-0 place-items-center rounded-full bg-auth-cream text-booking-accent"><MessageCircle size={22} aria-hidden="true" /></span>
-                <div><p className="text-[26px] font-bold leading-8">{pending}</p><p className="text-xs text-settings-copy">Chờ trả lời</p></div>
+                <div><p className="text-[26px] font-bold leading-8 max-lg:text-[22px]">{pending}</p><p className="text-xs text-settings-copy">Chờ trả lời</p></div>
               </div>
               <div className={`${cardClass} flex items-center gap-2.5 p-3`}>
                 <span className="grid size-10 shrink-0 place-items-center rounded-full bg-post-cream text-caramel"><ThumbsUp size={22} aria-hidden="true" /></span>
-                <div><p className="text-[26px] font-bold leading-8">{responseRate}</p><p className="text-xs text-settings-copy">Tỷ lệ phản hồi</p></div>
+                <div><p className="text-[26px] font-bold leading-8 max-lg:text-[22px]">{responseRate}</p><p className="text-xs text-settings-copy">Tỷ lệ phản hồi</p></div>
               </div>
             </div>
-            <h2 className="px-1 text-xl font-bold">Đánh giá gần đây</h2>
+            <h2 className="px-1 text-xl font-bold max-lg:text-lg">Đánh giá gần đây</h2>
             <UnderlineTabs label="Lọc đánh giá" items={tabs} selected={tab} onChange={(next) => { setTab(next); setEditing(undefined) }} variant="friends" className="gap-3 px-1" />
           </>
         )}

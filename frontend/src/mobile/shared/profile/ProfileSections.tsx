@@ -14,7 +14,7 @@ export function ProfileHeader({ role, menuLabel, menuOpen, onMenu, onSwitchRole 
 }) {
   return (
     <header className="flex min-h-12 items-center justify-between gap-3 px-5">
-      <h1 className="text-2xl font-bold">Hồ sơ</h1>
+      <h1 className="text-xl font-bold leading-tight lg:text-2xl">Hồ sơ</h1>
       {role && (
         <Button variant="soft" size="social" onClick={onSwitchRole} className="ml-auto min-h-10 w-[148px] gap-2 border border-auth-line">
           <span className="text-xs font-bold text-ink">{role}</span>
@@ -45,16 +45,16 @@ export function ProfileIdentity({ profile, subtitle, bio, friendsPath, friendCou
   return (
     <section aria-label="Thông tin hồ sơ" className={desktop ? 'desktop-profile-identity' : 'mt-5 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 px-5'}>
       <div className="min-w-0">
-        <Heading className="break-words text-[22px] font-bold leading-7 text-ink">{profile.name}</Heading>
+        <Heading className="break-words text-[22px] font-bold leading-7 max-lg:text-xl text-ink">{profile.name}</Heading>
         <p className="mt-0.5 text-[13px] font-semibold text-muted">{subtitle}</p>
         {bio && <p className="mt-2 break-words text-sm text-ink">{bio}</p>}
-        <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-center text-[11px] font-semibold text-muted">
+        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-center text-[11px] font-semibold text-muted lg:mt-4">
           <Link to={friendsPath} className="rounded-sm focus-visible:outline-amber">
-            <strong className="block text-lg font-bold leading-6 text-ink">{friendCount}</strong>
+            <strong className="block text-lg font-bold leading-6 max-lg:text-base text-ink">{friendCount}</strong>
             Bạn bè
           </Link>
-          <div><strong className="block text-lg font-bold leading-6 text-ink">{views}</strong>Lượt xem</div>
-          <div><strong className="block text-lg font-bold leading-6 text-ink">{likes}</strong>Lượt thích</div>
+          <div><strong className="block text-lg font-bold leading-6 max-lg:text-base text-ink">{views}</strong>Lượt xem</div>
+          <div><strong className="block text-lg font-bold leading-6 max-lg:text-base text-ink">{likes}</strong>Lượt thích</div>
         </div>
       </div>
       {profile.image
@@ -65,7 +65,7 @@ export function ProfileIdentity({ profile, subtitle, bio, friendsPath, friendCou
 }
 
 export function ProfileShortcuts({ children, compact = false }: { children: ReactNode; compact?: boolean }) {
-  return <div className={`mx-auto grid w-[calc(100%-1.5rem)] max-w-[340px] grid-cols-2 gap-3 min-[360px]:gap-5 ${compact ? 'mt-4' : 'mt-9'}`}>{children}</div>
+  return <div className={`mx-auto grid w-[calc(100%-1.5rem)] max-w-[340px] grid-cols-2 gap-3 min-[360px]:gap-5 ${compact ? 'mt-4' : 'mt-5'}`}>{children}</div>
 }
 
 export function ProfileShortcut({ icon: Icon, title, to, filled = false }: {

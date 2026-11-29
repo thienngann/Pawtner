@@ -85,7 +85,7 @@ export const sampleHighVolumeReports: Report[] = Array.from({ length: 20 }, (_, 
     'Mình thấy bài này được đăng lại nhiều lần trong bảng tin.',
     'Cùng nội dung này xuất hiện trong nhiều nhóm thú cưng.',
     'Tài khoản gửi cùng lời mời qua tin nhắn sau khi mình xem bài.',
-    'Bài viết dẫn tới trang quảng cáo không liên quan đến voucher.',
+    'Bài đăng dẫn tới trang quảng cáo không liên quan đến voucher.',
   ][index % 4],
   created: new Date(Date.UTC(2026, 10, 27, 8, index * 5)).toISOString(),
 }))

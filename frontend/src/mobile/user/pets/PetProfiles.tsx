@@ -144,7 +144,7 @@ export function PetProfileDetails() {
         </div>
         <section className="pet-health flex min-w-0 flex-col gap-3">
           <div className="pet-health-heading flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-xl font-bold text-cocoa">{desktop ? 'Sổ tiêm chủng & Sức khỏe' : 'Hồ sơ sức khỏe'}</h2>
+            <h2 className="text-xl font-bold text-cocoa max-lg:text-lg">{desktop ? 'Sổ tiêm chủng & Sức khỏe' : 'Hồ sơ sức khỏe'}</h2>
             {desktop && (
               <Button size="social" className="gap-1.5 !text-sm" onClick={() => navigate(`${healthPath}/new`)}>
                 <Plus size={14} aria-hidden="true" /> Thêm ghi chép

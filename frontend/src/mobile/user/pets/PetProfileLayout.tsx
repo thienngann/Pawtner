@@ -37,7 +37,7 @@ export function PetProfileLayout({ title, backTo, addTo, children }: {
         <Link to={backTo} aria-label="Quay lại" className={iconClass}>
           <ChevronLeft size={24} />
         </Link>
-        <h1 className="flex-1 text-xl font-bold leading-tight">{title}</h1>
+        <h1 className="flex-1 text-xl font-bold">{title}</h1>
         {addTo && <Link to={addTo} aria-label="Thêm hồ sơ thú cưng" className={iconClass}><Plus size={23} /></Link>}
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-4">
@@ -71,7 +71,7 @@ export function PetIdentity({ pet, children }: { pet: PetProfile; children?: Rea
     <div className="flex items-center justify-between gap-2">
       <div className="min-w-0">
         <p className="break-words text-xs font-bold uppercase text-cocoa">{[pet.species, pet.breed].filter(Boolean).join(' • ')}</p>
-        <h2 className="mt-1.5 break-words text-2xl font-bold text-ink">{pet.name}</h2>
+        <h2 className="mt-1.5 break-words text-xl font-bold text-ink lg:text-2xl">{pet.name}</h2>
       </div>
       {children}
     </div>

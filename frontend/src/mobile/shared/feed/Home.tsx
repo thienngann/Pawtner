@@ -24,7 +24,7 @@ function untilDeadline(deadline: string) {
   return Date.parse(deadline) - Date.now()
 }
 
-const actionClass = 'flex min-w-11 flex-col items-center gap-0.5 text-[13px] font-semibold'
+const actionClass = 'flex min-h-10 min-w-10 flex-col items-center justify-center gap-0.5 text-xs font-semibold'
 const sampleComments: Comment[] = [
   { id: 'original', author: 'Việt Việt', text: 'ông nội Sú gơ và lục đại yang hồ', likes: 36 },
   { id: 'reply', author: 'Vitamin Mèo', text: 'Cả nhà đông đủ luôn!', likes: 0, parentAuthor: 'Việt Việt', threadId: 'original' },
@@ -139,7 +139,7 @@ export default function Home() {
     <AuthLayout lockViewport>
       {unavailable ? (
         <section className="grid flex-1 content-center justify-items-center gap-3 px-5 text-center">
-          <p>Bài viết hiện không khả dụng.</p>
+          <p>Bài đăng hiện không khả dụng.</p>
           <button type="button" className="font-bold text-caramel" onClick={() => setNotificationsOpen(true)}>Thông báo</button>
         </section>
       ) : blocked ? (
@@ -210,21 +210,21 @@ export default function Home() {
             }}
             className="col-start-1 row-start-1 grid touch-pan-y select-none place-items-center focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-amber"
           >
-            <Play aria-hidden="true" size={60} fill="currentColor" strokeWidth={0} className="-translate-y-[30px] text-white/85" />
+            <Play aria-hidden="true" size={50} fill="currentColor" strokeWidth={0} className="-translate-y-[30px] text-white/85" />
           </button>
           <div className="col-start-1 row-start-1 flex min-w-0 items-end justify-between gap-2 self-end px-2.5 pb-3">
             <div className="min-w-0 flex-1">
-              <div className="inline-flex max-w-full items-center gap-2 rounded-field bg-black/30 p-[5px] text-xs font-bold">
-                <span className="grid size-[21px] shrink-0 place-items-center rounded-md bg-amber">
-                  <MapPin size={16} />
+              <div className="inline-flex max-w-full items-center gap-1.5 rounded-field bg-black/30 p-1 text-[11px] font-bold">
+                <span className="grid size-[18px] shrink-0 place-items-center rounded-md bg-amber">
+                  <MapPin size={13} />
                 </span>
                 <span className="truncate">PetCare Store · Thủ Đức</span>
               </div>
               <div className="mt-1 flex flex-wrap items-baseline gap-x-1">
-                <h1 className="text-lg font-bold">Vitamin Mèo</h1>
-                <span className="text-sm font-semibold text-white/80">· <time dateTime="2025-11-07">07-11-2025</time></span>
+                <h1 className="text-base font-bold">Vitamin Mèo</h1>
+                <span className="text-xs font-semibold text-white/80">· <time dateTime="2025-11-07">07-11-2025</time></span>
               </div>
-              <p className="mt-1 text-sm font-medium">{caption}</p>
+              <p className="mt-1 text-[13px] font-medium">{caption}</p>
               {revision}
               <div className="mt-0.5 text-xs font-semibold text-white/80">
                 <span>#VitaminMeo #Meo #Cho #xh #xuhuong</span>{' '}
@@ -240,31 +240,31 @@ export default function Home() {
                 </button>
               </div>
             </div>
-            <aside aria-label="Tương tác với bài đăng" className="mr-0.5 flex shrink-0 flex-col items-center gap-4 pb-1.5">
+            <aside aria-label="Tương tác với bài đăng" className="mr-0.5 flex shrink-0 flex-col items-center gap-2.5 pb-1.5">
               <div className="grid justify-items-center">
                 <Link to="/profile" aria-label="Xem hồ sơ Vitamin Mèo" className="rounded-full focus-visible:outline-amber">
-                  <img src={postImage} alt="" className="size-[50px] rounded-full object-cover" />
+                  <img src={postImage} alt="" className="size-10 rounded-full object-cover" />
                 </Link>
                 <button
                   type="button"
                   aria-label="Theo dõi Vitamin Mèo"
                   aria-pressed={following}
                   onClick={() => setFollowing(!following)}
-                  className={`z-10 -mt-2.5 grid size-5 place-items-center rounded-full ${following ? 'bg-white text-amber' : 'bg-amber text-white'}`}
+                  className={`z-10 -mt-2 grid size-[18px] place-items-center rounded-full ${following ? 'bg-white text-amber' : 'bg-amber text-white'}`}
                 >
                   {following ? <Check size={12} strokeWidth={3} /> : <Plus size={13} strokeWidth={3} />}
                 </button>
               </div>
               <PostAction label="Thích bài đăng" count={liked ? 712 : 711} pressed={liked} onClick={() => toggleReaction('liked')}>
-                <Heart size={33} className={liked ? 'fill-amber text-amber' : 'fill-current'} />
+                <Heart size={27} className={liked ? 'fill-amber text-amber' : 'fill-current'} />
               </PostAction>
               <Link to="/home/comments" aria-label={`Xem ${commentCount} bình luận`} className={actionClass}>
-                <MessageSquare size={31} fill="currentColor" />
+                <MessageSquare size={26} fill="currentColor" />
                 {commentCount}
               </Link>
-              <PostAction label="Chia sẻ" count={44} onClick={() => setShareOpen(true)}><Send size={28} fill="currentColor" /></PostAction>
+              <PostAction label="Chia sẻ" count={44} onClick={() => setShareOpen(true)}><Send size={24} fill="currentColor" /></PostAction>
               <PostAction label="Lưu bài đăng" count={saved ? 70 : 69} pressed={saved} onClick={() => toggleReaction('saved')}>
-                <Bookmark size={32} className={saved ? 'fill-amber text-amber' : 'fill-current'} />
+                <Bookmark size={26} className={saved ? 'fill-amber text-amber' : 'fill-current'} />
               </PostAction>
             </aside>
           </div>
@@ -317,10 +317,10 @@ export default function Home() {
             setRevisionError('Không thể lưu chỉnh sửa. Kiểm tra nội dung và hạn chỉnh sửa.')
           } catch { setRevisionError('Không thể lưu chỉnh sửa trên thiết bị.') }
         }}>
-          <h2 id="revision-title" className="text-lg font-bold">Chỉnh sửa bài viết</h2>
+          <h2 id="revision-title" className="text-lg font-bold">Chỉnh sửa bài đăng</h2>
           <p className="text-sm">{resolution?.note}</p>
           {resolution?.deadline && <p className="text-sm">Hạn chỉnh sửa {new Date(resolution.deadline).toLocaleString('vi-VN')}</p>}
-          <textarea name="caption" aria-label="Nội dung bài viết" className="w-full rounded-field border border-auth-line p-3" rows={4} defaultValue={caption} maxLength={1000} required />
+          <textarea name="caption" aria-label="Nội dung bài đăng" className="w-full rounded-field border border-auth-line p-3" rows={4} defaultValue={caption} maxLength={1000} required />
           {revisionError && <p role="alert" className="text-sm text-booking-danger">{revisionError}</p>}
           <div className="flex justify-end gap-3">
             <button type="button" className="rounded-pill border border-auth-line px-4 py-2" onClick={() => revisionDialog.current?.close()}>Hủy</button>

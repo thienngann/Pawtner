@@ -102,7 +102,7 @@ export function ShopManagementWorkspace({ registration }: {
         {tab === tabs[1] && (
           <>
             <div className="flex items-center justify-between gap-2 text-[#302b23]">
-              <h2 className="text-xl font-bold">Dịch vụ ({services.length})</h2>
+              <h2 className="text-xl font-bold max-lg:text-lg">Dịch vụ ({services.length})</h2>
               <Button size="large" className="gap-2 px-5 !text-sm" aria-haspopup="dialog" onClick={() => { setSelected(undefined); setDialog('edit') }}><Plus size={18} aria-hidden="true" />Thêm gói</Button>
             </div>
             <div className="flex items-center gap-2.5">

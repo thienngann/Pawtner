@@ -63,7 +63,7 @@ function AppointmentCard({ item, detail = false }: { item: ShopAppointment; deta
   return (
     <article className="rounded-hero border border-auth-line px-4 pb-3 pt-2.5 text-black">
       <header className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-        <h3 className="break-all text-xl font-bold">#{item.reference ?? item.id}</h3>
+        <h3 className="break-all text-xl font-bold max-lg:text-lg">#{item.reference ?? item.id}</h3>
         <span className={`${styles.badge} ${statusClass[item.status]}`}>{item.status}</span>
       </header>
       <ul className="mt-3 space-y-1.5 text-[13px] font-semibold leading-tight">

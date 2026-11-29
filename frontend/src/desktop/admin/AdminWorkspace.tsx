@@ -87,7 +87,7 @@ function ReportedPost() {
     {post ? <article className="admin-note space-y-3">
       <h2 className="text-lg font-bold">{post.author}</h2>
       <p className="whitespace-pre-wrap break-words">{captions[post.id] ?? post.text}</p>
-      {post.id === demoPost.id && <img src={postImage} alt="Ảnh trong bài viết" className="w-full rounded-field" />}
+      {post.id === demoPost.id && <img src={postImage} alt="Ảnh trong bài đăng" className="w-full rounded-field" />}
     </article> : <p>Không tìm thấy bài đăng.</p>}
   </section>
 }
@@ -119,7 +119,7 @@ function AdminActivity({ onOpen }: { onOpen: () => void }) {
       date, icon: Clock3, route: 'shops', query: email,
     })),
     ...reports.filter(({ target }) => !resolutions[target.id]).map(({ id, target, reason, created }) => ({
-      id, title: `Báo cáo ${target.kind === 'comment' ? 'bình luận' : 'bài viết'} của ${target.author}`,
+      id, title: `Báo cáo ${target.kind === 'comment' ? 'bình luận' : 'bài đăng'} của ${target.author}`,
       detail: reason, date: created, icon: Flag, route: 'reports', query: target.author,
     })),
   ].sort((a, b) => Date.parse(b.date || '1970-01-01') - Date.parse(a.date || '1970-01-01'))
@@ -307,6 +307,7 @@ function ReportQueue() {
   const [query, setQuery] = useState(() => params.get('q') ?? '')
   const [status, setStatus] = useState('')
   const [sort, setSort] = useState('count')
+  const [kind, setKind] = useState('')
   const [reason, setReason] = useState('')
   const [selected, select] = useState<ReportGroup>()
   const { reports, resolutions, captions } = readModeration()
@@ -317,16 +318,17 @@ function ReportQueue() {
     groups.get(target.id)!.reports.push(report)
   }
   const rows = [...groups.values()].filter((row) => matches(query, row.target.text, row.target.author) &&
+    (!kind || row.target.kind === kind) &&
     (!status || (row.resolution?.decision ?? 'pending') === status) &&
     (!reason || row.reports.some((report) => report.reason === reason)))
   if (sort === 'count') rows.sort((a, b) => b.reports.length - a.reports.length)
   return (
     <>
-      <AdminTable filterKey={JSON.stringify([query, status, reason, sort])} title="Danh sách nội dung bị báo cáo" items={rows}
-        tableClassName="admin-reports-table"
+      <AdminTable filterKey={JSON.stringify([query, kind, status, reason, sort])} title="Danh sách nội dung bị báo cáo" items={rows}
         columns={['Nội dung', 'Tác giả', 'Lý do báo cáo mới nhất', 'Lượt báo cáo', 'Trạng thái', 'Thao tác']}
         filters={<>
           <SearchField value={query} onChange={setQuery} label="Tìm nội dung hoặc tác giả…" />
+          <Filter value={kind} onChange={setKind} label="Loại nội dung" options={ [['', 'Tất cả loại nội dung'], ['post', 'Bài đăng'], ['comment', 'Bình luận']] } />
           <Filter value={reason} onChange={setReason} label="Lý do báo cáo" options={ [
             ['', 'Tất cả lý do'],
             ...[...new Set([...reports.map((report) => report.reason).filter((item) => item !== 'Khác'), 'Khác'])]
@@ -336,7 +338,7 @@ function ReportQueue() {
           <Filter value={sort} onChange={setSort} label="Sắp xếp báo cáo" options={ [['count', 'Báo cáo nhiều nhất'], ['newest', 'Mới nhất']] } />
         </>}
         render={(row) => <tr key={row.target.id}>
-          <td><div className="admin-item"><span className="admin-symbol"><Flag size={18} /></span><div><strong>{row.target.text}</strong><small>{row.target.kind === 'post' ? 'Bài viết' : 'Bình luận'} · {dateLabel(row.reports[0].created)}</small></div></div></td>
+          <td><div className="admin-item"><span className="admin-symbol"><Flag size={18} /></span><div><strong>{row.target.text}</strong><small>{row.target.kind === 'post' ? 'Bài đăng' : 'Bình luận'} · {dateLabel(row.reports[0].created)}</small></div></div></td>
           <td>{row.target.author}</td><td>{row.reports[0].reason}</td><td>{row.reports.length}</td>
           <td><span className="admin-chip" data-status={row.resolution?.decision === 'remove' ? 'rejected' : row.resolution?.decision === 'keep' ? 'approved' : 'pending'}>{row.resolution ? row.resolution.revised ? 'Đã chỉnh sửa' : decisions[row.resolution.decision] : 'Chờ xử lý'}</span></td>
           <td><Button className="px-4" size="compact" variant={row.resolution ? 'outline' : 'primary'} onClick={() => select(row)}>{row.resolution ? 'Chi tiết' : 'Xem và xử lý'}</Button></td>

@@ -1,7 +1,7 @@
 import { X } from 'lucide-react'
 import type { ReactNode } from 'react'
 
-export default function DialogHeader({ title, titleId, onClose, centered = false, as: Heading = 'h2', actions, autoFocus = false }: {
+export default function DialogHeader({ title, titleId, onClose, centered = false, as: Heading = 'h2', actions, autoFocus = false, titleSizeClass = 'text-xl' }: {
   title: string
   titleId?: string
   onClose: () => void
@@ -9,10 +9,11 @@ export default function DialogHeader({ title, titleId, onClose, centered = false
   as?: 'h1' | 'h2'
   actions?: ReactNode
   autoFocus?: boolean
+  titleSizeClass?: string
 }) {
   return (
     <div className={`grid shrink-0 items-center px-4 pt-2 ${centered ? 'grid-cols-[40px_minmax(0,1fr)_40px]' : 'grid-cols-[minmax(0,1fr)_auto]'}`}>
-      <Heading id={titleId} className={`text-xl font-bold ${centered ? 'col-start-2 text-center' : ''}`}>{title}</Heading>
+      <Heading id={titleId} className={`font-bold ${titleSizeClass} ${centered ? 'col-start-2 text-center' : ''}`}>{title}</Heading>
       <div className="flex items-center justify-end">
         {actions}
         <button

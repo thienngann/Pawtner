@@ -5,7 +5,7 @@ import { getShopHours, readPublishedShop, shopInformation } from '../../../featu
 
 const days = ['Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy', 'Chủ nhật']
 
-const headingClass = 'text-xl font-bold leading-7'
+const headingClass = 'text-xl font-bold leading-7 max-lg:text-lg'
 
 export function InformationCard({ title, children }: { title?: string; children: ReactNode }) {
   return (

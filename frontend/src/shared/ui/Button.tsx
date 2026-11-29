@@ -17,10 +17,10 @@ const variants = {
 
 export default function Button({ size = 'default', variant = 'primary', type = 'button', className = size === 'icon' ? '' : 'w-full', ...props }: ButtonProps) {
   const sizes = {
-    default: 'h-11 text-base font-semibold',
-    large: 'h-11 text-[15px] font-bold leading-[22px]',
+    default: 'h-10 text-sm font-semibold lg:h-11 lg:text-base',
+    large: 'h-10 text-sm font-bold leading-[22px] lg:h-11 lg:text-[15px]',
     compact: 'min-h-[34px] text-[11px] font-bold',
-    social: 'h-9 px-3 text-[15px] font-semibold',
+    social: 'h-8 px-2.5 text-sm font-semibold lg:h-9 lg:px-3 lg:text-[15px]',
     icon: 'size-8',
   }
 

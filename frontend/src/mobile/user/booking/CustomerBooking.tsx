@@ -136,14 +136,14 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
   const content = (
     <div className="flex min-h-0 flex-1 flex-col lg:h-dvh lg:px-5 lg:pt-4">
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-4 pt-3 lg:pt-0">
-        <h1 className="text-xl font-bold text-black lg:text-[25px]">Lịch hẹn của tôi</h1>
+        <h1 className="text-xl font-bold text-black max-lg:leading-tight lg:text-[25px]">Lịch hẹn của tôi</h1>
         {desktop ? (
           <Button aria-haspopup="dialog" size="compact" className="w-auto" onClick={startBooking}>
             <Plus size={15} aria-hidden="true" />
             Đặt lịch mới
           </Button>
         ) : (
-          <button type="button" aria-label="Đặt lịch mới" aria-haspopup="dialog" className="grid size-8 shrink-0 place-items-center rounded-pill focus-visible:outline-amber" onClick={startBooking}>
+          <button type="button" aria-label="Đặt lịch mới" aria-haspopup="dialog" className="relative grid h-[25px] w-8 shrink-0 place-items-center rounded-pill before:absolute before:inset-x-0 before:-inset-y-1 focus-visible:outline-amber" onClick={startBooking}>
             <Plus size={23} aria-hidden="true" />
           </button>
         )}
@@ -156,7 +156,7 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
         selected={selectedTab}
         onChange={setSelectedTab}
         scrollable
-        className="mb-3 mt-6 shrink-0 lg:mt-3 lg:gap-2 lg:px-1 lg:[&>button]:w-auto lg:[&>button]:px-3"
+        className="mb-3 mt-6 shrink-0 max-lg:text-sm lg:mt-3 lg:gap-2 lg:px-1 lg:[&>button]:w-auto lg:[&>button]:px-3"
       />}
       <section aria-label="Danh sách lịch hẹn" className="flex-1 overflow-y-auto bg-booking-surface/40 px-1.5 py-1.5 lg:bg-white lg:px-1 lg:pb-6">
         {visible.length === 0 ? (

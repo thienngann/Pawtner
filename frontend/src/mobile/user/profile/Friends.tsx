@@ -123,7 +123,7 @@ export default function Friends({ desktopAccount, onFriendshipChange }: {
               <li key={id} className={`flex min-w-0 shrink-0 items-center gap-2.5 min-[390px]:gap-3.5 ${requests ? 'min-h-[clamp(42px,calc((100dvh-180px)/9),65px)]' : 'min-h-10'}`}>
                 <FriendAvatar friend={friend} />
                 <div className="min-w-0 flex-1">
-                  <Link to={accountProfile(name)} className="break-words text-base font-semibold leading-5">{name}</Link>
+                  <Link to={accountProfile(name)} className="break-words text-base font-semibold leading-5 max-lg:text-sm">{name}</Link>
                   {requests && 'request' in friend && <p className="mt-0.5 break-words text-xs font-semibold leading-4 text-search-query min-[390px]:text-[13px] min-[390px]:leading-[18px]">{friend.request}</p>}
                 </div>
                 {requests ? (

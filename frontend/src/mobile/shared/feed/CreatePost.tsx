@@ -30,7 +30,7 @@ function PostHeader({ title, onBack }: { title: string; onBack: () => void }) {
       <button type="button" aria-label="Quay lại" onClick={onBack} className="grid h-full place-items-center focus-visible:outline-amber">
         <ChevronLeft size={22} strokeWidth={2.5} />
       </button>
-      <h1 className="text-center text-base font-bold">{title}</h1>
+      <h1 className="text-center text-xl font-bold">{title}</h1>
     </header>
   )
 }
@@ -68,7 +68,7 @@ function PostPicker({ desktop, tags, selectedTags, onToggleTag, onSelectLocation
     <div className="flex w-full min-w-0 flex-1 flex-col bg-white">
       <PostHeader title={tags ? 'Gắn thẻ' : 'Thêm địa điểm'} onBack={onBack} />
       <div className={`flex min-w-0 flex-col gap-2 px-[15px] pt-2.5 ${desktop ? '[&_form]:h-10 [&_input]:text-xs' : ''}`}>
-        <SearchBar value={query} onChange={setQuery} onClear={() => setQuery('')} placeholder={tags ? 'Tìm kiếm' : 'Tìm kiếm địa điểm'} />
+        <SearchBar compact={!desktop} value={query} onChange={setQuery} onClear={() => setQuery('')} placeholder={tags ? 'Tìm kiếm' : 'Tìm kiếm địa điểm'} />
         {tags ? groups.map(({ title, entries, gap }) => {
           const visible = entries.filter(({ name }) => matches(name))
           if (!visible.length) return null
@@ -154,7 +154,7 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
   }
 
   const pickerState = desktop ? state : { fromComposer: true }
-  const toolbarActionClass = desktop ? `${actionClass} !size-8 [&>svg]:size-[17px]` : actionClass
+  const toolbarActionClass = `${actionClass} !size-8 [&>svg]:size-[17px]`
   const content = (
     <>
       {pickingTags || pickingLocation ? (
@@ -172,15 +172,15 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
         />
       ) : (
         <>
-          <DialogHeader title="Bài viết mới" as="h1" centered onClose={closeComposer} />
+          <DialogHeader title="Bài đăng mới" as="h1" centered onClose={closeComposer} />
           <form className="flex w-full min-w-0 flex-1 flex-col px-5 pb-[15px] pt-3" onSubmit={(event) => {
             event.preventDefault()
             if (caption.trim() || video) closeComposer()
           }}>
             <div className="flex items-center gap-3 pl-0.5">
-              <PostAvatar initials="U" size={desktop ? 'size-9' : 'size-[46px]'} />
+              <PostAvatar initials="U" size={desktop ? 'size-9' : 'size-10'} />
               <div className="min-w-0">
-                <p className={`font-medium ${desktop ? 'text-sm' : 'text-lg'}`}>{authorName}</p>
+                <p className="text-sm font-medium">{authorName}</p>
                 {(location || selectedTags.length > 0) && (
                   <p className="break-words text-sm text-cocoa">{[location, ...selectedTags].filter(Boolean).join(' · ')}</p>
                 )}
@@ -191,7 +191,7 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
               placeholder="Thú cưng của bạn hôm nay thế nào?"
               value={caption}
               onChange={(event) => setCaption(event.target.value)}
-              className={`mt-[15px] min-h-20 w-full min-w-0 flex-1 resize-none bg-transparent font-medium placeholder:text-search-icon focus-visible:outline-amber ${desktop ? 'text-base' : 'text-xl'}`}
+              className={`mt-[15px] min-h-20 w-full min-w-0 flex-1 resize-none bg-transparent font-medium placeholder:text-search-icon focus-visible:outline-amber ${desktop ? 'text-base' : 'text-[15px]'}`}
             />
             <input
               ref={videoInput}
@@ -211,12 +211,12 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
               </div>
             )}
             <div className="mt-2 flex flex-col gap-2">
-              <div role="group" aria-label="Tùy chọn bài đăng" className={`mx-auto flex items-center justify-center gap-0.5 rounded-pill border-2 border-auth-line text-cocoa ${desktop ? 'h-9 w-32' : 'h-[38px] w-[162px]'}`}>
+              <div role="group" aria-label="Tùy chọn bài đăng" className={`mx-auto flex h-9 items-center justify-center gap-0.5 rounded-pill border-2 border-auth-line text-cocoa ${desktop ? 'w-32' : 'w-36'}`}>
                 <button type="button" aria-label="Thêm video" className={toolbarActionClass} onClick={() => videoInput.current?.click()}><Video size={21} fill="currentColor" /></button>
                 <Link to={`${composerPath}/tags`} replace={desktop} state={pickerState} aria-label="Gắn thẻ" className={toolbarActionClass}><AtSign size={20} strokeWidth={3} /></Link>
                 <Link to={`${composerPath}/location`} replace={desktop} state={pickerState} aria-label="Thêm địa điểm" className={toolbarActionClass}><MapPin size={20} strokeWidth={2.75} /></Link>
               </div>
-              <Button type="submit" className={desktop ? 'w-full !h-9 !text-sm' : undefined} disabled={!caption.trim() && !video}>Đăng bài</Button>
+              <Button type="submit" className={`w-full !h-9 ${desktop ? '!text-sm' : '!text-[13px]'}`} disabled={!caption.trim() && !video}>Đăng bài</Button>
             </div>
           </form>
         </>
@@ -226,7 +226,7 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
   return desktop ? (
     <dialog
       ref={dialogRef}
-      aria-label="Bài viết mới"
+      aria-label="Bài đăng mới"
       onCancel={(event) => {
         event.preventDefault()
         if (pickingTags || pickingLocation) returnToDraft()

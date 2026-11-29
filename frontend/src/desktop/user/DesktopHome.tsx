@@ -46,7 +46,7 @@ export default function DesktopHome({
     <div className="desktop-home">
       <DesktopSidebar />
       <main className="desktop-home-main" data-comments={Boolean(comments)}>
-        {unavailable ? <p className="m-auto text-center">Bài viết hiện không khả dụng.</p> : blocked ? (
+        {unavailable ? <p className="m-auto text-center">Bài đăng hiện không khả dụng.</p> : blocked ? (
           <div className="m-auto text-center">
             <p>Đã chặn Vitamin Mèo.</p>
             <button type="button" className="mt-2 font-bold text-caramel" onClick={onUnblock}>Hoàn tác</button>
@@ -85,10 +85,10 @@ export default function DesktopHome({
                 </div>
               </div>
               <div className="desktop-home-arrows">
-                <button disabled type="button" aria-label="Bài viết trước"><img src={upIcon} alt="" /></button>
-                <button disabled type="button" aria-label="Bài viết tiếp theo"><img src={downIcon} alt="" /></button>
+                <button disabled type="button" aria-label="Bài đăng trước"><img src={upIcon} alt="" /></button>
+                <button disabled type="button" aria-label="Bài đăng tiếp theo"><img src={downIcon} alt="" /></button>
               </div>
-              <div className="desktop-home-actions" aria-label="Tương tác với bài viết">
+              <div className="desktop-home-actions" aria-label="Tương tác với bài đăng">
                 <button type="button" aria-label="Thích bài đăng" aria-pressed={liked} onClick={onLike}><img src={heartIcon} alt="" />{liked ? 712 : 711}</button>
                 <Link to="/home/comments" aria-label={`Xem ${commentCount} bình luận`}><img src={commentIcon} alt="" />{commentCount}</Link>
                 <button type="button" aria-label="Chia sẻ" aria-haspopup="dialog" onClick={onShare}><img src={sendIcon} alt="" />44</button>
@@ -102,7 +102,7 @@ export default function DesktopHome({
                 </div>
                 <div className="desktop-home-player-controls">
                   <span className="flex items-center gap-3"><img src={pauseIcon} alt="" />00:32 / 01:02</span>
-                  <button type="button" aria-label="Tùy chọn bài viết" aria-haspopup="dialog" onClick={onOptions}><img src={moreIcon} alt="" /></button>
+                  <button type="button" aria-label="Tùy chọn bài đăng" aria-haspopup="dialog" onClick={onOptions}><img src={moreIcon} alt="" /></button>
                 </div>
               </footer>
             </article>

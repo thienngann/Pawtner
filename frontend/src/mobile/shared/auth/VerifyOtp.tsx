@@ -73,7 +73,7 @@ export default function VerifyOtp() {
                 onKeyDown={(event) => {
                   if (event.key === 'Backspace' && !digit) inputs.current[index - 1]?.focus()
                 }}
-                className="h-[54px] min-w-0 rounded-field border-2 border-[#f5d28a] bg-[#fffdf8] text-center text-2xl font-semibold leading-[1.4] text-ink placeholder:text-[#a296b2] focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber"
+                className="h-[54px] min-w-0 rounded-field border-2 border-[#f5d28a] bg-[#fffdf8] text-center text-2xl font-semibold max-lg:text-xl leading-[1.4] text-ink placeholder:text-[#a296b2] focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber"
               />
             ))}
           </div>

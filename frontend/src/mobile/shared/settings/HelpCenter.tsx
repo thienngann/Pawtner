@@ -27,8 +27,8 @@ const questions = [
   },
   {
     topic: topics[2],
-    title: 'Làm sao để báo cáo bài viết hoặc tài khoản?',
-    answer: 'Mở menu tùy chọn của bài viết hoặc tài khoản và chọn Báo cáo.',
+    title: 'Làm sao để báo cáo bài đăng hoặc tài khoản?',
+    answer: 'Mở menu tùy chọn của bài đăng hoặc tài khoản và chọn Báo cáo.',
   },
 ]
 

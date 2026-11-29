@@ -165,7 +165,7 @@ export function LanguageSettings() {
             ))}
           </fieldset>
         </SettingsCard>
-        <p className={settingsCopyClass}>Thay đổi ngôn ngữ không làm thay đổi bài viết, tin nhắn hoặc nội dung do người dùng chia sẻ.</p>
+        <p className={settingsCopyClass}>Thay đổi ngôn ngữ không làm thay đổi bài đăng, tin nhắn hoặc nội dung do người dùng chia sẻ.</p>
       </SettingsForm>
     </SettingsLayout>
   )

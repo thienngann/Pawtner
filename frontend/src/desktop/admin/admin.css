@@ -84,10 +84,9 @@
 .admin-panel th { background: var(--admin-paper); color: #4d1500; font-size: 12px; text-transform: uppercase; white-space: nowrap; }
 .admin-panel :is(td, th) { padding: 8px 12px; }
 .admin-panel :is(td, th):first-child { padding-left: 16px; }
-.admin-panel td { border-bottom: 1px solid var(--admin-line); overflow-wrap: anywhere; font-weight: 600; }
+.admin-panel td { border-bottom: 1px solid var(--admin-line); overflow-wrap: anywhere; font-weight: 400; }
 .admin-panel td:first-child { width: 30%; }
-.admin-panel :is(.admin-reports-table, .admin-accounts-table) td { font-weight: 400; }
-:is(.admin-reports-table, .admin-accounts-table) td .admin-item strong { font-weight: 600; }
+.admin-panel td .admin-item strong { font-weight: 600; }
 .admin-panel .admin-accounts-table td:first-child { width: 25%; }
 .admin-panel .admin-accounts-table td:nth-child(2) { width: 24%; }
 .admin-item, .admin-actions { display: flex; align-items: center; gap: 9px; }

@@ -14,6 +14,7 @@ import FilterChip from '../../../shared/ui/FilterChip'
 import FilterSheet from '../../shared/ui/FilterSheet'
 import HomeNavigation from '../../shared/layout/HomeNavigation'
 import PageHeader from '../../../shared/layout/PageHeader'
+import OptionsDialog, { optionRowClass } from '../../../shared/ui/OptionsDialog'
 import PlaceDetails from './PlaceDetails'
 import MapViewport from './MapViewport'
 import { defaultSavedId, places, readSavedPlaces, toggleSavedPlace } from '../../../features/places/mapPlaces'
@@ -31,7 +32,6 @@ type Panel = 'filter' | 'saved'
 const initialFilters: Filters = { types: [], distance: 2, rating: 4 }
 const resetFilters: Filters = { types: [], distance: 4, rating: 0 }
 const distanceLimits = [0, 5, 10, 20, Infinity]
-const fullMap = 'col-start-1 row-start-1'
 const serviceIcons = {
   'Pet shop': ShoppingBag,
   'Thú y': Stethoscope,
@@ -171,7 +171,7 @@ export default function MapPage() {
   const linkedPlace = places.find(({ id }) => id === searchParams.get('place'))
   const [query, setQuery] = useState('')
   const [focusRequest, setFocusRequest] = useState(0)
-  const [menuOpen, setMenuOpen] = useState(false)
+  const [menuAnchor, setMenuAnchor] = useState<DOMRect>()
   const [panel, setPanel] = useState<Panel | null>(null)
   const [openedDetails, setDetails] = useState<{ place: MapPlace; returnPanel: Panel | null }>()
   const details = openedDetails ?? (linkedPlace ? { place: linkedPlace, returnPanel: null } : undefined)
@@ -188,7 +188,7 @@ export default function MapPage() {
     && filters.rating <= (place.rating ?? initialFilters.rating)
     && distanceLimits[filters.distance] >= place.distance,
   )
-  const showResults = !details && !menuOpen && (Boolean(keyword) || visiblePlaces.length === 0)
+  const showResults = !details && !menuAnchor && (Boolean(keyword) || visiblePlaces.length === 0)
 
   function toggleSaved(id: string) {
     setSavedIds(toggleSavedPlace(id))
@@ -200,7 +200,7 @@ export default function MapPage() {
   }
 
   function openPanel(next: Panel) {
-    setMenuOpen(false)
+    setMenuAnchor(undefined)
     setPanel(next)
   }
 
@@ -225,7 +225,7 @@ export default function MapPage() {
   }
 
   const searchBar = (
-    <SearchBar value={query} onChange={updateQuery} placeholder="Tìm địa điểm" onClear={() => updateQuery('')} compact={desktop}
+    <SearchBar value={query} onChange={updateQuery} placeholder="Tìm địa điểm" onClear={() => updateQuery('')} compact
       onSubmit={(event) => {
         event.preventDefault()
         if (details) closeDetails(true)
@@ -255,15 +255,7 @@ export default function MapPage() {
 
   const content = (
     <>
-      <div
-        className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-white text-ink"
-        onKeyDown={(event) => {
-          if (event.key === 'Escape' && menuOpen) {
-            setMenuOpen(false)
-            menuButton.current?.focus()
-          }
-        }}
-      >
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-white text-ink">
         {desktop ? (
           <div className="pointer-events-none absolute inset-x-0 top-0 z-[22] flex flex-wrap items-center gap-2 p-3 [&>*]:pointer-events-auto">
             <div className={details || showResults ? 'w-[min(calc(38vw-24px),316px)] shrink-0' : 'w-full max-w-[280px]'}>{searchBar}</div>
@@ -281,10 +273,10 @@ export default function MapPage() {
               ref={menuButton}
               type="button"
               aria-label="Tùy chọn bản đồ"
-              aria-expanded={menuOpen}
-              aria-controls="map-options"
-              onClick={() => setMenuOpen(!menuOpen)}
-              className="grid size-[42px] shrink-0 place-items-center rounded-pill bg-search-surface focus-visible:outline-amber"
+              aria-haspopup="dialog"
+              aria-expanded={Boolean(menuAnchor)}
+              onClick={(event) => setMenuAnchor(event.currentTarget.getBoundingClientRect())}
+              className="relative grid h-[34px] w-[42px] shrink-0 place-items-center before:absolute before:-inset-y-1 before:inset-x-0 focus-visible:outline-amber"
             >
               <Menu size={26} aria-hidden="true" />
             </button>
@@ -348,21 +340,28 @@ export default function MapPage() {
                 )
               })}
             </MapViewport>
-            {menuOpen && <button type="button" tabIndex={-1} aria-label="Đóng tùy chọn bản đồ" onClick={() => setMenuOpen(false)} className={`${fullMap} z-10`} />}
-            <div id="map-options" hidden={!menuOpen} className={`${fullMap} z-20 mr-3.5 w-[120px] self-start justify-self-end rounded-[20px] bg-white py-1`}>
-              <button type="button" aria-haspopup="dialog" onClick={() => openPanel('filter')} className="flex h-[50px] w-full items-center gap-3 rounded-hero px-3 text-sm font-semibold focus-visible:outline-amber">
-                <Funnel size={21} fill="currentColor" className="text-search-inactive" aria-hidden="true" />
-                Bộ lọc
-              </button>
-              <button type="button" aria-haspopup="dialog" onClick={() => openPanel('saved')} className="flex h-[50px] w-full items-center gap-3 rounded-hero px-3 text-sm font-semibold focus-visible:outline-amber">
-                <Heart size={21} fill="currentColor" className="text-search-inactive" aria-hidden="true" />
-                Đã lưu
-              </button>
-            </div>
           </div>
         </div>
         {!desktop && <HomeNavigation onMap />}
       </div>
+      {!desktop && menuAnchor && (
+        <OptionsDialog label="bản đồ" onClose={() => setMenuAnchor(undefined)}
+          className="bottom-auto right-auto w-[216px]"
+          style={{
+            top: Math.max(8, Math.min(menuAnchor.bottom + 8, window.innerHeight - 124)),
+            left: `clamp(8px, calc(${menuAnchor.right}px - 216px), calc(100% - 224px))`,
+          }}
+        >
+          <button type="button" aria-haspopup="dialog" onClick={() => openPanel('filter')} className={optionRowClass}>
+            <Funnel size={16} className="shrink-0" aria-hidden="true" />
+            Bộ lọc
+          </button>
+          <button type="button" aria-haspopup="dialog" onClick={() => openPanel('saved')} className={optionRowClass}>
+            <Heart size={16} className="shrink-0" aria-hidden="true" />
+            Đã lưu
+          </button>
+        </OptionsDialog>
+      )}
       {panel === 'filter' && (
         <MapFilters filters={filters} query={query} desktop={desktop} savedPlaces={savedPlaces}
           onApply={(next, nextQuery) => { setFilters(next); updateQuery(nextQuery); closePanel() }} onClose={closePanel} />

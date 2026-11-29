@@ -58,7 +58,7 @@ export default function ShopServicePriceDialog({ service, onClose, onSave }: {
         </section>
       ) : view === 'edit' ? (
         <form onSubmit={save} className="space-y-4 p-5">
-          <h2 id={titleId} className="text-[22px] font-bold leading-7">Sửa giá dịch vụ</h2>
+          <h2 id={titleId} className="text-[22px] font-bold leading-7 max-lg:text-lg">Sửa giá dịch vụ</h2>
           <p className="text-base font-bold">{service.name}</p>
           <p className="text-sm text-muted">Thay đổi chỉ áp dụng cho dịch vụ này.</p>
           <FormField id={priceId} label="Giá mới (VNĐ)" name="price" inputMode="numeric" defaultValue={service.price?.toLocaleString('vi-VN')} onChange={() => setError('')} error={error} autoFocus required className="!h-12 !border-auth-line" />
@@ -69,7 +69,7 @@ export default function ShopServicePriceDialog({ service, onClose, onSave }: {
         </form>
       ) : (
         <section className="space-y-4 p-5">
-          <h2 id={titleId} className="text-[22px] font-bold leading-7">Xóa giá niêm yết?</h2>
+          <h2 id={titleId} className="text-[22px] font-bold leading-7 max-lg:text-lg">Xóa giá niêm yết?</h2>
           <p className="text-base font-bold">{service.name}</p>
           <p className="text-base font-bold">{currentPrice}</p>
           <p className="text-sm leading-5 text-muted">Dịch vụ vẫn được giữ lại và hiển thị “Liên hệ báo giá”. Các giá khác giữ nguyên.</p>

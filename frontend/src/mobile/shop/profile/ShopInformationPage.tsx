@@ -32,13 +32,13 @@ export default function ShopInformationPage({ visitor = false }: { visitor?: boo
 
       <div className="flex flex-1 flex-col gap-4 px-4 pb-6 pt-5 text-[15px] font-medium leading-[22px] text-[#302b23]">
         <section className="space-y-3">
-          <h2 className="text-2xl font-bold leading-8">Giới thiệu</h2>
+          <h2 className="text-xl font-bold lg:text-2xl lg:leading-8">Giới thiệu</h2>
           <p className="text-sm text-settings-copy">{visitor ? `Giờ mở cửa, vị trí và thông tin ${shopInformation.name}.` : 'Thông tin công khai trên hồ sơ cửa hàng của bạn.'}</p>
         </section>
         {!visitor && <Button size="large" onClick={() => navigate(ownShopManagementPath)}>Chỉnh sửa thông tin</Button>}
 
         <InformationCard>
-          <h3 className="text-[22px] font-bold leading-7">{shopInformation.headline}</h3>
+          <h3 className="text-[22px] font-bold leading-7 max-lg:text-xl">{shopInformation.headline}</h3>
           <p>{shopInformation.description}</p>
         </InformationCard>
 
@@ -60,7 +60,7 @@ export default function ShopInformationPage({ visitor = false }: { visitor?: boo
 
         <section className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-xl font-bold leading-7">Dịch vụ cửa hàng</h2>
+            <h2 className="text-xl font-bold leading-7 max-lg:text-lg">Dịch vụ cửa hàng</h2>
             {visitor && <Link to={publicShopServicesPath} state={{ fromInformation: true }} className="text-xs font-bold text-caramel focus-visible:outline-amber">Xem dịch vụ</Link>}
           </div>
           <ShopServiceList services={services} />
@@ -84,7 +84,7 @@ export default function ShopInformationPage({ visitor = false }: { visitor?: boo
           <div className="space-y-4 border-t border-auth-line pt-4">
             <Link to={visitor ? publicShopReviewsPath : ownShopReviewsPath} state={{ fromInformation: true }} className="block space-y-4 rounded-field focus-visible:outline-amber">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-xl font-bold leading-7">Đánh giá</h3>
+                <h3 className="text-xl font-bold leading-7 max-lg:text-lg">Đánh giá</h3>
                 <span className="text-xs font-bold text-caramel">Xem tất cả</span>
               </div>
               <p className="flex items-center gap-1.5"><Star size={20} className="text-settings-copy" aria-hidden="true" /><span><strong>{shopRating.score}</strong> / 5 · {shopRating.reviews} lượt</span></p>

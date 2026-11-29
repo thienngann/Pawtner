@@ -57,7 +57,7 @@ export default function ShopProfile({ visitor = false, showSettings = false }: {
   }
 
   return (
-    <AuthLayout lockViewport compactStatusBar>
+    <AuthLayout lockViewport>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <ProfileHeader
           role={visitor ? undefined : 'Cửa hàng'}

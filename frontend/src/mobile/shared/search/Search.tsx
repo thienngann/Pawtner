@@ -160,6 +160,7 @@ export default function Search() {
 
   const searchBar = (
     <SearchBar
+      compact={!desktop}
       inputRef={inputRef}
       icon={desktop ? <img src={sidebarSearch} alt="" /> : undefined}
       value={draft}
@@ -231,15 +232,15 @@ export default function Search() {
       ) : recent.length > 0 && (
         <section className="mt-3.5 px-5 text-black">
           <h1 className="text-sm font-bold">Gần đây</h1>
-          <ul className="mt-[18px] flex flex-col gap-3">
+          <ul className="mt-[18px] flex flex-col gap-3 max-lg:mt-3 max-lg:gap-2">
             {recent.map((item) => (
               <li key={item} className="flex items-center gap-2.5">
                 <button type="button" onClick={() => submitSearch(item)} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
-                  <span className={`grid size-[35px] shrink-0 place-items-center rounded-full ${matchesProfile(item) ? 'bg-amber text-base font-semibold' : 'bg-search-surface text-search-icon'}`}>
-                    {matchesProfile(item) ? 'V' : <SearchIcon size={24} />}
+                  <span className={`grid size-[35px] shrink-0 place-items-center rounded-full max-lg:size-8 ${matchesProfile(item) ? 'bg-amber text-base font-semibold max-lg:text-sm' : 'bg-search-surface text-search-icon'}`}>
+                    {matchesProfile(item) ? 'V' : <SearchIcon size={24} className="max-lg:size-5" />}
                   </span>
                   <span className="min-w-0">
-                    <span className="block truncate text-base font-semibold leading-5">{item}</span>
+                    <span className="block truncate text-base font-semibold leading-5 max-lg:text-sm">{item}</span>
                     <span className="block text-xs leading-4">{matchesProfile(item) ? 'Trang cá nhân' : 'Thông tin'}</span>
                   </span>
                 </button>

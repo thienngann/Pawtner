@@ -20,14 +20,14 @@ function SavedPlaceCard({ place, onRemove, onBook }: { place: MapPlace; onRemove
       </div>
       <div className="flex flex-col gap-3 px-3.5 pb-4 pt-3.5 lg:flex-1 lg:gap-2 lg:px-4 lg:pt-2.5">
         <div className="flex items-start justify-between gap-2 lg:items-center">
-          <h3 className="text-[22px] font-bold leading-7 lg:text-base">{name}</h3>
+          <h3 className="text-lg font-bold leading-6 lg:text-base">{name}</h3>
           <button type="button" aria-label={`Bỏ lưu ${name}`} onClick={onRemove} className="grid size-8 shrink-0 place-items-center rounded-pill text-cocoa focus-visible:outline-amber lg:size-7">
             <Heart size={22} className="lg:size-[18px]" fill="currentColor" aria-hidden="true" />
           </button>
         </div>
         <p className="text-sm text-muted lg:text-xs">{description}</p>
         {rating !== undefined && (
-          <div className="flex items-center gap-1.5 text-base text-muted lg:text-xs">
+          <div className="flex items-center gap-1.5 text-sm text-muted lg:text-xs">
             <span role="img" className="flex text-cocoa lg:text-amber" aria-label={`${rating} sao`}>
               {[1, 2, 3, 4, 5].map((star) => <Star key={star} size={17} className="lg:size-3.5" fill={star <= Math.round(rating) ? 'currentColor' : 'none'} aria-hidden="true" />)}
             </span>

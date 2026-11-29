@@ -122,7 +122,7 @@ function RevenueChart({ days, revenue, showComparison }: { days: typeof dailySta
         </p>
       </div>
       <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <strong className="text-2xl">{number.format(revenue)}đ</strong>
+        <strong className="text-2xl max-lg:text-xl">{number.format(revenue)}đ</strong>
         {showComparison && <span className="text-xs font-bold text-[#347e66]">{revenueChange}</span>}
       </p>
       <figure aria-label="Doanh thu theo ngày" className="mt-6 grid grid-cols-[auto_1fr] gap-x-2 text-[9px]">
@@ -165,7 +165,7 @@ function ServiceChart({ counts, appointmentCount }: { counts: number[]; appointm
       <p className={`mt-1 text-xs ${mutedClass}`}>{appointmentCount} lịch hẹn trong kỳ đã chọn</p>
       <div aria-hidden="true" className="mx-auto my-4 grid aspect-square w-[56%] max-w-[170px] place-items-center rounded-full" style={{ background: `conic-gradient(${serviceGradient})` }}>
         <div className="grid size-[76%] place-content-center rounded-full bg-white text-center">
-          <strong className="text-[32px] leading-tight">{appointmentCount}</strong>
+          <strong className="text-[32px] leading-tight max-lg:text-[28px]">{appointmentCount}</strong>
           <span className={`mt-1 text-xs ${mutedClass}`}>lịch hẹn</span>
         </div>
       </div>
@@ -214,7 +214,7 @@ export default function ShopOverview() {
                     <dt className={`flex items-start justify-between gap-1.5 text-xs font-semibold ${mutedClass}`}>
                       {label}<Icon size={17} className="shrink-0 text-cocoa" aria-hidden="true" />
                     </dt>
-                    <dd className="mt-2 text-xl font-bold min-[380px]:text-2xl">{value}</dd>
+                    <dd className="mt-2 text-xl font-bold lg:text-2xl">{value}</dd>
                     {detail && <dd className={`mt-2 text-xs font-medium ${positive ? 'text-[#347e66]' : mutedClass}`}>{detail}</dd>}
                   </div>
                 ))}

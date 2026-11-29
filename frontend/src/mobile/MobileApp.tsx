@@ -87,18 +87,20 @@ function AppRoutes() {
         <Route path="/map" element={<MapPage />} />
         <Route path="/profile" element={<Profile />} />
         <Route element={desktop ? <DesktopShopLayout /> : undefined}>
-          <Route path={ownShopProfilePath} element={<ShopProfile />} />
-          <Route path={ownShopOverviewPath} element={<ShopOverview />} />
           <Route path={publicShopProfilePath} element={<ShopProfile visitor />} />
           <Route path="/shops/:placeId/profile" element={<PlaceShopProfile />} />
-          <Route path={ownShopInformationPath} element={<ShopInformationPage />} />
-          <Route path={ownShopManagementPath} element={<ShopManagementPage />} />
-          <Route path={shopRegistrationPath} element={<ShopRegistrationPage />} />
           <Route path={publicShopInformationPath} element={<ShopInformationPage visitor />} />
           <Route path={publicShopLocationPath} element={<ShopLocationPage />} />
           <Route path={publicShopServicesPath} element={<ShopServicesPage />} />
-          <Route path={ownShopReviewsPath} element={<ShopReviews key="owner" />} />
           <Route path={publicShopReviewsPath} element={<ShopReviews key="visitor" visitor />} />
+        </Route>
+        <Route element={desktop ? <Navigate to="/profile" replace /> : undefined}>
+          <Route path={ownShopProfilePath} element={<ShopProfile />} />
+          <Route path={ownShopOverviewPath} element={<ShopOverview />} />
+          <Route path={ownShopInformationPath} element={<ShopInformationPage />} />
+          <Route path={ownShopManagementPath} element={<ShopManagementPage />} />
+          <Route path={shopRegistrationPath} element={<ShopRegistrationPage />} />
+          <Route path={ownShopReviewsPath} element={<ShopReviews key="owner" />} />
           <Route path={shopSettingsPath} element={<ShopSettingsGuard />}>
             <Route index element={<ShopProfile showSettings />} />
             <Route path="personal" element={<EditProfileSettings shop />} />

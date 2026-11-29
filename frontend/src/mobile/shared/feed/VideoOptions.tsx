@@ -43,7 +43,7 @@ export default function VideoOptions({ onClose, onBlock, target = demoPost, desk
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [view, setView] = useState<'options' | 'report' | 'sent' | 'block'>('options')
   const [reason, setReason] = useState('')
-  const subject = comment ? 'bình luận' : 'bài viết'
+  const subject = comment ? 'bình luận' : 'bài đăng'
   const titles = {
     report: `Báo cáo ${subject}`,
     sent: `Báo cáo ${subject}`,
