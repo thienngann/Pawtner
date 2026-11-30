@@ -22,7 +22,7 @@ import { accountId, accountProfile, friends } from '../../../features/profile/us
 import { formatServicePrice } from '../../../features/places/mapPlaces'
 import { blockedAccountsKey, readBlockedAccounts, readPreference, setAccountBlocked } from '../../../features/settings/accountPreferences'
 import { signedInEmail } from '../../../features/moderation/session'
-import { deleteChatConversation, findChatMessageMatch, readChatHistory, removeChatMessage, saveSentChatMessage } from '../../../features/chat/chatMessages'
+import { deleteChatConversation, findChatMessageMatch, formatChatMessageTime, readChatHistory, removeChatMessage, saveSentChatMessage } from '../../../features/chat/chatMessages'
 import type { ChatAttachment, ChatHistory, ChatMessageId, ChatMessageRemoval, ChatMessageRemovalScope } from '../../../features/chat/chatMessages'
 import ChatComposer from './ChatComposer'
 import { ChatAttachmentItem, ChatSharedAttachments } from './ChatAttachments'
@@ -128,7 +128,6 @@ const customerConversations: Conversation[] = [
 ]
 const backClass = 'grid size-9 shrink-0 place-items-center rounded-pill focus-visible:outline-amber'
 const viewportClass = 'flex min-h-0 flex-1 flex-col'
-const chatTime = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' })
 const recalledMessageText = 'Tin nhắn đã được thu hồi'
 type AvatarSize = 'small' | 'conversation' | 'default' | 'large'
 
@@ -212,10 +211,10 @@ function ChatList({ items, shopOwner, desktop = false, active, historyStatus }: 
   return (
     <div className={`${viewportClass} ${desktop ? 'overflow-hidden rounded-[25px] border border-gray-200 bg-white' : ''}`}>
       {desktop ? (
-        <header className="grid gap-3 border-b border-gray-200 px-5 pb-2.5 pt-3.5 [&_form]:h-10 [&_form]:gap-2 [&_form_svg]:size-[18px] [&_input]:text-xs">
-          <h1 className="text-xl font-bold leading-tight">{title}</h1>
-          <div className="[&_button]:min-h-10 [&_button]:text-sm [&_button_span]:w-[97px]">{filters}</div>
-          {searchBar}
+        <header className="grid gap-3 border-b border-gray-200 px-5 pb-2.5 pt-3.5">
+          <h1 className="text-2xl font-bold leading-tight">{title}</h1>
+          <div className="[&_button]:min-h-11 [&_button]:text-base [&_button_span]:w-[97px]">{filters}</div>
+          <div className="[&_input]:text-sm">{searchBar}</div>
         </header>
       ) : (
         <>
@@ -231,13 +230,13 @@ function ChatList({ items, shopOwner, desktop = false, active, historyStatus }: 
         <ul className={`flex flex-col ${desktop ? 'gap-2 p-2.5' : 'gap-2.5 py-2.5 pl-2.5 pr-4'}`}>
           {matches.map(({ id, name, initials, time, unread, messages }) => (
             <li key={id}>
-              <Link to={`/chat/${id}`} aria-current={active?.id === id ? 'true' : undefined} className="grid min-h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 rounded-hero px-2.5 py-2 max-lg:hover:bg-search-surface focus-visible:outline-amber aria-[current=true]:bg-search-surface">
-                <ChatAvatar initials={initials} size={desktop ? 'small' : 'conversation'} />
+              <Link to={`/chat/${id}`} aria-current={active?.id === id ? 'true' : undefined} className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-center rounded-hero max-lg:hover:bg-search-surface focus-visible:outline-amber aria-[current=true]:bg-search-surface ${desktop ? 'min-h-[74px] gap-3 px-3 py-2.5' : 'min-h-14 gap-2.5 px-2.5 py-2'}`}>
+                <ChatAvatar initials={initials} size={desktop ? 'default' : 'conversation'} />
                 <div className="min-w-0 space-y-0.5">
-                  <h2 className="truncate text-sm font-bold leading-5 max-lg:text-[15px]">{name}</h2>
-                  <p className={`truncate text-xs leading-4 max-lg:text-[13px] ${unread > 0 ? 'font-bold' : 'font-medium text-black/75'}`}>{messagePreview(messages.at(-1))}</p>
+                  <h2 className={`truncate font-bold ${desktop ? 'text-lg leading-6' : 'text-sm leading-5 max-lg:text-[15px]'}`}>{name}</h2>
+                  <p className={`truncate ${desktop ? 'text-[15px] leading-5' : 'text-xs leading-4 max-lg:text-[13px]'} ${unread > 0 ? 'font-bold' : 'font-medium text-black/75'}`}>{messagePreview(messages.at(-1))}</p>
                 </div>
-                <div className="flex h-full flex-col items-end justify-start gap-0.5 pt-0.5 text-[11px] tabular-nums">
+                <div className={`flex h-full flex-col items-end justify-start gap-0.5 pt-0.5 tabular-nums ${desktop ? 'text-xs' : 'text-[11px]'}`}>
                   <time>{time}</time>
                   {unread > 0 && <span className="grid size-4 place-items-center rounded-full bg-amber text-[10px] text-white" aria-label={`${unread} tin nhắn chưa đọc`}>{unread}</span>}
                 </div>
@@ -304,8 +303,8 @@ function ChatThread({ conversation, shopOwner, desktop, optionsOpen, ready, busy
       <header className={`flex shrink-0 items-center border-auth-line py-2.5 ${desktop ? 'gap-4 rounded-t-[25px] border px-5' : 'gap-2 border-b px-3'}`}>
         {!desktop && <ChatBack to="/chat" />}
         <ChatProfileLink name={name} initials={initials} size={desktop ? 'default' : 'small'} />
-        <h1 className={`min-w-0 flex-1 truncate font-bold ${desktop ? 'text-sm' : 'text-xl'}`}>{name}</h1>
-        <Link to={`/chat/${id}${optionsOpen ? '' : '/options'}${search}`} aria-label={optionsOpen ? 'Đóng tùy chọn đoạn chat' : 'Tùy chọn đoạn chat'} aria-expanded={optionsOpen} className={`${backClass} max-lg:hover:bg-search-surface ${optionsOpen ? 'bg-search-surface' : ''}`}>
+        <h1 className={`min-w-0 flex-1 truncate font-bold ${desktop ? 'text-base' : 'text-xl'}`}>{name}</h1>
+        <Link to={`/chat/${id}${optionsOpen ? '' : '/options'}${search}`} aria-label={optionsOpen ? 'Đóng tùy chọn đoạn chat' : 'Tùy chọn đoạn chat'} aria-expanded={optionsOpen} className={`${backClass} ${desktop ? '' : optionsOpen ? 'bg-search-surface max-lg:hover:bg-search-surface' : 'max-lg:hover:bg-search-surface'}`}>
           <EllipsisVertical size={desktop ? 18 : 22} />
         </Link>
       </header>
@@ -337,12 +336,12 @@ function ChatThread({ conversation, shopOwner, desktop, optionsOpen, ready, busy
               <li key={messageId} ref={highlighted ? searchResult : undefined} tabIndex={highlighted ? -1 : undefined} className={highlighted ? 'focus:outline-none' : undefined}>
                 {before && <p className="mb-2 text-center text-xs font-semibold text-muted">{before}</p>}
                 <div className={`group flex items-end ${desktop ? 'gap-3' : 'gap-2'} ${outgoing ? 'justify-end' : ''}`}>
-                  {showAvatar && <ChatProfileLink name={name} initials={initials} size="small" />}
-                  <div className={`flex min-w-0 max-w-[80%] flex-col gap-1.5 ${outgoing ? 'items-end' : ''} ${!outgoing && !showAvatar ? desktop ? 'ml-12' : 'ml-11' : ''}`}>
+                  {showAvatar && <ChatProfileLink name={name} initials={initials} size={desktop ? 'conversation' : 'small'} />}
+                  <div className={`flex min-w-0 max-w-[80%] flex-col gap-1.5 ${outgoing ? 'items-end' : ''} ${!outgoing && !showAvatar ? desktop ? 'ml-[52px]' : 'ml-11' : ''}`}>
                     {bubbleText && (
                       <Bubble type={desktop ? undefined : 'button'} aria-expanded={desktop ? undefined : expanded} onClick={desktop ? undefined : toggleDetails} data-search-match={highlightedText || undefined} className={`max-w-full break-words rounded-hero text-left focus-visible:outline-amber ${highlightedText ? 'w-fit ring-1 ring-inset ring-amber' : ''} ${removedForEveryone
                         ? 'border border-auth-line px-3 py-2 text-xs italic text-muted'
-                        : `font-semibold ${desktop ? 'px-3 py-2.5 text-xs leading-4' : 'px-4 py-2.5 text-sm leading-5'} ${outgoing ? 'bg-amber/20' : 'bg-search-surface'}`}`}>
+                        : `py-2.5 text-sm font-semibold leading-5 ${desktop ? 'px-3.5' : 'px-4'} ${outgoing ? 'bg-amber/20' : 'bg-search-surface'}`}`}>
                         {bubbleText}
                       </Bubble>
                     )}
@@ -357,7 +356,7 @@ function ChatThread({ conversation, shopOwner, desktop, optionsOpen, ready, busy
                       </button>
                     )}
                     {expanded && (sentAt || sampleTime) && (
-                      <time ref={messageTime} aria-label="Giờ gửi" dateTime={sentAt ?? sampleTime} className="px-2 text-[11px] font-semibold text-muted">{sentAt ? chatTime.format(new Date(sentAt)) : sampleTime}</time>
+                      <time ref={messageTime} aria-label="Giờ gửi" dateTime={sentAt ?? sampleTime} className="px-2 text-[11px] font-semibold text-muted">{sentAt ? formatChatMessageTime(sentAt) : sampleTime}</time>
                     )}
                   </div>
                   {(desktop || expanded) && (
@@ -470,7 +469,7 @@ function ChatOptions({ conversation, desktop = false, blocked, ready, onAction }
 
 export default function Chat() {
   const desktop = useDesktopViewport()
-  const shopOwner = !desktop && readPreference('shop-owner', false)
+  const shopOwner = readPreference('shop-owner', false)
   const [account] = useState(() => signedInEmail() || 'guest')
   const [chatHistory, setChatHistory] = useState<ChatHistory>()
   const [blockedIds, setBlockedIds] = useState(readBlockedAccounts)
@@ -495,13 +494,13 @@ export default function Chat() {
   }, [])
   useEffect(() => {
     let active = true
-    readChatHistory(account).then((saved) => {
+    readChatHistory(account, shopOwner).then((saved) => {
       if (active) setChatHistory(saved)
     }).catch(() => {
       if (active) setStorageError('Không thể tải tin nhắn đã lưu. Hãy tải lại trang để thử lại.')
     })
     return () => { active = false }
-  }, [account])
+  }, [account, shopOwner])
   const navigate = useNavigate()
   const { search } = useLocation()
   const { conversationId } = useParams()
@@ -530,7 +529,7 @@ export default function Chat() {
     return {
       ...item,
       unread: deleted.has(item.id) || readIds.includes(item.id) ? 0 : item.unread,
-      time: latest?.sentAt ? chatTime.format(new Date(latest.sentAt)) : latest ? item.time : '',
+      time: latest?.sentAt ? formatChatMessageTime(latest.sentAt) : latest ? item.time : '',
       messages,
     }
   })
@@ -550,9 +549,18 @@ export default function Chat() {
   const customerAppointment = shopAppointments.find(({ id }) => id === requestedAppointmentId)
     ?? shopAppointments.find(({ status }) => status === 'Chờ xác nhận' || status === 'Đã xác nhận')
     ?? shopAppointments[0]
-  const ownerBookings = ownerAppointments.filter(item => shopCustomerConversationId(item) === conversation?.id)
-  const ownerAppointment = ownerBookings.find(item => item.id === requestedAppointmentId || item.reference === requestedAppointmentId) ?? ownerBookings[0]
-  const appointment = ownerAppointment ? { ...ownerAppointment, price: formatMoney(ownerAppointment.price) } : conversation?.appointment ?? (customerAppointment && {
+  const ownerBookings = ownerAppointments.filter(item => shopCustomerConversationId(item) === activeId)
+  const requestedOwnerBooking = requestedAppointmentId
+    ? ownerBookings.find(item => item.id === requestedAppointmentId || item.reference === requestedAppointmentId)
+    : undefined
+  const desktopOwnerBooking = desktop ? ownerBookings.find(item => item.conversationId === activeId) : undefined
+  const ownerAppointment = requestedOwnerBooking ?? desktopOwnerBooking ?? ownerBookings[0]
+  const appointment = ownerAppointment ? {
+    ...ownerAppointment,
+    price: desktop
+      ? ownerAppointment.price === undefined ? undefined : formatServicePrice(ownerAppointment.price)
+      : formatMoney(ownerAppointment.price),
+  } : conversation?.appointment ?? (customerAppointment && {
     ...customerAppointment,
     price: customerAppointment.servicePrice === undefined ? undefined : formatServicePrice(customerAppointment.servicePrice),
   })
@@ -674,9 +682,9 @@ export default function Chat() {
   ))
 
   if (desktop) {
-    return (
-      <div className="grid h-dvh grid-cols-[83px_clamp(246px,calc(23vw+6px),346px)_minmax(0,1fr)] bg-[#f6f8fa] pr-6 font-sans text-black">
-        <DesktopSidebar compact />
+    const chat = (
+      <div className={shopOwner ? 'desktop-owner-chat grid grid-cols-[clamp(220px,27%,342px)_minmax(0,1fr)] text-ink' : 'grid h-dvh grid-cols-[83px_clamp(246px,calc(23vw+6px),346px)_minmax(0,1fr)] bg-[#f6f8fa] pr-6 font-sans text-black'}>
+        {!shopOwner && <DesktopSidebar compact />}
         <ChatList desktop shopOwner={shopOwner} items={visibleItems} active={conversation} historyStatus={historyStatus} />
         <main aria-label="Nội dung đoạn chat" className={`grid min-h-0 min-w-0 pl-2.5 ${showOptions ? 'grid-cols-[minmax(0,1fr)_clamp(225px,22vw,330px)] gap-2.5' : ''}`}>
           {thread}
@@ -685,6 +693,10 @@ export default function Chat() {
         {confirmation}
       </div>
     )
+    return shopOwner ? <div>
+      <header className="owner-heading"><div><h1>Tin nhắn</h1><p>Trao đổi với khách hàng về lịch hẹn và dịch vụ.</p></div></header>
+      {chat}
+    </div> : chat
   }
 
   return (

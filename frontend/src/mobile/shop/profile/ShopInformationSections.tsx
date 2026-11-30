@@ -18,11 +18,11 @@ export function InformationCard({ title, children }: { title?: string; children:
 
 export function ShopInformationHeader({ title, backTo }: { title: string; backTo: string }) {
   return (
-    <header className="flex min-h-16 items-center gap-4 px-4">
-      <Link to={backTo} aria-label="Quay lại" className="grid size-7 shrink-0 place-items-center rounded-pill focus-visible:outline-amber">
-        <ChevronLeft size={25} aria-hidden="true" />
+    <header className="flex min-h-12 items-center gap-3 px-4 lg:min-h-16 lg:gap-4">
+      <Link to={backTo} aria-label="Quay lại" className="grid size-6 shrink-0 place-items-center rounded-pill focus-visible:outline-amber lg:size-7">
+        <ChevronLeft size={24} className="lg:size-[25px]" aria-hidden="true" />
       </Link>
-      <h1 className="text-xl font-bold leading-7">{title}</h1>
+      <h1 className="text-xl font-bold leading-tight lg:leading-7">{title}</h1>
     </header>
   )
 }

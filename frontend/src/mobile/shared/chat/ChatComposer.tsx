@@ -3,7 +3,7 @@ import { useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { chatImageAccept, isChatImage, maxChatAttachments, maxChatAttachmentSize } from '../../../features/chat/chatMessages'
 import type { ChatAttachment } from '../../../features/chat/chatMessages'
-import { shopProfile } from '../../../features/profile/shop/shopProfileData'
+import { readPublishedShop } from '../../../features/profile/shop/shopProfileData'
 import Button from '../../../shared/ui/Button'
 import SendButton from '../../../shared/ui/SendButton'
 import { ChatAttachmentImage } from './ChatAttachments'
@@ -61,7 +61,7 @@ export default function ChatComposer({ shopOwner, desktop, ready, busy, onSend }
 
   return (
     <form onSubmit={submit} className={`flex shrink-0 flex-col gap-2 px-2 py-2.5 text-cocoa ${desktop ? 'pt-4' : 'border-t border-auth-line'}`}>
-      {shopOwner && <p className="text-xs font-medium text-muted">Đang trả lời với tư cách {shopProfile.name}</p>}
+      {shopOwner && <p className="text-xs font-medium text-muted">Đang trả lời với tư cách {readPublishedShop().name}</p>}
       {attachments.length > 0 && (
         <ul aria-label="Tệp chờ gửi" className="flex gap-2 overflow-x-auto px-1 py-1">
           {attachments.map(({ id, kind, file }) => (
@@ -84,9 +84,9 @@ export default function ChatComposer({ shopOwner, desktop, ready, busy, onSend }
       <input ref={fileInput} type="file" multiple hidden onChange={(event) => selectAttachments(event, false)} />
       <input ref={imageInput} type="file" accept={chatImageAccept} multiple hidden onChange={(event) => selectAttachments(event, true)} />
       <div className="flex items-center gap-2">
-        <div className={`flex min-w-0 flex-1 items-center gap-1 rounded-pill border border-gray-200 bg-white px-2 focus-within:border-amber ${desktop ? 'h-10 [&>button]:size-7 [&>button>svg]:size-4' : 'h-12'}`}>
+        <div className={`flex min-w-0 flex-1 items-center gap-1 rounded-pill border border-gray-200 bg-white px-2 focus-within:border-amber ${desktop ? 'h-11 [&>button]:size-8 [&>button>svg]:size-[18px]' : 'h-12'}`}>
           <Button size="icon" variant="soft" aria-label="Thêm biểu tượng cảm xúc" disabled={busy} className="!bg-transparent" onClick={() => setDraft((current) => `${current}😊`)}><Smile size={20} /></Button>
-          <input aria-label="Nhập tin nhắn" placeholder="Nhập tin nhắn..." enterKeyHint="send" value={draft} readOnly={busy} onChange={(event) => setDraft(event.target.value)} className={`min-w-0 flex-1 bg-transparent font-semibold text-black placeholder:text-search-icon focus:outline-none ${desktop ? 'text-xs' : 'text-sm'}`} />
+          <input aria-label="Nhập tin nhắn" placeholder="Nhập tin nhắn..." enterKeyHint="send" value={draft} readOnly={busy} onChange={(event) => setDraft(event.target.value)} className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-black placeholder:text-search-icon focus:outline-none" />
           <Button size="icon" variant="soft" aria-label="Ghi âm" disabled className="!bg-transparent !text-black"><Mic size={18} /></Button>
           <Button size="icon" variant="soft" aria-label="Đính kèm" title="Đính kèm tệp" disabled={busy} className="!bg-transparent !text-black" onClick={() => fileInput.current?.click()}><Paperclip size={18} /></Button>
           <Button size="icon" variant="soft" aria-label="Ảnh" title="Đính kèm ảnh" disabled={busy} className="!bg-transparent !text-black" onClick={() => imageInput.current?.click()}><ImageIcon size={18} /></Button>

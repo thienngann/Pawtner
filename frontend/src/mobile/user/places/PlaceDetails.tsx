@@ -77,7 +77,7 @@ export default function PlaceDetails({ place, desktop, saved, onToggleSave, onCl
       onClick={(event) => { if (!desktop && event.target === event.currentTarget) onClose(true) }}
       style={desktop ? undefined : { height: dragHeight ?? (full ? '100dvh' : peekHeight) }}
       className={`overflow-hidden bg-white p-0 text-ink ${desktop
-        ? 'absolute left-0 right-auto top-0 z-[21] m-0 h-full w-[min(38vw,340px)] border-r border-auth-line shadow-sm'
+        ? 'absolute left-0 right-auto top-0 z-[21] m-0 h-full w-[450px] border-r border-auth-line shadow-sm'
         : 'fixed inset-x-0 bottom-0 top-auto mx-auto mb-0 max-h-dvh w-full max-w-[402px] rounded-t-[26px] backdrop:bg-black/25'}`}
     >
       <div className="relative flex h-full min-h-0 flex-col">
@@ -104,13 +104,13 @@ export default function PlaceDetails({ place, desktop, saved, onToggleSave, onCl
           <img src={photos[0]} alt="" className="h-[clamp(110px,21dvh,165px)] w-full object-cover" />
           <header className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 px-3 py-2.5">
             <div className="space-y-1">
-              <h2 id="place-details-title" className="break-words text-lg font-bold lg:text-base">{place.name}</h2>
-              <Link to={`/shops/${place.id}/profile`} className="block w-fit text-xs text-cocoa underline underline-offset-2 transition-colors hover:text-cocoa/75 max-lg:hover:decoration-2 focus-visible:outline-amber motion-reduce:transition-none">
+              <h2 id="place-details-title" className="break-words text-lg font-bold lg:text-xl">{place.name}</h2>
+              <Link to={`/shops/${place.id}/profile`} className="block w-fit text-xs text-cocoa underline underline-offset-2 transition-colors hover:text-cocoa/75 max-lg:hover:decoration-2 focus-visible:outline-amber motion-reduce:transition-none lg:text-sm">
                 Đi tới trang cửa hàng
               </Link>
-              <p className="text-sm text-muted lg:text-xs">{place.description}</p>
+              <p className="text-sm text-muted">{place.description}</p>
               {place.rating !== undefined && (
-                <p className="flex flex-wrap items-center gap-1.5 text-sm text-muted lg:text-xs">
+                <p className="flex flex-wrap items-center gap-1.5 text-sm text-muted">
                   {place.rating.toLocaleString('vi-VN', { minimumFractionDigits: 1 })}
                   <span className="flex gap-0.5 text-cocoa" aria-hidden="true">
                     {[1, 2, 3, 4, 5].map((star) => <Star key={star} size={14} fill={star <= Math.round(place.rating ?? 0) ? 'currentColor' : 'none'} />)}
@@ -123,7 +123,7 @@ export default function PlaceDetails({ place, desktop, saved, onToggleSave, onCl
               <Heart size={16} className="text-cocoa" fill={saved ? 'currentColor' : 'none'} aria-hidden="true" />
             </button>
           </header>
-          <div className="space-y-4 border-t border-auth-line px-3 py-3 text-sm lg:text-xs">
+          <div className="space-y-4 border-t border-auth-line px-3 py-3 text-sm lg:[&_section>h3]:text-base">
             <ul className="space-y-3">
               {place.address && <li className="flex items-start gap-3"><MapPin size={17} className="shrink-0 text-cocoa" aria-hidden="true" />{place.address}</li>}
               {place.hours && <li className="flex items-center gap-3"><Clock size={17} className="shrink-0 text-cocoa" aria-hidden="true" />{place.hours}</li>}
@@ -143,9 +143,9 @@ export default function PlaceDetails({ place, desktop, saved, onToggleSave, onCl
                     </span>
                     <div className="min-w-0">
                       <h3 className="break-words font-bold">{service.name}</h3>
-                      <p className="mt-1 text-xs leading-5 text-muted lg:leading-4">{service.description}</p>
-                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                        <span className="flex flex-wrap items-center gap-2 text-xs text-muted">
+                      <p className="mt-1 text-xs leading-5 text-muted lg:text-sm">{service.description}</p>
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 lg:[&>button]:!text-sm">
+                        <span className="flex flex-wrap items-center gap-2 text-xs text-muted lg:text-sm">
                           <Clock size={13} aria-hidden="true" />{service.duration}
                           <strong className="text-cocoa">{formatServicePrice(service.price)}</strong>
                         </span>
@@ -164,7 +164,7 @@ export default function PlaceDetails({ place, desktop, saved, onToggleSave, onCl
             </section>
           </div>
         </div>
-        <footer className="grid shrink-0 grid-cols-2 gap-2 border-t border-auth-line bg-white px-3 py-2">
+        <footer className="grid shrink-0 grid-cols-2 gap-2 border-t border-auth-line bg-white px-3 py-2 lg:[&>button]:!text-sm">
           <Button size="compact" aria-haspopup="dialog" onClick={() => setBookingService(place.services[0])}>Đặt lịch</Button>
           <Button size="compact" variant="outline" onClick={() => navigate(`/chat/${place.id}`)}>Liên hệ</Button>
         </footer>

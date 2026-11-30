@@ -1,4 +1,5 @@
 import { normalizeSearch } from '../../shared/utils/normalizeSearch'
+import { readPreference } from '../settings/accountPreferences'
 
 export type ChatAttachment = {
   id: string
@@ -34,6 +35,9 @@ export type ChatHistory = {
 }
 
 const imageTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif']
+const legacyShopChatKey = 'shop-customer-chat'
+const clockTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/
+const chatTime = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' })
 export const chatImageAccept = imageTypes.join(',')
 export const maxChatAttachments = 5
 export const maxChatAttachmentSize = 10_000_000
@@ -48,9 +52,13 @@ export function findChatMessageMatch({ text, attachments }: { text: string; atta
   if (attachment) return { text: attachment.file.name, attachmentId: attachment.id }
 }
 
+export function formatChatMessageTime(sentAt: string) {
+  return clockTime.test(sentAt) ? sentAt : chatTime.format(new Date(sentAt))
+}
+
 async function chatTransaction<T>(stores: string | string[], mode: IDBTransactionMode, run: (transaction: IDBTransaction) => T) {
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
-    const open = indexedDB.open('pawtner-chat', 3)
+    const open = indexedDB.open('pawtner-chat', 4)
     open.onupgradeneeded = (event) => {
       if (event.oldVersion < 1) {
         const messages = open.result.createObjectStore('messages', { keyPath: 'id', autoIncrement: true })
@@ -62,6 +70,9 @@ async function chatTransaction<T>(stores: string | string[], mode: IDBTransactio
       }
       if (event.oldVersion < 3) {
         open.result.createObjectStore('deletedConversations', { keyPath: ['account', 'conversationId'] }).createIndex('account', 'account')
+      }
+      if (event.oldVersion < 4) {
+        open.result.createObjectStore('migrations')
       }
     }
     open.onsuccess = () => resolve(open.result)
@@ -80,13 +91,48 @@ async function chatTransaction<T>(stores: string | string[], mode: IDBTransactio
   }
 }
 
-export async function readChatHistory(account: string): Promise<ChatHistory> {
+async function migrateLegacyShopChat(account: string) {
+  const legacy = readPreference<unknown>(legacyShopChatKey, null)
+  if (!legacy || typeof legacy !== 'object') return
+
+  const pending: Omit<SentChatMessage, 'id'>[] = []
+  for (const [conversationId, replies] of Object.entries(legacy)) {
+    if (!Array.isArray(replies)) continue
+    for (const reply of replies) {
+      if (typeof reply?.text !== 'string' || typeof reply.sentAt !== 'string' || !clockTime.test(reply.sentAt)) continue
+      pending.push({ account, conversationId, text: reply.text, sentAt: reply.sentAt, attachments: [] })
+    }
+  }
+  if (pending.length === 0) return
+
+  await chatTransaction(['messages', 'deletedConversations', 'migrations'], 'readwrite', (transaction) => {
+    const migrations = transaction.objectStore('migrations')
+    const migration = migrations.get(legacyShopChatKey)
+    migration.onsuccess = () => {
+      if (migration.result) return
+      const dropped = transaction.objectStore('deletedConversations').index('account').getAll(account)
+      dropped.onsuccess = () => {
+        const deleted = new Set((dropped.result as DeletedConversation[]).map(({ conversationId }) => conversationId))
+        const messages = transaction.objectStore('messages')
+        for (const message of pending) {
+          if (!deleted.has(message.conversationId)) messages.add(message)
+        }
+        // The old preference belongs to the browser, so import it only once.
+        migrations.put(true, legacyShopChatKey)
+      }
+    }
+  })
+}
+
+export async function readChatHistory(account: string, shopOwner = false): Promise<ChatHistory> {
+  if (shopOwner) await migrateLegacyShopChat(account)
   const { messages, removals, deletedConversations } = await chatTransaction(['messages', 'removals', 'deletedConversations'], 'readonly', (transaction) => ({
     messages: transaction.objectStore('messages').index('account').getAll(account),
     removals: transaction.objectStore('removals').index('account').getAll(account),
     deletedConversations: transaction.objectStore('deletedConversations').index('account').getAll(account),
   }))
-  return { messages: messages.result, removals: removals.result, deletedConversations: deletedConversations.result }
+  const orderedMessages = (messages.result as SentChatMessage[]).sort((a, b) => Number(clockTime.test(b.sentAt)) - Number(clockTime.test(a.sentAt)))
+  return { messages: orderedMessages, removals: removals.result, deletedConversations: deletedConversations.result }
 }
 
 export async function saveSentChatMessage(message: Omit<SentChatMessage, 'id' | 'removedForEveryone'>): Promise<SentChatMessage> {

@@ -1,23 +1,30 @@
 import { useContext, useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { X } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import avatar from '../../assets/search/pets.jpg'
 import { readModeration } from '../../features/moderation/moderation'
 import { signedInEmail } from '../../features/moderation/session'
-import { notifications as sampleNotifications } from '../../features/feed/notificationData'
+import { notifications as sampleNotifications, shopNotifications } from '../../features/feed/notificationData'
+import type { NotificationItem } from '../../features/feed/notificationData'
+import { readPreference, shopNotificationDefaults, shopNotificationKey } from '../../features/settings/accountPreferences'
 import { NotificationReadContext } from '../../features/feed/notificationReadContext'
 import UnderlineTabs from '../../shared/layout/UnderlineTabs'
 
 const filters = ['Tất cả', 'Chưa đọc'] as const
 
-export default function DesktopNotifications({ trigger, onClose }: {
+export default function DesktopNotifications({ trigger, onClose, shopOwner = false }: {
   trigger: RefObject<HTMLButtonElement | null>
   onClose: () => void
+  shopOwner?: boolean
 }) {
   const panel = useRef<HTMLElement>(null)
+  const navigate = useNavigate()
   const [readIds, setReadIds] = useContext(NotificationReadContext)!
   const [filter, setFilter] = useState<(typeof filters)[number]>('Tất cả')
-  const notifications = [...readModeration().notices.filter(({ email }) => email === signedInEmail()), ...sampleNotifications]
+  const preferences = readPreference(shopNotificationKey, shopNotificationDefaults)
+  const items = shopOwner ? shopNotifications.filter(({ category }) => preferences.enabled && preferences[category]) : sampleNotifications
+  const notifications: NotificationItem[] = [...readModeration().notices.filter(({ email }) => email === signedInEmail()), ...items]
   const unread = notifications.filter(({ id, unread }) => unread && !readIds.includes(id))
   const unreadIds = new Set(unread.map(({ id }) => id))
   const earlier = notifications.filter(({ id }) => !unreadIds.has(id))
@@ -69,10 +76,11 @@ export default function DesktopNotifications({ trigger, onClose }: {
           <section key={label}>
             <h3>{label}</h3>
             <ul>
-              {items.map(({ id, message, time }) => (
+              {items.map(({ id, message, time, to }) => (
                 <li key={id}>
-                  <button type="button" aria-disabled={!unreadIds.has(id)} onClick={() => {
+                  <button type="button" aria-disabled={!to && !unreadIds.has(id)} onClick={() => {
                     if (unreadIds.has(id)) setReadIds((current) => [...current, id])
+                    if (to) { onClose(); navigate(to) }
                   }}>
                     <img src={avatar} alt="" />
                     <span>{message}<small>{time}</small></span>

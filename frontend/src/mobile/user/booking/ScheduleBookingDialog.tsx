@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { addScheduledAppointment } from '../../../features/booking/scheduledAppointments'
+import { durationForService, readOwnerAppointments, slotAvailable } from '../../../features/booking/shopBookingWorkflow'
 import BookingDateField from './BookingDateField'
 import Button from '../../../shared/ui/Button'
 import DialogHeader from '../../../shared/ui/DialogHeader'
@@ -12,7 +13,7 @@ import { formControlClass } from '../../../shared/forms/formControlClass'
 import GestureBar from '../../shared/layout/GestureBar'
 import { formatServicePrice } from '../../../features/places/mapPlaces'
 import type { MapPlace, PlaceService } from '../../../features/places/mapPlaces'
-import { getShopHours, readPublishedShop, shopInformation, shopPlace } from '../../../features/profile/shop/shopProfileData'
+import { getShopHours, readPublishedShop, shopPlace } from '../../../features/profile/shop/shopProfileData'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import { normalizeSearch } from '../../../shared/utils/normalizeSearch'
 import scheduleClose from '../../../assets/booking/schedule-close.svg'
@@ -65,12 +66,14 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
   const navigate = useNavigate()
   const shopDraft = place?.id === shopPlace.id ? readPublishedShop() : undefined
   const operatingHours = shopDraft && getShopHours(shopDraft, weekdayIndex(bookingDate))
-  const customizedHours = operatingHours && (operatingHours.opensAt !== shopInformation.opensAt || operatingHours.closesAt !== shopInformation.closesAt)
   const mapHours = bookingPlaces && place?.hours?.match(/^(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})$/)
-  const selectedHours = bookingPlaces && operatingHours
-    || (mapHours ? { opensAt: mapHours[1], closesAt: mapHours[2] } : undefined)
-    || (customizedHours ? operatingHours : undefined)
-  const availableHours = selectedHours ? shopSlots(selectedHours.opensAt, selectedHours.closesAt) : hours
+  const selectedHours = operatingHours ?? (mapHours ? { opensAt: mapHours[1], closesAt: mapHours[2] } : undefined)
+  const hourOptions = selectedHours ? shopSlots(selectedHours.opensAt, selectedHours.closesAt) : hours
+  const duration = service && (parseInt(service.duration, 10) || durationForService(service.name))
+  const shopBookings = shopDraft ? readOwnerAppointments() : []
+  const availableHours = shopDraft && duration ? hourOptions.map(({ title, slots }) => ({
+    title, slots: slots.filter((time) => slotAvailable({ day: bookingDate, time }, duration, shopBookings)),
+  })).filter(({ slots }) => slots.length) : hourOptions
   const price = service && formatServicePrice(service.price)
   const openingHours = operatingHours ? `${operatingHours.opensAt} – ${operatingHours.closesAt}` : place?.hours
   const servicePets = service && 'pets' in service && typeof service.pets === 'string' ? service.pets : undefined
@@ -112,6 +115,10 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
         setError(draft.paused ? 'Cửa hàng đang tạm ngưng nhận lịch.' : 'Giờ đã chọn nằm ngoài giờ hoạt động của cửa hàng.')
         return
       }
+      if (!slotAvailable({ day: selectedDate, time: selectedHour }, duration ?? 60, readOwnerAppointments())) {
+        setError('Khung giờ đã có lịch khác hoặc đã qua. Vui lòng chọn khung giờ khác.')
+        return
+      }
     }
     const date = selectedDate.split('-').reverse().join('/')
     try {
@@ -120,6 +127,7 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
         customer, phone, notes: String(fields.get('notes')).trim(),
         shopId: place.id, shop: place.name, photo: place.photos[0], address: place.address,
         pet: String(fields.get('pet')), service: service.name, servicePrice: service.price,
+        duration,
         date: `${fields.get('hour')} • ${date}`, status: 'Chờ xác nhận',
       })
     } catch {
@@ -200,8 +208,9 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
             {!desktop && serviceField}
             {place && <>
               <BookingDateField key={place.id} onChange={setBookingDate} desktop={desktop} />
-              <fieldset key={`${place.id}-${bookingDate}`} disabled={shopDraft?.paused} className="flex min-w-0 flex-col gap-2">
+              <fieldset key={`${place.id}-${bookingDate}-${service?.name ?? ''}`} disabled={shopDraft?.paused} className="flex min-w-0 flex-col gap-2">
                 <legend className="mb-2 text-sm font-bold">Giờ hẹn *</legend>
+                {!availableHours.length && <p role="status" className="text-sm text-muted">Ngày này đã hết khung giờ phù hợp. Vui lòng chọn ngày khác.</p>}
                 {availableHours.map(({ title, slots }) => (
                   <div key={title} className="space-y-1.5">
                     <p className="pl-1 text-xs text-muted">{title}</p>
@@ -261,7 +270,7 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
             <div className="flex items-center gap-4">
               <p className="mr-auto text-xs text-muted">Lịch hẹn sẽ được gửi đến cửa hàng để xác nhận.</p>
               <Button variant="outline" className="px-4" onClick={onClose}>Hủy</Button>
-              <Button type="submit" size="large" disabled={!place || shopDraft?.paused} className="px-8 disabled:opacity-60">Xác nhận đặt lịch</Button>
+              <Button type="submit" size="large" disabled={!place || shopDraft?.paused || !availableHours.length} className="px-8 disabled:opacity-60">Xác nhận đặt lịch</Button>
             </div>
           ) : <>
             <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
@@ -269,7 +278,7 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
                 <p className="text-xs text-muted">Tạm tính</p>
                 <p className="whitespace-nowrap text-xl font-bold text-caramel">{price ?? '—'}</p>
               </div>
-              <Button type="submit" size="large" disabled={!place || shopDraft?.paused} className="w-full disabled:opacity-60">Xác nhận đặt lịch</Button>
+              <Button type="submit" size="large" disabled={!place || shopDraft?.paused || !availableHours.length} className="w-full disabled:opacity-60">Xác nhận đặt lịch</Button>
             </div>
             <p className="text-xs text-muted">Thanh toán tại cửa hàng • Chờ cửa hàng xác nhận</p>
           </>}

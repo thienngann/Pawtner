@@ -4,7 +4,7 @@ import Button from '../../../shared/ui/Button'
 import { loadShopPhotos, maxFileSize, maxPhotos, samplePhotos } from '../../../features/profile/shop/shopPhotos'
 import type { ShopPhoto } from '../../../features/profile/shop/shopPhotos'
 
-function GalleryPhoto({ photo, className }: { photo: string | File; className: string }) {
+export function GalleryPhoto({ photo, className, alt = '' }: { photo: string | File; className: string; alt?: string }) {
   const image = useRef<HTMLImageElement>(null)
   useEffect(() => {
     if (typeof photo === 'string' || !image.current) return
@@ -13,15 +13,20 @@ function GalleryPhoto({ photo, className }: { photo: string | File; className: s
     return () => URL.revokeObjectURL(url)
   }, [photo])
 
-  return <img ref={image} src={typeof photo === 'string' ? photo : undefined} alt="" className={className} />
+  return <img ref={image} src={typeof photo === 'string' ? photo : undefined} alt={alt} className={className} />
 }
 
-export default function ShopPhotoGallery({ readOnly = false, galleryKey = 'petlovers' }: { readOnly?: boolean; galleryKey?: string }) {
+const photoFilters = ['Tất cả', 'Không gian', 'Chăm sóc'] as const
+
+export default function ShopPhotoGallery({ readOnly = false, galleryKey = 'petlovers', grid = false, onChange }: {
+  readOnly?: boolean; galleryKey?: string; grid?: boolean; onChange?: (photos: ShopPhoto[]) => void
+}) {
   const input = useRef<HTMLInputElement>(null)
   const [photos, setPhotos] = useState(() => galleryKey === 'petlovers' ? samplePhotos : [])
   const [preview, setPreview] = useState<string>()
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
+  const [filter, setFilter] = useState<(typeof photoFilters)[number]>('Tất cả')
   const selected = photos.find(({ id }) => id === preview) ?? photos[0]
 
   useEffect(() => {
@@ -39,6 +44,7 @@ export default function ShopPhotoGallery({ readOnly = false, galleryKey = 'petlo
     try {
       const next = await loadShopPhotos(galleryKey, update)
       setPhotos(next)
+      onChange?.(next)
       setPreview(nextPreview)
       setMessage(success)
     } catch (error) {
@@ -62,10 +68,11 @@ export default function ShopPhotoGallery({ readOnly = false, galleryKey = 'petlo
     <>
       <section className="space-y-4 rounded-hero border border-auth-line p-4 text-[#302b23]">
         <div className="space-y-2">
-          <h2 className="text-lg font-bold">Hình ảnh minh họa</h2>
+          <h2 className="text-lg font-bold">{grid ? 'Ảnh của cửa hàng' : 'Hình ảnh minh họa'}</h2>
           {!readOnly && <p className="text-xs leading-[17px] text-settings-copy">Hình ảnh rõ nét giúp khách hàng yên tâm lựa chọn.</p>}
         </div>
-        {selected ? <GalleryPhoto photo={selected.source} className="aspect-[9/4] w-full rounded-xl object-cover" /> : <p className="text-sm text-settings-copy">Chưa có ảnh.</p>}
+        {selected && (!grid || preview) && <GalleryPhoto photo={selected.source} alt={selected.label} className="aspect-[9/4] w-full rounded-xl object-cover" />}
+        {!selected && <p className="text-sm text-settings-copy">Chưa có ảnh.</p>}
         {!readOnly && (
           <>
             <input ref={input} type="file" accept="image/jpeg,image/png" multiple hidden onChange={(event) => {
@@ -73,7 +80,7 @@ export default function ShopPhotoGallery({ readOnly = false, galleryKey = 'petlo
               event.currentTarget.value = ''
               void upload(files)
             }} />
-            {selected && (
+            {selected && (!grid || preview) && (
               <div className="flex flex-wrap justify-end gap-2">
                 {selected.id !== photos[0]?.id && <Button size="social" variant="outline" disabled={busy} className="!text-xs" onClick={() => {
                   void updateGallery((items) => {
@@ -103,10 +110,12 @@ export default function ShopPhotoGallery({ readOnly = false, galleryKey = 'petlo
           <h3 className="text-sm font-bold">Ảnh Không gian/Spa</h3>
           <span className="text-xs text-settings-copy">{photos.length}{readOnly ? '' : ` / ${maxPhotos}`} ảnh</span>
         </div>
-        <div className="grid grid-cols-4 gap-2">
-          {photos.map(({ id, source }, index) => (
-            <button key={id} type="button" aria-label={index === 0 ? 'Xem ảnh bìa' : `Xem ảnh ${index + 1}`} aria-pressed={id === selected?.id} onClick={() => setPreview(id)} className="overflow-hidden rounded-lg focus-visible:outline-amber aria-pressed:ring-2 aria-pressed:ring-amber">
-              <GalleryPhoto photo={source} className="aspect-[6/5] w-full object-cover" />
+        {grid && <div className="owner-actions" role="group" aria-label="Lọc ảnh">{photoFilters.map((item) => <button key={item} type="button" className="owner-button" aria-pressed={item === filter} onClick={() => { setFilter(item); setPreview(undefined) }}>{item} · {photos.filter(({ category }) => item === 'Tất cả' || category === item).length}</button>)}</div>}
+        <div className={grid ? 'grid grid-cols-3 gap-4' : 'grid grid-cols-4 gap-2'}>
+          {photos.map(({ id, source, label, category }, index) => (filter === 'Tất cả' || category === filter) && (
+            <button key={id} type="button" aria-label={label ? `Xem ${label}` : index === 0 ? 'Xem ảnh bìa' : `Xem ảnh ${index + 1}`} aria-pressed={grid ? id === preview : id === selected?.id} onClick={() => setPreview(id)} className="overflow-hidden rounded-lg text-left focus-visible:outline-amber aria-pressed:ring-2 aria-pressed:ring-amber">
+              <GalleryPhoto photo={source} className={grid ? 'aspect-[8/5] w-full rounded-lg object-cover' : 'aspect-[6/5] w-full object-cover'} />
+              {grid && <span className="block px-1 py-2"><strong>{label ?? `Ảnh ${index + 1}`}</strong>{category && <small className="block text-settings-copy">{category}</small>}</span>}
             </button>
           ))}
         </div>

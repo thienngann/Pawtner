@@ -1,3 +1,4 @@
+import PostFeedViewer from '../../shared/feed/PostFeedViewer'
 import { Calendar, MessageCircle, Star, Store, UserRoundCheck, UserRoundPlus } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useState } from 'react'
@@ -37,6 +38,7 @@ function ShopAction({ icon: Icon, label, onClick, pressed }: {
 export default function ShopProfile({ visitor = false, showSettings = false }: { visitor?: boolean; showSettings?: boolean }) {
   const navigate = useNavigate()
   const [tab, setTab] = useState<(typeof tabs)[number]>(videoTab)
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null)
   const [menuAnchor, setMenuAnchor] = useState<DOMRect>()
   const [following, setFollowing] = useState(() => localStorage.getItem(followKey) === 'true')
 
@@ -82,9 +84,19 @@ export default function ShopProfile({ visitor = false, showSettings = false }: {
         </ProfileShortcuts>
 
         <UnderlineTabs label="Nội dung hồ sơ" items={tabs} selected={tab} onChange={setTab} variant="profile" className="mt-2.5 border-b border-auth-line" />
-        <VideoGrid videos={videosByTab[tab]} />
+        <VideoGrid videos={videosByTab[tab]} onSelectVideo={setViewerIndex} />
       </div>
       <HomeNavigation onProfile />
+      {viewerIndex !== null && (
+        <PostFeedViewer
+          desktop={false}
+          initialIndex={viewerIndex}
+          posts={videosByTab[tab].map(({ post }) => tab === videoTab
+            ? { ...post, author: profile.name, avatar: profile.image }
+            : post)}
+          onClose={() => setViewerIndex(null)}
+        />
+      )}
       {showSettings && <AccountSettings shopOwner onClose={() => navigate(ownShopProfilePath, { replace: true })}
         onSwitchRole={switchRole} onLogout={() => setShopOwner(false)} />}
       {menuAnchor && <ProfileAccountActions anchor={menuAnchor} accountId={shopAccountId} {...profile} onClose={() => setMenuAnchor(undefined)} />}

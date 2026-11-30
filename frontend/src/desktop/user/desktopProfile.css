@@ -26,9 +26,9 @@
   height: var(--profile-avatar-size);
 }
 
-.desktop-profile-identity h1 { font-size: 25px; line-height: 1.2; }
-.desktop-profile-identity p { font-size: 13px; }
-.desktop-profile-identity div:has(> a > strong) { margin-top: 10px; column-gap: 20px; font-size: 13px; }
+.desktop-profile-identity h1 { font-size: 28px; line-height: 1.2; }
+.desktop-profile-identity p { font-size: 14px; }
+.desktop-profile-identity div:has(> a > strong) { margin-top: 12px; column-gap: 22px; font-size: 15px; }
 .desktop-profile-identity strong { display: inline; margin-right: 6px; font-size: inherit; }
 
 .desktop-profile-actions {
@@ -39,8 +39,10 @@
   margin-top: 14px;
 }
 .desktop-profile-actions > a {
-  min-width: 160px;
-  padding-inline: 16px;
+  min-width: 172px;
+  min-height: 46px;
+  padding-inline: 18px;
+  font-size: 13px;
 }
 
 .desktop-profile-actions button:last-child {
@@ -51,15 +53,15 @@
   background: transparent;
 }
 .desktop-profile-actions svg,
-.desktop-profile-tabs svg { width: 15px; height: 15px; }
+.desktop-profile-tabs svg { width: 16px; height: 16px; }
 
 .desktop-profile-tabs {
-  max-width: 590px;
+  max-width: 640px;
   gap: 12px;
   margin: 12px 0 8px;
 }
 
-.desktop-profile-tabs button { min-height: 42px; gap: 8px; font-size: 14px; }
+.desktop-profile-tabs button { min-height: 44px; gap: 8px; font-size: 15px; }
 .desktop-profile-tabs button > span:last-child { width: 100%; height: 2px; }
 
 .desktop-profile-videos {
@@ -77,11 +79,10 @@
 .desktop-pet-profile { background: white; }
 .desktop-pet-profile .desktop-profile-main { padding-block: 20px; }
 .desktop-pet-profile .desktop-profile-main:has(> .desktop-pet-list) {
-  padding-inline-start: calc(clamp(20px, 3vw, 44px) + 32px);
+  padding-inline: 24px;
 }
-.desktop-pet-profile .desktop-profile-main:has(> .desktop-pet-list) > :is(header, p, .desktop-pet-list) {
-  max-width: 920px;
-  margin-inline: auto;
+.desktop-pet-profile .desktop-profile-main:has(> .desktop-pet-list) > header {
+  max-width: none;
 }
 .desktop-pet-list { gap: 18px 26px; }
 .desktop-pet-list > article { box-shadow: none; }
@@ -162,6 +163,9 @@ dialog.desktop-pet-dialog {
   scrollbar-color: theme('colors.auth-line') transparent;
   box-shadow: 0 24px 40px rgb(53 29 7 / 25%);
 }
+dialog.desktop-pet-edit-dialog {
+  max-height: min(700px, calc(100dvh - 48px));
+}
 dialog.desktop-pet-health-dialog {
   width: min(500px, calc(100% - 40px));
   max-height: min(540px, calc(100dvh - 64px));
@@ -201,12 +205,16 @@ dialog.desktop-pet-health-dialog {
   padding: 8px 18px;
 }
 .desktop-pet-dialog .desktop-pet-form-actions button { width: auto; }
-.desktop-pet-list .desktop-pet-photo { width: 100%; height: clamp(150px, 17vw, 210px); }
-.desktop-pet-list .desktop-pet-card-body { gap: 9px; padding: 12px; }
+.desktop-pet-list .desktop-pet-photo { width: 100%; height: clamp(170px, 18vw, 230px); }
+.desktop-pet-list .desktop-pet-card-body { gap: 9px; padding: 14px 12px; }
 .desktop-pet-list h2 { font-size: 19px; line-height: 1.25; }
 .desktop-pet-list dl > div { padding-block: 6px; }
 .desktop-pet-list dd { margin-top: 2px; font-size: 13px; }
-.desktop-pet-list .desktop-pet-card-actions { margin-top: 6px; }
+.desktop-pet-list .desktop-pet-card-actions {
+  align-self: end;
+  grid-template-columns: repeat(2, 100px);
+  margin-top: 6px;
+}
 
 dialog.desktop-profile-dialog {
   inset: 0;

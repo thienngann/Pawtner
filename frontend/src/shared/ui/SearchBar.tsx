@@ -5,6 +5,7 @@ type SearchBarProps = {
   value: string
   onChange: (value: string) => void
   placeholder?: string
+  autoFocus?: boolean
   onSubmit?: FormEventHandler<HTMLFormElement>
   onClear?: () => void
   inputRef?: Ref<HTMLInputElement>
@@ -13,9 +14,9 @@ type SearchBarProps = {
   compact?: boolean
 }
 
-export default function SearchBar({ value, onChange, placeholder = 'Tìm kiếm', onSubmit, onClear, inputRef, asField = false, compact = false, icon = <Search size={compact ? 16 : 22} aria-hidden="true" /> }: SearchBarProps) {
+export default function SearchBar({ value, onChange, placeholder = 'Tìm kiếm', autoFocus, onSubmit, onClear, inputRef, asField = false, compact = false, icon = <Search size={compact ? 16 : 22} aria-hidden="true" /> }: SearchBarProps) {
   const iconClass = `grid shrink-0 place-items-center text-search-icon ${compact ? 'size-5' : 'size-6'}`
-  const containerClass = `flex min-w-0 grow items-center rounded-pill border-[1.5px] border-black/10 bg-search-surface ${compact ? 'h-[34px] gap-2 px-3' : 'h-12 gap-3 pl-4 pr-3'}`
+  const containerClass = `flex min-w-0 grow items-center rounded-pill border-[1.5px] border-black/10 bg-search-surface ${compact ? 'h-[34px] gap-2 px-3' : 'h-12 gap-3 pl-4 pr-3 lg:h-10'}`
 
   const content = (
     <>
@@ -24,10 +25,11 @@ export default function SearchBar({ value, onChange, placeholder = 'Tìm kiếm'
         : <span className={iconClass}>{icon}</span>}
       <input
         ref={inputRef}
+        autoFocus={autoFocus}
         aria-label={onSubmit ? 'Từ khóa tìm kiếm' : placeholder}
         placeholder={placeholder}
         enterKeyHint="search"
-        className={`min-w-0 flex-1 bg-transparent font-semibold text-search-query placeholder:text-search-icon focus-visible:outline-amber ${compact ? 'text-xs' : 'text-sm'}`}
+        className={`min-w-0 flex-1 bg-transparent font-semibold text-search-query placeholder:text-search-icon focus-visible:outline-amber ${compact ? 'text-xs' : 'text-sm lg:text-xs'}`}
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />

@@ -14,11 +14,12 @@ const categories = ['Vệ sinh', 'Tắm & cắt tỉa', 'Chăm sóc toàn diện
 const durations = ['15 phút', '30 phút', '45 phút', '60 phút', '75 phút', '90 phút', '120 phút']
 const inputClass = '!h-11 !border-auth-line !px-3'
 
-export default function ShopServiceDialog({ service, services, onClose, onSave }: {
+export default function ShopServiceDialog({ service, services, onClose, onSave, desktop = false }: {
   service?: ShopService
   services: ShopService[]
   onClose: () => void
   onSave: (service: ShopService) => void
+  desktop?: boolean
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
@@ -50,17 +51,21 @@ export default function ShopServiceDialog({ service, services, onClose, onSave }
       setError('Tên dịch vụ đã tồn tại.')
       return
     }
-    onSave({
-      id: service?.id ?? crypto.randomUUID(), name, pets, active,
-      category: String(form.get('category')), duration: String(form.get('duration')),
-      price: Number(form.get('price')), description: String(form.get('description')).trim(),
-    })
+    try {
+      onSave({
+        id: service?.id ?? crypto.randomUUID(), name, pets, active,
+        category: String(form.get('category')), duration: String(form.get('duration')),
+        price: Number(form.get('price')), description: String(form.get('description')).trim(),
+      })
+    } catch {
+      setError('Không thể lưu dịch vụ. Vui lòng thử lại.')
+    }
   }
 
   return (
     <dialog ref={dialogRef} aria-labelledby={titleId} aria-describedby={`${titleId}-description`}
       onCancel={(event) => { event.preventDefault(); onClose() }}
-      className="m-auto max-h-[calc(100dvh-24px)] w-[calc(100%-24px)] max-w-[378px] overflow-y-auto overscroll-contain rounded-hero border border-auth-line bg-white p-0 text-[#302b23] shadow-xl backdrop:bg-black/40">
+      className={`m-auto max-h-[calc(100dvh-24px)] w-[calc(100%-24px)] ${desktop ? 'max-w-[624px]' : 'max-w-[378px]'} overflow-y-auto overscroll-contain rounded-hero border border-auth-line bg-white p-0 text-[#302b23] shadow-xl backdrop:bg-black/40`}>
       <header className="border-b border-auth-line pb-3">
         <DialogHeader title={service ? 'Chỉnh sửa gói dịch vụ' : 'Thêm gói dịch vụ'} titleId={titleId} onClose={onClose} autoFocus />
         <p id={`${titleId}-description`} className="px-4 text-xs text-settings-copy">{service ? 'Cập nhật' : 'Thêm'} gói chăm sóc của {shopProfile.name}.</p>

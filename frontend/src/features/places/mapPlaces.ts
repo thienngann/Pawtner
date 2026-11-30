@@ -4,7 +4,7 @@ import windowPhoto from '../../assets/search/window-pets.jpg'
 import { bookingShops } from '../booking/bookingShops'
 
 export const placeTypes = ['Thú y', 'Pet shop', 'Khách sạn thú cưng'] as const
-export type PlaceType = (typeof placeTypes)[number]
+export type PlaceType = (typeof placeTypes)[number] | 'Pet coffee'
 
 export type PlaceService = {
   name: string

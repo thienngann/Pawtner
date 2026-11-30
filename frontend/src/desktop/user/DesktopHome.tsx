@@ -1,3 +1,4 @@
+import { useFeedPlayback } from '../../features/feed/useFeedPlayback'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode, WheelEvent } from 'react'
 import { Check, Play, Plus } from 'lucide-react'
@@ -36,7 +37,7 @@ type DesktopHomeProps = {
   onSave: () => void
   onExpand: () => void
   onShare: () => void
-  onOptions: () => void
+  onOptions: (anchor: DOMRect) => void
   onUnblock: () => void
 }
 
@@ -53,7 +54,6 @@ export default function DesktopHome({
   >({})
 
   const [paused, setPaused] = useState(false)
-  const [elapsed, setElapsed] = useState(32)
   const wheelLock = useRef(0)
 
   useEffect(() => {
@@ -66,17 +66,13 @@ export default function DesktopHome({
   const isFirstPost = currentIndex === 0
 
   useEffect(() => {
-    setElapsed(currentIndex === 0 ? 32 : 0)
     setPaused(false)
   }, [currentIndex])
 
-  useEffect(() => {
-    if (paused || Boolean(comments) || (isFirstPost && (blocked || unavailable))) return
-    const timer = window.setInterval(() => {
-      setElapsed((prev) => (prev + 0.2 >= currentPost.durationSeconds ? 0 : prev + 0.2))
-    }, 200)
-    return () => window.clearInterval(timer)
-  }, [paused, comments, isFirstPost, blocked, unavailable, currentPost.durationSeconds])
+  const { elapsed, duration, progress: videoProgress, seek, videoProps } = useFeedPlayback(
+    currentPost.id,
+    !paused && !comments && !(isFirstPost && (blocked || unavailable)),
+  )
 
   // Xóa lớp slide cũ sau khi animation 340ms hoàn tất
   useEffect(() => {
@@ -137,7 +133,7 @@ export default function DesktopHome({
     }))
   }
 
-  const progressPercent = Math.min(100, Math.max(0, (elapsed / currentPost.durationSeconds) * 100))
+  const progressPercent = videoProgress
 
   return (
     <div className="desktop-home">
@@ -172,13 +168,25 @@ export default function DesktopHome({
                 data-dir={transition?.dir}
                 className={`desktop-home-media-layer ${transition ? 'desktop-home-media-entering' : ''}`}
               >
-                <img
+                <video
+                  {...videoProps}
                   className="desktop-home-media cursor-pointer"
-                  src={currentPost.media || petsIcon}
-                  alt={currentPost.mediaAlt}
+                  src={currentPost.videoSrc}
+                  poster={currentPost.media || petsIcon}
+                  aria-label={currentPost.mediaAlt}
                   onClick={() => setPaused((p) => !p)}
                 />
               </div>
+
+              <button
+                type="button"
+                aria-label="Tùy chọn bài đăng"
+                aria-haspopup="dialog"
+                onClick={(event) => onOptions(event.currentTarget.getBoundingClientRect())}
+                className="desktop-viewer-circle-btn desktop-viewer-more"
+              >
+                <img src={moreIcon} alt="" className="w-6" />
+              </button>
 
               <div className="desktop-home-post-info">
                 {currentPost.placeName && (
@@ -219,37 +227,39 @@ export default function DesktopHome({
                   )}
                 </div>
               </div>
-              <div className="desktop-home-arrows">
-                <button disabled={currentIndex === 0} type="button" onClick={goPrev} aria-label="Bài đăng trước">
-                  <img src={upIcon} alt="" />
-                </button>
-                <button disabled={currentIndex >= posts.length - 1} type="button" onClick={goNext} aria-label="Bài đăng tiếp theo">
-                  <img src={downIcon} alt="" />
-                </button>
-              </div>
-              <div className="desktop-home-actions" aria-label="Tương tác với bài đăng">
-                <button
-                  type="button"
-                  aria-label="Thích bài đăng"
-                  aria-pressed={activeLiked}
-                  onClick={isFirstPost ? onLike : () => toggleExtra('liked')}
-                >
-                  <img src={heartIcon} alt="" />{currentPost.likes + (activeLiked ? 1 : 0)}
-                </button>
-                <Link to="/home/comments" aria-label={`Xem ${activeCommentCount} bình luận`}>
-                  <img src={commentIcon} alt="" />{activeCommentCount}
-                </Link>
-                <button type="button" aria-label="Chia sẻ" aria-haspopup="dialog" onClick={onShare}>
-                  <img src={sendIcon} alt="" />{currentPost.shares}
-                </button>
-                <button
-                  type="button"
-                  aria-label="Lưu bài đăng"
-                  aria-pressed={activeSaved}
-                  onClick={isFirstPost ? onSave : () => toggleExtra('saved')}
-                >
-                  <img src={bookmarkIcon} alt="" />{currentPost.saves + (activeSaved ? 1 : 0)}
-                </button>
+              <div className="desktop-home-controls">
+                <div className="desktop-home-arrows">
+                  <button disabled={currentIndex === 0} type="button" onClick={goPrev} aria-label="Bài đăng trước">
+                    <img src={upIcon} alt="" />
+                  </button>
+                  <button disabled={currentIndex >= posts.length - 1} type="button" onClick={goNext} aria-label="Bài đăng tiếp theo">
+                    <img src={downIcon} alt="" />
+                  </button>
+                </div>
+                <div className="desktop-home-actions" aria-label="Tương tác với bài đăng">
+                  <button
+                    type="button"
+                    aria-label="Thích bài đăng"
+                    aria-pressed={activeLiked}
+                    onClick={isFirstPost ? onLike : () => toggleExtra('liked')}
+                  >
+                    <img src={heartIcon} alt="" />{currentPost.likes + (activeLiked ? 1 : 0)}
+                  </button>
+                  <Link to="/home/comments" aria-label={`Xem ${activeCommentCount} bình luận`}>
+                    <img src={commentIcon} alt="" />{activeCommentCount}
+                  </Link>
+                  <button type="button" aria-label="Chia sẻ" aria-haspopup="dialog" onClick={onShare}>
+                    <img src={sendIcon} alt="" />{currentPost.shares}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Lưu bài đăng"
+                    aria-pressed={activeSaved}
+                    onClick={isFirstPost ? onSave : () => toggleExtra('saved')}
+                  >
+                    <img src={bookmarkIcon} alt="" />{currentPost.saves + (activeSaved ? 1 : 0)}
+                  </button>
+                </div>
               </div>
               <footer className="desktop-home-player">
                 <div
@@ -258,7 +268,7 @@ export default function DesktopHome({
                   onClick={(event) => {
                     const rect = event.currentTarget.getBoundingClientRect()
                     const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
-                    setElapsed(ratio * currentPost.durationSeconds)
+                    seek(ratio)
                   }}
                 >
                   <img src={comments ? commentsProgressIcon : progressTrackIcon} alt="" />
@@ -278,10 +288,7 @@ export default function DesktopHome({
                     className="desktop-home-play-btn"
                   >
                     {paused ? <Play size={14} fill="currentColor" strokeWidth={0} /> : <img src={pauseIcon} alt="" />}
-                    <span>{formatTime(elapsed)} / {formatTime(currentPost.durationSeconds)}</span>
-                  </button>
-                  <button type="button" aria-label="Tùy chọn bài đăng" aria-haspopup="dialog" onClick={onOptions}>
-                    <img src={moreIcon} alt="" />
+                    <span>{formatTime(elapsed)} / {formatTime(duration)}</span>
                   </button>
                 </div>
               </footer>
