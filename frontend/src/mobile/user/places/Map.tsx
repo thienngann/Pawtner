@@ -1,10 +1,15 @@
-import { BedDouble, Funnel, Heart, Hospital, MapPin, Menu, ShoppingBag, ShowerHead, Star, Stethoscope } from 'lucide-react'
+import { Funnel, Heart, Menu, Star } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import mapImage from '../../../assets/map-thu-thiem.png'
 import desktopMapImage from '../../../assets/map-desktop.png'
 import savedThumbnail from '../../../assets/map-saved-thumbnail.png'
+import coffeePin from '../../../assets/map-pins/pet-coffee.svg'
+import healthPin from '../../../assets/map-pins/pet-health.svg'
+import hotelPin from '../../../assets/map-pins/pet-hotel.svg'
+import shopPin from '../../../assets/map-pins/pet-shop.svg'
+import spaPin from '../../../assets/map-pins/pet-spa.svg'
 import DesktopSidebar from '../../../desktop/user/DesktopSidebar'
 import { bookingShops } from '../../../features/booking/bookingShops'
 import { AuthLayout } from '../../shared/layout/AuthLayout'
@@ -32,12 +37,13 @@ type Panel = 'filter' | 'saved'
 const initialFilters: Filters = { types: [], distance: 2, rating: 4 }
 const resetFilters: Filters = { types: [], distance: 4, rating: 0 }
 const distanceLimits = [0, 5, 10, 20, Infinity]
-const serviceIcons = {
-  'Pet shop': ShoppingBag,
-  'Thú y': Stethoscope,
-  'Spa & Grooming': ShowerHead,
-  'Khách sạn thú cưng': BedDouble,
-}
+const placePins = {
+  'Pet shop': shopPin,
+  'Thú y': healthPin,
+  'Pet coffee': coffeePin,
+  'Spa & Grooming': spaPin,
+  'Khách sạn thú cưng': hotelPin,
+} satisfies Record<FilterType, string>
 
 const mapSheetClass = '[scrollbar-width:thin] max-lg:[&_h2]:text-lg'
 const desktopMapPanelClass = 'max-h-[calc(100dvh-80px)] rounded-hero border border-auth-line px-1 pb-1 shadow-lg'
@@ -330,7 +336,6 @@ export default function MapPage() {
             <MapViewport key={desktop ? 'desktop' : 'mobile'} image={desktop ? desktopMapImage : mapImage} focusRequest={focusRequest}>
               {visiblePlaces.map((place) => {
                 const category = place.serviceCategory ?? place.type
-                const Icon = place.veterinaryFacility === 'hospital' ? Hospital : serviceIcons[category]
                 return (
                   <button
                     key={place.id}
@@ -344,10 +349,7 @@ export default function MapPage() {
                       ? 'absolute left-[46.2%] top-[20%] -translate-x-1/2 -translate-y-1/2'
                       : place.pinClass}`}
                   >
-                    <span className="pointer-events-none relative grid size-9 place-items-center" aria-hidden="true">
-                      <MapPin size={36} className="fill-amber stroke-amber drop-shadow-md [&>circle]:hidden" />
-                      <Icon size={16} className="absolute top-[7px]" />
-                    </span>
+                    <img src={placePins[category]} alt="" draggable={false} className="pointer-events-none block h-[35px] w-[26px] drop-shadow-md" />
                   </button>
                 )
               })}
