@@ -1,6 +1,7 @@
 import { ImagePlus, Lightbulb } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import Button from '../../../shared/ui/Button'
+import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
 import { loadShopPhotos, maxFileSize, maxPhotos, samplePhotos } from '../../../features/profile/shop/shopPhotos'
 import type { ShopPhoto } from '../../../features/profile/shop/shopPhotos'
 
@@ -110,7 +111,10 @@ export default function ShopPhotoGallery({ readOnly = false, galleryKey = 'petlo
           <h3 className="text-sm font-bold">Ảnh Không gian/Spa</h3>
           <span className="text-xs text-settings-copy">{photos.length}{readOnly ? '' : ` / ${maxPhotos}`} ảnh</span>
         </div>
-        {grid && <div className="owner-actions" role="group" aria-label="Lọc ảnh">{photoFilters.map((item) => <button key={item} type="button" className="owner-button" aria-pressed={item === filter} onClick={() => { setFilter(item); setPreview(undefined) }}>{item} · {photos.filter(({ category }) => item === 'Tất cả' || category === item).length}</button>)}</div>}
+        {grid && <UnderlineTabs label="Lọc ảnh" items={photoFilters} selected={filter}
+          onChange={(item) => { setFilter(item); setPreview(undefined) }}
+          counts={{ 'Tất cả': photos.length, 'Không gian': photos.filter(({ category }) => category === 'Không gian').length, 'Chăm sóc': photos.filter(({ category }) => category === 'Chăm sóc').length }}
+          variant="friends" className="gap-6" />}
         <div className={grid ? 'grid grid-cols-3 gap-4' : 'grid grid-cols-4 gap-2'}>
           {photos.map(({ id, source, label, category }, index) => (filter === 'Tất cả' || category === filter) && (
             <button key={id} type="button" aria-label={label ? `Xem ${label}` : index === 0 ? 'Xem ảnh bìa' : `Xem ảnh ${index + 1}`} aria-pressed={grid ? id === preview : id === selected?.id} onClick={() => setPreview(id)} className="overflow-hidden rounded-lg text-left focus-visible:outline-amber aria-pressed:ring-2 aria-pressed:ring-amber">

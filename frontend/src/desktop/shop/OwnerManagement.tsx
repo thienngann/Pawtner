@@ -1,8 +1,9 @@
-import { BadgeCheck, ExternalLink, Pencil, Plus } from 'lucide-react'
+import { ArrowLeft, BadgeCheck, Pencil, Plus } from 'lucide-react'
 import { useState } from 'react'
+import type { ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { formatServicePrice } from '../../features/places/mapPlaces'
-import { ownShopProfilePath, readShopServices, saveShopServices } from '../../features/profile/shop/shopProfileData'
+import { ownShopInformationPath, readShopServices, saveShopServices } from '../../features/profile/shop/shopProfileData'
 import type { ShopService } from '../../features/profile/shop/shopProfileData'
 import ShopInformationForm from '../../mobile/shop/profile/ShopInformationForm'
 import ShopPhotoGallery from '../../mobile/shop/profile/ShopPhotoGallery'
@@ -46,22 +47,38 @@ export default function OwnerManagement() {
   }
 
   const selected = dialog?.service
-  return <main className="owner-stack">
-    <header className="owner-heading"><div><h1>Quản lý cửa hàng & dịch vụ</h1><p>Cập nhật hồ sơ, địa điểm và danh sách gói chăm sóc.</p></div>{servicesTab
-      ? <button type="button" className="owner-button owner-button-primary" onClick={() => setDialog({ type: 'edit' })}><Plus size={17} />Thêm gói dịch vụ</button>
-      : <Link className="owner-button" to={ownShopProfilePath}><ExternalLink size={17} />Xem trang cửa hàng</Link>}</header>
-    <UnderlineTabs
+  const renderHeader = (submit?: ReactNode) => <>
+    <header className="owner-heading">
+      <div className="flex items-start gap-3">
+        <Link to={ownShopInformationPath} className="owner-icon shrink-0" aria-label="Quay lại thông tin cửa hàng">
+          <ArrowLeft size={20} aria-hidden="true" />
+        </Link>
+        <div><h1>Quản lý cửa hàng & dịch vụ</h1><p>Cập nhật hồ sơ, địa điểm và danh sách gói chăm sóc.</p></div>
+      </div>
+    </header>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <UnderlineTabs
       label="Quản lý cửa hàng"
       items={managementTabs}
       selected={servicesTab ? managementTabs[1] : managementTabs[0]}
       onChange={(tab) => setParams(tab === managementTabs[1] ? { tab: 'services' } : {})}
       variant="friends"
       className="gap-6"
-    />
+      />
+      {servicesTab
+        ? <button type="button" className="owner-button owner-button-primary" onClick={() => setDialog({ type: 'edit' })}><Plus size={17} />Thêm gói dịch vụ</button>
+        : submit}
+    </div>
+  </>
+
+  return <main className="owner-stack">
     {!servicesTab ? <>
-      <p className="owner-callout owner-person"><BadgeCheck size={18} />Hồ sơ đã được duyệt · Cửa hàng đang hiển thị trên bản đồ Pawtner.</p>
-      <ShopInformationForm desktop><ShopPhotoGallery /></ShopInformationForm>
+      <ShopInformationForm desktop renderDesktopHeader={(submit) => <>
+        {renderHeader(submit)}
+        <p className="owner-callout owner-person"><BadgeCheck size={18} />Hồ sơ đã được duyệt · Cửa hàng đang hiển thị trên bản đồ Pawtner.</p>
+      </>}><ShopPhotoGallery /></ShopInformationForm>
     </> : <>
+      {renderHeader()}
       <dl className="owner-service-stats">
         {[['Tổng số dịch vụ', counts['Tất cả']], ['Đang hoạt động', counts['Đang hoạt động']], ['Tạm ngưng', counts['Tạm ngưng']]].map(([label, count]) =>
           <div className="owner-card" key={label}><dt className="owner-muted">{label}</dt><dd className="text-2xl font-bold">{count}</dd></div>)}
@@ -69,7 +86,7 @@ export default function OwnerManagement() {
       <section className="owner-card owner-stack">
         <h2>Danh sách dịch vụ</h2>
         <div className="owner-actions justify-between">
-          <div className="w-full max-w-72"><SearchBar placeholder="Tìm tên dịch vụ..." value={query} onChange={setQuery} onClear={() => setQuery('')} /></div>
+          <div className="min-w-0 flex-[1_1_360px]"><SearchBar placeholder="Tìm tên dịch vụ..." value={query} onChange={setQuery} onClear={() => setQuery('')} /></div>
           <div className="owner-actions" role="group" aria-label="Trạng thái dịch vụ">{filters.map((item) => <button type="button" key={item} className="owner-button" aria-pressed={filter === item} onClick={() => setFilter(item)}>{item} · {counts[item]}</button>)}</div>
         </div>
         {error && <p role="alert" className="owner-error">{error}</p>}

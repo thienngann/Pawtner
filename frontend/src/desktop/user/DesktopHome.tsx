@@ -4,6 +4,7 @@ import type { ReactNode, WheelEvent } from 'react'
 import { Check, Play, Plus } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { accountProfile } from '../../features/profile/user/profileData'
+import { petCarePawPawId } from '../../features/places/mapPlaces'
 import { fetchFeedPosts, formatTime, MOCK_DESKTOP_POSTS } from '../../features/feed/feedData'
 import type { DesktopFeedItem } from '../../features/feed/feedData'
 import petsIcon from '../../assets/desktop-home/pets.png'
@@ -22,6 +23,7 @@ import pauseIcon from '../../assets/desktop-home/pause.svg'
 import DesktopSidebar from './DesktopSidebar'
 
 type DesktopHomeProps = {
+  insideOwnerLayout?: boolean
   blocked: boolean
   unavailable: boolean
   caption: string
@@ -42,6 +44,7 @@ type DesktopHomeProps = {
 }
 
 export default function DesktopHome({
+  insideOwnerLayout,
   blocked, unavailable, caption, revision, following, liked, saved, expanded, commentCount, comments,
   onFollow, onLike, onSave, onExpand, onShare, onOptions, onUnblock,
 }: DesktopHomeProps) {
@@ -135,9 +138,7 @@ export default function DesktopHome({
 
   const progressPercent = videoProgress
 
-  return (
-    <div className="desktop-home">
-      <DesktopSidebar />
+  const feed = (
       <main className="desktop-home-main" data-comments={Boolean(comments)} onWheel={handleWheel}>
         {isFirstPost && unavailable ? <p className="m-auto text-center">Bài đăng hiện không khả dụng.</p> : isFirstPost && blocked ? (
           <div className="m-auto text-center">
@@ -189,8 +190,8 @@ export default function DesktopHome({
               </button>
 
               <div className="desktop-home-post-info">
-                {currentPost.placeName && (
-                  <Link to={`/map?place=${currentPost.placeId ?? 'petcare-pawpaw'}`} className="desktop-home-place">
+                {currentPost.placeName && currentPost.placeId !== petCarePawPawId && (
+                  <Link to={currentPost.placeId ? `/map?place=${currentPost.placeId}` : '/map'} className="desktop-home-place">
                     <span><img src={locationIcon} alt="" /></span>{currentPost.placeName}
                   </Link>
                 )}
@@ -297,6 +298,14 @@ export default function DesktopHome({
           </>
         )}
       </main>
+  )
+
+  if (insideOwnerLayout) return feed
+
+  return (
+    <div className="desktop-home">
+      <DesktopSidebar />
+      {feed}
     </div>
   )
 }

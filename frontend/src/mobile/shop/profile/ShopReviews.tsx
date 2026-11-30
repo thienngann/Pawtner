@@ -1,8 +1,9 @@
 import { ChevronLeft, MessageCircle, Send, Star, Store, ThumbsUp } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
+import { useEffect, useId, useState } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { formControlClass } from '../../../shared/forms/formControlClass'
+import FormSelect from '../../../shared/forms/FormSelect'
 import { AuthLayout } from '../../shared/layout/AuthLayout'
 import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
 import Button from '../../../shared/ui/Button'
@@ -45,32 +46,59 @@ function readReplies() {
 function RatingStars({ score }: { score: number }) {
   return (
     <span role="img" aria-label={`${score} trên 5 sao`} className="flex shrink-0 gap-1.5 text-cocoa min-[375px]:gap-2">
-      {ratings.map((_, index) => <Star key={index} size={14} fill={index < score ? 'currentColor' : 'none'} aria-hidden="true" />)}
+      {Array.from({ length: 5 }, (_, index) => <Star key={index} size={14} fill={index < score ? 'currentColor' : 'none'} aria-hidden="true" />)}
     </span>
   )
 }
 
-function RatingSummary() {
+export function RatingSummary({ score, count, children }: { score: number; count?: number; children?: ReactNode }) {
   return (
     <section aria-label="Tổng quan đánh giá" className={`${cardClass} p-3 lg:p-4`}>
       <div className="flex flex-wrap items-center gap-3 lg:gap-3.5">
-        <p className="flex items-center gap-2 text-lg text-settings-copy lg:gap-3 lg:text-2xl"><strong className="text-[30px] leading-tight text-[#302b23] lg:text-[40px]">{shopRating.score}</strong> / 5</p>
-        <RatingStars score={5} />
+        <p className="flex items-center gap-2 text-lg text-settings-copy lg:gap-3 lg:text-2xl"><strong className="text-[30px] leading-tight text-[#302b23] lg:text-[40px]">{score.toLocaleString('vi-VN', { minimumFractionDigits: 1 })}</strong> / 5</p>
+        <RatingStars score={Math.round(score)} />
       </div>
-      <p className="mt-2 text-xs text-settings-copy lg:mt-3.5">Từ {shopRating.reviews} đánh giá</p>
-      <p className="mt-1.5 rounded-pill bg-[#e8f3ed] px-2.5 py-1.5 text-xs font-bold text-[#347e66]">+12 đánh giá tháng này</p>
+      {count !== undefined && <p className="mt-2 text-xs text-settings-copy lg:mt-3.5">Từ {count} đánh giá</p>}
+      {children}
+    </section>
+  )
+}
+
+export function RatingBreakdown({ counts, total, recentCount }: { counts: number[]; total: number; recentCount: number }) {
+  return (
+    <>
+      <p className="mt-1.5 rounded-pill bg-[#e8f3ed] px-2.5 py-1.5 text-xs font-bold text-[#347e66]">+{recentCount} đánh giá tháng này</p>
       <ul className="mt-3 space-y-1.5 lg:mt-4 lg:space-y-2">
-        {ratings.map((count, index) => (
+        {counts.map((count, index) => (
           <li key={index} className="grid grid-cols-[28px_minmax(0,1fr)_26px] items-center gap-2.5 pr-5">
             <span className="flex items-center gap-1 text-sm">{5 - index}<Star size={13} className="fill-cocoa text-cocoa" aria-hidden="true" /></span>
             <span aria-hidden="true" className="h-[7px] rounded-pill bg-booking-surface">
-              <span className="block h-full rounded-pill bg-amber" style={{ width: `${(count / shopRating.reviews) * 100}%` }} />
+              <span className="block h-full rounded-pill bg-amber" style={{ width: `${(count / total) * 100}%` }} />
             </span>
             <span className="text-right text-xs text-settings-copy">{count}</span>
           </li>
         ))}
       </ul>
-    </section>
+    </>
+  )
+}
+
+export function ShopReviewCard({ review, children }: {
+  review: { name: string; initials: string; date: string; score: number; text: string }
+  children?: ReactNode
+}) {
+  return (
+    <li className={`${cardClass} space-y-3 p-3 lg:space-y-3.5 lg:p-4`}>
+      <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1.5">
+        <div className="flex items-center gap-2.5">
+          <InitialAvatar initials={review.initials} className="size-[38px] bg-auth-cream text-[13px] text-booking-accent" />
+          <div><h3 className="text-[13px] font-bold">{review.name}</h3><p className="mt-1.5 text-xs text-settings-copy">{review.date}</p></div>
+        </div>
+        <RatingStars score={review.score} />
+      </div>
+      <p className="text-[13px] font-medium leading-[19px]">{review.text}</p>
+      {children}
+    </li>
   )
 }
 
@@ -100,6 +128,7 @@ function ReplyForm({ initialValue, onCancel, onSave }: { initialValue: string; o
 export default function ShopReviews({ visitor = false, embedded = false }: { visitor?: boolean; embedded?: boolean }) {
   const { state } = useLocation()
   const desktop = useDesktopViewport()
+  const scoreId = useId()
   const [tab, setTab] = useState<(typeof tabs)[number]>('Tất cả')
   const [score, setScore] = useState('')
   const [query, setQuery] = useState('')
@@ -139,18 +168,20 @@ export default function ShopReviews({ visitor = false, embedded = false }: { vis
 
   const content = (
     <>
-      <header className={desktop ? 'owner-heading' : 'flex min-h-12 items-center gap-3 px-4 lg:min-h-14'}>
+      {!(desktop && !visitor && embedded) && <header className={desktop ? 'owner-heading' : 'flex min-h-12 items-center gap-3 px-4 lg:min-h-14'}>
         {!desktop && !embedded && <Link to={state?.fromInformation ? informationPath : profilePath} aria-label="Quay lại" className="grid size-6 shrink-0 place-items-center rounded-pill focus-visible:outline-amber">
           <ChevronLeft size={24} aria-hidden="true" />
         </Link>}
         <div><h1 className="text-lg font-bold leading-tight lg:text-xl lg:leading-7">{visitor ? 'Đánh giá cửa hàng' : 'Đánh giá từ khách hàng'}</h1>{desktop && !visitor && <p>Theo dõi và phản hồi trải nghiệm của khách hàng.</p>}</div>
         {desktop && !visitor && <Link to={profilePath} className="owner-button">Xem hồ sơ cửa hàng</Link>}
-      </header>
+      </header>}
 
       <div className={desktop ? 'owner-stack' : `flex flex-1 flex-col gap-3 px-3 pb-6 text-[#302b23] ${visitor ? 'pt-5' : ''}`}>
         {error && <p role="alert" className="text-booking-danger">{error}</p>}
         <div className={desktop && !visitor ? 'owner-review-summary' : 'contents'}>
-          <RatingSummary />
+          <RatingSummary score={Number(shopRating.score.replace(',', '.'))} count={shopRating.reviews}>
+            <RatingBreakdown counts={ratings} total={shopRating.reviews} recentCount={12} />
+          </RatingSummary>
           {!visitor && (
             <div className="grid grid-cols-2 gap-3">
               <div className={`${cardClass} flex items-center gap-2 p-2.5 lg:gap-2.5 lg:p-3`}>
@@ -172,7 +203,9 @@ export default function ShopReviews({ visitor = false, embedded = false }: { vis
         )}
         {desktop && <div className="owner-card owner-actions">
           <label className="owner-field grow">Tìm đánh giá<input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tên khách hàng hoặc nội dung" /></label>
-          <label className="owner-field">Xếp hạng<select value={score} onChange={(event) => setScore(event.target.value)}><option value="">Tất cả số sao</option>{[5, 4, 3, 2, 1].map((value) => <option key={value} value={value}>{value} sao</option>)}</select></label>
+          <FormSelect id={scoreId} name="score" label="Xếp hạng" value={score} onChange={setScore} required={false}
+            className="owner-booking-field min-w-[132px]" popoverMinWidth={132}
+            options={[{ value: '', label: 'Tất cả số sao' }, ...[5, 4, 3, 2, 1].map((value) => ({ value: String(value), label: `${value} sao` }))]} />
         </div>}
 
         <ul aria-label="Danh sách đánh giá" className="space-y-3 lg:space-y-4">
@@ -180,15 +213,7 @@ export default function ShopReviews({ visitor = false, embedded = false }: { vis
             const thread = replies[review.id]
             const editor = editing?.id === review.id ? editing : undefined
             return (
-              <li key={review.id} className={`${cardClass} space-y-3 p-3 lg:space-y-3.5 lg:p-4`}>
-                <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1.5">
-                  <div className="flex items-center gap-2.5">
-                    <InitialAvatar initials={review.initials} className="size-[38px] bg-auth-cream text-[13px] text-booking-accent" />
-                    <div><h3 className="text-[13px] font-bold">{review.name}</h3><p className="mt-1.5 text-xs text-settings-copy">{review.date}</p></div>
-                  </div>
-                  <RatingStars score={review.score} />
-                </div>
-                <p className="text-[13px] font-medium leading-[19px]">{review.text}</p>
+              <ShopReviewCard key={review.id} review={review}>
                 {thread.map((reply, index) => (
                   !visitor && editor?.index === index ? (
                     <ReplyForm key={index} initialValue={reply} onCancel={() => setEditing(undefined)} onSave={(value) => saveReply(review.id, value, index)} />
@@ -212,7 +237,7 @@ export default function ShopReviews({ visitor = false, embedded = false }: { vis
                     </Button>
                   </div>
                 )}
-              </li>
+              </ShopReviewCard>
             )
           })}
         </ul>

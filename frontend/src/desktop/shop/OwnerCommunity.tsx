@@ -4,9 +4,10 @@ import type { FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { loadOwnerVideos, ownerVideoSamples, readVideoReactions, saveVideoReaction, uploadOwnerVideo } from '../../features/feed/ownerVideos'
 import type { OwnerVideo, VideoReaction, VideoReactions } from '../../features/feed/ownerVideos'
-import { ownShopProfilePath, publicShopProfilePath, readPublishedShop } from '../../features/profile/shop/shopProfileData'
+import { ownShopProfilePath, publicShopProfilePath, readPublishedShop, shopVideos } from '../../features/profile/shop/shopProfileData'
 import { accountProfile } from '../../features/profile/user/profileData'
 import { VideoGrid } from '../../mobile/shared/profile/ProfileSections'
+import PostFeedViewer from '../../mobile/shared/feed/PostFeedViewer'
 import BottomSheet from '../../mobile/shared/ui/BottomSheet'
 import { normalizeSearch } from '../../shared/utils/normalizeSearch'
 
@@ -91,21 +92,22 @@ function VideoUpload({ close, added }: { close: () => void; added: (item: OwnerV
   )
 }
 
-export function OwnerProfileVideos({ visitor }: { visitor: boolean }) {
-  const { videos, loadError, addVideo } = useOwnerVideos()
-  const [uploadOpen, setUploadOpen] = useState(false)
+export function OwnerProfileVideos() {
+  const { videos, loadError } = useOwnerVideos()
   const [selected, setSelected] = useState<OwnerVideo>()
-  const shopVideos = videos.filter(({ owned }) => owned)
+  const [sampleIndex, setSampleIndex] = useState<number | null>(null)
+  const uploads = videos.filter(({ owned, file }) => owned && file)
+  const entries = [...uploads.map(({ poster, views, caption }) => ({ image: poster, views, label: caption })), ...shopVideos]
 
   return (
-    <section className="owner-card owner-stack" aria-labelledby="owner-profile-videos">
-      <header className="owner-actions justify-between">
-        <h2 id="owner-profile-videos">Video của cửa hàng</h2>
-        {!visitor && <button type="button" className="owner-button owner-button-primary" onClick={() => setUploadOpen(true)}><Upload size={17} />Đăng video</button>}
-      </header>
+    <section aria-label="Video của cửa hàng">
       {loadError && <p role="alert" className="owner-error">{loadError}</p>}
-      <VideoGrid desktop videos={shopVideos.map(({ poster, views, caption }) => ({ image: poster, views, label: caption }))} onSelect={(index) => setSelected(shopVideos[index])} />
-      {uploadOpen && <VideoUpload close={() => setUploadOpen(false)} added={(item) => { addVideo(item); setUploadOpen(false) }} />}
+      <VideoGrid desktop videos={entries} onSelect={(index) => {
+        if (index < uploads.length) setSelected(uploads[index])
+        else setSampleIndex(index - uploads.length)
+      }} />
+      {sampleIndex !== null && <PostFeedViewer desktop initialIndex={sampleIndex}
+        posts={shopVideos.map(({ post }) => post)} onClose={() => setSampleIndex(null)} />}
       {selected && <BottomSheet title="Video của cửa hàng" desktop className="owner-video-dialog owner-video-preview" onClose={() => setSelected(undefined)}>
         <div className="owner-video-preview-media"><VideoMedia item={selected} /></div>
         {selected.caption && <p className="whitespace-pre-wrap break-words p-4">{selected.caption}</p>}

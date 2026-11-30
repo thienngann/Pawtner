@@ -47,7 +47,7 @@ function PostAction({ label, count, pressed, onClick, children }: {
   )
 }
 
-export default function Home() {
+export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?: boolean }) {
   const desktop = useDesktopViewport()
   const shopPreferences = readPreference(shopNotificationKey, shopNotificationDefaults)
   const moderation = readModeration()
@@ -485,6 +485,7 @@ export default function Home() {
     <>
       {desktop ? (
         <DesktopHome
+          insideOwnerLayout={insideOwnerLayout}
           blocked={blockedAuthors.includes(demoPost.author)}
           unavailable={unavailable}
           caption={caption}

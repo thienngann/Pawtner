@@ -4,6 +4,7 @@ import type { FormEvent, ReactNode } from 'react'
 import { FormField } from '../../../shared/forms/FormField'
 import FormSelect from '../../../shared/forms/FormSelect'
 import { formControlClass } from '../../../shared/forms/formControlClass'
+import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import BottomSheet from '../../shared/ui/BottomSheet'
 import Button from '../../../shared/ui/Button'
 import ShopBookingTimePicker from '../booking/ShopBookingTimePicker'
@@ -21,13 +22,15 @@ type Pin = { x: number; y: number }
 const licenseTypes = ['application/pdf', 'image/jpeg', 'image/png']
 const maxLicenseSize = 5 * 1024 * 1024
 
-export default function ShopInformationForm({ children, onRegister, previousRegistration, desktop = false }: {
+export default function ShopInformationForm({ children, onRegister, previousRegistration, desktop = false, renderDesktopHeader }: {
   children?: ReactNode
   onRegister?: (details: ShopRegistrationDetails, license: File) => Promise<void>
   previousRegistration?: ShopRegistration
   desktop?: boolean
+  renderDesktopHeader?: (submit: ReactNode) => ReactNode
 }) {
   const formId = useId()
+  const desktopRegistration = useDesktopViewport() && Boolean(onRegister)
   const [draft] = useState(() => onRegister
     ? { name: '', phone: '', address: '', category: shopInformation.category, opensAt: shopInformation.opensAt, closesAt: shopInformation.closesAt, pin: undefined, ...previousRegistration?.details, submitted: false }
     : readShopInformationDraft())
@@ -92,16 +95,35 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
     }
   }
 
+  const licenseField = onRegister && (
+    <section className={desktopRegistration ? 'space-y-2 rounded-hero border border-auth-line bg-white p-4' : 'space-y-2 border-t border-auth-line pt-4'}>
+      <h3 className="text-sm font-bold">Giấy phép kinh doanh</h3>
+      <label className="grid gap-2 text-xs font-bold">
+        Tải giấy phép kinh doanh *
+        <input type="file" name="business-license" form={formId} accept={licenseTypes.join(',')} aria-describedby="shop-license-hint" required={!previousRegistration}
+          onChange={() => setError('')}
+          className="w-full rounded-field border border-auth-line p-2 font-medium file:mr-2 file:rounded-pill file:border-0 file:bg-auth-cream file:px-3 file:py-1.5 file:font-bold file:text-cocoa focus-visible:outline-amber" />
+      </label>
+      {previousRegistration && <p className="text-xs text-settings-copy">Tệp hiện tại · {previousRegistration.license.name}</p>}
+      <p id="shop-license-hint" className="text-xs leading-[17px] text-settings-copy">PDF, JPG hoặc PNG, tối đa 5 MB. Chỉ dùng tệp mẫu trong bản mô phỏng.</p>
+    </section>
+  )
+
   return (
     <>
-      <div className={desktop ? 'owner-management-grid' : 'contents'}>
+      {desktop && renderDesktopHeader?.(
+        <button type="submit" form={formId} disabled={busy} className="owner-button owner-button-primary whitespace-nowrap">
+          <Send size={17} aria-hidden="true" />{busy ? 'Đang lưu hồ sơ…' : 'Gửi duyệt thay đổi'}
+        </button>
+      )}
+      <div className={desktop ? 'owner-management-grid' : onRegister ? 'owner-registration-fields contents' : 'contents'}>
       <form id={formId} onSubmit={submit} onChange={() => { setStatus(''); setError('') }} className="space-y-4 rounded-hero border border-auth-line bg-white p-4 text-[#302b23]">
         <div className="space-y-2">
           <h2 className="text-lg font-bold">Thông tin cửa hàng</h2>
           <p className="text-xs leading-[17px] text-settings-copy">Thông tin này được hiển thị công khai với khách hàng{onRegister ? ' sau khi hồ sơ được duyệt.' : '.'}</p>
         </div>
 
-        <div className="space-y-4 [&>div]:flex-row [&>div]:items-center [&>div>label]:w-24 [&>div>label]:shrink-0 [&>div>label]:text-xs [&_input]:min-w-0">
+        <div className={`space-y-4 [&>div]:flex-row [&>div]:items-center [&>div>label]:w-24 [&>div>label]:shrink-0 [&>div>label]:text-xs [&_input]:min-w-0 ${onRegister ? 'owner-registration-contact' : ''}`}>
           <FormField id="shop-name" name="name" label="Tên Shop" defaultValue={draft.name} className={inputClass} required />
           <FormField id="shop-phone" name="phone" type="tel" label="Số điện thoại" defaultValue={draft.phone} className={inputClass} required />
 
@@ -111,7 +133,7 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
             options={[...new Set([shopInformation.category, ...placeTypes, draft.category])].map((category) => ({ value: category, label: category }))} />
         </div>
 
-        {!desktop && 'description' in draft && (
+        {'description' in draft && (
           <label className="grid gap-2 text-xs font-bold">
             Mô tả
             <textarea name="description" defaultValue={draft.description} rows={4}
@@ -127,14 +149,8 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
               return (
                 <div key={field} className="contents">
                   {index === 1 && <span aria-hidden="true" className="text-settings-copy">–</span>}
-                  {fullWidthSubmit ? (
-                    <>
-                      <input type="hidden" name={field} value={hours[field]} />
-                      <ShopBookingTimePicker label={label} showLabel={false} value={hours[field]} onChange={value => updateHours(field, value)} className={timePickerClass} />
-                    </>
-                  ) : (
-                    <input name={field} aria-label={label} type="time" defaultValue={draft[field]} required className={`${formControlClass} ${inputClass} min-w-0`} />
-                  )}
+                  <input type="hidden" name={field} value={hours[field]} />
+                  <ShopBookingTimePicker label={label} showLabel={false} value={hours[field]} onChange={value => updateHours(field, value)} className={timePickerClass} />
                 </div>
               )
             })}
@@ -155,27 +171,21 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
         <LocationPreview pin={pin} compact shopName={onRegister ? 'Cửa hàng của bạn' : undefined}>
           <button type="button" className="col-start-1 row-start-1 mb-2 ml-2 self-end justify-self-start rounded bg-white p-1 text-[9px] font-bold focus-visible:outline-amber" aria-haspopup="dialog" onClick={() => setAdjustedPin(pin)}>Điều chỉnh ghim vị trí</button>
         </LocationPreview>
-        {onRegister ? (
-          <div className="space-y-2 border-t border-auth-line pt-4">
-            <h3 className="text-sm font-bold">Giấy phép kinh doanh</h3>
-            <label className="grid gap-2 text-xs font-bold">
-              Tải giấy phép kinh doanh *
-              <input type="file" name="business-license" accept={licenseTypes.join(',')} aria-describedby="shop-license-hint" required={!previousRegistration}
-                className="w-full rounded-field border border-auth-line p-2 font-medium file:mr-2 file:rounded-pill file:border-0 file:bg-auth-cream file:px-3 file:py-1.5 file:font-bold file:text-cocoa focus-visible:outline-amber" />
-            </label>
-            {previousRegistration && <p className="text-xs text-settings-copy">Tệp hiện tại · {previousRegistration.license.name}</p>}
-            <p id="shop-license-hint" className="text-xs leading-[17px] text-settings-copy">PDF, JPG hoặc PNG, tối đa 5 MB. Chỉ dùng tệp mẫu trong bản mô phỏng.</p>
-          </div>
-        ) : <p className="text-xs leading-[17px] text-settings-copy">Thay đổi thông tin sẽ được Pawtner xét duyệt trước khi hiển thị. Hồ sơ hiện tại vẫn hoạt động bình thường.</p>}
+        {onRegister ? !desktopRegistration && licenseField : <p className="text-xs leading-[17px] text-settings-copy">Thay đổi thông tin sẽ được Pawtner xét duyệt trước khi hiển thị. Hồ sơ hiện tại vẫn hoạt động bình thường.</p>}
         {error && <p role="alert" className="text-xs text-booking-danger">{error}</p>}
       </form>
-      <div className={desktop ? 'owner-stack' : 'contents'}>{children}</div>
+      <div className={desktop ? 'owner-stack' : onRegister ? 'owner-registration-photos contents' : 'contents'}>
+        {children}
+        {desktopRegistration && licenseField}
       </div>
-      <div className="space-y-2 pt-1">
+      </div>
+      <div className={desktop && renderDesktopHeader ? undefined : 'space-y-2 pt-1'}>
+        {(!desktop || !renderDesktopHeader) && (
         <Button type="submit" form={formId} size="large" disabled={busy}
           className={`${fullWidthSubmit ? 'w-full px-4' : `${onRegister ? 'ml-auto' : 'mx-auto'} px-5`} gap-2 !text-sm disabled:opacity-60`}>
           <Send size={17} aria-hidden="true" />{busy ? 'Đang lưu hồ sơ…' : onRegister ? 'Gửi hồ sơ đăng ký' : 'Gửi duyệt thay đổi'}
         </Button>
+        )}
         {status && <p role="status" className="text-center text-xs text-settings-copy">{status}</p>}
       </div>
 

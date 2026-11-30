@@ -30,7 +30,7 @@ function PostHeader({ title, onBack }: { title: string; onBack: () => void }) {
       <button type="button" aria-label="Quay lại" onClick={onBack} className="grid h-full place-items-center focus-visible:outline-amber">
         <ChevronLeft size={22} strokeWidth={2.5} />
       </button>
-      <h1 className="text-center text-xl font-bold">{title}</h1>
+      <h1 className="text-center text-lg font-bold lg:text-xl">{title}</h1>
     </header>
   )
 }

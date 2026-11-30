@@ -6,6 +6,7 @@ import { appointmentDuration, appointmentSlot, bookingSummary, currentDay, expor
 import type { AppointmentAction } from '../../features/booking/shopBookingWorkflow'
 import { normalizeSearch } from '../../shared/utils/normalizeSearch'
 import FormSelect from '../../shared/forms/FormSelect'
+import Button from '../../shared/ui/Button'
 import ShopBookingDayPicker from '../../mobile/shop/booking/ShopBookingDayPicker'
 import { AppointmentDialog, CreateOwnerAppointmentDialog } from './OwnerBookingDialogs'
 import type { BookingMode } from './OwnerBookingDialogs'
@@ -124,7 +125,17 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
   }
 
   return <main className="owner-bookings">
-    <header className="owner-heading"><div><h1>Tiếp nhận và xử lý lịch hẹn</h1><p>Theo dõi lịch chăm sóc và điều phối ca hằng ngày.</p></div><div className="owner-actions"><button type="button" className="owner-button" onClick={() => exportOwnerAppointments(visible)}><Download size={16} />Xuất danh sách</button><button type="button" className="owner-button owner-button-primary" onClick={() => setCreating(true)}><Plus size={17} />Tạo lịch hẹn</button></div></header>
+    <header className="owner-heading">
+      <div><h1>Tiếp nhận và xử lý lịch hẹn</h1><p>Theo dõi lịch chăm sóc và điều phối ca hằng ngày.</p></div>
+      <div className="flex items-center gap-2">
+        <Button size="compact" variant="outline" className="w-auto whitespace-nowrap" onClick={() => exportOwnerAppointments(visible)}>
+          <Download size={15} aria-hidden="true" />Xuất danh sách
+        </Button>
+        <Button size="compact" className="w-auto whitespace-nowrap" aria-haspopup="dialog" onClick={() => setCreating(true)}>
+          <Plus size={15} aria-hidden="true" />Đặt lịch mới
+        </Button>
+      </div>
+    </header>
     <dl className="owner-stats">{bookingSummary(items).map(({ label, value }) => <div className="owner-card owner-booking-stat" key={label}><div><dd>{String(value).padStart(2, '0')}</dd><dt>{label}</dt></div><CalendarDays size={20} aria-hidden="true" /></div>)}</dl>
     {pending.length > 0 && <aside className="owner-callout owner-actions justify-between mb-4"><p><strong>{pending.length} yêu cầu đang chờ xác nhận</strong><span className="ml-2 owner-muted">{pending.slice(0, 3).map(({ pet }) => pet).join(', ')} đang chờ phản hồi.</span></p><button className="font-bold" type="button" onClick={() => changeStatus('pending')}>Xem yêu cầu mới</button></aside>}
     {notice && !appointment && <p className="owner-callout mb-4" role="status">{notice}</p>}

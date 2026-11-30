@@ -1,37 +1,118 @@
-import { Navigate, useParams } from 'react-router-dom'
-import { formatServicePrice, places } from '../../../features/places/mapPlaces'
+import { Link, Navigate, useLocation, useMatch, useParams } from 'react-router-dom'
+import { Star } from 'lucide-react'
+import type { ReactNode } from 'react'
+import OwnerShopProfile from '../../../desktop/shop/OwnerShopProfile'
+import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
+import { formatServicePrice, placesForViewport } from '../../../features/places/mapPlaces'
 import { AuthLayout } from '../../shared/layout/AuthLayout'
-import { ShopInformationHeader } from '../../shop/profile/ShopInformationSections'
+import ShopProfile from '../../shop/profile/ShopProfile'
+import { RatingBreakdown, RatingSummary, ShopReviewCard } from '../../shop/profile/ShopReviews'
+import { InformationCard, LocationPreview, ShopInformationHeader } from '../../shop/profile/ShopInformationSections'
 
-export default function PlaceShopProfile() {
+const petCareRatings = [25, 13, 6, 3, 1]
+const petCareReviews = [
+  { name: 'Phạm Bảo Trâm', initials: 'BT', date: '01/12/2026, 11:20', score: 5, text: 'Bé Bông tắm xong thơm và lông rất mềm. Bạn nhân viên có nhắn mình trước khi bé sẵn sàng để đón.' },
+  { name: 'Nguyễn Minh Khang', initials: 'MK', date: '01/12/2026, 10:05', score: 4, text: 'Cắt tỉa đúng kiểu mình dặn. Hôm đó đông nên mình chờ thêm một chút, nhưng các bạn báo trước giờ đón.' },
+  { name: 'Trần Ngọc Hân', initials: 'NH', date: '01/12/2026, 09:45', score: 5, text: 'Bé nhà mình hay sợ lúc cắt móng, nhưng lần này được làm từ từ nên khá hợp tác. Mình sẽ quay lại.' },
+]
+
+function PlaceShopPageLayout({ desktop, children }: { desktop: boolean; children: ReactNode }) {
+  return desktop ? <main className="desktop-profile-main">{children}</main> : <AuthLayout>{children}</AuthLayout>
+}
+
+export default function PlaceShopProfile({ showProfile = false, showReviews = false }: { showProfile?: boolean; showReviews?: boolean }) {
   const { placeId } = useParams()
-  const place = places.find(({ id }) => id === placeId)
+  const desktop = useDesktopViewport()
+  const { state } = useLocation()
+  const informationPath = useMatch('/shops/:placeId/information')
+  const place = placesForViewport(desktop).find(({ id }) => id === placeId)
   if (!place) return <Navigate to="/map" replace />
+  const hasPetCareReviews = place.id === 'petcare-pawpaw'
+
+  if (showProfile) return desktop
+    ? <OwnerShopProfile visitor place={place} />
+    : <ShopProfile key={place.id} visitor place={place} />
+
+  if (showReviews) return (
+    <PlaceShopPageLayout desktop={desktop}>
+      <ShopInformationHeader title="Đánh giá cửa hàng" backTo={`/shops/${place.id}/${state?.fromInformation ? 'information' : 'profile'}`} />
+      <div className="flex flex-1 flex-col gap-3 px-3 pb-6 pt-5 text-[#302b23]">
+        {place.rating === undefined ? (
+          <InformationCard><p className="text-sm text-settings-copy">Chưa có điểm đánh giá.</p></InformationCard>
+        ) : (
+          <RatingSummary score={place.rating} count={place.reviews}>
+            {hasPetCareReviews && place.reviews && <RatingBreakdown counts={petCareRatings} total={place.reviews} recentCount={petCareReviews.length} />}
+          </RatingSummary>
+        )}
+        <h2 className="px-1 text-base font-bold">Đánh giá gần đây</h2>
+        {hasPetCareReviews ? (
+          <ul aria-label="Danh sách đánh giá" className="space-y-3 lg:space-y-4">
+            {petCareReviews.map((review) => <ShopReviewCard key={review.name} review={review} />)}
+          </ul>
+        ) : (
+          <InformationCard><p className="text-sm text-settings-copy">Chưa có nội dung đánh giá để hiển thị.</p></InformationCard>
+        )}
+      </div>
+    </PlaceShopPageLayout>
+  )
 
   return (
-    <AuthLayout>
-      <ShopInformationHeader title={place.name} backTo="/map" />
-      <img src={place.photos[0]} alt="" className="h-40 w-full object-cover" />
-      <div className="space-y-4 px-4 py-4 text-sm">
-        <div className="space-y-1">
-          <p className="text-muted">{place.description}</p>
-          {place.address && <p>{place.address}</p>}
-          {place.hours && <p>{place.hours}</p>}
-          {place.phone && <a href={`tel:${place.phone}`} className="underline">{place.phone}</a>}
-        </div>
-        <section className="space-y-2 border-t border-auth-line pt-3">
-          <h2 className="font-bold">Dịch vụ</h2>
-          <ul className="space-y-3">
+    <PlaceShopPageLayout desktop={desktop}>
+      <ShopInformationHeader title="Thông tin cửa hàng" backTo={informationPath ? `/shops/${place.id}/profile` : '/map'} />
+      <div className="flex flex-1 flex-col gap-4 px-4 pb-6 pt-5 text-sm font-medium leading-5 text-[#302b23] lg:text-[15px] lg:leading-[22px]">
+        <section className="space-y-3">
+          <h2 className="text-lg font-bold lg:text-2xl lg:leading-8">Giới thiệu</h2>
+          <p className="text-[13px] text-settings-copy lg:text-sm">Giờ mở cửa, vị trí và thông tin {place.name}.</p>
+        </section>
+
+        <InformationCard title="Thông tin cửa hàng">
+          <dl className="space-y-4 [&_dt]:mb-2 [&_dt]:text-xs [&_dt]:text-settings-copy">
+            <div><dt>Tên cửa hàng</dt><dd>{place.name}</dd></div>
+            <div><dt>Loại hình</dt><dd>{place.description}</dd></div>
+            {place.phone && <div><dt>Điện thoại</dt><dd><a href={`tel:${place.phone.replaceAll(' ', '')}`}>{place.phone}</a></dd></div>}
+            {place.address && <div><dt>Địa chỉ</dt><dd>{place.address}</dd></div>}
+          </dl>
+        </InformationCard>
+
+        <InformationCard title="Hình ảnh cửa hàng">
+          <div className="grid gap-3 sm:grid-cols-2">
+            {place.photos.map((photo) => <img key={photo} src={photo} alt={place.name} className="aspect-video w-full rounded-field object-cover" />)}
+          </div>
+        </InformationCard>
+
+        <section className="space-y-3">
+          <h2 className="text-lg font-bold leading-7 lg:text-xl">Dịch vụ cửa hàng</h2>
+          <ul className="divide-y divide-auth-line rounded-hero border border-auth-line">
             {place.services.map((service) => (
-              <li key={service.name} className="rounded-field border border-auth-line p-3">
-                <p className="font-bold">{service.name}</p>
-                <p className="text-muted">{service.description}</p>
-                <p className="mt-1">{service.duration} · {formatServicePrice(service.price)}</p>
+              <li key={service.name} className="flex min-h-[84px] items-center gap-3 p-3.5">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <h3 className="font-bold">{service.name}</h3>
+                  <p className="text-xs text-settings-copy">{service.description}</p>
+                  <p className="text-xs text-settings-copy">{service.duration}</p>
+                </div>
+                <p className="shrink-0 whitespace-nowrap text-[13px] font-bold">{formatServicePrice(service.price)}</p>
               </li>
             ))}
           </ul>
         </section>
+
+        {place.address && (
+          <Link to={`/map?place=${place.id}`} className="block rounded-hero focus-visible:outline-amber">
+            <InformationCard title="Vị trí cửa hàng">
+              <LocationPreview shopName={place.name} />
+              <p className="text-settings-copy">{place.address}</p>
+            </InformationCard>
+          </Link>
+        )}
+        {place.hours && <InformationCard title="Giờ mở cửa"><p className="text-settings-copy">{place.hours}</p></InformationCard>}
+        {place.rating !== undefined && (
+          <Link to={`/shops/${place.id}/reviews`} state={{ fromInformation: true }} className="block rounded-hero focus-visible:outline-amber">
+            <InformationCard title="Đánh giá">
+              <p className="flex items-center gap-1.5"><Star size={20} aria-hidden="true" /><span><strong>{place.rating.toLocaleString('vi-VN')}</strong> / 5{place.reviews !== undefined && ` · ${place.reviews} lượt`}</span></p>
+            </InformationCard>
+          </Link>
+        )}
       </div>
-    </AuthLayout>
+    </PlaceShopPageLayout>
   )
 }

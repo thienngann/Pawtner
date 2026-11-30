@@ -1,6 +1,6 @@
-import { BadgeCheck, ExternalLink, ListFilter, MoreHorizontal, Plus } from 'lucide-react'
+import { BadgeCheck, ListFilter, MoreHorizontal, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link, Navigate } from 'react-router-dom'
+import { Navigate } from 'react-router-dom'
 import { AuthLayout } from '../../shared/layout/AuthLayout'
 import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
 import BottomSheet from '../../shared/ui/BottomSheet'
@@ -15,7 +15,7 @@ import { loadShopPhotos } from '../../../features/profile/shop/shopPhotos'
 import ShopServiceDialog from './ShopServiceDialog'
 import ShopServiceList from './ShopServiceList'
 import ShopServicePriceDialog from './ShopServicePriceDialog'
-import { ownShopInformationPath, ownShopProfilePath, publicShopInformationPath, readShopServices, saveShopServices } from '../../../features/profile/shop/shopProfileData'
+import { ownShopInformationPath, publicShopInformationPath, readShopServices, saveShopServices } from '../../../features/profile/shop/shopProfileData'
 import type { ShopService } from '../../../features/profile/shop/shopProfileData'
 import type { ShopRegistration } from '../../../features/profile/shop/shopRegistration'
 
@@ -78,12 +78,8 @@ export function ShopManagementWorkspace({ registration }: {
     <AuthLayout>
       <ShopInformationHeader title={registration ? 'Đăng ký tài khoản chủ cửa hàng' : 'Quản lý cửa hàng'} backTo={registration ? '/profile' : ownShopInformationPath} />
       <div className="flex flex-1 flex-col gap-4 px-4 pb-6 pt-2">
-        {!registration && tab === 'Hồ sơ & Địa điểm' && (
-          <Link to={ownShopProfilePath} className="flex min-h-11 items-center gap-2.5 rounded-field border border-auth-line px-4 text-sm font-bold text-[#302b23] focus-visible:outline-amber">
-            <ExternalLink size={17} className="text-settings-copy" aria-hidden="true" />Xem trang cửa hàng
-          </Link>
-        )}
-        <UnderlineTabs label="Quản lý cửa hàng" items={tabs} selected={tab} onChange={setTab} variant="profile" className="border-b border-auth-line [&_button>span]:w-full" />
+        <UnderlineTabs label={registration ? 'Các bước đăng ký' : 'Quản lý cửa hàng'} items={tabs} selected={tab} onChange={setTab} variant="profile"
+          className={`border-b border-auth-line [&_button>span]:w-full ${registration ? 'owner-registration-tabs' : ''}`} />
         <div hidden={tab !== tabs[0]}>
           <div className="flex flex-col gap-4">
             {!registration && <section aria-label="Trạng thái hồ sơ" className="flex items-center gap-3 rounded-xl bg-[#e8f3ed] p-4 text-xs leading-[17px] text-[#347e66]">
@@ -100,7 +96,7 @@ export function ShopManagementWorkspace({ registration }: {
           </div>
         </div>
         {tab === tabs[1] && (
-          <>
+          <div className={registration ? 'owner-registration-services contents' : 'contents'}>
             <div className="flex items-center justify-between gap-2 text-[#302b23]">
               <h2 className="text-xl font-bold max-lg:text-lg">Dịch vụ ({services.length})</h2>
               <Button size="compact" className="gap-1.5 px-3 !text-xs" aria-haspopup="dialog" onClick={() => { setSelected(undefined); setDialog('edit') }}><Plus size={14} aria-hidden="true" />Thêm gói</Button>
@@ -114,7 +110,7 @@ export function ShopManagementWorkspace({ registration }: {
             <ShopServiceList services={filteredServices} action={(service) => (
               <Button size="icon" variant="socialOutline" className="border-0 pr-1" aria-label={`Tùy chọn ${service.name}`} aria-haspopup="dialog" onClick={() => { setSelected(service); setDialog('actions') }}><MoreHorizontal size={20} /></Button>
             )} />
-          </>
+          </div>
         )}
       </div>
 

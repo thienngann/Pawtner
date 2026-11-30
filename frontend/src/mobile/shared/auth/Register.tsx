@@ -22,7 +22,7 @@ export default function Register() {
   return (
     <AuthLayout screen="register">
       <AuthBrand />
-      <h1 id="register-title" className="relative -left-1 mt-2.5 text-center text-login-title font-bold text-cocoa">Đăng ký</h1>
+      <h1 id="register-title" className="relative -left-1 mt-2.5 text-center text-lg lg:text-login-title font-bold text-cocoa">Đăng ký</h1>
       <p className="desktop-auth-description">Tạo tài khoản để bắt đầu trải nghiệm của bạn.</p>
       <form aria-labelledby="register-title" onInput={() => setError('')} onSubmit={(event) => submitPasswordForm(event, setError, () => navigate('/login'))}>
         <p className="desktop-auth-description">Bạn đăng ký với vai trò</p>

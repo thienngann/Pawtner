@@ -4,6 +4,7 @@ import type { ChangeEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { readPreference, shopSettingsPath } from '../../../features/settings/accountPreferences'
 import Button from '../../../shared/ui/Button'
+import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import { PetDateField, PetSelect } from '../../user/pets/PetProfileFields'
 import { SettingsCard, SettingsField, SettingsForm, SettingsLayout, settingsCopyClass } from './SettingsLayout'
 import { ownProfile } from '../../../features/profile/user/profileData'
@@ -12,6 +13,8 @@ const genders = ['Nam', 'Nữ', 'Khác', 'Không muốn tiết lộ']
 const profileDefaults = { name: 'Đỗ Mỹ Diệu', birthday: '', gender: genders[3], bio: '', phone: '', email: '', avatar: ownProfile.image }
 
 export function EditProfileSettings({ shop = false }: { shop?: boolean }) {
+  const desktop = useDesktopViewport()
+  const stackedAvatar = shop && !desktop
   const [profile, setProfile] = useState(() => readPreference('profile', profileDefaults))
   const [avatarError, setAvatarError] = useState('')
   const [loadingAvatar, setLoadingAvatar] = useState(false)
@@ -44,9 +47,9 @@ export function EditProfileSettings({ shop = false }: { shop?: boolean }) {
       }}>
         <SettingsCard title={shop ? 'Thông tin của chủ tài khoản' : 'Thông tin cá nhân'} description={shop ? undefined : 'Thông tin này giúp bạn kết nối và đặt lịch chăm sóc thú cưng.'}>
           <div>
-            <label className={`flex cursor-pointer items-center gap-4 rounded-field focus-within:outline focus-within:outline-amber ${shop ? 'flex-col text-center' : ''}`}>
+            <label className={`flex cursor-pointer items-center gap-4 rounded-field focus-within:outline focus-within:outline-amber ${stackedAvatar ? 'flex-col text-center' : ''}`}>
               <input type="file" accept="image/jpeg,image/png" disabled={loadingAvatar} className="sr-only" onChange={changeAvatar} />
-              <img src={profile.avatar} alt="" className={`shrink-0 rounded-full object-cover ${shop ? 'size-24' : 'size-[68px]'}`} />
+              <img src={profile.avatar} alt="" className={`shrink-0 rounded-full object-cover ${stackedAvatar ? 'size-24' : 'size-[68px]'}`} />
               <span className="flex flex-col gap-3">
                 <strong className="text-sm">Đổi ảnh đại diện</strong>
                 <span className="text-xs font-medium text-settings-copy">JPG hoặc PNG · Tối đa 2 MB</span>

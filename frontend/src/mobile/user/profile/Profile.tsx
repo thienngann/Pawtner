@@ -4,6 +4,7 @@ import { useState, type MouseEvent, type ReactNode } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { readPreference, settingsPath, shopSettingsPath } from '../../../features/settings/accountPreferences'
 import { readAccountEmail } from '../../../features/profile/accountEmail'
+import { petCarePawPawId, places } from '../../../features/places/mapPlaces'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import { AuthLayout } from '../../shared/layout/AuthLayout'
 import AccountSettings from '../../shared/settings/AccountSettings'
@@ -12,6 +13,7 @@ import { FriendInviteDialog, FriendshipNotice, RemoveFriendDialog } from './Frie
 import Friends from './Friends'
 import HomeNavigation from '../../shared/layout/HomeNavigation'
 import DesktopSidebar from '../../../desktop/user/DesktopSidebar'
+import OwnerShopProfile from '../../../desktop/shop/OwnerShopProfile'
 import '../../../desktop/user/desktopProfile.css'
 import { ProfileHeader, ProfileIdentity, ProfileShortcut, ProfileShortcuts, VideoGrid } from '../../shared/profile/ProfileSections'
 import { ownShopProfilePath, publicShopProfilePath, shopAccountId } from '../../../features/profile/shop/shopProfileData'
@@ -30,10 +32,20 @@ const desktopTabIcons = { 'Bài đăng': Grid2X2, 'Đã lưu': Bookmark, 'Đã t
 export default function Profile({ showSettings = false, showFriends = false }: { showSettings?: boolean; showFriends?: boolean }) {
   const { accountId } = useParams()
   const desktop = useDesktopViewport()
+  const shopOwner = readPreference('shop-owner', false)
   if (showFriends && accountId === ownAccountId) return <Navigate to="/profile/friends" replace />
   if (showFriends && !desktop) return <Friends />
-  if (accountId === shopAccountId) return <Navigate to={publicShopProfilePath} replace />
-  if (!accountId && readPreference('shop-owner', false)) {
+  if (accountId === shopAccountId) return showFriends
+    ? <OwnerShopProfile visitor showFriends />
+    : <Navigate to={shopOwner ? ownShopProfilePath : publicShopProfilePath} replace />
+  if (accountId) {
+    const shop = places.find(({ name }) => getAccountId(name) === accountId)
+    if (desktop && shop?.id === petCarePawPawId) return <Navigate to="/map" replace />
+    if (shop) return showFriends
+      ? <OwnerShopProfile visitor showFriends place={shop} />
+      : <Navigate to={`/shops/${shop.id}/profile`} replace />
+  }
+  if (!accountId && shopOwner) {
     return <Navigate to={showSettings ? shopSettingsPath : ownShopProfilePath} replace />
   }
   return <UserProfile key={accountId} showSettings={showSettings} showFriends={showFriends} desktop={desktop} />
@@ -126,7 +138,7 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
           subtitle={email}
           bio={accountId ? undefined : savedProfile?.bio}
           friendsPath={friendsPath}
-          friendCount={accountId ? otherAccountFriends(accountId).length : friends.filter(({ name }) => isFriend(getAccountId(name), friendship)).length}
+          friendCount={accountId ? otherAccountFriends(accountId, desktop).length : friends.filter(({ name }) => isFriend(getAccountId(name), friendship)).length}
           views={accountId ? '9,7K' : '1,2M'}
           likes={accountId ? '824' : '8,6K'}
           desktop={desktop}
@@ -154,16 +166,12 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
             </Button>
           </div>
         ) : accountId ? (
-          <div className="mx-auto mt-7 grid w-full max-w-[352px] grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-2.5 px-4 min-[390px]:gap-4">
-            <Button size="social" variant="socialOutline" onClick={() => navigate(`/profile/${accountId}/pets`)} className="min-h-[43px] gap-2 bg-post-cream !px-2 !text-xs">
-              <PawPrint size={22} className="shrink-0 opacity-70" />
-              Xem hồ sơ thú cưng
-            </Button>
-            <Button size="social" variant="socialOutline" aria-haspopup="dialog" disabled={sent} onClick={() => setFriendDialog(connected ? 'remove' : 'invite')} className="min-h-[43px] gap-1.5 bg-post-cream !px-2 !text-xs">
-              {connected ? <UserRoundMinus size={22} className="shrink-0" /> : <UserRoundPlus size={22} className="shrink-0" />}
-              {connected ? 'Hủy kết bạn' : sent ? 'Đã gửi' : 'Kết bạn'}
-            </Button>
-          </div>
+          <ProfileShortcuts narrowGap>
+            <ProfileShortcut icon={PawPrint} title="Xem hồ sơ thú cưng" to={`/profile/${accountId}/pets`} />
+            <ProfileShortcut icon={connected ? UserRoundMinus : UserRoundPlus}
+              title={connected ? 'Hủy kết bạn' : sent ? 'Đã gửi' : 'Kết bạn'}
+              aria-haspopup="dialog" disabled={sent} onClick={() => setFriendDialog(connected ? 'remove' : 'invite')} />
+          </ProfileShortcuts>
         ) : (
           <ProfileShortcuts>
             <ProfileShortcut icon={PawPrint} title="Hồ sơ thú cưng" to={petsPath} />

@@ -40,7 +40,7 @@ export function RecoveryLayout({ step, title, icon, backState, description, chil
           <div className="auth-mobile-recovery-icon mt-[33px] grid size-[72px] place-items-center rounded-[24px] bg-auth-cream">
             <img src={icon} width={36} height={36} alt="" />
           </div>
-          <h1 id="recovery-title" className="mt-6 text-login-title font-bold text-cocoa">{title}</h1>
+          <h1 id="recovery-title" className="mt-6 text-lg lg:text-login-title font-bold text-cocoa">{title}</h1>
           {description}
         </div>
         {children}

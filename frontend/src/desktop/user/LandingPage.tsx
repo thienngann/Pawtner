@@ -4,9 +4,10 @@ import pets from '../../assets/login-pets.png'
 import logo from '../../assets/paw-print.svg'
 import communityPhoto from '../../assets/search/pets.jpg'
 import communityCat from '../../assets/search/window-pets.jpg'
-import { places, placeTypes } from '../../features/places/mapPlaces'
+import { placesForViewport, placeTypes } from '../../features/places/mapPlaces'
 import './landingPage.css'
 
+const places = placesForViewport(true)
 const featuredPlace = places[0]
 const categoryDescriptions = {
   'Thú y': 'Tìm phòng khám và bệnh viện thú y để chăm sóc sức khỏe cho bé.',

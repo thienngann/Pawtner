@@ -88,7 +88,7 @@ function AppRoutes() {
         <Route path="/admin/*" element={isAdmin() ? <AdminWorkspace desktop={desktop} /> : <Navigate to="/login" replace />} />
         <Route path="/login" element={<Login />} />
         <Route element={desktopOwner ? <DesktopOwnerLayout /> : undefined}>
-          <Route path="/home/comments?" element={desktopOwner ? <OwnerCommunity key="community" /> : <Home />} />
+          <Route path="/home/comments?" element={<Home insideOwnerLayout={desktopOwner} />} />
           <Route path="/search" element={desktopOwner ? <OwnerCommunity key="search" search /> : <Search />} />
           <Route path="/booking" element={<BookingRoute />} />
           <Route path="/chat" element={<Chat />}>
@@ -99,8 +99,10 @@ function AppRoutes() {
         </Route>
         <Route path="/map" element={<MapPage />} />
         <Route path="/profile" element={<Profile />} />
+        <Route path="/shops/:placeId/profile" element={<PlaceShopProfile showProfile />} />
         <Route element={desktop ? <DesktopShopLayout /> : undefined}>
-          <Route path="/shops/:placeId/profile" element={<PlaceShopProfile />} />
+          <Route path="/shops/:placeId/information" element={<PlaceShopProfile />} />
+          <Route path="/shops/:placeId/reviews" element={<PlaceShopProfile showReviews />} />
           <Route path={publicShopLocationPath} element={<ShopLocationPage />} />
         </Route>
         <Route path={publicShopProfilePath} element={desktop ? <OwnerShopProfile visitor /> : <ShopProfile visitor />} />
@@ -113,6 +115,8 @@ function AppRoutes() {
         </Route>
         <Route element={desktop ? desktopOwner ? <DesktopOwnerLayout /> : <Navigate to="/profile" replace /> : undefined}>
           <Route path={ownShopProfilePath} element={desktop ? <OwnerShopProfile /> : <ShopProfile />} />
+          <Route path={`${ownShopProfilePath}/friends`} element={desktop ? <OwnerShopProfile showFriends /> : <ShopProfile showFriends />} />
+          <Route path={`${ownShopProfilePath}/friends/requests`} element={desktop ? <OwnerShopProfile showFriends /> : <ShopProfile showFriends />} />
           <Route path={ownShopOverviewPath} element={<ShopOverview desktop={desktop} />} />
           <Route path={ownShopInformationPath} element={desktop ? <OwnerShopProfile tab="about" /> : <ShopInformationPage />} />
           <Route path={ownShopPhotosPath} element={desktop ? <OwnerShopProfile tab="photos" /> : <Navigate to={ownShopInformationPath} replace />} />

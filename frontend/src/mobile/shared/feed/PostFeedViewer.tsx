@@ -4,6 +4,7 @@ import type { ReactNode, WheelEvent } from 'react'
 import { Bookmark, Check, ChevronLeft, Heart, MapPin, MessageSquare, Play, Plus, Send, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { accountProfile } from '../../../features/profile/user/profileData'
+import { petCarePawPawId } from '../../../features/places/mapPlaces'
 import { signedInEmail } from '../../../features/moderation/session'
 import { contentHidden, demoPost } from '../../../features/moderation/moderation'
 import { formatTime } from '../../../features/feed/feedData'
@@ -383,10 +384,10 @@ export default function PostFeedViewer({
               </div>
 
               {/* Hàng 3: Thẻ địa điểm đính kèm */}
-              {activePost.placeName && (
+              {activePost.placeName && activePost.placeId !== petCarePawPawId && (
                 <div className="mt-2.5">
                   <Link
-                    to={`/map?place=${activePost.placeId ?? 'petcare-pawpaw'}`}
+                    to={activePost.placeId ? `/map?place=${activePost.placeId}` : '/map'}
                     onClick={onClose}
                     className="inline-flex h-[31px] max-w-full items-center gap-2 rounded-[8px] bg-black/25 px-1.5 pr-3 text-xs font-bold text-white"
                   >

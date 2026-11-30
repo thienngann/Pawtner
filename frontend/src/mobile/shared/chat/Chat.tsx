@@ -129,12 +129,13 @@ const customerConversations: Conversation[] = [
 const backClass = 'grid size-9 shrink-0 place-items-center rounded-pill focus-visible:outline-amber'
 const viewportClass = 'flex min-h-0 flex-1 flex-col'
 const recalledMessageText = 'Tin nhắn đã được thu hồi'
-type AvatarSize = 'small' | 'conversation' | 'default' | 'large'
+type AvatarSize = 'small' | 'conversation' | 'desktopConversation' | 'default' | 'large'
 
 function ChatAvatar({ initials, size = 'default' }: { initials: string; size?: AvatarSize }) {
   const sizeClass = {
     small: 'size-9 text-sm',
     conversation: 'size-10 text-[15px]',
+    desktopConversation: 'size-11 text-[15px]',
     default: 'size-[50px] text-base',
     large: 'size-[100px] text-5xl',
   }[size]
@@ -206,7 +207,7 @@ function ChatList({ items, shopOwner, desktop = false, active, historyStatus }: 
   )
 
   const title = shopOwner ? 'Tin nhắn' : 'Đoạn chat'
-  const searchBar = <SearchBar compact={!desktop} value={query} onChange={setQuery} onClear={() => setQuery('')} placeholder={shopOwner ? 'Tìm khách hàng...' : 'Tìm kiếm cuộc trò chuyện'} />
+  const searchBar = <SearchBar compact value={query} onChange={setQuery} onClear={() => setQuery('')} placeholder={shopOwner ? 'Tìm khách hàng...' : 'Tìm kiếm cuộc trò chuyện'} />
   const filters = shopOwner
     ? <UnderlineTabs label="Lọc tin nhắn khách hàng" items={customerTabs} selected={customerTab} onChange={setCustomerTab} counts={{ 'Chưa đọc': unreadCount }} />
     : <UnderlineTabs label="Loại cuộc trò chuyện" items={tabs} selected={selectedTab} onChange={setTab} />
@@ -217,12 +218,12 @@ function ChatList({ items, shopOwner, desktop = false, active, historyStatus }: 
         <header className="grid gap-3 border-b border-gray-200 px-5 pb-2.5 pt-3.5">
           <h1 className="text-2xl font-bold leading-tight">{title}</h1>
           <div className="[&_button]:min-h-11 [&_button]:text-base [&_button_span]:w-[97px]">{filters}</div>
-          <div className="[&_input]:text-sm">{searchBar}</div>
+          {searchBar}
         </header>
       ) : (
         <>
           <header className="mx-5 flex shrink-0 flex-col gap-3 pt-3">
-            <h1 className="text-xl font-bold leading-tight">{title}</h1>
+            <h1 className="text-lg font-bold leading-tight">{title}</h1>
             {searchBar}
           </header>
           <div className="mb-1 mt-4 [&_nav]:text-[13px]">{filters}</div>
@@ -233,11 +234,11 @@ function ChatList({ items, shopOwner, desktop = false, active, historyStatus }: 
         <ul className={`flex flex-col ${desktop ? 'gap-2 p-2.5' : 'gap-2.5 py-2.5 pl-2.5 pr-4'}`}>
           {matches.map(({ id, name, initials, time, unread, messages }) => (
             <li key={id}>
-              <Link to={`/chat/${id}`} aria-current={active?.id === id ? 'true' : undefined} className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-center rounded-hero max-lg:hover:bg-search-surface focus-visible:outline-amber aria-[current=true]:bg-search-surface ${desktop ? 'min-h-[74px] gap-3 px-3 py-2.5' : 'min-h-14 gap-2.5 px-2.5 py-2'}`}>
-                <ChatAvatar initials={initials} size={desktop ? 'default' : 'conversation'} />
+              <Link to={`/chat/${id}`} aria-current={active?.id === id ? 'true' : undefined} className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-center rounded-hero max-lg:hover:bg-search-surface focus-visible:outline-amber aria-[current=true]:bg-search-surface ${desktop ? 'min-h-16 gap-2.5 px-3 py-2' : 'min-h-14 gap-2.5 px-2.5 py-2'}`}>
+                <ChatAvatar initials={initials} size={desktop ? 'desktopConversation' : 'conversation'} />
                 <div className="min-w-0 space-y-0.5">
-                  <h2 className={`truncate font-bold ${desktop ? 'text-lg leading-6' : 'text-sm leading-5 max-lg:text-[15px]'}`}>{name}</h2>
-                  <p className={`truncate ${desktop ? 'text-[15px] leading-5' : 'text-xs leading-4 max-lg:text-[13px]'} ${unread > 0 ? 'font-bold' : 'font-medium text-black/75'}`}>{messagePreview(messages.at(-1))}</p>
+                  <h2 className={`truncate font-bold ${desktop ? 'text-base leading-5' : 'text-sm leading-5 max-lg:text-[15px]'}`}>{name}</h2>
+                  <p className={`truncate ${desktop ? 'text-sm leading-5' : 'text-xs leading-4 max-lg:text-[13px]'} ${unread > 0 ? 'font-bold' : 'font-medium text-black/75'}`}>{messagePreview(messages.at(-1))}</p>
                 </div>
                 <div className={`flex h-full flex-col items-end justify-start gap-0.5 pt-0.5 tabular-nums ${desktop ? 'text-xs' : 'text-[11px]'}`}>
                   <time>{time}</time>
@@ -306,7 +307,7 @@ function ChatThread({ conversation, shopOwner, desktop, optionsOpen, ready, busy
       <header className={`flex shrink-0 items-center border-auth-line py-2.5 ${desktop ? 'gap-4 rounded-t-[25px] border px-5' : 'gap-2 border-b px-3'}`}>
         {!desktop && <ChatBack to="/chat" />}
         <ChatProfileLink name={name} initials={initials} size={desktop ? 'default' : 'small'} />
-        <h1 className={`min-w-0 flex-1 truncate font-bold ${desktop ? 'text-base' : 'text-xl'}`}>{name}</h1>
+        <h1 className={`min-w-0 flex-1 truncate font-bold ${desktop ? 'text-base' : 'text-lg'}`}>{name}</h1>
         <Link to={`/chat/${id}${optionsOpen ? '' : '/options'}${search}`} aria-label={optionsOpen ? 'Đóng tùy chọn đoạn chat' : 'Tùy chọn đoạn chat'} aria-expanded={optionsOpen} className={`${backClass} ${desktop ? '' : optionsOpen ? 'bg-search-surface max-lg:hover:bg-search-surface' : 'max-lg:hover:bg-search-surface'}`}>
           <EllipsisVertical size={desktop ? 18 : 22} />
         </Link>

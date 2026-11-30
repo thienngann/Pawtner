@@ -233,10 +233,10 @@ export default function ShopBooking({ requestedId }: { requestedId: string | nul
       {requestedId && (detail ? <ShopBookingProfile key={detail.id} item={detail} onClose={closeDetail} onSave={(patch, message) => updateAppointment(detail.id, patch, message)}
         actions={<AppointmentActions item={detail} onAction={type => openAction(detail, type)} onMenu={() => setMenuId(detail.id)} menuOpen={menuId === detail.id} />} />
         : <BookingModal title="Chi tiết lịch hẹn" onClose={closeDetail}><p role="status">Không tìm thấy lịch hẹn.</p></BookingModal>)}
-      {menuItem && <BottomSheet title="Tùy chọn lịch hẹn" onClose={() => setMenuId(undefined)}>
-        <div className="px-4 pb-3 pt-4">
-          <p className="text-sm font-bold text-cocoa">{menuItem.pet} · #{menuItem.reference ?? menuItem.id}</p>
-          <p className="mb-4 mt-1 text-xs text-muted">{menuItem.date} · {menuItem.service}</p>
+      {menuItem && <BottomSheet title="Tùy chọn lịch hẹn" className="[&_h2]:text-[17px]" onClose={() => setMenuId(undefined)}>
+        <div className="px-4 pb-2 pt-2">
+          <p className="text-[13px] font-bold text-cocoa">{menuItem.pet} · #{menuItem.reference ?? menuItem.id}</p>
+          <p className="mb-2.5 mt-1 text-xs text-muted">{menuItem.date} · {menuItem.service}</p>
           <div className="overflow-hidden rounded-hero border border-auth-line">
             <Link to={shopBookingChatPath(menuItem)} className={`${styles.menuAction} text-cocoa`} onClick={() => setMenuId(undefined)}><MessageCircle size={19} aria-hidden="true" />Nhắn khách</Link>
             {getShopBookingActions(menuItem.status).secondary.map(({ type, label }) => <button type="button" key={type} className={`${styles.menuAction} ${type === 'cancel' ? 'text-booking-danger' : 'text-cocoa'}`} onClick={() => openAction(menuItem, type)}>

@@ -37,7 +37,7 @@ export function PetProfileLayout({ title, backTo, addTo, children }: {
         <Link to={backTo} aria-label="Quay lại" className={iconClass}>
           <ChevronLeft size={24} />
         </Link>
-        <h1 className="flex-1 text-xl font-bold">{title}</h1>
+        <h1 className="flex-1 text-lg font-bold">{title}</h1>
         {addTo && <Link to={addTo} aria-label="Thêm hồ sơ thú cưng" className={iconClass}><Plus size={23} /></Link>}
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-4">

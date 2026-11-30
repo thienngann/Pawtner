@@ -114,6 +114,7 @@ export default function PostComments({ comments, onAdd, onLike, onHide, desktop 
   const [optionsState, setOptionsState] = useState<{ id: string; anchor?: DOMRect }>()
   const inputRef = useRef<HTMLInputElement>(null)
   const visible = comments.filter((comment) => !comment.hidden)
+  const visibleCount = String(visible.length).padStart(2, '0')
   const visibleIds = new Set(visible.map(({ id }) => id))
   const threads = visible.filter(({ threadId }) => !threadId || !visibleIds.has(threadId))
 
@@ -142,12 +143,12 @@ export default function PostComments({ comments, onAdd, onLike, onHide, desktop 
       {embedded ? (
         <header className="flex min-h-[44px] items-center border-b border-[#ece8e0] pb-2.5">
           <h2 id="post-comments-title" className="text-[15px] font-bold">
-            Bình luận <span className="ml-2 font-semibold text-black/60">{String(threads.length).padStart(2, '0')}</span>
+            Bình luận <span className="ml-2 font-semibold text-black/60">{visibleCount}</span>
           </h2>
         </header>
       ) : desktop ? (
         <header className="desktop-comments-header">
-          <h2 id="post-comments-title">Bình luận <span>{String(threads.length).padStart(2, '0')}</span></h2>
+          <h2 id="post-comments-title">Bình luận <span>{visibleCount}</span></h2>
           {onClose ? (
             <button type="button" onClick={onClose} aria-label="Đóng bình luận"><img src={closeIcon} alt="" /></button>
           ) : (

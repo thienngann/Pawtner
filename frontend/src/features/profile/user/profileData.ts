@@ -32,6 +32,7 @@ export const ownAccountId = accountId(ownProfile.name)
 const publicListAccounts: ProfileAccount[] = [
   { name: 'Việt Việt', initials: 'VV', image: chowChow },
   { name: 'Milu', initials: 'M', image: shorthair },
+  { ...bookingShops['petcare-pawpaw'], isShop: true },
 ]
 
 const otherAccounts: ProfileAccount[] = [
@@ -45,8 +46,10 @@ export function findProfile(id: string): ProfileAccount | undefined {
   return otherAccounts.find((account) => accountId(account.name) === id)
 }
 
-export function otherAccountFriends(owner: string) {
-  return [...publicListAccounts, ...friends].filter(({ name }) => accountId(name) !== owner)
+export function otherAccountFriends(owner: string, desktop = false) {
+  return [...publicListAccounts, ...friends].filter(({ name }) =>
+    accountId(name) !== owner && (!desktop || name !== bookingShops['petcare-pawpaw'].name),
+  )
 }
 
 const views = ['12,4K', '3.280', '2.156', '1.840', '956', '711', '620', '540']
@@ -65,13 +68,17 @@ export const likedProfileVideos = profileVideos.slice(4, 7)
 const friendshipStorageKey = 'pawtner:demo-friends'
 type FriendshipChanges = { removed: string[]; resolved: string[]; sent: string[]; inviteNotes?: Record<string, string> }
 
-export function readFriendshipChanges(): FriendshipChanges {
-  const saved = sessionStorage.getItem(friendshipStorageKey)
+function friendshipKey(currentAccountId: string) {
+  return currentAccountId === ownAccountId ? friendshipStorageKey : `${friendshipStorageKey}:${currentAccountId}`
+}
+
+export function readFriendshipChanges(currentAccountId = ownAccountId): FriendshipChanges {
+  const saved = sessionStorage.getItem(friendshipKey(currentAccountId))
   return saved ? JSON.parse(saved) : { removed: [], resolved: [], sent: [] }
 }
 
-export function saveFriendshipChanges(changes: FriendshipChanges) {
-  sessionStorage.setItem(friendshipStorageKey, JSON.stringify(changes))
+export function saveFriendshipChanges(changes: FriendshipChanges, currentAccountId = ownAccountId) {
+  sessionStorage.setItem(friendshipKey(currentAccountId), JSON.stringify(changes))
 }
 
 export function isFriend(id: string, changes: FriendshipChanges) {

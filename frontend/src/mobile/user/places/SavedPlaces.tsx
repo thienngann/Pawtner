@@ -6,7 +6,7 @@ import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import { AuthLayout } from '../../shared/layout/AuthLayout'
 import Button from '../../../shared/ui/Button'
 import ScheduleBookingDialog from '../booking/ScheduleBookingDialog'
-import { places, readSavedPlaces, toggleSavedPlace } from '../../../features/places/mapPlaces'
+import { placesForViewport, readSavedPlaces, toggleSavedPlace } from '../../../features/places/mapPlaces'
 import type { MapPlace } from '../../../features/places/mapPlaces'
 import '../../../desktop/user/desktopProfile.css'
 
@@ -60,7 +60,7 @@ export default function SavedPlaces() {
   const navigate = useNavigate()
   const [savedIds, setSavedIds] = useState(readSavedPlaces)
   const [bookingPlace, setBookingPlace] = useState<MapPlace>()
-  const items = places.filter(({ id }) => savedIds.includes(id))
+  const items = placesForViewport(desktop).filter(({ id }) => savedIds.includes(id))
 
   const content = (
     <>
@@ -68,7 +68,7 @@ export default function SavedPlaces() {
         <Link to="/profile" aria-label="Quay lại hồ sơ" className="grid size-7 shrink-0 place-items-center rounded-full focus-visible:outline-amber lg:size-8">
           <ChevronLeft size={24} />
         </Link>
-        <h1 id="saved-places-title" className="text-xl font-bold">Địa điểm đã lưu{!desktop && ` (${items.length})`}</h1>
+        <h1 id="saved-places-title" className="text-lg font-bold lg:text-xl">Địa điểm đã lưu{!desktop && ` (${items.length})`}</h1>
       </header>
       <section aria-labelledby="saved-places-title" className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-5 lg:mt-4 lg:px-1 lg:pb-6 lg:pt-1">
         <h2 className="sr-only font-bold text-cocoa lg:not-sr-only lg:mb-1 lg:text-base" aria-live="polite">{items.length} địa điểm yêu thích</h2>

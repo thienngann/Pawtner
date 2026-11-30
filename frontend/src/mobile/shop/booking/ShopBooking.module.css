@@ -148,7 +148,7 @@
 .quickAction[data-action='finish'] { border-color: #f5a623; background: #fff1d7; color: #865000; }
 .moreActions { display: grid; min-width: 32px; min-height: 36px; place-items: center; flex-shrink: 0; border-radius: 100px; color: #703800; }
 .quickAction:focus-visible, .moreActions:focus-visible, .menuAction:focus-visible { outline: 2px solid #f5a623; outline-offset: 2px; }
-.menuAction { display: flex; width: 100%; min-height: 48px; align-items: center; gap: 12px; padding: 12px 16px; font-size: 14px; font-weight: 700; text-align: left; }
+.menuAction { display: flex; width: 100%; min-height: 44px; align-items: center; gap: 12px; padding: 8px 14px; font-size: 13px; font-weight: 700; text-align: left; }
 .menuAction + .menuAction { border-top: 1px solid #e8e1d8; }
 
 .badge {

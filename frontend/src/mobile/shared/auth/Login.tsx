@@ -25,7 +25,7 @@ export default function Login() {
         alt=""
       />
 
-      <h1 className="relative -left-1 mt-[27px] text-center text-login-title font-bold text-cocoa" id="login-title">
+      <h1 className="relative -left-1 mt-[27px] text-center text-lg lg:text-login-title font-bold text-cocoa" id="login-title">
         Đăng nhập
       </h1>
       <p className="desktop-auth-description">Nhập thông tin tài khoản để tiếp tục.</p>

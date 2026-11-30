@@ -143,7 +143,7 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
   const content = (
     <div className="flex min-h-0 flex-1 flex-col lg:h-dvh lg:px-5 lg:pt-4">
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-4 pt-3 lg:pt-0">
-        <h1 className="text-xl font-bold text-black max-lg:leading-tight lg:text-[25px]">Lịch hẹn của tôi</h1>
+        <h1 className="text-lg font-bold text-black max-lg:leading-tight lg:text-[25px]">Lịch hẹn của tôi</h1>
         {desktop ? (
           <Button aria-haspopup="dialog" size="compact" className="w-auto" onClick={startBooking}>
             <Plus size={15} aria-hidden="true" />

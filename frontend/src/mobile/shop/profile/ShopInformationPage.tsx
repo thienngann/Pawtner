@@ -1,4 +1,4 @@
-import { Pencil, Star } from 'lucide-react'
+import { ExternalLink, Pencil, Star } from 'lucide-react'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
@@ -34,6 +34,11 @@ export default function ShopInformationPage({ visitor = false }: { visitor?: boo
         <section className="space-y-3">
           <h2 className="text-lg font-bold lg:text-2xl lg:leading-8">Giới thiệu</h2>
           <p className="text-[13px] text-settings-copy lg:text-sm">{visitor ? `Giờ mở cửa, vị trí và thông tin ${shopInformation.name}.` : 'Thông tin công khai trên hồ sơ cửa hàng của bạn.'}</p>
+          {!visitor && (
+            <Link to={publicShopProfilePath} className="flex min-h-11 items-center gap-2.5 rounded-field border border-auth-line px-4 text-sm font-bold text-[#302b23] focus-visible:outline-amber">
+              <ExternalLink size={17} className="text-settings-copy" aria-hidden="true" />Xem trang cửa hàng
+            </Link>
+          )}
         </section>
 
         <InformationCard>

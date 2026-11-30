@@ -14,7 +14,7 @@ export function ProfileHeader({ switchRoleLabel, menuLabel, menuOpen, onMenu, on
 }) {
   return (
     <header className="flex min-h-12 items-center justify-between gap-3 px-5">
-      <h1 className="text-xl font-bold leading-tight lg:text-2xl">Hồ sơ</h1>
+      <h1 className="text-lg font-bold leading-tight lg:text-2xl">Hồ sơ</h1>
       {switchRoleLabel && (
         <Button variant="soft" size="social" onClick={onSwitchRole} aria-label={`Chuyển sang ${switchRoleLabel.toLocaleLowerCase('vi-VN')}`} className="ml-auto min-h-10 w-[148px] gap-2 border border-auth-line">
           <span className="text-xs font-bold text-ink">{switchRoleLabel}</span>
@@ -42,8 +42,9 @@ export function ProfileIdentity({ profile, subtitle, bio, friendsPath, friendCou
   desktop?: boolean
 }) {
   const Heading = desktop ? 'h1' : 'h2'
+  const avatarSize = desktop ? 'size-[81px]' : 'size-[92px]'
   return (
-    <section aria-label="Thông tin hồ sơ" className={desktop ? 'desktop-profile-identity' : 'mt-5 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 px-5'}>
+    <section aria-label="Thông tin hồ sơ" className={desktop ? 'desktop-profile-identity' : 'mt-1 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 px-5'}>
       <div className="min-w-0">
         <Heading className="break-words text-[22px] font-bold leading-7 max-lg:text-xl text-ink">{profile.name}</Heading>
         <p className="mt-0.5 text-[13px] font-semibold text-muted">{subtitle}</p>
@@ -58,28 +59,31 @@ export function ProfileIdentity({ profile, subtitle, bio, friendsPath, friendCou
         </div>
       </div>
       {profile.image
-        ? <img src={profile.image} alt={profile.name} className="mt-1 size-[81px] rounded-full border-[3px] border-auth-cream object-cover" />
-        : <InitialAvatar initials={profile.initials} className={`mt-1 size-[81px] border-[3px] border-auth-cream text-2xl ${profile.isShop ? 'bg-cocoa text-white' : 'bg-amber'}`} />}
+        ? <img src={profile.image} alt={profile.name} className={`mt-1 ${avatarSize} rounded-full border-[3px] border-auth-cream object-cover`} />
+        : <InitialAvatar initials={profile.initials} className={`mt-1 ${avatarSize} border-[3px] border-auth-cream text-2xl ${profile.isShop ? 'bg-cocoa text-white' : 'bg-amber'}`} />}
     </section>
   )
 }
 
-export function ProfileShortcuts({ children, compact = false }: { children: ReactNode; compact?: boolean }) {
-  return <div className={`mx-auto grid w-[calc(100%-1.5rem)] max-w-[340px] grid-cols-2 gap-3 min-[360px]:gap-5 ${compact ? 'mt-4' : 'mt-5'}`}>{children}</div>
+export function ProfileShortcuts({ children, compact = false, narrowGap = false }: { children: ReactNode; compact?: boolean; narrowGap?: boolean }) {
+  return <div className={`mx-auto grid w-[calc(100%-1.5rem)] max-w-[340px] grid-cols-2 ${narrowGap ? 'gap-2' : 'gap-3 min-[360px]:gap-5'} ${compact ? 'mt-4' : 'mt-5'}`}>{children}</div>
 }
 
-export function ProfileShortcut({ icon: Icon, title, to, filled = false }: {
+export function ProfileShortcut({ icon: Icon, title, filled = false, ...action }: {
   icon: LucideIcon
   title: string
-  to: string
   filled?: boolean
-}) {
-  return (
-    <Link to={to} className="flex min-h-11 items-center justify-center gap-1 whitespace-nowrap rounded-pill border border-auth-line bg-post-cream px-1.5 py-1 text-center text-xs font-bold leading-tight text-cocoa focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber min-[360px]:gap-1.5 min-[360px]:px-2">
+} & ({ to: string } | { onClick: () => void; disabled?: boolean; 'aria-haspopup'?: 'dialog' })) {
+  const className = 'flex min-h-11 items-center justify-center gap-1 rounded-pill border border-auth-line bg-post-cream px-1.5 py-1 text-center text-xs font-bold leading-tight text-cocoa focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber disabled:opacity-60 min-[360px]:gap-1.5 min-[360px]:px-2 lg:whitespace-nowrap'
+  const content = (
+    <>
       <Icon size={16} className="shrink-0" fill={filled ? 'currentColor' : 'none'} aria-hidden="true" />
       <span>{title}</span>
-    </Link>
+    </>
   )
+  return 'to' in action
+    ? <Link to={action.to} className={className}>{content}</Link>
+    : <button type="button" className={className} {...action}>{content}</button>
 }
 
 export function VideoGrid({ videos, desktop = false, onSelect, onSelectVideo }: {
