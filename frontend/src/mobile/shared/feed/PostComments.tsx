@@ -137,7 +137,7 @@ export default function PostComments({ comments, onAdd, onLike, onHide, desktop 
       aria-labelledby="post-comments-title"
       className={embedded
         ? 'flex min-h-0 flex-1 flex-col bg-transparent text-black'
-        : 'flex min-h-0 flex-1 flex-col rounded-t-[26px] bg-white px-2.5 text-black'}
+        : `flex min-h-0 flex-1 flex-col bg-white px-2.5 text-black ${desktop ? 'rounded-t-[26px]' : 'pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]'}`}
     >
       {embedded ? (
         <header className="flex min-h-[44px] items-center border-b border-[#ece8e0] pb-2.5">
@@ -154,7 +154,7 @@ export default function PostComments({ comments, onAdd, onLike, onHide, desktop 
             <Link to="/home" aria-label="Đóng bình luận"><img src={closeIcon} alt="" /></Link>
           )}
         </header>
-      ) : <div className="-mx-2.5">
+      ) : <div className="-mx-2.5 shrink-0">
         <DialogHeader title="Bình luận" titleId="post-comments-title" onClose={onClose ?? (() => navigate('/home'))} />
       </div>}
 

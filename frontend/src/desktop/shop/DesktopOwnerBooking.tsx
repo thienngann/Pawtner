@@ -2,9 +2,11 @@ import { CalendarDays, Check, ChevronLeft, ChevronRight, ClipboardCheck, Downloa
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { ShopAppointment } from '../../features/booking/shopBookingData'
-import { appointmentDuration, appointmentSlot, bookingSummary, exportOwnerAppointments, money, readOwnerAppointments, saveOwnerAppointment } from '../../features/booking/shopBookingWorkflow'
+import { appointmentDuration, appointmentSlot, bookingSummary, currentDay, exportOwnerAppointments, money, readOwnerAppointments, saveOwnerAppointment } from '../../features/booking/shopBookingWorkflow'
 import type { AppointmentAction } from '../../features/booking/shopBookingWorkflow'
 import { normalizeSearch } from '../../shared/utils/normalizeSearch'
+import FormSelect from '../../shared/forms/FormSelect'
+import ShopBookingDayPicker from '../../mobile/shop/booking/ShopBookingDayPicker'
 import { AppointmentDialog, CreateOwnerAppointmentDialog } from './OwnerBookingDialogs'
 import type { BookingMode } from './OwnerBookingDialogs'
 import OwnerPetRecord from './OwnerPetRecord'
@@ -134,11 +136,11 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
           <thead><tr><th scope="col">Mã lịch</th><th scope="col">Ngày & giờ</th><th scope="col">Khách hàng</th><th scope="col">Thú cưng</th><th scope="col">Dịch vụ</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr>
             <tr className="owner-table-filters">
               <td><input aria-label="Lọc mã lịch" placeholder="Tìm mã…" value={filters.code} onChange={(event) => filterBy('code', event.target.value)} /></td>
-              <td><input aria-label="Lọc ngày hẹn" type="date" value={filters.day} onChange={(event) => filterBy('day', event.target.value)} /></td>
+              <td><ShopBookingDayPicker label="Lọc ngày hẹn" value={filters.day} today={currentDay()} onChange={(day) => filterBy('day', day)} fieldClassName="owner-booking-field owner-booking-filter" clearable /></td>
               <td><input aria-label="Lọc khách hàng" placeholder="Tên / SĐT…" value={filters.customer} onChange={(event) => filterBy('customer', event.target.value)} /></td>
               <td><input aria-label="Lọc thú cưng" placeholder="Tên / loài…" value={filters.pet} onChange={(event) => filterBy('pet', event.target.value)} /></td>
-              <td><select aria-label="Lọc dịch vụ" value={filters.service} onChange={(event) => filterBy('service', event.target.value)}><option value="">Tất cả</option>{services.map((service) => <option key={service}>{service}</option>)}</select></td>
-              <td><select aria-label="Lọc trạng thái" value={status} onChange={(event) => changeStatus(event.target.value as StatusFilter)}>{Object.entries(statusFilters).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></td>
+              <td><FormSelect id="owner-filter-service" name="service" label="Lọc dịch vụ" labelClassName="sr-only" className="owner-booking-field owner-booking-filter" required={false} value={filters.service} onChange={(value) => filterBy('service', value)} popoverMinWidth={180} options={[{ value: '', label: 'Tất cả' }, ...services.map((service) => ({ value: service, label: service }))]} /></td>
+              <td><FormSelect id="owner-filter-status" name="status" label="Lọc trạng thái" labelClassName="sr-only" className="owner-booking-field owner-booking-filter" required={false} value={status} onChange={(value) => changeStatus(value as StatusFilter)} popoverMinWidth={180} options={Object.entries(statusFilters).map(([value, label]) => ({ value, label }))} /></td>
               <td />
             </tr></thead>
           <tbody>{pageItems.map((item) => {

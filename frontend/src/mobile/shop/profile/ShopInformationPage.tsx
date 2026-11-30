@@ -1,4 +1,4 @@
-import { Star } from 'lucide-react'
+import { Pencil, Star } from 'lucide-react'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
@@ -28,21 +28,20 @@ export default function ShopInformationPage({ visitor = false }: { visitor?: boo
 
   return (
     <AuthLayout>
-      <ShopInformationHeader title="Thông tin cửa hàng" backTo={profilePath} />
+      <ShopInformationHeader title="Thông tin cửa hàng" backTo={profilePath} titleClassName="text-lg lg:text-xl" />
 
-      <div className="flex flex-1 flex-col gap-4 px-4 pb-6 pt-5 text-[15px] font-medium leading-[22px] text-[#302b23]">
+      <div className="flex flex-1 flex-col gap-4 px-4 pb-6 pt-5 text-sm font-medium leading-5 text-[#302b23] lg:text-[15px] lg:leading-[22px]">
         <section className="space-y-3">
-          <h2 className="text-xl font-bold lg:text-2xl lg:leading-8">Giới thiệu</h2>
-          <p className="text-sm text-settings-copy">{visitor ? `Giờ mở cửa, vị trí và thông tin ${shopInformation.name}.` : 'Thông tin công khai trên hồ sơ cửa hàng của bạn.'}</p>
+          <h2 className="text-lg font-bold lg:text-2xl lg:leading-8">Giới thiệu</h2>
+          <p className="text-[13px] text-settings-copy lg:text-sm">{visitor ? `Giờ mở cửa, vị trí và thông tin ${shopInformation.name}.` : 'Thông tin công khai trên hồ sơ cửa hàng của bạn.'}</p>
         </section>
-        {!visitor && <Button size="large" onClick={() => navigate(ownShopManagementPath)}>Chỉnh sửa thông tin</Button>}
 
         <InformationCard>
-          <h3 className="text-[22px] font-bold leading-7 max-lg:text-xl">{shopInformation.headline}</h3>
-          <p>{shopInformation.description}</p>
+          <h3 className="text-lg font-bold leading-6 lg:text-[22px] lg:leading-7">{shopInformation.headline}</h3>
+          {shopInformation.description && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{shopInformation.description}</p>}
         </InformationCard>
 
-        <InformationCard title="Thông tin cửa hàng">
+        <InformationCard title="Thông tin cửa hàng" titleClassName="text-base font-bold leading-6 lg:text-xl lg:leading-7">
           <dl className="space-y-4 divide-y divide-auth-line">
             <div className="space-y-4">
               <Detail label="Tên cửa hàng">{shopInformation.name}</Detail>
@@ -94,10 +93,15 @@ export default function ShopInformationPage({ visitor = false }: { visitor?: boo
         </InformationCard>
 
         {!visitor && (
-          <aside className="space-y-4 rounded-hero bg-auth-cream p-4 text-sm leading-5">
-            <h3 className="text-base font-bold">Khi cần thay đổi thông tin</h3>
+          <aside className="space-y-4 rounded-hero bg-auth-cream p-4 text-[13px] leading-5 lg:text-sm">
+            <h3 className="text-[15px] font-bold lg:text-base">Khi cần thay đổi thông tin</h3>
             <p className="text-caramel">Thay đổi thông tin sẽ được Pawtner xét duyệt trước khi hiển thị. Hồ sơ hiện tại vẫn hoạt động bình thường.</p>
           </aside>
+        )}
+        {!visitor && (
+          <Button size="large" className="w-full gap-2 px-4" onClick={() => navigate(ownShopManagementPath)}>
+            <Pencil size={17} aria-hidden="true" />Chỉnh sửa thông tin
+          </Button>
         )}
       </div>
 

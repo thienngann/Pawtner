@@ -19,12 +19,14 @@
     button, a[href], summary, [role='button'], [role='tab'],
     label:has(> input.peer:is([type='radio'], [type='checkbox']):enabled) > span
   ):where(:not(:disabled, [aria-disabled='true'], [inert] *)) {
-    &:hover {
-      color: #995d00;
-    }
+    &:where(:not([data-chat-options] *)) {
+      &:hover {
+        color: #995d00;
+      }
 
-    &:where(.text-white, .landing-button):hover {
-      color: #fff1d7;
+      &:where(.text-white, .landing-button):hover {
+        color: #fff1d7;
+      }
     }
 
     @media (prefers-reduced-motion: no-preference) {

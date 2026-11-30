@@ -12,12 +12,11 @@ import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import BottomSheet from '../../shared/ui/BottomSheet'
 import PetProfiles, { PetProfileDetails } from './PetProfiles'
 
-function PetFormLayout({ title, desktopTitle, backTo, health, editing, children }: {
+function PetFormLayout({ title, desktopTitle, backTo, health, children }: {
   title: string
   desktopTitle: string
   backTo: string
   health?: boolean
-  editing?: boolean
   children: ReactNode
 }) {
   const desktop = useDesktopViewport()
@@ -29,7 +28,7 @@ function PetFormLayout({ title, desktopTitle, backTo, health, editing, children 
     <>
       {health ? <PetProfileDetails /> : <PetProfiles />}
       <BottomSheet title={desktopTitle} onClose={() => navigate(backTo)} desktop
-        className={`desktop-pet-dialog ${health ? 'desktop-pet-health-dialog' : ''} ${editing ? 'desktop-pet-edit-dialog' : ''}`}>
+        className={`desktop-pet-dialog ${health ? 'desktop-pet-health-dialog' : ''}`}>
         {children}
       </BottomSheet>
     </>
@@ -74,7 +73,7 @@ function PetProfileForm({ pet }: { pet?: PetProfile }) {
 
   return (
     <PetFormLayout title={pet ? 'Chỉnh sửa hồ sơ thú cưng' : 'Thêm hồ sơ thú cưng'}
-      desktopTitle={pet ? 'Sửa hồ sơ thú cưng' : 'Thêm hồ sơ thú cưng mới'} backTo={petsPath} editing={Boolean(pet)}>
+      desktopTitle={pet ? 'Sửa hồ sơ thú cưng' : 'Thêm hồ sơ thú cưng mới'} backTo={petsPath}>
       <form onSubmit={submit} className="desktop-pet-form flex min-h-full flex-col gap-4">
         <PetUpload type="photo" preview={preview || draft.photo} onChange={(file) => {
           setPhoto(file)

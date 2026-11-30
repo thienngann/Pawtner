@@ -214,20 +214,12 @@ export default function Home() {
 
   const isCurrentUnavailableOrBlocked = (isFirstPost && unavailable) || blockedAuthors.includes(activePost.author)
 
-  const mobileHome = !desktop && (
+  const mobileHome = !desktop && (showComments ? (
+    <main className="flex h-dvh w-full flex-col">
+      {commentsPanel}
+    </main>
+  ) : (
     <AuthLayout lockViewport>
-      {showComments ? (
-        <div className="flex min-h-0 flex-1 flex-col bg-black">
-          <video
-            {...videoProps}
-            src={activePost.videoSrc}
-            poster={activePost.media}
-            aria-label={activePost.mediaAlt}
-            className="mx-auto my-[5px] aspect-[250/355] w-[min(250px,75%)] max-h-[46dvh] rounded-[26px] object-cover"
-          />
-          {commentsPanel}
-        </div>
-      ) : (
         <div className="grid min-h-0 flex-1 overflow-hidden">
           {/* Header cố định ở lớp trên cùng, không bị cuốn theo khi lướt bài */}
           <header
@@ -485,10 +477,9 @@ export default function Home() {
             })}
           </div>
         </div>
-      )}
-      <HomeNavigation onHome={!showComments} />
+      <HomeNavigation onHome />
     </AuthLayout>
-  )
+  ))
 
   return (
     <>

@@ -1,7 +1,10 @@
-import { CalendarDays, ChevronLeft, ChevronRight, PawPrint } from 'lucide-react'
+import { ChevronLeft, ChevronRight, PawPrint } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import DialogHeader from '../../shared/ui/DialogHeader'
+import FormSelect from '../../shared/forms/FormSelect'
+import ShopBookingDayPicker from '../../mobile/shop/booking/ShopBookingDayPicker'
+import ShopBookingTimePicker from '../../mobile/shop/booking/ShopBookingTimePicker'
 import { readShopServices } from '../../features/profile/shop/shopProfileData'
 import type { ShopAppointment } from '../../features/booking/shopBookingData'
 import { addDays, appointmentDuration, availableSlots, createOwnerAppointment, currentDay, displayDay, formatSlot, hasFinalRecord, isHealthAppointment, money, weekday } from '../../features/booking/shopBookingWorkflow'
@@ -135,7 +138,10 @@ export function AppointmentDialog({ mode, item, items, close, apply, error, edit
       {mode === 'cancel' ? <>
         <fieldset className="owner-stack"><legend className="mb-2 font-bold">Lý do {rejecting ? 'từ chối' : 'hủy'}</legend>{cancelReasons.map((reason) => <label className="owner-person" key={reason}><input className="accent-amber" type="radio" name="reason" value={reason} required />{reason}</label>)}</fieldset>
         <label className="owner-field">Thông tin gửi đến khách hàng<textarea name="message" maxLength={600} /></label>
-        {(rejecting || item.status === 'Đã xác nhận') && <label className="owner-field">Khung giờ đề xuất<select name="suggestion"><option value="">Chọn khung giờ nếu cần</option>{suggested.map((slot) => <option key={formatSlot(slot)}>{formatSlot(slot)}</option>)}</select></label>}
+        {(rejecting || item.status === 'Đã xác nhận') && <FormSelect id="owner-booking-suggestion" name="suggestion" label="Khung giờ đề xuất" className="owner-booking-field" required={false} options={[{ value: '', label: 'Chọn khung giờ nếu cần' }, ...suggested.map((slot) => {
+          const label = formatSlot(slot)
+          return { value: label, label }
+        })]} />}
       </> : mode === 'finish' ? <section className="owner-card owner-stack"><h2>Kiểm tra hồ sơ trước khi hoàn tất</h2><p>{canFinish ? 'Hồ sơ đã có kết quả và sẵn sàng hoàn tất.' : 'Cần lưu kết quả chăm sóc hoặc khám trước khi hoàn tất.'}</p>{!canFinish && <button type="button" className="owner-button" onClick={editRecord}>Cập nhật hồ sơ</button>}</section> :
         <p>{mode === 'confirm' ? 'Xác nhận yêu cầu và đưa lịch hẹn vào danh sách đã xác nhận.' : 'Chuyển lịch hẹn sang đang thực hiện để có thể cập nhật hồ sơ.'}</p>}
       {error && <p role="alert" className="owner-error">{error}</p>}
@@ -148,6 +154,8 @@ export function CreateOwnerAppointmentDialog({ close, onCreated }: { close: () =
   const services = readShopServices().filter(({ active }) => active)
   const [error, setError] = useState('')
   const [serviceId, setServiceId] = useState(services[0]?.id ?? '')
+  const [day, setDay] = useState(currentDay)
+  const [time, setTime] = useState('')
   const service = services.find(({ id }) => id === serviceId)
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -156,11 +164,12 @@ export function CreateOwnerAppointmentDialog({ close, onCreated }: { close: () =
     const fields = new FormData(event.currentTarget)
     const field = (name: string) => String(fields.get(name) ?? '').trim()
     if (!field('customer') || !field('pet')) { setError('Nhập tên khách hàng và thú cưng.'); return }
+    if (!time) { setError('Chọn giờ hẹn.'); return }
     try {
       const id = createOwnerAppointment({
         customer: field('customer'), pet: field('pet'), phone: field('phone'), notes: field('notes'),
         service: service.name, price: service.price ?? undefined,
-      }, { day: field('day'), time: field('time') })
+      }, { day, time })
       onCreated(id)
     } catch (issue) {
       setError(issue instanceof Error ? issue.message : 'Không thể tạo lịch hẹn.')
@@ -171,8 +180,14 @@ export function CreateOwnerAppointmentDialog({ close, onCreated }: { close: () =
     <form className="owner-stack" onSubmit={submit}>
       <div className="owner-form-grid"><label className="owner-field">Khách hàng<input name="customer" required maxLength={100} /></label><label className="owner-field">Số điện thoại<input type="tel" name="phone" maxLength={24} /></label></div>
       <label className="owner-field">Thú cưng<input name="pet" required maxLength={100} /></label>
-      <label className="owner-field">Dịch vụ<select name="service" required value={serviceId} onChange={(event) => setServiceId(event.target.value)}><option value="" disabled>Chọn dịch vụ</option>{services.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.duration}{item.price != null ? ` · ${money.format(item.price)}đ` : ''}</option>)}</select></label>
-      <div className="owner-form-grid"><label className="owner-field"><span><CalendarDays size={16} className="mr-1 inline" />Ngày hẹn</span><input name="day" type="date" min={currentDay()} defaultValue={currentDay()} required /></label><label className="owner-field">Giờ hẹn<input name="time" type="time" required /></label></div>
+      {services.length ? <FormSelect id="owner-booking-service" name="service" label="Dịch vụ" value={serviceId} onChange={setServiceId} className="owner-booking-field" options={services.map((item) => ({
+        value: item.id,
+        label: `${item.name} · ${item.duration}${item.price != null ? ` · ${money.format(item.price)}đ` : ''}`,
+      }))} /> : <p className="owner-muted">Hãy bật ít nhất một dịch vụ trước khi tạo lịch.</p>}
+      <div className="owner-form-grid">
+        <div className="owner-field"><span>Ngày hẹn</span><ShopBookingDayPicker value={day} today={currentDay()} minimum={currentDay()} onChange={setDay} fieldClassName="owner-booking-field" /></div>
+        <ShopBookingTimePicker value={time} onChange={setTime} className="owner-booking-field" />
+      </div>
       <label className="owner-field">Ghi chú của khách<textarea name="notes" maxLength={600} /></label>
       {error && <p className="owner-error" role="alert">{error}</p>}
       <div className="owner-actions justify-end"><button type="button" className="owner-button" onClick={close}>Bỏ qua</button><button className="owner-button owner-button-primary" type="submit" disabled={!service}>Lưu lịch hẹn</button></div>

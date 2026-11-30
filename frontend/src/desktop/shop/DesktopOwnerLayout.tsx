@@ -53,11 +53,11 @@ export default function DesktopOwnerLayout({ registration = false }: { registrat
         <Link to={ownShopProfilePath} className="owner-shop-link"><span className="owner-monogram">PL</span><span><strong>{shop.name}</strong><small>Chăm sóc thú cưng</small></span></Link>
         <nav aria-label="Không gian chủ cửa hàng">
           <p>Menu</p>
-          {navigation.map(({ label, to, icon: Icon }) => <NavLink key={to} to={to}><Icon size={18} />{label}</NavLink>)}
+          {navigation.map(({ label, to, icon: Icon }) => <NavLink key={to} to={to} title={label}><Icon size={18} /><span>{label}</span></NavLink>)}
           <p>Cửa hàng</p>
-          {management.map(({ label, to, icon: Icon }) => <NavLink key={to} to={to}><Icon size={18} />{label}</NavLink>)}
+          {management.map(({ label, to, icon: Icon }) => <NavLink key={to} to={to} title={label}><Icon size={18} /><span>{label}</span></NavLink>)}
         </nav>
-        <Link className="owner-exit" to="/profile" onClick={() => setShopOwner(false)}><LogOut size={17} />Tài khoản cá nhân</Link>
+        <Link className="owner-exit" to="/profile" title="Tài khoản cá nhân" onClick={() => setShopOwner(false)}><LogOut size={17} /><span>Tài khoản cá nhân</span></Link>
       </aside>}
       <div className={registration ? 'owner-content owner-registration' : 'owner-content'}><Outlet /></div>
       {notificationsOpen && <DesktopNotifications trigger={trigger} onClose={closeNotifications} shopOwner />}
