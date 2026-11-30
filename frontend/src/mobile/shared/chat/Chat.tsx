@@ -12,6 +12,7 @@ import windowPets from '../../../assets/search/window-pets.jpg'
 import { bookingShops } from '../../../features/booking/bookingShops'
 import { readCustomerAppointments } from '../../../features/booking/scheduledAppointments'
 import { thuHaBooking } from '../../../features/booking/shopBookingSample'
+import { readOwnerAppointments } from '../../../features/booking/shopBookingWorkflow'
 import { AuthLayout } from '../layout/AuthLayout'
 import HomeNavigation from '../layout/HomeNavigation'
 import InitialAvatar from '../../../shared/ui/InitialAvatar'
@@ -24,7 +25,7 @@ import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
 import { normalizeSearch } from '../../../shared/utils/normalizeSearch'
 import { accountId, accountProfile, friends } from '../../../features/profile/user/profileData'
 import { formatServicePrice } from '../../../features/places/mapPlaces'
-import { shopProfile } from '../../../features/profile/shop/shopProfileData'
+import { readPublishedShop } from '../../../features/profile/shop/shopProfileData'
 import { readPreference } from '../../../features/settings/accountPreferences'
 
 type Message = { text: string; outgoing?: boolean; before?: string; sentAt?: string }
@@ -77,6 +78,7 @@ const conversations: Conversation[] = [
 ]
 
 const readChatsKey = 'pawtner:read-chats:v2'
+const sentCustomerChatsKey = 'shop-customer-chat'
 const tabs = ['Bạn bè', 'Cửa hàng'] as const
 const customerTabs = ['Tất cả', 'Chưa đọc'] as const
 const customerConversations: Conversation[] = [
@@ -220,14 +222,15 @@ function ChatList({ items, shopOwner, desktop = false, active }: { items: Conver
   )
 }
 
-function ChatThread({ conversation, shopOwner, desktop, optionsOpen, onSend, onRead, onRemoveLatest }: {
+function ChatThread({ conversation, shopOwner, desktop, optionsOpen, onSend, onRead, onRemoveLatest, error }: {
   conversation: Conversation
   shopOwner: boolean
   desktop: boolean
   optionsOpen: boolean
-  onSend: (text: string) => void
+  onSend: (text: string) => boolean
   onRead: (id: string) => void
   onRemoveLatest: () => void
+  error: string
 }) {
   const [draft, setDraft] = useState('')
   const { search } = useLocation()
@@ -247,10 +250,7 @@ function ChatThread({ conversation, shopOwner, desktop, optionsOpen, onSend, onR
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const text = draft.trim()
-    if (text) {
-      onSend(text)
-      setDraft('')
-    }
+    if (text && onSend(text)) setDraft('')
   }
 
   return (
@@ -300,7 +300,8 @@ function ChatThread({ conversation, shopOwner, desktop, optionsOpen, onSend, onR
         <div ref={bottom} />
       </section>
       <form onSubmit={submit} className={`flex shrink-0 items-center gap-2 px-2 py-2.5 text-cocoa ${desktop ? 'pt-4' : 'border-t border-auth-line'} ${shopOwner ? 'flex-wrap' : ''}`}>
-        {shopOwner && <p className="w-full text-xs font-medium text-muted">Đang trả lời với tư cách {shopProfile.name}</p>}
+        {shopOwner && <p className="w-full text-xs font-medium text-muted">Đang trả lời với tư cách {readPublishedShop().name}</p>}
+        {error && <p role="alert" className="w-full text-sm text-booking-danger">{error}</p>}
         <div className={`flex min-w-0 flex-1 items-center gap-1 rounded-pill border border-gray-200 bg-white px-2 focus-within:border-amber ${desktop ? 'h-10 [&>button]:size-7 [&>button>svg]:size-4' : 'h-12'}`}>
           <Button size="icon" variant="soft" aria-label="Thêm biểu tượng cảm xúc" className="!bg-transparent" onClick={() => setDraft((current) => `${current}😊`)}><Smile size={20} /></Button>
           <input aria-label="Nhập tin nhắn" placeholder="Nhập tin nhắn..." enterKeyHint="send" value={draft} onChange={(event) => setDraft(event.target.value)} className={`min-w-0 flex-1 bg-transparent font-semibold text-black placeholder:text-search-icon focus:outline-none ${desktop ? 'text-xs' : 'text-sm'}`} />
@@ -404,8 +405,9 @@ function ChatOptions({ conversation, desktop = false }: { conversation: Conversa
 
 export default function Chat() {
   const desktop = useDesktopViewport()
-  const shopOwner = !desktop && readPreference('shop-owner', false)
-  const [sent, setSent] = useState<Partial<Record<string, Message[]>>>({})
+  const shopOwner = readPreference('shop-owner', false)
+  const [sent, setSent] = useState<Partial<Record<string, Message[]>>>(() => shopOwner ? readPreference(sentCustomerChatsKey, {}) : {})
+  const [error, setError] = useState('')
   const [readIds, setReadIds] = useState(() => (localStorage.getItem(readChatsKey) ?? '').split(',').filter(Boolean))
   const markRead = useCallback((id: string) => {
     setReadIds((current) => current.includes(id) ? current : [...current, id])
@@ -438,26 +440,38 @@ export default function Chat() {
   const customerAppointment = shopAppointments.find(({ id }) => id === requestedAppointmentId)
     ?? shopAppointments.find(({ status }) => status === 'Chờ xác nhận' || status === 'Đã xác nhận')
     ?? shopAppointments[0]
-  const appointment = conversation?.appointment ?? (customerAppointment && {
+  const ownerAppointment = shopOwner ? readOwnerAppointments().find(({ conversationId }) => conversationId && conversationId === activeId) : undefined
+  const appointment = ownerAppointment ? {
+    ...ownerAppointment,
+    price: ownerAppointment.price === undefined ? undefined : formatServicePrice(ownerAppointment.price),
+  } : conversation?.appointment ?? (customerAppointment && {
     ...customerAppointment,
     price: customerAppointment.servicePrice === undefined ? undefined : formatServicePrice(customerAppointment.servicePrice),
   })
 
+  function persistSent(next: typeof sent) {
+    try {
+      if (shopOwner) localStorage.setItem(`pawtner:settings:${sentCustomerChatsKey}`, JSON.stringify(next))
+      setSent(next)
+      setError('')
+      return true
+    } catch {
+      setError('Không thể lưu tin nhắn trên thiết bị.')
+      return false
+    }
+  }
+
   function send(text: string) {
-    if (!activeId) return
+    if (!activeId) return false
     const time = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' }).format(new Date())
-    setSent((current) => ({
-      ...current,
-      [activeId]: [...(current[activeId] ?? []), { text, outgoing: true, sentAt: time }],
-    }))
+    const current = shopOwner ? readPreference(sentCustomerChatsKey, sent) : sent
+    return persistSent({ ...current, [activeId]: [...(current[activeId] ?? []), { text, outgoing: true, sentAt: time }] })
   }
 
   function removeLatest() {
     if (!activeId) return
-    setSent((current) => ({
-      ...current,
-      [activeId]: current[activeId]?.slice(0, -1),
-    }))
+    const current = shopOwner ? readPreference(sentCustomerChatsKey, sent) : sent
+    persistSent({ ...current, [activeId]: current[activeId]?.slice(0, -1) })
   }
 
   if (conversationId && !conversation) return <Navigate to="/chat" replace />
@@ -472,13 +486,14 @@ export default function Chat() {
       onSend={send}
       onRead={markRead}
       onRemoveLatest={removeLatest}
+      error={error}
     />
   )
 
   if (desktop) {
-    return (
-      <div className="grid h-dvh grid-cols-[83px_clamp(246px,calc(23vw+6px),346px)_minmax(0,1fr)] bg-[#f6f8fa] pr-6 font-sans text-black">
-        <DesktopSidebar compact />
+    const chat = (
+      <div className={shopOwner ? 'desktop-owner-chat grid grid-cols-[clamp(220px,27%,342px)_minmax(0,1fr)] text-ink' : 'grid h-dvh grid-cols-[83px_clamp(246px,calc(23vw+6px),346px)_minmax(0,1fr)] bg-[#f6f8fa] pr-6 font-sans text-black'}>
+        {!shopOwner && <DesktopSidebar compact />}
         <ChatList desktop shopOwner={shopOwner} items={visibleItems} active={conversation} />
         <main aria-label="Nội dung đoạn chat" className={`grid min-h-0 min-w-0 pl-2.5 ${showOptions ? 'grid-cols-[minmax(0,1fr)_clamp(225px,22vw,330px)] gap-2.5' : ''}`}>
           {thread}
@@ -486,6 +501,10 @@ export default function Chat() {
         </main>
       </div>
     )
+    return shopOwner ? <div>
+      <header className="owner-heading"><div><h1>Tin nhắn</h1><p>Trao đổi với khách hàng về lịch hẹn và dịch vụ.</p></div></header>
+      {chat}
+    </div> : chat
   }
 
   return (

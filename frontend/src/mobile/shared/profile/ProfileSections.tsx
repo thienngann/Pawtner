@@ -82,18 +82,25 @@ export function ProfileShortcut({ icon: Icon, title, to, filled = false }: {
   )
 }
 
-export function VideoGrid({ videos, desktop = false }: { videos: { image: string; views?: string }[]; desktop?: boolean }) {
+export function VideoGrid({ videos, desktop = false, onSelect }: {
+  videos: { image: string; views?: string; label?: string }[]
+  desktop?: boolean
+  onSelect?: (index: number) => void
+}) {
   return (
     <ul aria-label="Video" className={desktop ? 'desktop-profile-videos' : 'grid grid-cols-3 gap-0.5'}>
-      {videos.map(({ image, views = '0' }, index) => (
-        <li key={index} className="grid aspect-[133/183] grid-cols-1 grid-rows-1 overflow-hidden">
-          <img src={image} alt="Thú cưng" className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover" />
+      {videos.map(({ image, views = '0', label }, index) => {
+        const preview = <>
+          <img src={image} alt={onSelect ? '' : 'Thú cưng'} className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover" />
           <span className="col-start-1 row-start-1 flex items-center gap-1 self-end bg-gradient-to-t from-black/70 to-transparent px-2 pb-2 pt-4 text-xs font-bold text-white">
-            <Play size={11} fill="currentColor" />
+            <Play size={11} fill="currentColor" aria-hidden="true" />
             {views}
           </span>
+        </>
+        return <li key={index} className="grid aspect-[133/183] grid-cols-1 grid-rows-1 overflow-hidden">
+          {onSelect ? <button type="button" aria-label={label || `Xem video ${index + 1}`} className="grid min-h-0 grid-cols-1 grid-rows-1 text-left focus-visible:-outline-offset-2" onClick={() => onSelect(index)}>{preview}</button> : preview}
         </li>
-      ))}
+      })}
     </ul>
   )
 }

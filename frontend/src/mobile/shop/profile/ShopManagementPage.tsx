@@ -15,7 +15,7 @@ import { loadShopPhotos } from '../../../features/profile/shop/shopPhotos'
 import ShopServiceDialog from './ShopServiceDialog'
 import ShopServiceList from './ShopServiceList'
 import ShopServicePriceDialog from './ShopServicePriceDialog'
-import { ownShopInformationPath, publicShopInformationPath, publicShopProfilePath, readShopServices, saveShopServices } from '../../../features/profile/shop/shopProfileData'
+import { ownShopInformationPath, ownShopProfilePath, publicShopInformationPath, readShopServices, saveShopServices } from '../../../features/profile/shop/shopProfileData'
 import type { ShopService } from '../../../features/profile/shop/shopProfileData'
 import type { ShopRegistration } from '../../../features/profile/shop/shopRegistration'
 
@@ -79,7 +79,7 @@ export function ShopManagementWorkspace({ registration }: {
       <ShopInformationHeader title={registration ? 'Đăng ký tài khoản chủ cửa hàng' : 'Quản lý cửa hàng'} backTo={registration ? '/profile' : ownShopInformationPath} />
       <div className="flex flex-1 flex-col gap-4 px-4 pb-6 pt-2">
         {!registration && tab === 'Hồ sơ & Địa điểm' && (
-          <Link to={publicShopProfilePath} className="flex min-h-11 items-center gap-2.5 rounded-field border border-auth-line px-4 text-sm font-bold text-[#302b23] focus-visible:outline-amber">
+          <Link to={ownShopProfilePath} className="flex min-h-11 items-center gap-2.5 rounded-field border border-auth-line px-4 text-sm font-bold text-[#302b23] focus-visible:outline-amber">
             <ExternalLink size={17} className="text-settings-copy" aria-hidden="true" />Xem trang cửa hàng
           </Link>
         )}

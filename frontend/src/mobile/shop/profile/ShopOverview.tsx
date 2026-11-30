@@ -1,13 +1,15 @@
 import { CalendarDays, ChevronDown, CircleCheck, Star, Wallet } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import CalendarMonth from '../../../shared/forms/CalendarMonth'
 import FieldPopover from '../../../shared/forms/FieldPopover'
 import { AuthLayout } from '../../shared/layout/AuthLayout'
 import HomeNavigation from '../../shared/layout/HomeNavigation'
 import PageHeader from '../../../shared/layout/PageHeader'
 import { readPreference } from '../../../features/settings/accountPreferences'
-import { shopRating } from '../../../features/profile/shop/shopProfileData'
+import { ownShopReviewsPath, readPublishedShop, shopRating } from '../../../features/profile/shop/shopProfileData'
+import { readOwnerAppointments } from '../../../features/booking/shopBookingWorkflow'
+import { shopToday } from '../../../features/booking/shopBookingData'
 
 const services = [
   { name: 'Tắm & cắt tỉa', color: '#f5a623' },
@@ -183,7 +185,7 @@ function ServiceChart({ counts, appointmentCount }: { counts: number[]; appointm
   )
 }
 
-export default function ShopOverview() {
+export default function ShopOverview({ desktop = false }: { desktop?: boolean }) {
   const [range, setRange] = useState(sampleRange)
   if (!readPreference('shop-owner', false)) return <Navigate to="/map" replace />
 
@@ -200,15 +202,12 @@ export default function ShopOverview() {
     { label: 'Đánh giá cửa hàng', value: `${shopRating.score} / 5`, icon: Star, detail: `Từ ${shopRating.reviews} đánh giá của khách` },
   ]
 
-  return (
-    <AuthLayout lockViewport>
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <PageHeader title="Tổng quan" />
-        <div className="space-y-4 px-4 pb-6 pt-4 text-[#302b23]">
-          <OverviewDatePicker range={range} onChange={setRange} />
+  const dashboard = (
+        <div className={desktop ? 'owner-overview space-y-4' : 'space-y-4 px-4 pb-6 pt-4 text-[#302b23]'}>
+          {desktop ? <header className="owner-heading"><div><h1>Chào Minh Anh, một ngày thật vui!</h1><p>Cùng {readPublishedShop().name} chăm sóc thú cưng hôm nay.</p></div><OverviewDatePicker range={range} onChange={setRange} /></header> : <OverviewDatePicker range={range} onChange={setRange} />}
           {days.length > 0 ? (
             <>
-              <dl className="grid grid-cols-2 gap-3">
+              <dl className={desktop ? 'owner-stats' : 'grid grid-cols-2 gap-3'}>
                 {stats.map(({ label, value, icon: Icon, detail, positive }) => (
                   <div key={label} className={cardClass}>
                     <dt className={`flex items-start justify-between gap-1.5 text-xs font-semibold ${mutedClass}`}>
@@ -219,13 +218,38 @@ export default function ShopOverview() {
                   </div>
                 ))}
               </dl>
-              <RevenueChart days={days} revenue={revenue} showComparison={showComparison} />
-              <ServiceChart counts={counts} appointmentCount={appointmentCount} />
+              <div className={desktop ? 'owner-grid' : 'space-y-4'}>
+                <RevenueChart days={days} revenue={revenue} showComparison={showComparison} />
+                <ServiceChart counts={counts} appointmentCount={appointmentCount} />
+              </div>
             </>
           ) : (
             <p role="status" className={`${cardClass} text-center text-sm ${mutedClass}`}>Chưa có số liệu tổng quan cho khoảng thời gian này.</p>
           )}
         </div>
+  )
+  if (desktop) {
+    const appointments = readOwnerAppointments()
+    const today = appointments.filter(({ date, status }) => date.startsWith(shopToday()) && status !== 'Đã hủy')
+    const pending = appointments.filter(({ status }) => status === 'Chờ xác nhận').length
+    return <main className="owner-stack">
+      {dashboard}
+      <div className="owner-grid">
+        <section className="owner-card"><div className="owner-actions justify-between"><h2>Lịch hẹn hôm nay</h2><Link className="owner-button" to="/booking">Xem tất cả</Link></div>
+          <table className="owner-table mt-3"><thead><tr><th>Giờ hẹn</th><th>Thú cưng / Khách hàng</th><th>Dịch vụ</th><th>Trạng thái</th></tr></thead>
+            <tbody>{today.slice(0, 5).map((item) => <tr key={item.id}><td>{item.date.split(' - ')[1]}</td><td><Link to={`/booking?appointment=${encodeURIComponent(item.id)}`}>{item.pet}<small>{item.customer}</small></Link></td><td>{item.service}</td><td>{item.status}</td></tr>)}</tbody>
+          </table>{!today.length && <p className="py-3 owner-muted">Chưa có lịch hẹn hôm nay.</p>}
+        </section>
+        <section className="owner-card owner-stack"><h2>Cần bạn xử lý</h2><Link className="owner-callout" to="/booking?status=pending">{pending} yêu cầu chờ xác nhận</Link><Link className="owner-button" to="/chat">Xem tin nhắn từ khách hàng</Link><Link className="owner-button" to={ownShopReviewsPath}>Xem đánh giá mới</Link></section>
+      </div>
+    </main>
+  }
+
+  return (
+    <AuthLayout lockViewport>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <PageHeader title="Tổng quan" />
+        {dashboard}
       </div>
       <HomeNavigation onOverview />
     </AuthLayout>

@@ -19,10 +19,11 @@ type Pin = { x: number; y: number }
 const licenseTypes = ['application/pdf', 'image/jpeg', 'image/png']
 const maxLicenseSize = 5 * 1024 * 1024
 
-export default function ShopInformationForm({ children, onRegister, previousRegistration }: {
+export default function ShopInformationForm({ children, onRegister, previousRegistration, desktop = false }: {
   children?: ReactNode
   onRegister?: (details: ShopRegistrationDetails, license: File) => Promise<void>
   previousRegistration?: ShopRegistration
+  desktop?: boolean
 }) {
   const formId = useId()
   const [draft] = useState(() => onRegister
@@ -79,7 +80,8 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
 
   return (
     <>
-      <form id={formId} onSubmit={submit} onChange={() => { setStatus(''); setError('') }} className="space-y-4 rounded-hero border border-auth-line p-4 text-[#302b23]">
+      <div className={desktop ? 'owner-management-grid' : 'contents'}>
+      <form id={formId} onSubmit={submit} onChange={() => { setStatus(''); setError('') }} className="space-y-4 rounded-hero border border-auth-line bg-white p-4 text-[#302b23]">
         <div className="space-y-2">
           <h2 className="text-lg font-bold">Thông tin cửa hàng</h2>
           <p className="text-xs leading-[17px] text-settings-copy">Thông tin này được hiển thị công khai với khách hàng{onRegister ? ' sau khi hồ sơ được duyệt.' : '.'}</p>
@@ -132,7 +134,8 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
         ) : <p className="text-xs leading-[17px] text-settings-copy">Thay đổi thông tin sẽ được Pawtner xét duyệt trước khi hiển thị. Hồ sơ hiện tại vẫn hoạt động bình thường.</p>}
         {error && <p role="alert" className="text-xs text-booking-danger">{error}</p>}
       </form>
-      {children}
+      <div className={desktop ? 'owner-stack' : 'contents'}>{children}</div>
+      </div>
       <div className="space-y-2 pt-1">
         <Button type="submit" form={formId} size="large" disabled={busy} className={`${onRegister ? 'ml-auto' : 'mx-auto'} gap-2 px-5 !text-sm disabled:opacity-60`}>
           <Send size={17} aria-hidden="true" />{busy ? 'Đang lưu hồ sơ…' : onRegister ? 'Gửi hồ sơ đăng ký' : 'Gửi duyệt thay đổi'}

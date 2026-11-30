@@ -1,6 +1,7 @@
 import { Fragment } from 'react'
-import { NavLink, useLocation, useOutlet } from 'react-router-dom'
+import { NavLink, useLocation, useNavigate, useOutlet } from 'react-router-dom'
 import { settingsPath } from '../../features/settings/accountPreferences'
+import { switchToShopAccount } from '../../features/profile/shop/shopRegistration'
 import DesktopSidebar from './DesktopSidebar'
 import './desktopSettings.css'
 
@@ -15,6 +16,7 @@ const settingsLinks = [
 
 export default function DesktopSettings() {
   const { key } = useLocation()
+  const navigate = useNavigate()
   const page = useOutlet()
 
   return (
@@ -27,6 +29,9 @@ export default function DesktopSettings() {
             <span>{label}</span>
           </NavLink>
         ))}
+        <button type="button" className="mt-3 rounded-lg border border-auth-line px-3 py-2 text-left text-sm font-bold" onClick={() => navigate(switchToShopAccount())}>
+          Chuyển sang tài khoản chủ cửa hàng
+        </button>
       </nav>
       <Fragment key={key}>{page}</Fragment>
     </div>

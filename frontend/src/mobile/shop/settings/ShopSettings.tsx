@@ -63,7 +63,7 @@ const notificationGroups = [
     ['news', 'Tin tức từ Pawtner', 'Tính năng mới và chương trình ưu đãi.'],
   ] },
 ] as const
-export function ShopNotificationSettings() {
+export function ShopNotificationSettings({ embedded = false }: { embedded?: boolean }) {
   const [preferences, setPreferences] = useState(() => ({ ...shopNotificationDefaults, ...readPreference(shopNotificationKey, shopNotificationDefaults) }))
   const [error, setError] = useState('')
 
@@ -78,8 +78,8 @@ export function ShopNotificationSettings() {
     }
   }
 
-  return (
-    <SettingsLayout title="Thông báo" backTo={shopSettingsPath}>
+  const fields = (
+    <>
       {notificationGroups.map(({ title, rows }) => (
         <SettingsCard key={title} title={title}>
           {rows.map(([key, label, description]) => <ShopSettingsToggle key={key} label={label} description={description} checked={preferences[key]}
@@ -88,8 +88,9 @@ export function ShopNotificationSettings() {
       ))}
       {error && <p role="alert" className="text-sm text-booking-danger">{error}</p>}
       <p className={settingsCopyClass}>Tùy chọn được lưu tự động trên thiết bị này.</p>
-    </SettingsLayout>
+    </>
   )
+  return embedded ? <div className="mt-3 space-y-3">{fields}</div> : <SettingsLayout title="Thông báo" backTo={shopSettingsPath}>{fields}</SettingsLayout>
 }
 
 export function ShopLanguageSettings() {
