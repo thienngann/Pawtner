@@ -1,6 +1,6 @@
 import { Bell, Calendar, House, LogOut, MapPin, MessageCircle, Search, SquarePlus, UserRound } from 'lucide-react'
 import { useCallback, useContext, useRef, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { DesktopComposerContext } from '../../shared/layout/desktopComposerContext'
 import { setShopOwner } from '../../features/profile/shop/shopProfileData'
 import { setAccountEmail } from '../../features/profile/accountEmail'
@@ -24,6 +24,8 @@ export default function DesktopSidebar({ compact = false }: {
   compact?: boolean
 }) {
   const location = useLocation()
+  const [searchParams] = useSearchParams()
+  const searchLabel = location.pathname === '/search' ? searchParams.get('q')?.trim() || 'Tìm kiếm' : 'Tìm kiếm'
   const composerOpen = useContext(DesktopComposerContext)
   const trigger = useRef<HTMLButtonElement>(null)
   const searchTrigger = useRef<HTMLButtonElement>(null)
@@ -39,7 +41,7 @@ export default function DesktopSidebar({ compact = false }: {
       <Link to="/home" className="desktop-home-brand"><img src={brandIcon} alt="" /><span>Pawtner</span></Link>
       <button ref={searchTrigger} type="button" className="desktop-home-search" aria-haspopup="dialog" aria-expanded={searchOpen} aria-controls={searchOpen ? 'desktop-search-panel' : undefined}
         onClick={() => setActivePanel(searchOpen ? null : { kind: 'search', locationKey: location.key })}>
-        <Search size={21} aria-hidden="true" /><span>Tìm kiếm</span>
+        <Search size={21} aria-hidden="true" /><span className="truncate">{searchLabel}</span>
       </button>
       <nav aria-label="Điều hướng chính">
         {navigation.map(({ label, icon: Icon, to, activeIconClass }) => {

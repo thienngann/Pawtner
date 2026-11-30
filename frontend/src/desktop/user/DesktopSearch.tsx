@@ -11,7 +11,7 @@ export default function DesktopSearch({ trigger, onClose }: {
 
   useEffect(() => {
     function dismissOutside(event: MouseEvent) {
-      if (event.target instanceof Element && event.target.closest('.desktop-home-sidebar, .owner-top-actions')) return
+      if (event.target instanceof Element && event.target.closest('.desktop-home-sidebar, .owner-sidebar, .owner-top-actions')) return
       const path = event.composedPath()
       if (panel.current && trigger.current && !path.includes(panel.current) && !path.includes(trigger.current)) onClose()
     }
@@ -43,7 +43,7 @@ export default function DesktopSearch({ trigger, onClose }: {
         }}><X size={20} /></button>
       </header>
       <div className="desktop-search-panel-body">
-        <SearchContent desktop autoFocus />
+        <SearchContent desktop autoFocus panel onSearchSubmitted={onClose} />
       </div>
     </section>
   )

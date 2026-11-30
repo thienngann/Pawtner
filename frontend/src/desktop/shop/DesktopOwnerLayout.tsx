@@ -1,6 +1,6 @@
 import { Bell, CalendarDays, ChevronDown, LayoutDashboard, LogOut, MessageCircle, Search, Settings, Star, Store, Users } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useSearchParams } from 'react-router-dom'
 import brand from '../../assets/desktop-home/brand.svg'
 import { readPublishedShop, ownShopManagementPath, ownShopOverviewPath, ownShopProfilePath, ownShopReviewsPath, setShopOwner } from '../../features/profile/shop/shopProfileData'
 import { setShopRegistrationEmail } from '../../features/profile/shop/shopRegistration'
@@ -24,6 +24,8 @@ const management = [
 
 export default function DesktopOwnerLayout({ registration = false }: { registration?: boolean }) {
   const location = useLocation()
+  const [searchParams] = useSearchParams()
+  const searchQuery = location.pathname === '/search' ? searchParams.get('q')?.trim() : ''
   const trigger = useRef<HTMLButtonElement>(null)
   const searchTrigger = useRef<HTMLButtonElement>(null)
   const [activePanel, setActivePanel] = useState<{ kind: 'search' | 'notifications'; locationKey: string } | null>(null)
@@ -55,6 +57,9 @@ export default function DesktopOwnerLayout({ registration = false }: { registrat
       </header>
       {!registration && <aside className="owner-sidebar">
         <Link to={ownShopProfilePath} className="owner-shop-link"><span className="owner-monogram">PL</span><span><strong>{shop.name}</strong><small>Chăm sóc thú cưng</small></span></Link>
+        {searchQuery && <button type="button" className="owner-search-query" aria-haspopup="dialog" aria-expanded={searchOpen} aria-controls={searchOpen ? 'desktop-search-panel' : undefined} onClick={() => setActivePanel(searchOpen ? null : { kind: 'search', locationKey: location.key })}>
+          <Search size={18} aria-hidden="true" /><span>{searchQuery}</span>
+        </button>}
         <nav aria-label="Không gian chủ cửa hàng">
           <p>Menu</p>
           {navigation.map(({ label, to, icon: Icon }) => <NavLink key={to} to={to}><Icon size={18} /><span>{label}</span></NavLink>)}

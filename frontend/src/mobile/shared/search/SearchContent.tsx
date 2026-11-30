@@ -1,13 +1,12 @@
 import PostFeedViewer from '../feed/PostFeedViewer'
 import { MOCK_DESKTOP_POSTS } from '../../../features/feed/feedData'
-import { ChevronLeft, Funnel, Play, Search as SearchIcon, Star, UserRoundPlus, X } from 'lucide-react'
+import { ChevronLeft, Funnel, Heart, Play, Search as SearchIcon, Star, UserRoundPlus, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import desktopPets from '../../../assets/desktop-home/pets.png'
 import searchFriend from '../../../assets/desktop-home/search-friend.svg'
 import searchShop from '../../../assets/desktop-home/search-shop.png'
-import searchFilter from '../../../assets/desktop-home/search-filter.svg'
 import searchStar from '../../../assets/desktop-home/search-star.svg'
 import searchFollow from '../../../assets/desktop-home/search-follow.svg'
 import searchPlay from '../../../assets/desktop-home/search-play.svg'
@@ -19,12 +18,12 @@ import SearchFilter from './SearchFilter'
 import SearchBar from '../../../shared/ui/SearchBar'
 import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
 import { normalizeSearch } from '../../../shared/utils/normalizeSearch'
+import { readRecentSearches, rememberSearch, saveRecentSearches } from './searchHistory'
 
-const categories = ['Tất cả', 'Video', 'Người dùng', 'Cửa hàng']
+const categories = ['Tất cả', 'Người dùng', 'Video', 'Cửa hàng']
 const profileName = 'Vitamin Mèo'
 const shopName = 'Vitamin Chó Mèo'
 const catQuery = 'Mèo tây chân ngắn'
-const initialRecent = [profileName, catQuery]
 const videoFilters = [
   { daysAgo: 2, group: 'Đã thích' },
   { daysAgo: 4, group: 'Bạn bè' },
@@ -101,29 +100,47 @@ function ResultProfile({ name, image, isShop = false, desktop, children }: {
   )
 }
 
-export default function SearchContent({ desktop, autoFocus = false }: { desktop: boolean; autoFocus?: boolean }) {
+export default function SearchContent({ desktop, autoFocus = false, panel = false, onSearchSubmitted }: {
+  desktop: boolean
+  autoFocus?: boolean
+  panel?: boolean
+  onSearchSubmitted?: () => void
+}) {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [searchParams] = useSearchParams()
+  const initialQuery = searchParams.get('q')?.trim() ?? ''
   const inputRef = useRef<HTMLInputElement>(null)
-  const [draft, setDraft] = useState('')
-  const [query, setQuery] = useState('')
-  const [recent, setRecent] = useState(initialRecent)
+  const [draft, setDraft] = useState(initialQuery)
+  const [query, setQuery] = useState(panel ? '' : initialQuery)
+  const [recent, setRecent] = useState(readRecentSearches)
   const [category, setCategory] = useState(categories[0])
   const [filterOpen, setFilterOpen] = useState(false)
   const [filters, setFilters] = useState<Record<string, string>>({})
   const term = normalizeSearch(query)
   const matches = (value: string) => normalizeSearch(value).includes(term)
-  const showUser = matches(profileName) && (category === 'Tất cả' || category === 'Người dùng')
-  const showShop = (matches(shopName) || matches(profileName)) && (category === 'Tất cả' || category === 'Cửa hàng')
-  const showVideos = (matches(profileName) || matches(catQuery)) && (category === 'Tất cả' || category === 'Video')
-  const videos = filterVideos(thumbnails, filters)
+  const showUser = matches(profileName) && ((!desktop && category === 'Tất cả') || category === 'Người dùng')
+  const showShop = (matches(shopName) || matches(profileName)) && ((!desktop && category === 'Tất cả') || category === 'Cửa hàng')
+  const matchingVideos = matches(profileName) || matches(catQuery) ? thumbnails : thumbnails.filter(({ post }) =>
+    normalizeSearch(`${post.author} ${post.caption} ${post.mediaAlt} ${post.hashtags}`).includes(term))
+  const showVideos = matchingVideos.length > 0 && (category === 'Tất cả' || category === 'Video')
+  const videos = filterVideos(matchingVideos, filters)
   const [viewerIndex, setViewerIndex] = useState<number | null>(null)
 
   function submitSearch(value: string) {
     const next = value.trim()
     if (!next) return
+    setRecent(rememberSearch(next))
+    if (desktop) {
+      if (location.pathname !== '/search' || initialQuery !== next) {
+        navigate({ pathname: '/search', search: `?${new URLSearchParams({ q: next })}` })
+      }
+      onSearchSubmitted?.()
+      return
+    }
     setDraft(next)
     setQuery(next)
     setCategory(categories[0])
-    setRecent((current) => [next, ...current.filter((item) => normalizeSearch(item) !== normalizeSearch(next))])
   }
 
   function clearSearch() {
@@ -151,8 +168,8 @@ export default function SearchContent({ desktop, autoFocus = false }: { desktop:
     />
   )
   const filterButton = query && (
-    <button type="button" aria-label="Bộ lọc" aria-haspopup="dialog" className="grid size-[21px] shrink-0 place-items-center" onClick={() => setFilterOpen(true)}>
-      {desktop ? <img src={searchFilter} alt="" /> : <Funnel size={22} strokeWidth={2.25} />}
+    <button type="button" aria-label="Bộ lọc" aria-haspopup="dialog" aria-expanded={filterOpen} className="grid size-[21px] shrink-0 place-items-center" onClick={() => setFilterOpen(true)}>
+      <Funnel size={22} strokeWidth={2.25} aria-hidden="true" />
     </button>
   )
   const mobileHeader = !desktop && (
@@ -170,6 +187,7 @@ export default function SearchContent({ desktop, autoFocus = false }: { desktop:
     <>
       {query ? (
         <>
+          {desktop && <h1 className="sr-only">Kết quả tìm kiếm cho {query}</h1>}
           <div className={desktop ? 'desktop-search-toolbar' : undefined}>
             <UnderlineTabs label="Loại kết quả" items={categories} selected={category} onChange={setCategory} className="mt-3" />
             {desktop && filterButton}
@@ -188,8 +206,23 @@ export default function SearchContent({ desktop, autoFocus = false }: { desktop:
               <section className={desktop ? 'desktop-search-videos' : showShop || showUser ? 'pt-1' : undefined}>
                 <h2 className={desktop ? 'sr-only' : 'mb-2.5 px-3.5 text-sm font-bold'}>Video</h2>
                 {videos.length === 0 && <p role="status" className="px-3.5 text-sm">Không có video phù hợp với bộ lọc.</p>}
-                <div className={`grid gap-0.5 ${desktop ? 'grid-cols-5' : 'grid-cols-3'}`}>
-                  {videos.map(({ post, index }, gridIdx) => (
+                <div className={desktop ? 'search-video-grid' : 'grid grid-cols-3 gap-0.5'}>
+                  {videos.map(({ post, index, daysAgo }, gridIdx) => desktop ? (
+                    <article key={post.id} className="search-video-card">
+                      <button type="button" className="search-video-cover" aria-label={`Xem video: ${post.mediaAlt}`} onClick={() => setViewerIndex(gridIdx)}>
+                        <img src={post.media} alt={post.mediaAlt} loading="lazy" />
+                        <span className="search-video-likes"><Heart size={15} aria-hidden="true" />{post.likes.toLocaleString('vi-VN')}</span>
+                      </button>
+                      <p className="search-video-caption" title={post.caption}>{post.caption}</p>
+                      <div className="search-video-meta">
+                        <Link to={accountProfile(post.author)} className="search-video-author">
+                          <img src={post.avatar} alt="" loading="lazy" />
+                          <span>{post.author}</span>
+                        </Link>
+                        <span className="search-video-date">{daysAgo === 0 ? 'Hôm nay' : `${daysAgo} ngày trước`}</span>
+                      </div>
+                    </article>
+                  ) : (
                     <button
                       key={index}
                       type="button"
@@ -224,7 +257,11 @@ export default function SearchContent({ desktop, autoFocus = false }: { desktop:
                     <span className="block text-[13px] leading-5 max-lg:text-sm">{matchesProfile(item) ? 'Trang cá nhân' : 'Thông tin'}</span>
                   </span>
                 </button>
-                <button type="button" aria-label={`Xóa ${item} khỏi tìm kiếm gần đây`} onClick={() => setRecent((current) => current.filter((entry) => entry !== item))} className="grid size-11 shrink-0 place-items-center">
+                <button type="button" aria-label={`Xóa ${item} khỏi tìm kiếm gần đây`} onClick={() => {
+                  const next = recent.filter((entry) => entry !== item)
+                  setRecent(next)
+                  saveRecentSearches(next)
+                }} className="grid size-11 shrink-0 place-items-center">
                   <X size={19} className="max-lg:size-[21px]" />
                 </button>
               </li>
@@ -245,7 +282,7 @@ export default function SearchContent({ desktop, autoFocus = false }: { desktop:
   )
   return desktop ? (
     <div className="desktop-search-content">
-      <div className="desktop-search-input">{searchBar}</div>
+      {(panel || !query) && <div className="desktop-search-input">{searchBar}</div>}
       {content}
     </div>
   ) : <AuthLayout>{mobileHeader}{content}</AuthLayout>
