@@ -59,6 +59,7 @@ function PostPicker({ desktop, tags, selectedTags, onToggleTag, onSelectLocation
   const term = normalizeSearch(query.trim())
   const matches = (name: string) => normalizeSearch(name).includes(term)
   const avatarSize = desktop ? 'size-8' : 'size-10'
+  const pickerTextSize = desktop ? 'text-base' : 'text-sm'
   const groups = [
     { title: 'Thú cưng của bạn', entries: pets, gap: 'gap-1.5' },
     { title: 'Danh sách bạn bè', entries: friends, gap: 'gap-4' },
@@ -67,15 +68,17 @@ function PostPicker({ desktop, tags, selectedTags, onToggleTag, onSelectLocation
   return (
     <div className="flex w-full min-w-0 flex-1 flex-col bg-white">
       <PostHeader title={tags ? 'Gắn thẻ' : 'Thêm địa điểm'} onBack={onBack} />
-      <div className={`flex min-w-0 flex-col gap-2 px-[15px] pt-2.5 ${desktop ? '[&_form]:h-10 [&_input]:text-xs' : ''}`}>
-        <SearchBar compact={!desktop} value={query} onChange={setQuery} onClear={() => setQuery('')} placeholder={tags ? 'Tìm kiếm' : 'Tìm kiếm địa điểm'} />
+      <div className="flex min-w-0 flex-col gap-2 px-[15px] pt-2.5">
+        <div className={desktop ? '[&_input]:!text-sm' : undefined}>
+          <SearchBar compact={!desktop} value={query} onChange={setQuery} onClear={() => setQuery('')} placeholder={tags ? 'Tìm kiếm' : 'Tìm kiếm địa điểm'} />
+        </div>
         {tags ? groups.map(({ title, entries, gap }) => {
           const visible = entries.filter(({ name }) => matches(name))
           if (!visible.length) return null
 
           return (
             <section key={title} className="flex flex-col gap-2 last:mt-1.5">
-              <h2 className="text-sm font-semibold">{title}</h2>
+              <h2 className={`${pickerTextSize} font-semibold`}>{title}</h2>
               <ul className={`flex flex-col ${gap}`}>
                 {visible.map((entry) => {
                   const checked = selectedTags.includes(entry.name)
@@ -86,7 +89,7 @@ function PostPicker({ desktop, tags, selectedTags, onToggleTag, onSelectLocation
                       <Link to={accountProfile(entry.name)} aria-label={`Xem hồ sơ ${entry.name}`} className="shrink-0 rounded-full focus-visible:outline-amber">
                         <PostAvatar size={avatarSize} image={'image' in entry ? entry.image : undefined} initials={'initials' in entry ? entry.initials : undefined} />
                       </Link>
-                      <label className={`flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 font-medium ${desktop ? 'min-h-8 text-sm' : 'min-h-10 text-base'}`}>
+                      <label className={`flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-base font-medium ${desktop ? 'min-h-8' : 'min-h-10'}`}>
                         <span className="flex-1">{entry.name}</span>
                         <span className="mr-0.5 grid size-5 place-items-center">
                           <input type="checkbox" checked={checked} onChange={() => onToggleTag(entry.name)} className="peer sr-only" />
@@ -101,11 +104,11 @@ function PostPicker({ desktop, tags, selectedTags, onToggleTag, onSelectLocation
           )
         }) : (
           <section className="flex flex-col gap-1.5">
-            <h2 className="text-sm font-semibold">Gợi ý</h2>
+            <h2 className={`${pickerTextSize} font-semibold`}>Gợi ý</h2>
             <ul className="flex flex-col gap-1.5">
               {locations.filter(matches).map((name) => (
                 <li key={name}>
-                  <button type="button" onClick={() => onSelectLocation(name)} className="flex w-full items-center gap-2.5 text-left text-sm font-medium focus-visible:outline-amber">
+                  <button type="button" onClick={() => onSelectLocation(name)} className={`flex w-full items-center gap-2.5 text-left ${pickerTextSize} font-medium focus-visible:outline-amber`}>
                     <PostAvatar size={avatarSize} color={`border-2 border-white ${name === locations[0] ? 'bg-amber' : 'bg-caramel'}`} />
                     {name}
                   </button>
@@ -180,9 +183,9 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
             <div className="flex items-center gap-3 pl-0.5">
               <PostAvatar initials="U" size={desktop ? 'size-9' : 'size-10'} />
               <div className="min-w-0">
-                <p className="text-sm font-medium">{authorName}</p>
+                <p className={`${desktop ? 'text-base' : 'text-sm'} font-medium`}>{authorName}</p>
                 {(location || selectedTags.length > 0) && (
-                  <p className="break-words text-sm text-cocoa">{[location, ...selectedTags].filter(Boolean).join(' · ')}</p>
+                  <p className={`break-words ${desktop ? 'text-base' : 'text-sm'} text-cocoa`}>{[location, ...selectedTags].filter(Boolean).join(' · ')}</p>
                 )}
               </div>
             </div>
@@ -191,7 +194,7 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
               placeholder="Thú cưng của bạn hôm nay thế nào?"
               value={caption}
               onChange={(event) => setCaption(event.target.value)}
-              className={`mt-[15px] min-h-20 w-full min-w-0 flex-1 resize-none bg-transparent font-medium placeholder:text-search-icon focus-visible:outline-amber ${desktop ? 'text-base' : 'text-[15px]'}`}
+              className={`mt-[15px] min-h-20 w-full min-w-0 flex-1 resize-none bg-transparent font-medium placeholder:text-search-icon focus-visible:outline-amber ${desktop ? 'text-lg' : 'text-[15px]'}`}
             />
             <input
               ref={videoInput}
@@ -216,7 +219,7 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
                 <Link to={`${composerPath}/tags`} replace={desktop} state={pickerState} aria-label="Gắn thẻ" className={toolbarActionClass}><AtSign size={20} strokeWidth={3} /></Link>
                 <Link to={`${composerPath}/location`} replace={desktop} state={pickerState} aria-label="Thêm địa điểm" className={toolbarActionClass}><MapPin size={20} strokeWidth={2.75} /></Link>
               </div>
-              <Button type="submit" className={`w-full !h-9 ${desktop ? '!text-sm' : '!text-[13px]'}`} disabled={!caption.trim() && !video}>Đăng bài</Button>
+              <Button type="submit" className={`w-full !h-9 ${desktop ? '!text-base' : '!text-[13px]'}`} disabled={!caption.trim() && !video}>Đăng bài</Button>
             </div>
           </form>
         </>
@@ -234,7 +237,7 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
       }}
       className="fixed inset-0 m-auto max-h-[calc(100dvh-32px)] w-[calc(100%-32px)] max-w-[450px] overflow-y-auto rounded-hero bg-white font-sans text-black backdrop:bg-black/50"
     >
-      <div className="flex min-h-[420px] flex-col px-2 py-2 [&_h1]:text-base">{content}</div>
+      <div className="flex min-h-[420px] flex-col px-2 py-2 [&_h1]:text-lg">{content}</div>
     </dialog>
   ) : (
     <AuthLayout compactStatusBar>{content}</AuthLayout>

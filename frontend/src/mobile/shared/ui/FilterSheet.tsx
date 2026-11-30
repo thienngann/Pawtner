@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import BottomSheet from './BottomSheet'
 import Button from '../../../shared/ui/Button'
 
-export default function FilterSheet({ children, afterActions, onClose, onReset, onApply, desktop = false, compact = false, className }: {
+export default function FilterSheet({ children, afterActions, onClose, onReset, onApply, desktop = false, nonModal = false, compact = false, className }: {
   children: ReactNode
   afterActions?: ReactNode
   className?: string
@@ -10,10 +10,11 @@ export default function FilterSheet({ children, afterActions, onClose, onReset, 
   onReset: () => void
   onApply: () => void
   desktop?: boolean
+  nonModal?: boolean
   compact?: boolean
 }) {
   return (
-    <BottomSheet title="Bộ lọc tìm kiếm" onClose={onClose} desktop={desktop} className={className ?? (desktop ? 'desktop-search-filter' : undefined)}>
+    <BottomSheet title="Bộ lọc tìm kiếm" onClose={onClose} desktop={desktop} nonModal={nonModal} className={className ?? (desktop ? 'desktop-search-filter' : undefined)}>
       <form className={`flex flex-col ${compact ? 'gap-3 py-3' : 'gap-5 pb-2.5 pt-5'}`} onSubmit={(event) => {
         event.preventDefault()
         onApply()

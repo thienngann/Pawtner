@@ -1,5 +1,4 @@
 import PostFeedViewer from '../../shared/feed/PostFeedViewer'
-import { buildFeedItemsFromThumbnails } from '../../../features/feed/feedData'
 import { Bookmark, Grid2X2, Heart, MapPin, Menu, PawPrint, Settings, UserRoundMinus, UserRoundPlus } from 'lucide-react'
 import { useState, type MouseEvent, type ReactNode } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
@@ -21,7 +20,7 @@ import ProfileAccountActions from '../../shared/profile/ProfileAccountActions'
 import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
 import { petsPath } from '../../../features/pets/petProfileStore'
 import { readSamplePostReactions, samplePostPreview } from '../../../features/feed/samplePostReactions'
-import { accountId as getAccountId, findProfile, friends, isFriend, otherAccountFriends, ownAccountId, ownProfile, profileVideos, publicProfileVideos, readFriendshipChanges, saveFriendshipChanges, withFriendInvite, withoutFriend } from '../../../features/profile/user/profileData'
+import { accountId as getAccountId, findProfile, friends, isFriend, likedProfileVideos, otherAccountFriends, ownAccountId, ownProfile, profileVideos, publicProfileVideos, readFriendshipChanges, savedProfileVideos, saveFriendshipChanges, withFriendInvite, withoutFriend } from '../../../features/profile/user/profileData'
 
 const videosTab = `Video: ${profileVideos.length}` as const
 const tabs = [videosTab, 'Đã lưu', 'Đã thích'] as const
@@ -67,9 +66,13 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
   const connected = Boolean(accountId && isFriend(accountId, friendship))
   const sent = Boolean(accountId && !connected && friendship.sent.includes(accountId))
   const reactions = readSamplePostReactions()
+  const isSavedTab = tab === 'Đã lưu'
+  const reactionVideos = isSavedTab ? savedProfileVideos : likedProfileVideos
+  const hasSamplePost = reactions[isSavedTab ? 'saved' : 'liked']
+  const ownReactionVideos = hasSamplePost ? [samplePostPreview, ...reactionVideos] : reactionVideos
   const videos = tab === videosTab
     ? accountId ? publicProfileVideos : profileVideos
-    : !accountId && reactions[tab === 'Đã lưu' ? 'saved' : 'liked'] ? [samplePostPreview] : []
+    : accountId ? [] : ownReactionVideos
 
   function updateFriendship(next: typeof friendship) {
     saveFriendshipChanges(next)
@@ -196,10 +199,9 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
         <PostFeedViewer
           desktop={desktop}
           initialIndex={viewerIndex}
-          posts={buildFeedItemsFromThumbnails(
-            videos,
-            tab === videosTab ? { name: profile.name, avatar: profile.image } : undefined,
-          )}
+          posts={videos.map(({ post }) => tab === videosTab
+            ? { ...post, author: profile.name, avatar: profile.image ?? post.avatar }
+            : post)}
           onClose={() => setViewerIndex(null)}
         />
       )}

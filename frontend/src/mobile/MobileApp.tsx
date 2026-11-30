@@ -39,7 +39,7 @@ import { EditProfileSettings, PasswordSettings } from './shared/settings/Account
 import { BlockedAccountsSettings, LanguageSettings, NotificationSettings, PrivacySettings } from './shared/settings/SystemPreferencePages'
 import HelpCenter from './shared/settings/HelpCenter'
 import LandingPage from '../desktop/user/LandingPage'
-import DesktopSettings from '../desktop/user/DesktopSettings'
+import DesktopSettings, { DesktopShopAccountSettings } from '../desktop/user/DesktopSettings'
 import DesktopShopLayout from '../desktop/user/DesktopShopLayout'
 import DesktopOwnerLayout from '../desktop/shop/DesktopOwnerLayout'
 import OwnerCommunity from '../desktop/shop/OwnerCommunity'
@@ -136,6 +136,7 @@ function AppRoutes() {
         <Route path={settingsPath} element={desktop ? <DesktopSettings /> : undefined}>
           <Route index element={desktop ? <Navigate to="edit-profile" replace /> : <Profile showSettings />} />
           <Route path="edit-profile" element={<EditProfileSettings />} />
+          {desktop && <Route path="shop-account" element={<DesktopShopAccountSettings />} />}
           <Route path="password" element={<PasswordSettings />} />
           <Route path="privacy" element={<PrivacySettings />} />
           <Route path="privacy/blocked" element={<BlockedAccountsSettings />} />

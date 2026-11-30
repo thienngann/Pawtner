@@ -1,8 +1,9 @@
-import image from '../../assets/desktop-home/pets.png'
+import { MOCK_DESKTOP_POSTS } from './feedData'
 import { readPreference } from '../settings/accountPreferences'
 
 const key = 'sample-post-reactions'
-export const samplePostPreview = { image, views: '12,4K' }
+const post = MOCK_DESKTOP_POSTS[0]
+export const samplePostPreview = { image: post.media, alt: post.mediaAlt, views: '12,4K', post }
 
 export function readSamplePostReactions() {
   return readPreference(key, { liked: false, saved: false })

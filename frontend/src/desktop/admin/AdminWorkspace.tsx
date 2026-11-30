@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Bell, Check, Clock3, Flag, LockKeyhole, LogOut, PawPrint, Pencil, Search, Unlock, XCircle } from 'lucide-react'
+import { Bell, Check, Clock3, Flag, LockKeyhole, LogOut, PawPrint, Pencil, Unlock, XCircle } from 'lucide-react'
+import SearchBar from '../../shared/ui/SearchBar'
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import brand from '../../assets/desktop-home/brand.svg'
 import postImage from '../../assets/desktop-home/pets.png'
@@ -194,7 +195,7 @@ function AdminTable<T>({ title, action, filters, filterKey, columns, items, rend
 }
 
 function SearchField({ value, onChange, label }: { value: string; onChange: (value: string) => void; label: string }) {
-  return <label className="admin-search"><input type="search" aria-label={label} placeholder={label} value={value} onChange={(event) => onChange(event.target.value)} /><Search size={17} aria-hidden="true" /></label>
+  return <SearchBar asField value={value} onChange={onChange} onClear={() => onChange('')} placeholder={label} />
 }
 
 function Filter({ value, onChange, label, options }: { value: string; onChange: (value: string) => void; label: string; options: [string, string][] }) {

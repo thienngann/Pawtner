@@ -139,11 +139,11 @@ export default function ShopReviews({ visitor = false, embedded = false }: { vis
 
   const content = (
     <>
-      <header className={desktop ? 'owner-heading' : 'flex min-h-14 items-center gap-3 px-4'}>
+      <header className={desktop ? 'owner-heading' : 'flex min-h-12 items-center gap-3 px-4 lg:min-h-14'}>
         {!desktop && !embedded && <Link to={state?.fromInformation ? informationPath : profilePath} aria-label="Quay lại" className="grid size-6 shrink-0 place-items-center rounded-pill focus-visible:outline-amber">
           <ChevronLeft size={24} aria-hidden="true" />
         </Link>}
-        <div><h1 className="text-xl font-bold leading-7">{visitor ? 'Đánh giá cửa hàng' : 'Đánh giá từ khách hàng'}</h1>{desktop && !visitor && <p>Theo dõi và phản hồi trải nghiệm của khách hàng.</p>}</div>
+        <div><h1 className="text-xl font-bold leading-tight lg:leading-7">{visitor ? 'Đánh giá cửa hàng' : 'Đánh giá từ khách hàng'}</h1>{desktop && !visitor && <p>Theo dõi và phản hồi trải nghiệm của khách hàng.</p>}</div>
         {desktop && !visitor && <Link to={profilePath} className="owner-button">Xem hồ sơ cửa hàng</Link>}
       </header>
 

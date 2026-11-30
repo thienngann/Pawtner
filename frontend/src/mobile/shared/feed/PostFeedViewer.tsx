@@ -1,3 +1,4 @@
+import { useFeedPlayback } from '../../../features/feed/useFeedPlayback'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode, WheelEvent } from 'react'
 import { Bookmark, Check, ChevronLeft, Heart, MapPin, MessageSquare, Play, Plus, Send, X } from 'lucide-react'
@@ -7,7 +8,6 @@ import { signedInEmail } from '../../../features/moderation/session'
 import { contentHidden, demoPost } from '../../../features/moderation/moderation'
 import { formatTime } from '../../../features/feed/feedData'
 import type { DesktopFeedItem } from '../../../features/feed/feedData'
-import { AuthLayout } from '../layout/AuthLayout'
 import PostComments from './PostComments'
 import type { Comment } from './PostComments'
 import VideoShare from './VideoShare'
@@ -68,7 +68,6 @@ export default function PostFeedViewer({
   const [blockedAuthors, setBlockedAuthors] = useState<string[]>([])
 
   const [paused, setPaused] = useState(false)
-  const [elapsed, setElapsed] = useState(0)
 
   const streamRef = useRef<HTMLDivElement>(null)
   const slideRefs = useRef<(HTMLElement | null)[]>([])
@@ -87,22 +86,15 @@ export default function PostFeedViewer({
     }
   }, [desktop, safeInitial])
 
-  // Reset thanh tiến độ khi chuyển bài
-  useEffect(() => {
-    setElapsed(0)
+ useEffect(() => {
     setPaused(false)
   }, [activeIndex])
 
-  // Bộ đếm chạy thanh tiến độ thực tế
-  useEffect(() => {
-    if (!activePost || paused || (!desktop && commentsOpen) || shareOpen || Boolean(optionsAnchor)) return
-    if (blockedAuthors.includes(activePost.author)) return
-
-    const timer = window.setInterval(() => {
-      setElapsed((prev) => (prev + 0.2 >= activePost.durationSeconds ? 0 : prev + 0.2))
-    }, 200)
-    return () => window.clearInterval(timer)
-  }, [activePost, paused, desktop, commentsOpen, shareOpen, optionsAnchor, blockedAuthors])
+  const { elapsed, duration, progress: videoProgress, seek, videoProps } = useFeedPlayback(
+    activePost?.id,
+    Boolean(activePost && !paused && (desktop || !commentsOpen) && !shareOpen && !optionsAnchor
+      && !blockedAuthors.includes(activePost.author)),
+  )
 
   // Theo dõi bài đăng hiện tại khi vuốt trên Mobile
   useEffect(() => {
@@ -225,7 +217,7 @@ export default function PostFeedViewer({
   const activeCommentsList = getComments(activePost.id).filter(({ id }) => !contentHidden(`home-comment:${id}`))
   const activeCommentCount = activePost.comments + activeCommentsList.length - initialViewerComments.length
   const activeState = getPostState(activePost.id)
-  const progressPercent = Math.min(100, Math.max(0, (elapsed / activePost.durationSeconds) * 100))
+  const progressPercent = videoProgress
 
   // === GIAO DIỆN DESKTOP (2 CỘT CHUẨN THEO SVG MẪU) ===
   if (desktop) {
@@ -285,10 +277,12 @@ export default function PostFeedViewer({
             data-dir={transition?.dir}
             className={`desktop-home-media-layer ${transition ? 'desktop-home-media-entering' : ''}`}
           >
-            <img
+            <video
+              {...videoProps}
               className="desktop-home-media cursor-pointer"
-              src={activePost.media}
-              alt={activePost.mediaAlt}
+              src={activePost.videoSrc}
+              poster={activePost.media}
+              aria-label={activePost.mediaAlt}
               onClick={() => setPaused((p) => !p)}
             />
           </div>
@@ -303,7 +297,7 @@ export default function PostFeedViewer({
               onClick={(event) => {
                 const rect = event.currentTarget.getBoundingClientRect()
                 const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
-                setElapsed(ratio * activePost.durationSeconds)
+                seek(ratio)
               }}
             >
               <div className="desktop-viewer-progress-fill" style={{ width: `${progressPercent}%` }} />
@@ -317,7 +311,7 @@ export default function PostFeedViewer({
                 className="desktop-home-play-btn"
               >
                 {paused ? <Play size={15} fill="currentColor" strokeWidth={0} /> : <img src={pauseIcon} alt="" />}
-                <span>{formatTime(elapsed)} / {formatTime(activePost.durationSeconds)}</span>
+                <span>{formatTime(elapsed)} / {formatTime(duration)}</span>
               </button>
             </div>
           </footer>
@@ -338,15 +332,28 @@ export default function PostFeedViewer({
             </div>
           ) : (
             <>
-              {/* Hàng 1: Avatar 50x50 + Tên tác giả + Nút Kết bạn pill #F5A623 */}
               <div className="flex items-center gap-3">
-                <Link
-                  to={accountProfile(activePost.author)}
-                  onClick={onClose}
-                  className="shrink-0 rounded-full focus-visible:outline-amber"
-                >
-                  <img src={activePost.avatar} alt="" className="size-[50px] rounded-full object-cover" />
-                </Link>
+                <div className="relative mb-2 shrink-0">
+                  <Link
+                    to={accountProfile(activePost.author)}
+                    onClick={onClose}
+                    aria-label={`Trang cá nhân của ${activePost.author}`}
+                    className="block rounded-full focus-visible:outline-amber"
+                  >
+                    <img src={activePost.avatar} alt="" className="size-[50px] rounded-full object-cover" />
+                  </Link>
+                  <button
+                    type="button"
+                    aria-label={`Kết bạn với ${activePost.author}`}
+                    aria-pressed={activeState.following}
+                    onClick={() => toggleField(activePost.id, 'following')}
+                    className={`absolute -bottom-2 left-1/2 grid size-6 -translate-x-1/2 place-items-center rounded-full focus-visible:outline-amber ${
+                      activeState.following ? 'bg-auth-cream text-cocoa' : 'bg-amber text-white'
+                    }`}
+                  >
+                    {activeState.following ? <Check size={13} strokeWidth={3} aria-hidden="true" /> : <Plus size={14} strokeWidth={3} aria-hidden="true" />}
+                  </button>
+                </div>
                 <Link
                   to={accountProfile(activePost.author)}
                   onClick={onClose}
@@ -354,19 +361,6 @@ export default function PostFeedViewer({
                 >
                   {activePost.author}
                 </Link>
-                <button
-                  type="button"
-                  aria-pressed={activeState.following}
-                  onClick={() => toggleField(activePost.id, 'following')}
-                  className={`ml-1 inline-flex h-[31px] shrink-0 items-center gap-1.5 rounded-pill px-3.5 text-xs font-bold transition-colors ${
-                    activeState.following
-                      ? 'border border-auth-line bg-auth-cream text-cocoa'
-                      : 'bg-[#F5A623] text-white'
-                  }`}
-                >
-                  {activeState.following ? <Check size={14} strokeWidth={2.5} /> : <Plus size={14} strokeWidth={2.5} />}
-                  <span>{activeState.following ? 'Đã gửi' : 'Kết bạn'}</span>
-                </button>
               </div>
 
               {/* Hàng 2: Caption & Hashtags */}
@@ -531,7 +525,7 @@ export default function PostFeedViewer({
 
   return (
     <div role="dialog" aria-modal="true" aria-label={`Bài đăng của ${activePost.author}`} className="fixed inset-0 z-40 bg-white">
-      <AuthLayout lockViewport>
+      <main className="flex h-dvh w-full flex-col">
         {commentsOpen ? (
           <div className="flex min-h-0 flex-1 flex-col bg-black">
             <div className="relative flex items-center justify-center pt-2">
@@ -543,9 +537,11 @@ export default function PostFeedViewer({
               >
                 <ChevronLeft size={24} />
               </button>
-              <img
-                src={activePost.media}
-                alt={activePost.mediaAlt}
+              <video
+                {...videoProps}
+                src={activePost.videoSrc}
+                poster={activePost.media}
+                aria-label={activePost.mediaAlt}
                 className="mx-auto my-[5px] aspect-[250/355] w-[min(250px,75%)] max-h-[46dvh] rounded-[26px] object-cover"
               />
             </div>
@@ -576,7 +572,7 @@ export default function PostFeedViewer({
                 const isCurrent = index === activeIndex
                 const postComments = isCurrent ? activeCommentCount : post.comments
                 const progress = isCurrent
-                  ? Math.min(100, Math.max(0, (elapsed / post.durationSeconds) * 100))
+                  ? videoProgress
                   : 0
 
                 if (postBlocked) {
@@ -611,7 +607,11 @@ export default function PostFeedViewer({
                     aria-label={`Bài đăng của ${post.author}`}
                     className="grid h-full w-full snap-start snap-always overflow-hidden bg-black text-white"
                   >
-                    <img src={post.media} alt={post.mediaAlt} className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover" />
+                    {isCurrent ? (
+                      <video {...videoProps} src={post.videoSrc} poster={post.media} aria-label={post.mediaAlt} className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover" />
+                    ) : (
+                      <img src={post.media} alt={post.mediaAlt} className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover" />
+                    )}
                     <div className="col-start-1 row-start-1 bg-gradient-to-b from-black/30 via-transparent to-black/45" />
 
                     <button
@@ -768,7 +768,7 @@ export default function PostFeedViewer({
                       onClick={(event) => {
                         const rect = event.currentTarget.getBoundingClientRect()
                         const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
-                        setElapsed(ratio * post.durationSeconds)
+                        seek(ratio)
                       }}
                       className="col-start-1 row-start-1 h-[3px] cursor-pointer self-end bg-white/35"
                     >
@@ -780,7 +780,7 @@ export default function PostFeedViewer({
             </div>
           </div>
         )}
-      </AuthLayout>
+      </main>
 
       {shareOpen && <VideoShare desktop={false} onClose={() => setShareOpen(false)} />}
       {optionsAnchor && (

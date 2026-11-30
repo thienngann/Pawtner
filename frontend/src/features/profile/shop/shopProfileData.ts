@@ -1,4 +1,3 @@
-import corgi from '../../../assets/pets/corgi.jpg'
 import shopPhoto from '../../../assets/search/window-pets.jpg'
 import { bookingShops } from '../../booking/bookingShops'
 import { readPreference } from '../../settings/accountPreferences'
@@ -21,7 +20,7 @@ export const shopAccountId = accountId(bookingShops.petlovers.name)
 
 export const shopProfile = { name: 'PetLover Shop', initials: 'PL', image: shopPhoto, isShop: true, email: 'petlovershop123@gmail.com' }
 export const shopPlace = places.find(({ id }) => id === 'petlovers')!
-export const shopVideos = profileVideos.map((video, index) => index === 1 ? { ...video, image: corgi } : video)
+export const shopVideos = profileVideos
 export const savedShopVideos = publicProfileVideos.slice(0, 6)
 export const likedShopVideos = publicProfileVideos.slice(3)
 
