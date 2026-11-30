@@ -51,7 +51,7 @@ export default function LandingPage() {
           <Brand />
           <nav aria-label="Tài khoản">
             <Link className="landing-text-link" to="/login">Đăng nhập</Link>
-            <Link className="landing-button desktop-action" to="/register">Đăng ký</Link>
+            <Link className="landing-button" to="/register">Đăng ký</Link>
           </nav>
         </div>
       </header>
@@ -62,7 +62,7 @@ export default function LandingPage() {
               <span className="landing-kicker landing-chip"><PawPrint size={16} /> Người bạn đồng hành của sen</span>
               <h1>Yêu thương bé cưng,<br /><em>đã có Pawtner.</em></h1>
               <p>Khám phá cửa hàng, spa và kết nối với cộng đồng yêu thú cưng. Cùng bạn tìm điều phù hợp cho người bạn nhỏ, mỗi ngày.</p>
-              <a className="landing-button desktop-action" href="#co-so">Khám phá Pawtner</a>
+              <a className="landing-button" href="#co-so">Bắt đầu khám phá</a>
               <p className="landing-hero-note"><Heart size={19} /> Một nơi dành cho cả sen, boss và những người chăm sóc.</p>
             </div>
             <div className="landing-hero-image">
@@ -117,7 +117,7 @@ export default function LandingPage() {
               <ul className="landing-checklist">
                 {['Xem địa chỉ và vị trí của cơ sở', 'Tham khảo hình ảnh, giờ mở cửa và dịch vụ', 'Tìm thông tin liên hệ hoặc đặt lịch'].map((item) => <li key={item}><CircleCheck size={20} />{item}</li>)}
               </ul>
-              <Link className="landing-button desktop-action" to="/map">Khám phá các cơ sở</Link>
+              <Link className="landing-button" to="/map">Bắt đầu khám phá</Link>
             </div>
           </div>
         </section>
@@ -127,7 +127,7 @@ export default function LandingPage() {
             <h2>Chuyện của bé, niềm vui của cả hội.</h2>
             <p>Một góc để chia sẻ trải nghiệm, trò chuyện và kết nối với những người cùng yêu thương thú cưng.</p>
             <div className="landing-tags"><span>Chia sẻ trải nghiệm</span><span>Nhận nuôi</span><span>Chăm sóc</span></div>
-            <Link className="landing-button desktop-action" to="/home">Tham gia cộng đồng</Link>
+            <Link className="landing-button" to="/home">Bắt đầu khám phá</Link>
           </div>
           <div className="landing-community-photos">
             <img src={communityPhoto} alt="Thú cưng trong cộng đồng Pawtner" loading="lazy" />
@@ -160,7 +160,7 @@ export default function LandingPage() {
             <ul className="landing-checklist">
               {['Đăng ký với vai trò Chủ cửa hàng', 'Bổ sung thông tin và hồ sơ cơ sở', 'Gửi hồ sơ để Pawtner xét duyệt'].map((item) => <li key={item}><CircleCheck size={20} />{item}</li>)}
             </ul>
-            <Link className="landing-button desktop-action" to="/register?role=shop-owner">Đăng ký chủ cửa hàng</Link>
+            <Link className="landing-button" to="/register?role=shop-owner">Bắt đầu khám phá</Link>
           </div>
         </section>
         <section className="landing-container landing-section landing-faq" id="faq">
@@ -174,7 +174,7 @@ export default function LandingPage() {
             <PawPrint size={32} aria-hidden="true" />
             <h2>Thêm kết nối. Thêm yêu thương.</h2>
             <p>Bắt đầu cùng Pawtner, để hành trình chăm sóc bé có thêm người đồng hành.</p>
-            <div><Link className="landing-button desktop-action" to="/register">Tạo tài khoản Pawtner</Link><Link className="landing-button" to="/login">Đăng nhập</Link></div>
+            <div><Link className="landing-button" to="/register">Tạo tài khoản Pawtner</Link><Link className="landing-button" to="/login">Đăng nhập</Link></div>
           </div>
         </section>
       </main>

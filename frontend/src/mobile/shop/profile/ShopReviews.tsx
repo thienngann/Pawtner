@@ -123,11 +123,11 @@ export default function ShopReviews({ visitor = false }: { visitor?: boolean }) 
 
   return (
     <AuthLayout>
-      <header className="flex min-h-14 items-center gap-3 px-4">
+      <header className="flex min-h-12 items-center gap-3 px-4 lg:min-h-14">
         <Link to={state?.fromInformation ? informationPath : profilePath} aria-label="Quay lại" className="grid size-6 shrink-0 place-items-center rounded-pill focus-visible:outline-amber">
           <ChevronLeft size={24} aria-hidden="true" />
         </Link>
-        <h1 className="text-xl font-bold leading-7">{visitor ? 'Đánh giá cửa hàng' : 'Đánh giá từ khách hàng'}</h1>
+        <h1 className="text-xl font-bold leading-tight lg:leading-7">{visitor ? 'Đánh giá cửa hàng' : 'Đánh giá từ khách hàng'}</h1>
       </header>
 
       <div className={`flex flex-1 flex-col gap-4 px-3 pb-6 text-[#302b23] ${visitor ? 'pt-5' : ''}`}>

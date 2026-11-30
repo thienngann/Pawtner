@@ -1,5 +1,5 @@
 import PostFeedViewer from '../feed/PostFeedViewer'
-import { buildFeedItemsFromThumbnails } from '../../../features/feed/feedData'
+import { MOCK_DESKTOP_POSTS } from '../../../features/feed/feedData'
 import { ChevronLeft, Funnel, Play, Search as SearchIcon, Star, UserRoundPlus, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -9,14 +9,6 @@ import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import desktopPets from '../../../assets/desktop-home/pets.png'
 import searchFriend from '../../../assets/desktop-home/search-friend.svg'
 import searchShop from '../../../assets/desktop-home/search-shop.png'
-import searchFood from '../../../assets/desktop-home/search-food.png'
-import searchChow from '../../../assets/desktop-home/search-chow.png'
-import searchCat from '../../../assets/desktop-home/search-cat.png'
-import searchMarket from '../../../assets/desktop-home/search-market.png'
-import searchDalat from '../../../assets/desktop-home/search-dalat.png'
-import searchGarden from '../../../assets/desktop-home/search-garden.png'
-import searchTemple from '../../../assets/desktop-home/search-temple.png'
-import searchPines from '../../../assets/desktop-home/search-pines.png'
 import searchFilter from '../../../assets/desktop-home/search-filter.svg'
 import searchStar from '../../../assets/desktop-home/search-star.svg'
 import searchFollow from '../../../assets/desktop-home/search-follow.svg'
@@ -24,15 +16,6 @@ import searchPlay from '../../../assets/desktop-home/search-play.svg'
 import { accountProfile } from '../../../features/profile/user/profileData'
 import petsImage from '../../../assets/login-pets.png'
 import pawPrint from '../../../assets/paw-print.svg'
-import chowChow from '../../../assets/search/chow-chow.jpg'
-import daLat from '../../../assets/search/da-lat.jpg'
-import hydrangeas from '../../../assets/search/hydrangeas.jpg'
-import market from '../../../assets/search/market.jpg'
-import pets from '../../../assets/search/pets.jpg'
-import pineSky from '../../../assets/search/pine-sky.jpg'
-import shorthair from '../../../assets/search/shorthair.jpg'
-import temple from '../../../assets/search/temple.jpg'
-import windowPets from '../../../assets/search/window-pets.jpg'
 import { AuthLayout } from '../layout/AuthLayout'
 import SearchFilter from './SearchFilter'
 import SearchBar from '../../../shared/ui/SearchBar'
@@ -44,30 +27,22 @@ const profileName = 'Vitamin Mèo'
 const shopName = 'Vitamin Chó Mèo'
 const catQuery = 'Mèo tây chân ngắn'
 const initialRecent = [profileName, catQuery]
-const thumbnails = [
-  { src: pets, alt: 'Chó corgi và đàn mèo', daysAgo: 2, likes: 711, group: 'Đã thích' },
-  { src: chowChow, alt: 'Chó Chow Chow giữa vườn hoa tím', daysAgo: 4, likes: 580, group: 'Bạn bè' },
-  { src: shorthair, alt: 'Mèo Anh lông ngắn màu xám', daysAgo: 0, likes: 680, group: 'Đã thích' },
-  { src: daLat, alt: 'Quảng trường Đà Lạt lúc hoàng hôn', daysAgo: 26, likes: 440, group: 'Bạn bè' },
-  { src: hydrangeas, alt: 'Vườn cẩm tú cầu bên nhà gỗ', daysAgo: 130, likes: 110, group: 'Cửa hàng đã follow' },
-  { src: temple, alt: 'Ngôi chùa nhìn qua cổng vòm', daysAgo: 55, likes: 235, group: 'Bạn bè' },
-  { src: market, alt: 'Quầy ớt chuông ở chợ', daysAgo: 8, likes: 330, group: 'Cửa hàng đã follow' },
-  { src: pineSky, alt: 'Bầu trời xanh qua tán thông', daysAgo: 1, likes: 540, group: 'Bạn bè' },
-  { src: windowPets, alt: 'Chó và mèo nằm cạnh cửa sổ', daysAgo: 65, likes: 420, group: 'Đã thích' },
+const videoFilters = [
+  { daysAgo: 2, group: 'Đã thích' },
+  { daysAgo: 4, group: 'Bạn bè' },
+  { daysAgo: 0, group: 'Đã thích' },
+  { daysAgo: 26, group: 'Bạn bè' },
+  { daysAgo: 130, group: 'Cửa hàng đã follow' },
+  { daysAgo: 55, group: 'Bạn bè' },
+  { daysAgo: 8, group: 'Cửa hàng đã follow' },
+  { daysAgo: 1, group: 'Bạn bè' },
 ]
 
-const desktopThumbnails = [
-  { src: searchFood, alt: 'Các hộp thức ăn', daysAgo: 18, likes: 420, group: 'Cửa hàng đã follow' },
-  { ...thumbnails[0], src: desktopPets },
-  { ...thumbnails[1], src: searchChow },
-  { ...thumbnails[2], src: searchCat },
-  { ...thumbnails[0], src: desktopPets },
-  { ...thumbnails[6], src: searchMarket },
-  { ...thumbnails[3], src: searchDalat },
-  { ...thumbnails[4], src: searchGarden },
-  { ...thumbnails[5], src: searchTemple },
-  { ...thumbnails[7], src: searchPines },
-]
+const thumbnails = MOCK_DESKTOP_POSTS.map((post, index) => ({
+  ...videoFilters[index],
+  post,
+  likes: post.likes,
+}))
 
 function filterVideos(videos: typeof thumbnails, filters: Record<string, string>) {
   const today = new Date()
@@ -142,7 +117,7 @@ export default function Search() {
   const showUser = matches(profileName) && (category === 'Tất cả' || category === 'Người dùng')
   const showShop = (matches(shopName) || matches(profileName)) && (category === 'Tất cả' || category === 'Cửa hàng')
   const showVideos = (matches(profileName) || matches(catQuery)) && (category === 'Tất cả' || category === 'Video')
-  const videos = filterVideos(desktop ? desktopThumbnails : thumbnails, filters)
+  const videos = filterVideos(thumbnails, filters)
   const [viewerIndex, setViewerIndex] = useState<number | null>(null)
 
   function submitSearch(value: string) {
@@ -216,15 +191,15 @@ export default function Search() {
                 <h2 className={desktop ? 'sr-only' : 'mb-2.5 px-3.5 text-sm font-bold'}>Video</h2>
                 {videos.length === 0 && <p role="status" className="px-3.5 text-sm">Không có video phù hợp với bộ lọc.</p>}
                 <div className={`grid gap-0.5 ${desktop ? 'grid-cols-5' : 'grid-cols-3'}`}>
-                  {videos.map(({ src, alt, index }, gridIdx) => (
+                  {videos.map(({ post, index }, gridIdx) => (
                     <button
                       key={index}
                       type="button"
-                      aria-label={`Xem video: ${alt}`}
+                      aria-label={`Xem video: ${post.mediaAlt}`}
                       onClick={() => setViewerIndex(gridIdx)}
                       className="grid aspect-[133/183] overflow-hidden bg-search-query text-left text-white focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-amber"
                     >
-                      <img src={src} alt={alt} className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover" />
+                      <img src={post.media} alt={post.mediaAlt} className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover" />
                       <span className="col-start-1 row-start-1 flex items-center gap-0.5 self-end bg-gradient-to-t from-black/50 to-transparent px-2 pb-2 pt-3 text-xs font-bold">
                         {desktop ? <img src={searchPlay} alt="" /> : <Play size={12} fill="currentColor" strokeWidth={0} />} 12,4K
                       </span>
@@ -243,16 +218,16 @@ export default function Search() {
             {recent.map((item) => (
               <li key={item} className="flex items-center gap-2.5">
                 <button type="button" onClick={() => submitSearch(item)} className="flex min-w-0 flex-1 items-center gap-3.5 text-left">
-                  <span className={`grid size-12 shrink-0 place-items-center rounded-full max-lg:size-10 ${matchesProfile(item) ? 'bg-amber text-xl font-semibold max-lg:text-lg' : 'bg-search-surface text-search-icon'}`}>
-                    {matchesProfile(item) ? 'V' : <SearchIcon size={28} className="max-lg:size-6" />}
+                  <span className={`grid size-11 shrink-0 place-items-center rounded-full max-lg:size-10 ${matchesProfile(item) ? 'bg-amber text-lg font-semibold' : 'bg-search-surface text-search-icon'}`}>
+                    {matchesProfile(item) ? 'V' : <SearchIcon size={25} className="max-lg:size-6" />}
                   </span>
                   <span className="min-w-0">
-                    <span className="block truncate text-xl font-semibold leading-6 max-lg:text-base">{item}</span>
-                    <span className="block text-sm leading-5">{matchesProfile(item) ? 'Trang cá nhân' : 'Thông tin'}</span>
+                    <span className="block truncate text-lg font-semibold leading-6 max-lg:text-base">{item}</span>
+                    <span className="block text-[13px] leading-5 max-lg:text-sm">{matchesProfile(item) ? 'Trang cá nhân' : 'Thông tin'}</span>
                   </span>
                 </button>
                 <button type="button" aria-label={`Xóa ${item} khỏi tìm kiếm gần đây`} onClick={() => setRecent((current) => current.filter((entry) => entry !== item))} className="grid size-11 shrink-0 place-items-center">
-                  <X size={21} />
+                  <X size={19} className="max-lg:size-[21px]" />
                 </button>
               </li>
             ))}
@@ -264,7 +239,7 @@ export default function Search() {
         <PostFeedViewer
           desktop={desktop}
           initialIndex={viewerIndex}
-          posts={buildFeedItemsFromThumbnails(videos)}
+          posts={videos.map(({ post }) => post)}
           onClose={() => setViewerIndex(null)}
   />
 )}

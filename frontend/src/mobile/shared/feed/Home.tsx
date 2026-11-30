@@ -1,3 +1,4 @@
+import { useFeedPlayback } from '../../../features/feed/useFeedPlayback'
 import { contentHidden, demoPost, readModeration, reviseDemoPost } from '../../../features/moderation/moderation'
 import { signedInEmail } from '../../../features/moderation/session'
 import { useContext, useEffect, useRef, useState } from 'react'
@@ -20,7 +21,6 @@ import DesktopHome from '../../../desktop/user/DesktopHome'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import { fetchFeedPosts, MOCK_DESKTOP_POSTS } from '../../../features/feed/feedData'
 import type { DesktopFeedItem } from '../../../features/feed/feedData'
-import mobilePostImage from '../../../assets/login-pets.png'
 
 function untilDeadline(deadline: string) {
   return Date.parse(deadline) - Date.now()
@@ -112,43 +112,21 @@ export default function Home() {
   const unreadIds = notificationItems.filter(({ id, unread }) => unread && !readIds.includes(id)).map(({ id }) => id)
   const [blockedAuthors, setBlockedAuthors] = useState<string[]>([])
 
-  // State tạm dừng & thanh tiến độ chạy thực tế trên Mobile
-  const [paused, setPaused] = useState(false)
-  const [elapsed, setElapsed] = useState(26)
+ const [paused, setPaused] = useState(false)
   const hold = useRef<{ timer: number; x: number; y: number } | null>(null)
   const didLongPress = useRef(false)
   const streamRef = useRef<HTMLDivElement>(null)
   const slideRefs = useRef<(HTMLElement | null)[]>([])
 
-  // Reset thanh tiến độ khi vuốt sang bài khác
-  useEffect(() => {
-    setElapsed(activeIndex === 0 ? 26 : 0)
+ useEffect(() => {
     setPaused(false)
   }, [activeIndex])
 
-  // Bộ đếm chạy thanh tiến độ trên Mobile
-  useEffect(() => {
-    if (desktop || paused || showComments || shareOpen || optionsOpen || notificationsOpen) return
-    const isBlocked = blockedAuthors.includes(activePost.author)
-    if ((isFirstPost && unavailable) || isBlocked) return
-
-    const timer = window.setInterval(() => {
-      setElapsed((prev) => (prev + 0.2 >= activePost.durationSeconds ? 0 : prev + 0.2))
-    }, 200)
-    return () => window.clearInterval(timer)
-  }, [
-    desktop,
-    paused,
-    showComments,
-    shareOpen,
-    optionsOpen,
-    notificationsOpen,
-    blockedAuthors,
-    activePost.author,
-    activePost.durationSeconds,
-    isFirstPost,
-    unavailable,
-  ])
+  const { progress: videoProgress, seek, videoProps } = useFeedPlayback(
+    activePost.id,
+    !desktop && !paused && !showComments && !shareOpen && !optionsOpen && !notificationsOpen
+      && !(isFirstPost && unavailable) && !blockedAuthors.includes(activePost.author),
+  )
 
   // Theo dõi bài đăng đang hiển thị khi vuốt dọc trên Mobile
   useEffect(() => {
@@ -234,16 +212,17 @@ export default function Home() {
     </button>
   )
 
-  const activeMedia = isFirstPost ? mobilePostImage : activePost.media
   const isCurrentUnavailableOrBlocked = (isFirstPost && unavailable) || blockedAuthors.includes(activePost.author)
 
   const mobileHome = !desktop && (
     <AuthLayout lockViewport>
       {showComments ? (
         <div className="flex min-h-0 flex-1 flex-col bg-black">
-          <img
-            src={activeMedia}
-            alt={activePost.mediaAlt}
+          <video
+            {...videoProps}
+            src={activePost.videoSrc}
+            poster={activePost.media}
+            aria-label={activePost.mediaAlt}
             className="mx-auto my-[5px] aspect-[250/355] w-[min(250px,75%)] max-h-[46dvh] rounded-[26px] object-cover"
           />
           {commentsPanel}
@@ -293,10 +272,9 @@ export default function Home() {
               const postExpanded = isFirst ? captionExpanded : extra.expanded
               const postCaption = isFirst ? caption : post.caption
               const postComments = isFirst ? commentCount : post.comments
-              const postMedia = isFirst ? mobilePostImage : post.media
               const isCurrent = index === activeIndex
               const progressPercent = isCurrent
-                ? Math.min(100, Math.max(0, (elapsed / post.durationSeconds) * 100))
+                ? videoProgress
                 : 0
 
               if (isPostUnavailable) {
@@ -349,7 +327,11 @@ export default function Home() {
                   aria-label={`Bài đăng của ${post.author}`}
                   className="grid h-full w-full snap-start snap-always overflow-hidden bg-black text-white"
                 >
-                  <img src={postMedia} alt={post.mediaAlt} className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover" />
+                  {isCurrent ? (
+                    <video {...videoProps} src={post.videoSrc} poster={post.media} aria-label={post.mediaAlt} className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover" />
+                  ) : (
+                    <img src={post.media} alt={post.mediaAlt} className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover" />
+                  )}
                   <div className="col-start-1 row-start-1 bg-gradient-to-b from-black/30 via-transparent to-black/45" />
                   <button
                     type="button"
@@ -438,7 +420,7 @@ export default function Home() {
                     <aside aria-label="Tương tác với bài đăng" className="mr-0.5 flex shrink-0 flex-col items-center gap-2.5 pb-1.5">
                       <div className="grid justify-items-center">
                         <Link to="/profile" aria-label={`Xem hồ sơ ${post.author}`} className="rounded-full focus-visible:outline-amber">
-                          <img src={postMedia} alt="" className="size-10 rounded-full object-cover" />
+                          <img src={post.media} alt="" className="size-10 rounded-full object-cover" />
                         </Link>
                         <button
                           type="button"
@@ -492,7 +474,7 @@ export default function Home() {
                     onClick={(event) => {
                       const rect = event.currentTarget.getBoundingClientRect()
                       const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
-                      setElapsed(ratio * post.durationSeconds)
+                      seek(ratio)
                     }}
                     className="col-start-1 row-start-1 h-[3px] cursor-pointer self-end bg-white/35"
                   >

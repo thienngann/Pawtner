@@ -1,7 +1,7 @@
 import pets from '../../../assets/search/pets.jpg'
 import chowChow from '../../../assets/search/chow-chow.jpg'
 import shorthair from '../../../assets/search/shorthair.jpg'
-import windowPets from '../../../assets/search/window-pets.jpg'
+import { MOCK_DESKTOP_POSTS } from '../../feed/feedData'
 import pawPrint from '../../../assets/paw-print.svg'
 import { bookingShops } from '../../booking/bookingShops'
 import { normalizeSearch } from '../../../shared/utils/normalizeSearch'
@@ -49,29 +49,18 @@ export function otherAccountFriends(owner: string) {
   return [...publicListAccounts, ...friends].filter(({ name }) => accountId(name) !== owner)
 }
 
-export const profileVideos = [
-  { image: pets, views: '12,4K' },
-  { image: chowChow, views: '3.280' },
-  { image: windowPets, views: '2.156' },
-  { image: windowPets, views: '1.840' },
-  { image: shorthair, views: '956' },
-  { image: shorthair, views: '711' },
-  { image: windowPets },
-  { image: shorthair },
-  { image: shorthair },
-]
+const views = ['12,4K', '3.280', '2.156', '1.840', '956', '711', '620', '540']
 
-export const publicProfileVideos = [
-  { image: shorthair, views: '2.415' },
-  { image: windowPets, views: '1.805' },
-  { image: chowChow, views: '1.260' },
-  { image: pets, views: '987' },
-  { image: shorthair, views: '864' },
-  { image: windowPets, views: '720' },
-  { image: chowChow, views: '613' },
-  { image: pets, views: '540' },
-  { image: shorthair, views: '432' },
-]
+export const profileVideos = MOCK_DESKTOP_POSTS.map((post, index) => ({
+  image: post.media,
+  alt: post.mediaAlt,
+  views: views[index],
+  post,
+}))
+
+export const publicProfileVideos = [...profileVideos.slice(4), ...profileVideos.slice(0, 4)]
+export const savedProfileVideos = profileVideos.slice(1, 4)
+export const likedProfileVideos = profileVideos.slice(4, 7)
 
 const friendshipStorageKey = 'pawtner:demo-friends'
 type FriendshipChanges = { removed: string[]; resolved: string[]; sent: string[]; inviteNotes?: Record<string, string> }

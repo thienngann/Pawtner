@@ -262,7 +262,7 @@ function ChatThread({ conversation, shopOwner, desktop, optionsOpen, onSend, onR
         {!desktop && <ChatBack to="/chat" />}
         <ChatProfileLink name={name} initials={initials} size={desktop ? 'default' : 'small'} />
         <h1 className={`min-w-0 flex-1 truncate font-bold ${desktop ? 'text-base' : 'text-xl'}`}>{name}</h1>
-        <Link to={`/chat/${id}${optionsOpen ? '' : '/options'}${search}`} aria-label={optionsOpen ? 'Đóng tùy chọn đoạn chat' : 'Tùy chọn đoạn chat'} aria-expanded={optionsOpen} className={`${backClass} max-lg:hover:bg-search-surface ${optionsOpen ? 'bg-search-surface' : ''}`}>
+        <Link to={`/chat/${id}${optionsOpen ? '' : '/options'}${search}`} aria-label={optionsOpen ? 'Đóng tùy chọn đoạn chat' : 'Tùy chọn đoạn chat'} aria-expanded={optionsOpen} className={`${backClass} ${desktop ? '' : optionsOpen ? 'bg-search-surface max-lg:hover:bg-search-surface' : 'max-lg:hover:bg-search-surface'}`}>
           <EllipsisVertical size={desktop ? 18 : 22} />
         </Link>
       </header>

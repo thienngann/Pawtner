@@ -1,3 +1,19 @@
+import catVideo from '../../assets/feed-videos/cat-plays.webm'
+import catPoster from '../../assets/feed-videos/cat-plays.jpg'
+import corgiVideo from '../../assets/feed-videos/corgi.webm'
+import corgiPoster from '../../assets/feed-videos/corgi.jpg'
+import clawsVideo from '../../assets/feed-videos/cat-claws.webm'
+import clawsPoster from '../../assets/feed-videos/cat-claws.jpg'
+import pugsVideo from '../../assets/feed-videos/pugs.webm'
+import pugsPoster from '../../assets/feed-videos/pugs.jpg'
+import kittenVideo from '../../assets/feed-videos/kitten.webm'
+import kittenPoster from '../../assets/feed-videos/kitten.jpg'
+import rainVideo from '../../assets/feed-videos/dog-rain.webm'
+import rainPoster from '../../assets/feed-videos/dog-rain.jpg'
+import catBodyVideo from '../../assets/feed-videos/cat-body.webm'
+import catBodyPoster from '../../assets/feed-videos/cat-body.jpg'
+import puppiesVideo from '../../assets/feed-videos/puppies.webm'
+import puppiesPoster from '../../assets/feed-videos/puppies.jpg'
 import petsIcon from '../../assets/desktop-home/pets.png'
 import corgiImg from '../../assets/pets/corgi.jpg'
 import pugImg from '../../assets/pets/pug.jpg'
@@ -18,7 +34,7 @@ export interface DesktopFeedItem {
   comments: number
   shares: number
   saves: number
-  durationSeconds: number
+  videoSrc: string
 }
 
 export const MOCK_DESKTOP_POSTS: DesktopFeedItem[] = [
@@ -26,69 +42,125 @@ export const MOCK_DESKTOP_POSTS: DesktopFeedItem[] = [
     id: 'demo-post',
     author: 'Vitamin Mèo',
     avatar: petsIcon,
-    media: petsIcon,
-    mediaAlt: 'Một chú chó và sáu chú mèo trên sàn gạch',
+    media: catPoster,
+    mediaAlt: 'Mèo lông đen trắng đang chơi',
     placeId: 'petcare-pawpaw',
     placeName: 'PetCare Store · Thủ Đức',
-    caption: 'Cuối tuần đưa cả nhà đi spa tắm thơm tho chuẩn bị đón lễ nào các sen ơi!',
+    caption: 'Chơi cùng bé mèo đen trắng hôm nay.',
     hashtags: '#VitaminMeo #Meo #Cho #xh #xuhuong',
     extraHashtags: '#MeoMienTay',
     likes: 711,
     comments: 36,
     shares: 44,
     saves: 69,
-    durationSeconds: 62,
+    videoSrc: catVideo,
   },
   {
     id: 'feed-2',
     author: 'Corgi Chân Ngắn',
     avatar: corgiImg,
-    media: corgiImg,
-    mediaAlt: 'Chú chó Corgi cười tươi ngoài công viên',
+    media: corgiPoster,
+    mediaAlt: 'Chó Pembroke Welsh Corgi',
     placeId: 'happy-paws-clinic',
     placeName: 'Happy Paws Clinic · Quận 1',
-    caption: 'Mới đi chích ngừa mũi nhắc lại về mà mặt vẫn hớn hở như đi chơi công viên vậy đó.',
+    caption: 'Một khoảnh khắc của bé Corgi.',
     hashtags: '#Corgi #TiemPhong #NhatKyThuCung #Pawtner',
     extraHashtags: '#ThuYQuan1',
     likes: 1240,
     comments: 89,
     shares: 112,
     saves: 205,
-    durationSeconds: 45,
+    videoSrc: corgiVideo,
   },
   {
     id: 'feed-3',
     author: 'Tiệm Mèo Béo',
     avatar: shorthairImg,
-    media: shorthairImg,
-    mediaAlt: 'Mèo Anh lông ngắn mắt tròn xoe',
+    media: clawsPoster,
+    mediaAlt: 'Mèo đưa chân ra chơi',
     placeId: 'meow-spa-binhthanh',
     placeName: 'Meow Grooming · Bình Thạnh',
-    caption: 'Bí kíp chải lông giảm rụng 80% cho mấy bé mèo Anh lông ngắn vào mùa hanh khô nè mọi người.',
+    caption: 'Bé mèo giơ chân ra chơi cùng sen.',
     hashtags: '#MeoAnhLongNgan #ChamSocMeo #MeoVatThuCung',
     extraHashtags: '#GroomingMeo',
     likes: 854,
     comments: 52,
     shares: 93,
     saves: 410,
-    durationSeconds: 30,
+    videoSrc: clawsVideo,
   },
   {
     id: 'feed-4',
     author: 'Hội Sen Cứu Trợ',
     avatar: pugImg,
-    media: pugImg,
-    mediaAlt: 'Chú chó Pug mặt nhăn đáng yêu',
+    media: pugsPoster,
+    mediaAlt: 'Những chú chó Pug',
     placeId: 'tram-cuu-ho-td',
     placeName: 'Trạm Cứu Hộ · Làng Đại Học',
-    caption: 'Bé Pug 6 tháng tuổi đã tiêm đủ 2 mũi đang tìm mái ấm mới tại khu vực Thủ Đức. Bạn nào thương bé nhắn tin nhé!',
+    caption: 'Chào buổi sáng cùng hội Pug!',
     hashtags: '#CuuTroDongVat #TimChuMoi #Pug #ThuDuc',
     extraHashtags: '#NhanNuoiThuCung',
     likes: 2310,
     comments: 164,
     shares: 530,
     saves: 318,
-    durationSeconds: 50,
+    videoSrc: pugsVideo,
+  },
+  {
+    id: 'feed-5',
+    author: 'Lan Anh & Miu',
+    avatar: kittenPoster,
+    media: kittenPoster,
+    mediaAlt: 'Mèo con đang chơi',
+    caption: 'Bé mèo con tìm trò chơi mới.',
+    hashtags: '#MeoCon #NhatKyThuCung',
+    likes: 936,
+    comments: 24,
+    shares: 14,
+    saves: 38,
+    videoSrc: kittenVideo,
+  },
+  {
+    id: 'feed-6',
+    author: 'Hội Sen Cứu Trợ',
+    avatar: rainPoster,
+    media: rainPoster,
+    mediaAlt: 'Chó chạy chơi dưới mưa',
+    caption: 'Trời mưa vẫn có chỗ cho một vòng chạy chơi.',
+    hashtags: '#Cho #NgayMua',
+    likes: 682,
+    comments: 32,
+    shares: 19,
+    saves: 50,
+    videoSrc: rainVideo,
+  },
+  {
+    id: 'feed-7',
+    author: 'Tiệm Mèo Béo',
+    avatar: catBodyPoster,
+    media: catBodyPoster,
+    mediaAlt: 'Mèo thể hiện ngôn ngữ cơ thể',
+    caption: 'Nhìn dáng bé mèo đoán tâm trạng thử nhé.',
+    hashtags: '#Meo #ChamSocMeo',
+    likes: 510,
+    comments: 40,
+    shares: 24,
+    saves: 62,
+    videoSrc: catBodyVideo,
+  },
+  {
+    id: 'feed-8',
+    author: 'Nhà Cún Nhỏ',
+    avatar: puppiesPoster,
+    media: puppiesPoster,
+    mediaAlt: 'Hai chú cún con chơi với nhau',
+    caption: 'Đôi bạn cún con rủ nhau chơi.',
+    hashtags: '#CunCon #ThuCung',
+    likes: 788,
+    comments: 48,
+    shares: 29,
+    saves: 74,
+    videoSrc: puppiesVideo,
   },
 ]
 
@@ -96,47 +168,6 @@ export function formatTime(totalSeconds: number): string {
   const mins = Math.floor(totalSeconds / 60)
   const secs = Math.floor(totalSeconds % 60)
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
-}
-
-/**
- * Chuyển đổi danh sách video từ Profile hoặc Search sang chuẩn DesktopFeedItem
- * để phát và lướt mượt mà trong PostFeedViewer.
- */
-export function buildFeedItemsFromThumbnails(
-  items: { image?: string; src?: string; alt?: string; views?: string; likes?: number }[],
-  defaultAuthor?: { name: string; avatar?: string },
-): DesktopFeedItem[] {
-  const sampleAuthors = ['Vitamin Mèo', 'Corgi Chân Ngắn', 'Tiệm Mèo Béo', 'Hội Sen Cứu Trợ', 'Lan Anh & Miu']
-  const sampleCaptions = [
-    'Khoảnh khắc đáng yêu của các bé hôm nay nè mọi người ơi!',
-    'Đi dạo công viên cuối tuần cùng boss nhỏ, vui hết nấc.',
-    'Review góc spa siêu sạch sẽ và nhẹ nhàng cho các bé mèo nhát người.',
-    'Bữa ăn dinh dưỡng tự nấu tại nhà cho cún cưng cuối tuần.',
-    'Nhật ký khôn lớn mỗi ngày của gia đình nhỏ nhà mình.',
-  ]
-
-  return items.map((item, idx) => {
-    const media = item.image ?? item.src ?? petsIcon
-    const author = defaultAuthor?.name ?? sampleAuthors[idx % sampleAuthors.length]
-    const avatar = defaultAuthor?.avatar ?? media
-    return {
-      id: `viewer-post-${idx}-${media}`,
-      author,
-      avatar,
-      media,
-      mediaAlt: item.alt ?? `Khoảnh khắc thú cưng của ${author}`,
-      placeId: 'petcare-pawpaw',
-      placeName: 'PetCare Store · Thủ Đức',
-      caption: sampleCaptions[idx % sampleCaptions.length],
-      hashtags: '#Pawtner #ThuCung #Meo #Cho #xh',
-      extraHashtags: '#NhatKyThuCung',
-      likes: item.likes ?? 420 + idx * 85,
-      comments: 18 + idx * 7,
-      shares: 12 + idx * 5,
-      saves: 34 + idx * 9,
-      durationSeconds: 30 + (idx % 4) * 10,
-    }
-  })
 }
 
 /**
