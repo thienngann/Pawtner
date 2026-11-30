@@ -1,7 +1,7 @@
 import { ArrowRight } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { blockedAccountsKey, readBlockedAccounts, readPreference, settingsPath, shopSettingsPath } from '../../../features/settings/accountPreferences'
+import { readBlockedAccounts, readPreference, setAccountBlocked, settingsPath, shopSettingsPath } from '../../../features/settings/accountPreferences'
 import Button from '../../../shared/ui/Button'
 import { PetSelect } from '../../user/pets/PetProfileFields'
 import { SettingsCard, SettingsForm, SettingsLayout, settingsCopyClass } from './SettingsLayout'
@@ -56,9 +56,7 @@ export function BlockedAccountsSettings({ shop = false }: { shop?: boolean }) {
   const [accounts, setAccounts] = useState(readBlockedAccounts)
 
   function unblock(id: string) {
-    const next = readBlockedAccounts().filter((account) => account !== id)
-    localStorage.setItem(blockedAccountsKey, next.join(','))
-    setAccounts(next)
+    setAccounts(setAccountBlocked(id, false))
   }
 
   return (
