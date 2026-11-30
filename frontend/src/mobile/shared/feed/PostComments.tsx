@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronRight, Heart } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import type { MouseEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { accountProfile } from '../../../features/profile/user/profileData'
 import Button from '../../../shared/ui/Button'
@@ -29,7 +30,7 @@ function CommentRow({ comment, desktop, onLike, onReply, onOptions }: {
   desktop: boolean
   onLike: () => void
   onReply: () => void
-  onOptions: () => void
+  onOptions: (anchor?: DOMRect) => void
 }) {
   const hold = useRef<{ timer: number; x: number; y: number } | null>(null)
 
@@ -53,7 +54,7 @@ function CommentRow({ comment, desktop, onLike, onReply, onOptions }: {
           onPointerDown={(event) => {
             if (!event.isPrimary || event.button !== 0) return
             cancelHold()
-            hold.current = { x: event.clientX, y: event.clientY, timer: window.setTimeout(onOptions, 500) }
+            hold.current = { x: event.clientX, y: event.clientY, timer: window.setTimeout(() => onOptions(), 500) }
           }}
           onPointerMove={(event) => {
             const start = hold.current
@@ -75,7 +76,13 @@ function CommentRow({ comment, desktop, onLike, onReply, onOptions }: {
           <span className="mt-1 block break-words text-sm">{comment.text}</span>
         </button>
         {desktop && (
-          <button type="button" onClick={onOptions} aria-label={`Tùy chọn bình luận của ${comment.author}`} aria-haspopup="dialog" className="absolute right-0 top-0 grid size-8 place-items-center">
+          <button
+            type="button"
+            onClick={(event: MouseEvent<HTMLButtonElement>) => onOptions(event.currentTarget.getBoundingClientRect())}
+            aria-label={`Tùy chọn bình luận của ${comment.author}`}
+            aria-haspopup="dialog"
+            className="absolute right-0 top-0 grid size-8 place-items-center"
+          >
             <img src={optionsIcon} alt="" />
           </button>
         )}
@@ -91,9 +98,11 @@ function CommentRow({ comment, desktop, onLike, onReply, onOptions }: {
   )
 }
 
-export default function PostComments({ comments, onAdd, onLike, onHide, desktop = false }: {
+export default function PostComments({ comments, onAdd, onLike, onHide, desktop = false, onClose, embedded = false }: {
   comments: Comment[]
   desktop?: boolean
+  embedded?: boolean
+  onClose?: () => void
   onAdd: (text: string, parent?: Comment) => void
   onLike: (id: string) => void
   onHide: (id: string) => void
@@ -102,7 +111,7 @@ export default function PostComments({ comments, onAdd, onLike, onHide, desktop 
   const [draft, setDraft] = useState('')
   const [replying, setReplying] = useState<Comment>()
   const [expanded, setExpanded] = useState<string[]>([])
-  const [optionsId, setOptionsId] = useState<string>()
+  const [optionsState, setOptionsState] = useState<{ id: string; anchor?: DOMRect }>()
   const inputRef = useRef<HTMLInputElement>(null)
   const visible = comments.filter((comment) => !comment.hidden)
   const visibleIds = new Set(visible.map(({ id }) => id))
@@ -110,24 +119,47 @@ export default function PostComments({ comments, onAdd, onLike, onHide, desktop 
 
   function renderRow(comment: Comment) {
     return (
-      <CommentRow comment={comment} desktop={desktop} onLike={() => onLike(comment.id)} onOptions={() => setOptionsId(comment.id)} onReply={() => {
-        setReplying(comment)
-        inputRef.current?.focus()
-      }} />
+      <CommentRow
+        comment={comment}
+        desktop={desktop}
+        onLike={() => onLike(comment.id)}
+        onOptions={(anchor) => setOptionsState({ id: comment.id, anchor })}
+        onReply={() => {
+          setReplying(comment)
+          inputRef.current?.focus()
+        }}
+      />
     )
   }
 
   return (
-    <section aria-labelledby="post-comments-title" className="flex min-h-0 flex-1 flex-col rounded-t-[26px] bg-white px-2.5 text-black">
-      {desktop ? (
+    <section
+      aria-labelledby="post-comments-title"
+      className={embedded
+        ? 'flex min-h-0 flex-1 flex-col bg-transparent text-black'
+        : 'flex min-h-0 flex-1 flex-col rounded-t-[26px] bg-white px-2.5 text-black'}
+    >
+      {embedded ? (
+        <header className="flex min-h-[44px] items-center border-b border-[#ece8e0] pb-2.5">
+          <h2 id="post-comments-title" className="text-[15px] font-bold">
+            Bình luận <span className="ml-2 font-semibold text-black/60">{String(threads.length).padStart(2, '0')}</span>
+          </h2>
+        </header>
+      ) : desktop ? (
         <header className="desktop-comments-header">
           <h2 id="post-comments-title">Bình luận <span>{String(threads.length).padStart(2, '0')}</span></h2>
-          <Link to="/home" aria-label="Đóng bình luận"><img src={closeIcon} alt="" /></Link>
+          {onClose ? (
+            <button type="button" onClick={onClose} aria-label="Đóng bình luận"><img src={closeIcon} alt="" /></button>
+          ) : (
+            <Link to="/home" aria-label="Đóng bình luận"><img src={closeIcon} alt="" /></Link>
+          )}
         </header>
       ) : <div className="-mx-2.5">
-        <DialogHeader title="Bình luận" titleId="post-comments-title" onClose={() => navigate('/home')} />
+        <DialogHeader title="Bình luận" titleId="post-comments-title" onClose={onClose ?? (() => navigate('/home'))} />
       </div>}
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pb-2">
+
+      {/* Thêm pt-4 khi embedded để avatar đầu tiên cách thoáng thanh kẻ ngang */}
+      <div className={`min-h-0 flex-1 space-y-3 overflow-y-auto pb-2 ${embedded ? 'pt-4' : ''}`}>
         {threads.map((comment) => {
           const replies = visible.filter(({ threadId }) => threadId === comment.id)
           const open = expanded.includes(comment.id)
@@ -135,7 +167,7 @@ export default function PostComments({ comments, onAdd, onLike, onHide, desktop 
             <div key={comment.id}>
               {renderRow(comment)}
               {replies.length > 0 && (
-                <div className="ml-[47px]">
+                <div className="ml-[47px] mt-1">
                   <button type="button" aria-expanded={open} aria-controls={`replies-${comment.id}`} className="flex items-center gap-2 text-xs" onClick={() => {
                     setExpanded((current) => open ? current.filter((id) => id !== comment.id) : [...current, comment.id])
                   }}>
@@ -151,6 +183,7 @@ export default function PostComments({ comments, onAdd, onLike, onHide, desktop 
           )
         })}
       </div>
+
       <form onSubmit={(event) => {
         event.preventDefault()
         const message = draft.trim()
@@ -181,15 +214,22 @@ export default function PostComments({ comments, onAdd, onLike, onHide, desktop 
           <SendButton label={replying ? 'Gửi phản hồi' : 'Gửi bình luận'} disabled={!draft.trim()} />
         </div>
       </form>
-      {optionsId && comments.find((comment) => comment.id === optionsId) && (
-        <VideoOptions target={(() => {
-          const comment = comments.find((item) => item.id === optionsId)!
-          return { ...comment, id: `home-comment:${comment.id}`, kind: 'comment' }
-        })()} desktop={desktop} onClose={() => setOptionsId(undefined)} onBlock={() => {
-          onHide(optionsId)
-          if (replying?.id === optionsId) setReplying(undefined)
-          setOptionsId(undefined)
-        }} />
+
+      {optionsState && comments.find((comment) => comment.id === optionsState.id) && (
+        <VideoOptions
+          target={(() => {
+            const comment = comments.find((item) => item.id === optionsState.id)!
+            return { ...comment, id: `home-comment:${comment.id}`, kind: 'comment' }
+          })()}
+          desktop={desktop}
+          anchor={optionsState.anchor}
+          onClose={() => setOptionsState(undefined)}
+          onBlock={() => {
+            onHide(optionsState.id)
+            if (replying?.id === optionsState.id) setReplying(undefined)
+            setOptionsState(undefined)
+          }}
+        />
       )}
     </section>
   )
