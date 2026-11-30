@@ -1,38 +1,30 @@
-import { ArrowRight, CalendarDays, Check, CircleUserRound, History, PawPrint, Play, Scissors } from 'lucide-react'
-import { useState } from 'react'
+import { CalendarClock, CalendarDays, ChevronRight, CircleCheck, Download, MessageCircle, Plus, Search, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { AuthLayout } from '../../shared/layout/AuthLayout'
 import HomeNavigation from '../../shared/layout/HomeNavigation'
 import PageHeader from '../../../shared/layout/PageHeader'
 import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
 import BottomSheet from '../../shared/ui/BottomSheet'
-import { readScheduledAppointments } from '../../../features/booking/scheduledAppointments'
-import { shopBookingSamples, shopToday } from '../../../features/booking/shopBookingData'
+import Button from '../../../shared/ui/Button'
+import { shopToday } from '../../../features/booking/shopBookingData'
 import type { ShopAppointment } from '../../../features/booking/shopBookingData'
+import { createShopAppointment, readShopAppointments, updateShopAppointment } from '../../../features/booking/shopBookingStore'
+import { shopBookingChatPath } from '../../../features/booking/shopBookingChat'
+import { dateParts, displayDate, endTime, filterShopBookings, getShopBookingActions, isoDate, matchesShopBookingFilter, type ShopBookingFilter } from '../../../features/booking/shopBookingLogic'
+import { AppointmentActions, BookingButton, BookingModal, StatusBadge, type BookingAction } from './ShopBookingUi'
+import ShopBookingProfile from './ShopBookingProfile'
+import ShopBookingActionDialog from './ShopBookingActionDialog'
+import ShopBookingReschedule from './ShopBookingReschedule'
+import ShopBookingDayPicker from './ShopBookingDayPicker'
 import styles from './ShopBooking.module.css'
+import detailStyles from './ShopBookingDetails.module.css'
 
-const tabs = ['Tất cả', 'Chờ xác nhận', 'Đã xác nhận'] as const
-const storageKey = 'pawtner-shop-booking-created'
-const money = new Intl.NumberFormat('vi-VN')
+const tabs = ['Tất cả', 'Sắp tới', 'Chờ xác nhận', 'Đang thực hiện', 'Đã hoàn thành', 'Đã hủy'] as const
+const pageSize = 10
 const actionClass = `${styles.action} desktop-action focus-visible:outline-amber`
 const fieldClass = 'w-full rounded-field border border-auth-line px-3 py-2 focus-visible:outline-amber'
-const statusClass: Record<ShopAppointment['status'], string> = {
-  'Chờ xác nhận': styles.waiting,
-  'Đã xác nhận': styles.confirmed,
-  'Đang thực hiện': styles.inProgress,
-  'Hoàn thành': styles.finished,
-  'Đã hủy': styles.cancelled,
-}
-
-function readCreated(): ShopAppointment[] {
-  try {
-    const items: unknown = JSON.parse(localStorage.getItem(storageKey) ?? '[]')
-    return Array.isArray(items) ? items : []
-  } catch {
-    return []
-  }
-}
 
 function exportAppointments(items: ShopAppointment[]) {
   const cell = (value: string | number) => {
@@ -52,38 +44,25 @@ function exportAppointments(items: ShopAppointment[]) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-function AppointmentCard({ item, detail = false }: { item: ShopAppointment; detail?: boolean }) {
-  const details = [
-    { key: 'date', icon: CalendarDays, text: item.date },
-    { key: 'pet', icon: PawPrint, text: item.pet },
-    { key: 'customer', icon: CircleUserRound, text: item.customer },
-    { key: 'service', icon: Scissors, text: item.price === undefined ? item.service : `${item.service} - ${money.format(item.price)}đ` },
-  ]
-
-  return (
-    <article className="rounded-hero border border-auth-line px-4 pb-3 pt-2.5 text-black">
-      <header className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-        <h3 className="break-all text-xl font-bold max-lg:text-lg">#{item.reference ?? item.id}</h3>
-        <span className={`${styles.badge} ${statusClass[item.status]}`}>{item.status}</span>
-      </header>
-      <ul className="mt-3 space-y-1.5 text-[13px] font-semibold leading-tight">
-        {details.map(({ key, icon: Icon, text }) => (
-          <li key={key} className="flex items-center gap-2.5">
-            <Icon size={18} aria-hidden="true" className={styles.cardIcon} />
-            <span>{text}</span>
-          </li>
-        ))}
-      </ul>
-      {!detail && (
-        <Link to={`/booking?appointment=${encodeURIComponent(item.id)}`} className={`${styles.details} focus-visible:outline-amber`}>
-          Xem chi tiết <ArrowRight size={14} aria-hidden="true" />
-        </Link>
-      )}
-      {detail && item.conversationId && (
-        <Link to={`/chat/${item.conversationId}`} className={`${actionClass} mt-4 bg-amber`}>Nhắn với khách</Link>
-      )}
-    </article>
-  )
+function AppointmentRow({ item, onAction, onMenu, menuOpen }: { item: ShopAppointment; onAction: (type: BookingAction) => void; onMenu: () => void; menuOpen: boolean }) {
+  const { date, time } = dateParts(item)
+  const reference = item.reference ?? item.id
+  const path = `/booking?appointment=${encodeURIComponent(item.id)}`
+  return <article>
+    <Link to={path} className={styles.appointmentRow}
+    aria-label={`Xem chi tiết lịch ${item.reference ?? item.id}, ${item.pet}, ${item.service}, ${time} ngày ${date}, ${item.status}`}>
+    <span className={styles.appointmentTime}><strong>{time}</strong><span>{endTime(item)}</span></span>
+    <span className={styles.appointmentInfo}>
+      <span className={styles.appointmentTitle}><strong>{item.pet}</strong><span aria-hidden="true">·</span><span>{item.service}</span></span>
+      <span className={styles.appointmentCustomer}>{item.customer} · #{item.reference ?? item.id}</span>
+    </span>
+    <ChevronRight size={18} className="text-muted" aria-hidden="true" />
+    </Link>
+    <div className={styles.rowFooter}>
+      <Link to={path} aria-label={`Xem trạng thái lịch #${reference}`} className={styles.rowStatus}><StatusBadge status={item.status} /></Link>
+      <AppointmentActions item={item} onAction={onAction} onMenu={onMenu} menuOpen={menuOpen} />
+    </div>
+  </article>
 }
 
 function CreateAppointment({ onClose, onSave }: { onClose: () => void; onSave: (item: ShopAppointment) => void }) {
@@ -130,85 +109,143 @@ function CreateAppointment({ onClose, onSave }: { onClose: () => void; onSave: (
 }
 
 export default function ShopBooking({ requestedId }: { requestedId: string | null }) {
-  const [tab, setTab] = useState<(typeof tabs)[number]>('Tất cả')
-  const [created, setCreated] = useState(readCreated)
+  const [, setSearchParams] = useSearchParams()
+  const [tab, setTab] = useState<ShopBookingFilter>('Sắp tới')
+  const [appointments, setAppointments] = useState(readShopAppointments)
+  const today = isoDate(shopToday())
+  const [selectedDate, setSelectedDate] = useState(() => {
+    const item = appointments.find(item => item.id === requestedId || item.reference === requestedId)
+    return item ? isoDate(dateParts(item).date) : today
+  })
+  const [query, setQuery] = useState('')
+  const [limit, setLimit] = useState(pageSize)
+  const listRef = useRef<HTMLDivElement>(null)
   const [creating, setCreating] = useState(false)
-  const today = shopToday()
-  const appointments: ShopAppointment[] = [
-    ...created,
-    ...readScheduledAppointments().filter(({ shopId }) => shopId === 'petlovers').map((item) => {
-      const [time, date] = item.date.split(' • ')
-      return { ...item, date: date ? `${date} - ${time}` : item.date }
-    }),
-    ...shopBookingSamples(),
-  ]
-  const pending = appointments.filter(({ status }) => status === 'Chờ xác nhận')
-  const visible = appointments.filter(({ status }) => tab === 'Tất cả' || status === tab)
+  const [action, setAction] = useState<{ id: string; type: BookingAction }>()
+  const [menuId, setMenuId] = useState<string>()
+  const [notice, setNotice] = useState('')
+  useEffect(() => {
+    const refresh = () => setAppointments(readShopAppointments())
+    window.addEventListener('storage', refresh)
+    return () => window.removeEventListener('storage', refresh)
+  }, [])
+  const dayAppointments = appointments.filter(item => isoDate(dateParts(item).date) === selectedDate)
+  const visible = filterShopBookings(appointments, selectedDate, tab, query)
+  const counts = Object.fromEntries(tabs.map(tab => [tab, dayAppointments.filter(item => matchesShopBookingFilter(item, tab)).length]))
+  const daysWithAppointments = [...new Set(appointments.map(item => isoDate(dateParts(item).date)))].sort()
+  const nearestDay = daysWithAppointments.find(day => day >= selectedDate) ?? daysWithAppointments.at(-1)
   const detail = appointments.find(({ id, reference }) => requestedId === id || requestedId === reference)
-  const stats = [
-    { label: 'Lịch hẹn hôm nay', count: appointments.filter(({ date }) => date.startsWith(today)).length, icon: CalendarDays },
-    { label: 'Chờ xác nhận', count: pending.length, icon: History },
-    { label: 'Đang thực hiện', count: appointments.filter(({ status }) => status === 'Đang thực hiện').length, icon: Play },
-    { label: 'Đã hoàn thành', count: appointments.filter(({ status }) => status === 'Hoàn thành').length, icon: Check },
-  ]
+  const actionItem = appointments.find(item => item.id === action?.id)
+  const menuItem = appointments.find(item => item.id === menuId)
+
+  function resetList() {
+    setLimit(pageSize)
+    listRef.current?.scrollTo({ top: 0 })
+  }
+  function changeDate(day: string) { setSelectedDate(day); resetList() }
+  function changeTab(tab: ShopBookingFilter) { setTab(tab); resetList() }
 
   function save(item: ShopAppointment) {
-    const next = [item, ...readCreated()]
-    localStorage.setItem(storageKey, JSON.stringify(next))
-    setCreated(next)
-    setTab('Tất cả')
+    createShopAppointment(item)
+    setAppointments(readShopAppointments())
+    changeDate(isoDate(dateParts(item).date))
+    setQuery('')
+    setTab('Sắp tới')
     setCreating(false)
+    setNotice(`Đã tạo lịch hẹn cho ${item.pet}.`)
+  }
+
+  function closeDetail() {
+    setAction(undefined)
+    setSearchParams(current => { current.delete('appointment'); return current })
+  }
+
+  function openAction(item: ShopAppointment, type: BookingAction) {
+    setMenuId(undefined)
+    setAction({ id: item.id, type })
+  }
+
+  function updateAppointment(id: string, patch: Partial<ShopAppointment>, message: string) {
+    try {
+      updateShopAppointment(id, patch, message)
+      setAppointments(readShopAppointments())
+      setNotice(message)
+      if (patch.date) changeDate(isoDate(dateParts({ date: patch.date }).date))
+      return true
+    } catch {
+      return false
+    }
   }
 
   return (
+    <div className={detailStyles.scope}>
     <AuthLayout lockViewport>
-      <div className={`${styles.content} min-h-0 flex-1 overflow-y-auto pb-4`}>
-        <PageHeader title="Lịch hẹn" />
-        <div className={`${styles.body} px-4 pt-4`}>
-          {requestedId ? (
-            <section aria-label="Chi tiết lịch hẹn" className="space-y-4">
-              <Link to="/booking" className="inline-block text-sm font-bold text-cocoa max-lg:hover:underline">← Tất cả lịch hẹn</Link>
-              {detail ? <AppointmentCard item={detail} detail /> : <p role="status">Không tìm thấy lịch hẹn.</p>}
-            </section>
-          ) : (
-            <>
-              <div className="grid grid-cols-2 gap-5">
-                <button type="button" onClick={() => exportAppointments(visible)} className={`${actionClass} border border-auth-line`}>Xuất danh sách</button>
-                <button type="button" onClick={() => setCreating(true)} className={`${actionClass} bg-amber text-white`}>+ Tạo lịch hẹn</button>
-              </div>
-              <dl className={`${styles.stats} mt-4`}>
-                {stats.map(({ label, count, icon: Icon }) => (
-                  <div key={label} className={styles.stat}>
-                    <dt className={styles.statLabel}>{label}</dt>
-                    <dd className={styles.statCount}>{String(count).padStart(2, '0')}</dd>
-                    <Icon size={20} aria-hidden="true" className={styles.statIcon} />
-                  </div>
-                ))}
-              </dl>
-              {pending.length > 0 && (
-                <aside className={`${styles.pending} mb-4 mt-6 px-4 py-2 text-xs`}>
-                  <p className="text-[13px] font-bold">{pending.length} yêu cầu đang chờ xác nhận</p>
-                  <p className="mt-0.5 truncate text-[#756f65]">{pending.map(({ pet }) => pet).join(', ').replace(/, ([^,]+)$/, ' và $1')} đang chờ phản hồi từ cửa hàng.</p>
-                  <button type="button" onClick={() => setTab('Chờ xác nhận')} className="font-semibold max-lg:hover:underline focus-visible:outline-amber">Xem yêu cầu mới →</button>
-                </aside>
-              )}
-              <section aria-labelledby="shop-booking-list" className="mt-4 rounded-hero border border-auth-line px-4 py-2.5">
-                <div className="flex flex-wrap items-baseline gap-2">
-                  <h2 id="shop-booking-list" className="font-bold">Tất cả lịch hẹn</h2>
-                  <span className="text-xs text-[#756f65]">{visible.length} lịch hẹn</span>
-                </div>
-                <UnderlineTabs label="Lọc lịch hẹn" items={tabs} selected={tab} onChange={setTab} className="mb-4 mt-3" />
-                <ul className="space-y-2.5">
-                  {visible.map((item) => <li key={item.id}><AppointmentCard item={item} /></li>)}
-                </ul>
-                {visible.length === 0 && <p role="status" className="pb-3 text-sm text-muted">Chưa có lịch hẹn.</p>}
-              </section>
-            </>
-          )}
+      <div className={styles.toolbar}>
+        <PageHeader title="Lịch hẹn">
+          <div className={styles.headingActions}>
+            <button type="button" onClick={() => changeTab('Tất cả')} aria-pressed={tab === 'Tất cả'} className={styles.totalCount}>{dayAppointments.length} lịch trong ngày</button>
+            <button type="button" onClick={() => exportAppointments(visible)} disabled={!visible.length} className={styles.exportButton} aria-label="Xuất danh sách lịch đang lọc"><Download size={18} aria-hidden="true" /></button>
+            <Button size="compact" className="min-h-10 gap-1.5 px-3 !text-xs" onClick={() => setCreating(true)}><Plus size={16} aria-hidden="true" />Tạo lịch hẹn</Button>
+          </div>
+        </PageHeader>
+        <div className={styles.controls}>
+          <ShopBookingDayPicker value={selectedDate} today={today} onChange={changeDate} />
+          <div className={styles.searchField}>
+            <Search size={18} className="shrink-0 text-muted" aria-hidden="true" />
+            <input type="search" value={query} aria-label="Tìm lịch hẹn" placeholder="Tên bé, khách, mã lịch, số điện thoại..." onChange={event => { setQuery(event.target.value); resetList() }} />
+            {query && <button type="button" onClick={() => { setQuery(''); resetList() }} aria-label="Xóa tìm kiếm"><X size={16} aria-hidden="true" /></button>}
+          </div>
+          <UnderlineTabs label="Lọc lịch hẹn" items={tabs} selected={tab} counts={counts} onChange={changeTab} scrollable
+            className="gap-2 !px-0 !text-xs [&>button]:min-h-10 [&>button]:w-auto [&>button]:min-w-max [&>button]:px-2" />
         </div>
+      </div>
+      <div ref={listRef} className={styles.content}>
+        <section className={styles.listSection} aria-label="Danh sách lịch hẹn">
+          {visible.length > 0 ? <>
+            <ul>{visible.slice(0, limit).map(item => <li key={item.id}><AppointmentRow item={item} onAction={type => openAction(item, type)} onMenu={() => setMenuId(item.id)} menuOpen={menuId === item.id} /></li>)}</ul>
+            {visible.length > limit && <button type="button" className={styles.loadMore} onClick={() => setLimit(limit + pageSize)}>Xem thêm {Math.min(pageSize, visible.length - limit)} lịch hẹn <span>({visible.length - limit} lịch còn lại)</span></button>}
+          </> : <div className={styles.empty}>
+            <CalendarDays size={28} className="text-caramel" aria-hidden="true" />
+            <p>{dayAppointments.length ? 'Không có lịch hẹn phù hợp với bộ lọc.' : 'Chưa có lịch hẹn trong ngày này.'}</p>
+            {dayAppointments.length ? <Button size="compact" variant="outline" className="px-4" onClick={() => { setQuery(''); changeTab('Tất cả') }}>Xem tất cả lịch trong ngày</Button>
+              : nearestDay && nearestDay !== selectedDate && <Button size="compact" variant="outline" className="px-4" onClick={() => changeDate(nearestDay)}>Xem lịch ngày {displayDate(nearestDay)}</Button>}
+          </div>}
+        </section>
       </div>
       <HomeNavigation onBooking />
       {creating && <CreateAppointment onClose={() => setCreating(false)} onSave={save} />}
+      {requestedId && (detail ? <ShopBookingProfile key={detail.id} item={detail} onClose={closeDetail} onSave={(patch, message) => updateAppointment(detail.id, patch, message)}
+        actions={<AppointmentActions item={detail} onAction={type => openAction(detail, type)} onMenu={() => setMenuId(detail.id)} menuOpen={menuId === detail.id} />} />
+        : <BookingModal title="Chi tiết lịch hẹn" onClose={closeDetail}><p role="status">Không tìm thấy lịch hẹn.</p></BookingModal>)}
+      {menuItem && <BottomSheet title="Tùy chọn lịch hẹn" onClose={() => setMenuId(undefined)}>
+        <div className="px-4 pb-3 pt-4">
+          <p className="text-sm font-bold text-cocoa">{menuItem.pet} · #{menuItem.reference ?? menuItem.id}</p>
+          <p className="mb-4 mt-1 text-xs text-muted">{menuItem.date} · {menuItem.service}</p>
+          <div className="overflow-hidden rounded-hero border border-auth-line">
+            <Link to={shopBookingChatPath(menuItem)} className={`${styles.menuAction} text-cocoa`} onClick={() => setMenuId(undefined)}><MessageCircle size={19} aria-hidden="true" />Nhắn khách</Link>
+            {getShopBookingActions(menuItem.status).secondary.map(({ type, label }) => <button type="button" key={type} className={`${styles.menuAction} ${type === 'cancel' ? 'text-booking-danger' : 'text-cocoa'}`} onClick={() => openAction(menuItem, type)}>
+              {type === 'change' ? <CalendarClock size={19} aria-hidden="true" /> : <X size={19} aria-hidden="true" />}{label}
+            </button>)}
+          </div>
+        </div>
+      </BottomSheet>}
+      {actionItem && action && (action.type === 'change' ? <ShopBookingReschedule item={actionItem} appointments={appointments} onClose={() => setAction(undefined)} onSave={patch => {
+        if (!updateAppointment(actionItem.id, patch, `Đã cập nhật lịch hẹn: ${patch.date}. Lý do: ${patch.rescheduleReason}`)) return false
+        setAction(undefined)
+        return true
+      }} /> : <ShopBookingActionDialog key={`${actionItem.id}-${action.type}`} item={actionItem} action={action.type} onClose={() => setAction(undefined)} onOpenHealth={() => { setSearchParams(current => { current.set('appointment', actionItem.id); return current }); setAction(undefined) }} onSave={(patch, message) => {
+        if (!updateAppointment(actionItem.id, patch, message)) return false
+        setAction(undefined)
+        return true
+      }} />)}
+      {notice && <BookingModal title="Thông báo" onClose={() => setNotice('')}
+        footer={<BookingButton onClick={() => setNotice('')}>Đã hiểu</BookingButton>}>
+        <div className={detailStyles.successContent}>
+          <CircleCheck size={44} className="text-emerald-700" aria-hidden="true" />
+          <p role="status">{notice}</p>
+        </div>
+      </BookingModal>}
     </AuthLayout>
+    </div>
   )
 }

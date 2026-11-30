@@ -12,6 +12,9 @@ import windowPets from '../../../assets/search/window-pets.jpg'
 import { bookingShops } from '../../../features/booking/bookingShops'
 import { readCustomerAppointments } from '../../../features/booking/scheduledAppointments'
 import { thuHaBooking } from '../../../features/booking/shopBookingSample'
+import { readShopAppointments } from '../../../features/booking/shopBookingStore'
+import { shopCustomerConversationId } from '../../../features/booking/shopBookingChat'
+import { dateParts, formatMoney, isoDate } from '../../../features/booking/shopBookingLogic'
 import { AuthLayout } from '../layout/AuthLayout'
 import HomeNavigation from '../layout/HomeNavigation'
 import InitialAvatar from '../../../shared/ui/InitialAvatar'
@@ -37,7 +40,7 @@ type Conversation = {
   messages: Message[]
   isShop?: boolean
   showWhenActive?: boolean
-  appointment?: { id: string; pet: string; service: string; date: string; status: string; price?: string }
+  appointment?: { id: string; reference?: string; pet: string; service: string; date: string; status: string; price?: string }
 }
 
 const conversations: Conversation[] = [
@@ -270,7 +273,8 @@ function ChatThread({ conversation, shopOwner, desktop, optionsOpen, onSend, onR
               <h2 className="font-bold">{appointment.pet}</h2>
               <span className="rounded-pill bg-auth-cream px-2.5 py-1 text-xs font-bold text-cocoa">{appointment.status}</span>
             </div>
-            <p className="mt-2 font-medium text-muted">#{appointment.id} · {appointment.service} · {appointment.price ?? appointment.date}</p>
+            <p className="mt-2 font-medium text-muted">#{appointment.reference ?? appointment.id} · {appointment.service} · {appointment.price ?? appointment.date}</p>
+            {shopOwner && appointment.price && <p className="mt-1 text-xs text-muted">{appointment.date}</p>}
             <Link to={`/booking?appointment=${encodeURIComponent(appointment.id)}`} className="mt-2 inline-block font-bold text-cocoa max-lg:hover:underline focus-visible:outline-amber">
               Xem lịch hẹn
             </Link>
@@ -418,7 +422,19 @@ export default function Chat() {
   const [searchParams] = useSearchParams()
   const requestedAppointmentId = searchParams.get('appointment')
   const showOptions = useMatch('/chat/:conversationId/options')
-  const items = (shopOwner ? customerConversations : conversations).map((item) => {
+  const ownerAppointments = shopOwner ? readShopAppointments().sort((a, b) => {
+    const key = (item: typeof a) => `${isoDate(dateParts(item).date)} ${dateParts(item).time}`
+    return key(b).localeCompare(key(a))
+  }) : []
+  const ownerConversations = new Map(customerConversations.map(item => [item.id, item]))
+  for (const item of ownerAppointments) {
+    const id = shopCustomerConversationId(item)
+    if (!ownerConversations.has(id)) ownerConversations.set(id, {
+      id, name: item.customer, initials: item.customer.trim().split(/\s+/).map(part => part[0]).slice(-2).join('').toUpperCase(),
+      time: '', unread: 0, messages: [], showWhenActive: true,
+    })
+  }
+  const items = (shopOwner ? [...ownerConversations.values()] : conversations).map((item) => {
     const replies = sent[item.id] ?? []
     return {
       ...item,
@@ -438,7 +454,9 @@ export default function Chat() {
   const customerAppointment = shopAppointments.find(({ id }) => id === requestedAppointmentId)
     ?? shopAppointments.find(({ status }) => status === 'Chờ xác nhận' || status === 'Đã xác nhận')
     ?? shopAppointments[0]
-  const appointment = conversation?.appointment ?? (customerAppointment && {
+  const ownerBookings = ownerAppointments.filter(item => shopCustomerConversationId(item) === conversation?.id)
+  const ownerAppointment = ownerBookings.find(item => item.id === requestedAppointmentId || item.reference === requestedAppointmentId) ?? ownerBookings[0]
+  const appointment = ownerAppointment ? { ...ownerAppointment, price: formatMoney(ownerAppointment.price) } : conversation?.appointment ?? (customerAppointment && {
     ...customerAppointment,
     price: customerAppointment.servicePrice === undefined ? undefined : formatServicePrice(customerAppointment.servicePrice),
   })
