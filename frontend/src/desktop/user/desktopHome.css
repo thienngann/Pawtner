@@ -59,10 +59,11 @@
 .desktop-home-sidebar :is(nav :is(a, button), .desktop-home-search, .desktop-home-logout) > img,
 .desktop-search .desktop-home-sidebar form img { width: 21px; height: 21px; flex: none; opacity: 0.65; }
 
+.desktop-home-sidebar :is(nav :is(a, button), .desktop-home-search, .desktop-home-logout) > svg { flex: none; }
+
 .desktop-home-sidebar :is(a, button):focus-visible { outline: 2px solid #f5a623; outline-offset: 2px; }
 .desktop-home-sidebar nav :is([aria-current], [aria-expanded="true"]) { background: #fff1d7; color: #703800; font-weight: 750; }
 .desktop-home-sidebar nav :is([aria-current], [aria-expanded="true"]):hover { color: #995d00; }
-.desktop-home-sidebar nav :is([aria-current], [aria-expanded="true"]) > img { filter: invert(23%) sepia(54%) saturate(1564%) hue-rotate(17deg); opacity: 1; }
 .desktop-home-sidebar .desktop-home-logout { margin-top: auto; }
 
 .desktop-home-sidebar[data-compact] {
@@ -72,7 +73,7 @@
   scrollbar-width: none;
 }
 
-.desktop-home-sidebar[data-compact] :is(.desktop-home-brand, .desktop-home-search, nav a, nav button, .desktop-home-logout) > span:not(.desktop-home-avatar) {
+.desktop-home-sidebar[data-compact] :is(.desktop-home-brand, .desktop-home-search, nav a, nav button, .desktop-home-logout) > span {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -147,18 +148,6 @@
 .desktop-notifications-list p { padding: 24px 18px; color: #625a50; font-size: 14px; }
 .desktop-notifications-read-all { min-height: 48px; flex: none; border-top: 1px solid #eee9e2; font-size: 14px; font-weight: 750; }
 .desktop-notifications-read-all:disabled { color: #625a50; }
-
-.desktop-home-avatar {
-  position: relative;
-  flex: none;
-  width: 23px;
-  height: 23px;
-  overflow: hidden;
-  border: 2px solid white;
-  border-radius: 50%;
-}
-
-.desktop-home-avatar img { position: absolute; top: -8.8%; left: -13.78%; width: 118%; height: 118%; max-width: none; }
 
 .desktop-home-main {
   display: flex;

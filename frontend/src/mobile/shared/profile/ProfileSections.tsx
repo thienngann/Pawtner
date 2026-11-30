@@ -5,8 +5,8 @@ import { Link } from 'react-router-dom'
 import Button from '../../../shared/ui/Button'
 import InitialAvatar from '../../../shared/ui/InitialAvatar'
 
-export function ProfileHeader({ role, menuLabel, menuOpen, onMenu, onSwitchRole }: {
-  role?: string
+export function ProfileHeader({ switchRoleLabel, menuLabel, menuOpen, onMenu, onSwitchRole }: {
+  switchRoleLabel?: string
   menuLabel: string
   menuOpen: boolean
   onMenu: MouseEventHandler<HTMLButtonElement>
@@ -15,10 +15,10 @@ export function ProfileHeader({ role, menuLabel, menuOpen, onMenu, onSwitchRole 
   return (
     <header className="flex min-h-12 items-center justify-between gap-3 px-5">
       <h1 className="text-xl font-bold leading-tight lg:text-2xl">Hồ sơ</h1>
-      {role && (
-        <Button variant="soft" size="social" onClick={onSwitchRole} className="ml-auto min-h-10 w-[148px] gap-2 border border-auth-line">
-          <span className="text-xs font-bold text-ink">{role}</span>
-          <ArrowLeftRight size={17} />
+      {switchRoleLabel && (
+        <Button variant="soft" size="social" onClick={onSwitchRole} aria-label={`Chuyển sang ${switchRoleLabel.toLocaleLowerCase('vi-VN')}`} className="ml-auto min-h-10 w-[148px] gap-2 border border-auth-line">
+          <span className="text-xs font-bold text-ink">{switchRoleLabel}</span>
+          <ArrowLeftRight size={17} aria-hidden="true" />
         </Button>
       )}
       <button type="button" aria-label={menuLabel} aria-haspopup="dialog"

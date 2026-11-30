@@ -110,7 +110,7 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
     <>
       {!desktop && (
         <ProfileHeader
-          role={accountId ? undefined : 'Người dùng'}
+          switchRoleLabel={accountId ? undefined : 'Cửa hàng'}
           menuLabel={accountId ? 'Menu hồ sơ' : 'Cài đặt tài khoản'}
           menuOpen={accountId ? accountActionsOpen : showSettings}
           onMenu={openMenu}
