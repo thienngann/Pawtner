@@ -362,10 +362,6 @@
   font-family: 'Quicksand Variable', sans-serif;
 }
 .desktop-search-filter::backdrop { background: rgb(0 0 0 / 20%); }
-.desktop-search-filter form { gap: 25px; padding: 16px 15px 22px; }
-.desktop-search-filter fieldset legend { float: left; width: 140px; margin: 0; padding: 8px 0 0; }
-.desktop-search-filter fieldset > div { gap: 10px; padding: 0; }
-.desktop-search-filter fieldset label span { height: 40px; padding-inline: 10px; }
 
 /* === BỔ SUNG LƯỚT BÀI MƯỢT & SỬA THANH TIẾN ĐỘ / NÚT PLAY === */
 

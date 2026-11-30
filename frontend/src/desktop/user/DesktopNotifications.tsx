@@ -35,6 +35,7 @@ export default function DesktopNotifications({ trigger, onClose, shopOwner = fal
 
   useEffect(() => {
     function dismissOutside(event: MouseEvent) {
+      if (event.target instanceof Element && event.target.closest('.desktop-home-sidebar, .owner-sidebar, .owner-top-actions')) return
       const path = event.composedPath()
       if (panel.current && trigger.current && !path.includes(panel.current) && !path.includes(trigger.current)) onClose()
     }

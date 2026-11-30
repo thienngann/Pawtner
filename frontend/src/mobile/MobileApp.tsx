@@ -89,7 +89,7 @@ function AppRoutes() {
         <Route path="/login" element={<Login />} />
         <Route element={desktopOwner ? <DesktopOwnerLayout /> : undefined}>
           <Route path="/home/comments?" element={desktopOwner ? <OwnerCommunity key="community" /> : <Home />} />
-          <Route path="/search" element={desktopOwner ? <OwnerCommunity key="search" search /> : <Search />} />
+          <Route path="/search" element={<Search embedded={desktopOwner} />} />
           <Route path="/booking" element={<BookingRoute />} />
           <Route path="/chat" element={<Chat />}>
             <Route path=":conversationId" element={<></>}>

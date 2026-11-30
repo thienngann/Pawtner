@@ -20,19 +20,19 @@ export default function Login() {
     <AuthLayout screen="login">
       <AuthBrand />
       <img
-        className="auth-mobile-photo ml-[6%] mt-[14.5px] h-[195px] w-[88%] max-w-login-column rounded-hero object-cover"
+        className="auth-mobile-photo"
         src={loginPets}
         alt=""
       />
 
-      <h1 className="relative -left-1 mt-[27px] text-center text-login-title font-bold text-cocoa" id="login-title">
-        Đăng nhập
-      </h1>
-      <p className="desktop-auth-description">Nhập thông tin tài khoản để tiếp tục.</p>
+      <header className="auth-heading">
+        <h1 id="login-title">Đăng nhập</h1>
+        <p>Nhập thông tin tài khoản để tiếp tục.</p>
+      </header>
 
       <form
         aria-labelledby="login-title"
-        className="ml-[5.22%] mt-[26.5px] w-[89.56%] max-w-login-column"
+        className="auth-form auth-login-form"
         onSubmit={(event) => {
           event.preventDefault()
           const fields = new FormData(event.currentTarget)
@@ -53,19 +53,19 @@ export default function Login() {
         }}
       >
         <FormField id="email" name="email" type="email" autoComplete="email" label="Email" placeholder="Nhập địa chỉ email của bạn" required />
-        <div className="mt-[24.5px]">
+        <div>
           <PasswordField id="password" name="password" autoComplete="current-password" label="Mật khẩu" placeholder="Nhập mật khẩu của bạn" required />
-          <div className="mt-5 text-right text-sm font-semibold leading-[normal] text-cocoa">
+          <div className="auth-forgot-link">
             <Link to="/forgot-password">Quên mật khẩu?</Link>
           </div>
         </div>
         {error && <p role="alert" className="mt-3 text-sm text-booking-danger">{error}</p>}
-        <AuthButton className="ml-2 mt-7 w-[calc(100%-4px)] drop-shadow-login">
+        <AuthButton>
           Đăng nhập
         </AuthButton>
       </form>
 
-      <p className="auth-login-switch relative -left-2.5 mt-[13px] flex justify-center gap-3.5 text-sm text-muted">
+      <p className="auth-switch">
         <span>Bạn chưa có tài khoản?</span>
         <Link className="font-semibold text-caramel" to="/register">Đăng ký</Link>
       </p>

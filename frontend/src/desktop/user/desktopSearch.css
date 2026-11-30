@@ -1,0 +1,156 @@
+.desktop-home:not(.desktop-settings):has(> .desktop-home-sidebar[data-search-open]) {
+  grid-template-columns: 83px minmax(0, 1fr);
+}
+
+.desktop-home-sidebar[data-search-open] {
+  position: sticky;
+  top: 0;
+  z-index: 21;
+  width: 83px;
+  height: 100dvh;
+  min-height: 0;
+  border-right: 1px solid #eee9e2;
+  background: white;
+}
+
+.desktop-home-sidebar .desktop-home-search[aria-expanded='true'] {
+  border-color: #f5a623;
+  background: #fff1d7;
+  color: #703800;
+}
+
+.desktop-search-panel {
+  position: fixed;
+  z-index: 20;
+  inset: 0 auto 0 83px;
+  display: flex;
+  flex-direction: column;
+  width: min(420px, calc(100vw - 83px));
+  border-right: 1px solid #eee9e2;
+  background: white;
+  box-shadow: 6px 0 18px rgb(0 0 0 / 8%);
+  color: #292134;
+  font-family: 'Quicksand Variable', sans-serif;
+}
+
+.desktop-search-panel-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 24px 20px 16px;
+}
+
+.desktop-search-panel-header h2 { font-size: 27px; font-weight: 750; }
+.desktop-search-panel-header button { display: grid; width: 36px; height: 36px; place-items: center; }
+.desktop-search-panel-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 24px; }
+.desktop-search-input { padding: 8px 20px 16px; }
+.desktop-search-panel .desktop-search-input form { height: 44px; }
+.desktop-search-panel .desktop-search-input input { font-size: 14px; }
+.desktop-search-panel button:focus-visible { outline: 2px solid #f5a623; outline-offset: -2px; }
+
+/* The owner layout has a topbar and its own navigation rail. */
+.owner-shell[data-search-open] { grid-template-columns: 83px minmax(0, 1fr); }
+.owner-shell[data-search-open] .owner-sidebar { padding-inline: 12px; }
+.owner-shell[data-search-open] .owner-sidebar :is(.owner-shop-link, nav a, .owner-exit) { position: relative; justify-content: center; padding-inline: 8px; }
+.owner-shell[data-search-open] .owner-sidebar :is(.owner-shop-link > span:last-child, nav a > span, .owner-exit > span, .owner-search-query > span) { @apply sr-only; }
+.owner-shell[data-search-open] .owner-sidebar nav p { display: none; }
+.owner-shell > .desktop-search-panel { top: 61px; }
+.owner-top-actions .owner-icon[aria-expanded='true'] { background: #fff1d7; color: #703800; }
+
+.owner-search-query {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid #e8e1d8;
+  border-radius: 100px;
+  background: #f5f3ef;
+  padding: 10px 12px;
+  text-align: left;
+}
+.owner-search-query > svg, .desktop-home-search > svg { flex: none; }
+.owner-search-query > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.desktop-search-main.search-results-page {
+  min-width: 0;
+  background: white;
+  padding: 0 clamp(24px, 3.5vw, 56px) 48px;
+}
+.search-results-page .desktop-search-content { max-width: 1120px; margin-inline: auto; }
+.search-results-page .desktop-search-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  min-height: 68px;
+  gap: 20px;
+  border-bottom: 1px solid #e8e1d8;
+  background: white;
+  padding: 0;
+}
+.search-results-page .desktop-search-toolbar nav { flex: 1; align-self: stretch; gap: 24px; }
+.search-results-page .desktop-search-toolbar nav button { flex: 0 1 140px; min-width: 80px; gap: 18px; padding: 20px 8px 0; font-size: 15px; }
+.search-results-page .desktop-search-toolbar nav button span { width: 100%; height: 3px; border-radius: 0; }
+.search-results-page .desktop-search-results { margin-top: 24px; }
+
+.search-video-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px 20px; }
+.search-video-card { min-width: 0; }
+.search-video-cover {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #eee9e2;
+  color: white;
+  text-align: left;
+}
+.search-video-cover > img { width: 100%; height: 100%; object-fit: cover; }
+.search-video-cover:focus-visible { outline: 3px solid #f5a623; outline-offset: 3px; }
+.search-video-likes {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: linear-gradient(transparent, rgb(0 0 0 / 60%));
+  padding: 32px 12px 12px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.search-video-caption { overflow: hidden; margin-top: 10px; color: #292134; font-size: 14px; font-weight: 650; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+.search-video-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+.search-video-author { display: flex; min-width: 0; align-items: center; gap: 6px; color: #4d1500; font-size: 12px; font-weight: 700; }
+.search-video-author > img { width: 22px; height: 22px; flex: none; border-radius: 50%; object-fit: cover; }
+.search-video-author > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.search-video-date { flex: none; color: #78717f; font-size: 11px; }
+
+.owner-content:has(> .search-results-page) { padding: 0; background: white; }
+.owner-content > main.search-results-page { max-width: none; background: white; }
+.owner-content .search-results-page .desktop-search-toolbar { top: 61px; }
+.search-results-page .desktop-search-filter {
+  position: fixed;
+  z-index: 30;
+  inset: 76px 28px auto auto;
+  width: min(420px, calc(100vw - 48px));
+  max-height: calc(100dvh - 100px);
+  margin: 0;
+  border: 1px solid #e8e1d8;
+  border-radius: 20px;
+  box-shadow: 0 12px 40px rgb(41 33 52 / 14%);
+}
+.search-results-page .desktop-search-filter .desktop-action { min-height: 40px !important; font-size: 14px !important; }
+.owner-content .search-results-page .desktop-search-filter { top: 137px; max-height: calc(100dvh - 160px); }
+
+@media (min-width: 1024px) and (max-width: 1199px) {
+  .search-video-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 16px; }
+  .search-results-page .desktop-search-toolbar nav { gap: 8px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .search-video-cover > img { transition: transform 180ms ease; }
+  .search-video-cover:hover > img { transform: scale(1.025); }
+}
