@@ -21,7 +21,7 @@ export default function ForgotPassword() {
       }
     >
       <form
-        className="mt-[37px]"
+        className="auth-form"
         onSubmit={(event) => {
           event.preventDefault()
           const field = event.currentTarget.elements.namedItem('identifier')
@@ -37,23 +37,21 @@ export default function ForgotPassword() {
           }
         }}
       >
-        <div className="mx-4 max-w-[350px]">
+        <div>
           <FormField
             id="recovery-identifier"
             name="identifier"
             autoComplete="username"
             defaultValue={state?.identifier}
             label="Email hoặc số điện thoại"
-            placeholder="Nhập địa chỉ email của bạn"
+            placeholder="Nhập email hoặc số điện thoại"
             hint="Sử dụng thông tin bạn đã đăng ký với Pawtner."
             required
           />
         </div>
-        <div className="mx-6 mt-[38px] max-w-[342px]">
-          <AuthButton>Gửi mã OTP</AuthButton>
-        </div>
+        <AuthButton>Gửi mã OTP</AuthButton>
       </form>
-      <aside className="mx-5 mt-6 flex max-w-[350px] items-start gap-3 rounded-hero bg-auth-cream px-4 py-4 text-caramel">
+      <aside className="auth-recovery-note">
         <img className="mt-0.5 shrink-0" src={authInfo} width={20} height={20} alt="" />
         <div>
           <p className="text-[13px] font-bold leading-5">Kiểm tra cả thư mục Spam</p>

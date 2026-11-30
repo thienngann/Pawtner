@@ -7,6 +7,7 @@ import { setShopRegistrationEmail } from '../../features/profile/shop/shopRegist
 import { setAccountEmail } from '../../features/profile/accountEmail'
 import { shopSettingsPath } from '../../features/settings/accountPreferences'
 import DesktopNotifications from '../user/DesktopNotifications'
+import DesktopSearch from '../user/DesktopSearch'
 import './desktopOwner.css'
 
 const navigation = [
@@ -24,20 +25,23 @@ const management = [
 export default function DesktopOwnerLayout({ registration = false }: { registration?: boolean }) {
   const location = useLocation()
   const trigger = useRef<HTMLButtonElement>(null)
-  const [notificationsAt, setNotificationsAt] = useState<string>()
-  const closeNotifications = useCallback(() => setNotificationsAt(undefined), [])
-  const notificationsOpen = location.key === notificationsAt
+  const searchTrigger = useRef<HTMLButtonElement>(null)
+  const [activePanel, setActivePanel] = useState<{ kind: 'search' | 'notifications'; locationKey: string } | null>(null)
+  const closePanel = useCallback(() => setActivePanel(null), [])
+  if (activePanel !== null && activePanel.locationKey !== location.key) setActivePanel(null)
+  const notificationsOpen = activePanel?.kind === 'notifications' && activePanel.locationKey === location.key
+  const searchOpen = activePanel?.kind === 'search' && activePanel.locationKey === location.key
   const shop = readPublishedShop()
 
   return (
-    <div className="owner-shell">
+    <div className="owner-shell" data-search-open={searchOpen || undefined}>
       <header className="owner-topbar">
         <Link className="owner-brand" to={registration ? '/home' : ownShopOverviewPath}><img src={brand} alt="" />Pawtner</Link>
         <div className="owner-top-actions">
           {!registration && <>
             <span className="owner-shop-state"><i />{shop.paused ? 'Tạm ngưng nhận lịch' : 'Đang nhận lịch'}</span>
-            <Link className="owner-icon" to="/search" aria-label="Tìm kiếm"><Search size={19} /></Link>
-            <button ref={trigger} className="owner-icon" type="button" aria-label="Thông báo" aria-expanded={notificationsOpen} aria-haspopup="dialog" onClick={() => setNotificationsAt(notificationsOpen ? undefined : location.key)}><Bell size={19} /></button>
+            <button ref={searchTrigger} className="owner-icon" type="button" aria-label="Tìm kiếm" aria-expanded={searchOpen} aria-haspopup="dialog" aria-controls={searchOpen ? 'desktop-search-panel' : undefined} onClick={() => setActivePanel(searchOpen ? null : { kind: 'search', locationKey: location.key })}><Search size={19} /></button>
+            <button ref={trigger} className="owner-icon" type="button" aria-label="Thông báo" aria-expanded={notificationsOpen} aria-haspopup="dialog" onClick={() => setActivePanel(notificationsOpen ? null : { kind: 'notifications', locationKey: location.key })}><Bell size={19} /></button>
           </>}
           <details key={location.key} className="owner-account">
             <summary><span className="owner-monogram">MA</span><span><strong>Minh Anh</strong><small>{registration ? 'Tài khoản cá nhân' : 'Chủ cửa hàng'}</small></span><ChevronDown size={15} /></summary>
@@ -53,14 +57,15 @@ export default function DesktopOwnerLayout({ registration = false }: { registrat
         <Link to={ownShopProfilePath} className="owner-shop-link"><span className="owner-monogram">PL</span><span><strong>{shop.name}</strong><small>Chăm sóc thú cưng</small></span></Link>
         <nav aria-label="Không gian chủ cửa hàng">
           <p>Menu</p>
-          {navigation.map(({ label, to, icon: Icon }) => <NavLink key={to} to={to}><Icon size={18} />{label}</NavLink>)}
+          {navigation.map(({ label, to, icon: Icon }) => <NavLink key={to} to={to}><Icon size={18} /><span>{label}</span></NavLink>)}
           <p>Cửa hàng</p>
-          {management.map(({ label, to, icon: Icon }) => <NavLink key={to} to={to}><Icon size={18} />{label}</NavLink>)}
+          {management.map(({ label, to, icon: Icon }) => <NavLink key={to} to={to}><Icon size={18} /><span>{label}</span></NavLink>)}
         </nav>
-        <Link className="owner-exit" to="/profile" onClick={() => setShopOwner(false)}><LogOut size={17} />Tài khoản cá nhân</Link>
+        <Link className="owner-exit" to="/profile" onClick={() => setShopOwner(false)}><LogOut size={17} /><span>Tài khoản cá nhân</span></Link>
       </aside>}
       <div className={registration ? 'owner-content owner-registration' : 'owner-content'}><Outlet /></div>
-      {notificationsOpen && <DesktopNotifications trigger={trigger} onClose={closeNotifications} shopOwner />}
+      {notificationsOpen && <DesktopNotifications trigger={trigger} onClose={closePanel} shopOwner />}
+      {searchOpen && <DesktopSearch trigger={searchTrigger} onClose={closePanel} />}
     </div>
   )
 }

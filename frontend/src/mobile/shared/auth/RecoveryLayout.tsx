@@ -23,28 +23,27 @@ export function RecoveryLayout({ step, title, icon, backState, description, chil
 
   return (
     <AuthLayout screen="recovery">
-      <section aria-labelledby="recovery-title" className="auth-recovery pt-[18px]">
-        <div className="auth-mobile-recovery-nav ml-[34px] flex items-center gap-6 text-sm font-medium text-ink">
+      <section aria-labelledby="recovery-title" className="auth-recovery">
+        <div className="auth-recovery-nav">
           <Link to={to} state={backState} aria-label={label}>
             <img src={authBack} width={20} height={20} alt="" />
           </Link>
           <span>Khôi phục tài khoản</span>
         </div>
-        <div className="mx-6 mt-[39px] max-w-[342px]">
+        <div className="auth-recovery-heading">
           <div className="grid grid-cols-3 gap-1.5" aria-hidden="true">
             {[1, 2, 3].map((segment) => (
               <span key={segment} className={`h-1 rounded-sm ${segment <= step ? 'bg-caramel' : 'bg-auth-line'}`} />
             ))}
           </div>
-          <p className="mt-4 text-[10px] font-semibold leading-[15px] text-caramel">BƯỚC {step} / 3</p>
-          <div className="auth-mobile-recovery-icon mt-[33px] grid size-[72px] place-items-center rounded-[24px] bg-auth-cream">
+          <p className="auth-step">BƯỚC {step} / 3</p>
+          <div className="auth-recovery-icon">
             <img src={icon} width={36} height={36} alt="" />
           </div>
-          <h1 id="recovery-title" className="mt-6 text-login-title font-bold text-cocoa">{title}</h1>
+          <h1 id="recovery-title">{title}</h1>
           {description}
         </div>
         {children}
-        <Link className="desktop-auth-back" to={to} state={backState}>← {label}</Link>
       </section>
     </AuthLayout>
   )

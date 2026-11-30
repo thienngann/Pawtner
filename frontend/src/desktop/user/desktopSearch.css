@@ -1,0 +1,78 @@
+.desktop-home:not(.desktop-settings):has(> .desktop-home-sidebar[data-search-open]) {
+  grid-template-columns: 83px minmax(0, 1fr);
+}
+
+.desktop-home-sidebar[data-search-open] {
+  position: sticky;
+  top: 0;
+  z-index: 21;
+  width: 83px;
+  height: 100dvh;
+  min-height: 0;
+  border-right: 1px solid #eee9e2;
+  background: white;
+}
+
+.desktop-home-sidebar .desktop-home-search[aria-expanded='true'] {
+  border-color: #f5a623;
+  background: #fff1d7;
+  color: #703800;
+}
+
+.desktop-search-panel {
+  position: fixed;
+  z-index: 20;
+  inset: 0 auto 0 83px;
+  display: flex;
+  flex-direction: column;
+  width: min(420px, calc(100vw - 83px));
+  border-right: 1px solid #eee9e2;
+  background: white;
+  box-shadow: 6px 0 18px rgb(0 0 0 / 8%);
+  color: #292134;
+  font-family: 'Quicksand Variable', sans-serif;
+}
+
+.desktop-search-panel-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 24px 20px 16px;
+}
+
+.desktop-search-panel-header h2 { font-size: 27px; font-weight: 750; }
+.desktop-search-panel-header button { display: grid; width: 36px; height: 36px; place-items: center; }
+.desktop-search-panel-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 24px; }
+.desktop-search-input { padding: 8px 20px 16px; }
+.desktop-search-panel .desktop-search-input form { height: 44px; }
+.desktop-search-panel .desktop-search-input input { font-size: 14px; }
+.desktop-search-panel button:focus-visible { outline: 2px solid #f5a623; outline-offset: -2px; }
+
+.desktop-search-panel .desktop-search-toolbar { gap: 8px; padding-inline: 12px; }
+.desktop-search-panel .desktop-search-toolbar nav { flex: 1; min-width: 0; gap: 4px; }
+.desktop-search-panel .desktop-search-toolbar nav button { flex: 1; min-width: 0; padding-inline: 4px; font-size: 12px; }
+.desktop-search-panel .desktop-search-toolbar nav button span { max-width: 100%; }
+.desktop-search-panel .desktop-search-results { gap: 24px; }
+.desktop-search-panel .desktop-search-results > section:not(.desktop-search-videos) { padding-inline: 20px; }
+.desktop-search-panel .desktop-search-results > section:not(.desktop-search-videos) h2 { font-size: 16px; }
+.desktop-search-panel .desktop-search-results > section:not(.desktop-search-videos) > div { flex-wrap: wrap; gap: 12px; }
+.desktop-search-panel .desktop-search-results > section:not(.desktop-search-videos) a img { width: 48px; height: 48px; }
+.desktop-search-panel .desktop-search-results > section:not(.desktop-search-videos) h3 { font-size: 14px; }
+.desktop-search-panel .desktop-search-results > section:not(.desktop-search-videos) h3 + div { font-size: 12px; }
+.desktop-search-panel .desktop-search-results > section:not(.desktop-search-videos) button { margin-left: 60px; }
+.desktop-search-panel .desktop-search-videos > .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.desktop-search-panel .desktop-search-filter { max-width: none; border-radius: 16px; margin: 16px 12px 0; width: calc(100% - 24px); }
+.desktop-search-panel .desktop-search-filter form { gap: 16px; }
+.desktop-search-panel .desktop-search-filter fieldset legend { float: none; width: auto; margin-bottom: 8px; padding: 0; }
+.desktop-search-panel .desktop-search-filter fieldset > div { gap: 8px; }
+
+/* The owner layout has a topbar and its own navigation rail. */
+.owner-shell[data-search-open] { grid-template-columns: 83px minmax(0, 1fr); }
+.owner-shell[data-search-open] .owner-sidebar { padding-inline: 12px; }
+.owner-shell[data-search-open] .owner-sidebar :is(.owner-shop-link, nav a, .owner-exit) { position: relative; justify-content: center; padding-inline: 8px; }
+.owner-shell[data-search-open] .owner-sidebar :is(.owner-shop-link > span:last-child, nav a > span, .owner-exit > span) { @apply sr-only; }
+.owner-shell[data-search-open] .owner-sidebar nav p { display: none; }
+.owner-shell > .desktop-search-panel { top: 61px; }
+.owner-top-actions .owner-icon[aria-expanded='true'] { background: #fff1d7; color: #703800; }

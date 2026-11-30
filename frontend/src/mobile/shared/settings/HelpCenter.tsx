@@ -57,7 +57,7 @@ function IssueReport() {
         </div>
         <div className="flex flex-col gap-3">
           <label htmlFor="issue-image" className="text-sm font-bold">Ảnh chụp màn hình</label>
-          <label className="flex min-h-[120px] cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-booking-accent/50 bg-post-cream px-4 py-4 text-center text-cocoa focus-within:outline focus-within:outline-amber">
+          <label className="relative flex min-h-[120px] cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-booking-accent/50 bg-post-cream px-4 py-4 text-center text-cocoa focus-within:outline focus-within:outline-amber">
             <input id="issue-image" type="file" accept="image/jpeg,image/png" className="sr-only" aria-describedby="issue-image-hint"
               onChange={(event) => {
                 const file = event.target.files?.[0]
