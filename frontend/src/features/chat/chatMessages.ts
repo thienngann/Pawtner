@@ -1,0 +1,131 @@
+import { normalizeSearch } from '../../shared/utils/normalizeSearch'
+
+export type ChatAttachment = {
+  id: string
+  kind: 'image' | 'file'
+  file: File
+}
+
+export type SentChatMessage = {
+  id: number
+  account: string
+  conversationId: string
+  text: string
+  sentAt: string
+  attachments: ChatAttachment[]
+  removedForEveryone?: true
+}
+
+export type ChatMessageId = number | string
+export type ChatMessageRemovalScope = 'self' | 'everyone'
+export type ChatMessageRemoval = {
+  account: string
+  conversationId: string
+  messageId: ChatMessageId
+  scope: ChatMessageRemovalScope
+}
+
+type DeletedConversation = { account: string; conversationId: string }
+
+export type ChatHistory = {
+  messages: SentChatMessage[]
+  removals: ChatMessageRemoval[]
+  deletedConversations: DeletedConversation[]
+}
+
+const imageTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif']
+export const chatImageAccept = imageTypes.join(',')
+export const maxChatAttachments = 5
+export const maxChatAttachmentSize = 10_000_000
+
+export function isChatImage(file: File) {
+  return file.type ? imageTypes.includes(file.type) : /\.(jpe?g|png|webp|gif|avif)$/i.test(file.name)
+}
+
+export function findChatMessageMatch({ text, attachments }: { text: string; attachments?: ChatAttachment[] }, keyword: string) {
+  if (text && normalizeSearch(text).includes(keyword)) return { text }
+  const attachment = attachments?.find(({ file }) => normalizeSearch(file.name).includes(keyword))
+  if (attachment) return { text: attachment.file.name, attachmentId: attachment.id }
+}
+
+async function chatTransaction<T>(stores: string | string[], mode: IDBTransactionMode, run: (transaction: IDBTransaction) => T) {
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    const open = indexedDB.open('pawtner-chat', 3)
+    open.onupgradeneeded = (event) => {
+      if (event.oldVersion < 1) {
+        const messages = open.result.createObjectStore('messages', { keyPath: 'id', autoIncrement: true })
+        messages.createIndex('account', 'account')
+      }
+      if (event.oldVersion < 2) {
+        const removals = open.result.createObjectStore('removals', { keyPath: ['account', 'conversationId', 'messageId', 'scope'] })
+        removals.createIndex('account', 'account')
+      }
+      if (event.oldVersion < 3) {
+        open.result.createObjectStore('deletedConversations', { keyPath: ['account', 'conversationId'] }).createIndex('account', 'account')
+      }
+    }
+    open.onsuccess = () => resolve(open.result)
+    open.onerror = () => reject(open.error)
+  })
+
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const transaction = db.transaction(stores, mode)
+      const result = run(transaction)
+      transaction.oncomplete = () => resolve(result)
+      transaction.onabort = () => reject(transaction.error)
+    })
+  } finally {
+    db.close()
+  }
+}
+
+export async function readChatHistory(account: string): Promise<ChatHistory> {
+  const { messages, removals, deletedConversations } = await chatTransaction(['messages', 'removals', 'deletedConversations'], 'readonly', (transaction) => ({
+    messages: transaction.objectStore('messages').index('account').getAll(account),
+    removals: transaction.objectStore('removals').index('account').getAll(account),
+    deletedConversations: transaction.objectStore('deletedConversations').index('account').getAll(account),
+  }))
+  return { messages: messages.result, removals: removals.result, deletedConversations: deletedConversations.result }
+}
+
+export async function saveSentChatMessage(message: Omit<SentChatMessage, 'id' | 'removedForEveryone'>): Promise<SentChatMessage> {
+  const request = await chatTransaction('messages', 'readwrite', (transaction) => transaction.objectStore('messages').add(message))
+  return { ...message, id: request.result as number }
+}
+
+export async function removeChatMessage(removal: ChatMessageRemoval) {
+  const { account, conversationId, messageId, scope } = removal
+  if (scope === 'self' || typeof messageId === 'string') {
+    await chatTransaction('removals', 'readwrite', (transaction) => transaction.objectStore('removals').put(removal))
+    return
+  }
+
+  await chatTransaction('messages', 'readwrite', (transaction) => {
+    const store = transaction.objectStore('messages')
+    const request = store.get(messageId)
+    request.onsuccess = () => {
+      const message = request.result as SentChatMessage | undefined
+      if (message?.account !== account || message.conversationId !== conversationId) {
+        transaction.abort()
+        return
+      }
+      store.put({ ...message, text: '', attachments: [], removedForEveryone: true })
+    }
+  })
+}
+
+export async function deleteChatConversation(account: string, conversationId: string) {
+  await chatTransaction(['messages', 'removals', 'deletedConversations'], 'readwrite', (transaction) => {
+    transaction.objectStore('deletedConversations').put({ account, conversationId })
+    for (const name of ['messages', 'removals']) {
+      const request = transaction.objectStore(name).index('account').openCursor(account)
+      request.onsuccess = () => {
+        const cursor = request.result
+        if (!cursor) return
+        if (cursor.value.conversationId === conversationId) cursor.delete()
+        cursor.continue()
+      }
+    }
+  })
+}

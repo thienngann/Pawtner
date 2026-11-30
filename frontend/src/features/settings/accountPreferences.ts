@@ -8,6 +8,15 @@ export function readBlockedAccounts() {
   return (localStorage.getItem(blockedAccountsKey) ?? '').split(',').filter(Boolean)
 }
 
+export function setAccountBlocked(id: string, blocked: boolean) {
+  const accounts = new Set(readBlockedAccounts())
+  if (blocked) accounts.add(id)
+  else accounts.delete(id)
+  const next = [...accounts]
+  localStorage.setItem(blockedAccountsKey, next.join(','))
+  return next
+}
+
 export function readPreference<T>(key: string, fallback: T): T {
   try {
     const stored = localStorage.getItem(`pawtner:settings:${key}`)
