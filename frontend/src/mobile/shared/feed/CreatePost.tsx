@@ -67,7 +67,7 @@ function PostPicker({ desktop, tags, selectedTags, onToggleTag, onSelectLocation
   return (
     <div className="flex w-full min-w-0 flex-1 flex-col bg-white">
       <PostHeader title={tags ? 'Gắn thẻ' : 'Thêm địa điểm'} onBack={onBack} />
-      <div className={`flex min-w-0 flex-col gap-2 px-[15px] pt-2.5 ${desktop ? '[&_form]:h-10 [&_input]:text-xs' : ''}`}>
+      <div className="flex min-w-0 flex-col gap-2 px-[15px] pt-2.5">
         <SearchBar compact={!desktop} value={query} onChange={setQuery} onClear={() => setQuery('')} placeholder={tags ? 'Tìm kiếm' : 'Tìm kiếm địa điểm'} />
         {tags ? groups.map(({ title, entries, gap }) => {
           const visible = entries.filter(({ name }) => matches(name))

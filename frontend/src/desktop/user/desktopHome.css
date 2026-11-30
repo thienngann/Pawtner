@@ -1,6 +1,6 @@
 .desktop-home {
   display: grid;
-  grid-template-columns: clamp(174px, 15vw, 208px) minmax(0, 1fr);
+  grid-template-columns: clamp(180px, 15vw, 216px) minmax(0, 1fr);
   min-height: 100dvh;
   font-family: 'Quicksand Variable', sans-serif;
   background: white;
@@ -11,7 +11,7 @@
   flex-direction: column;
   padding: 14px 12px 14px;
   color: #4f4942;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 650;
 }
 
@@ -27,19 +27,18 @@
   gap: 10px;
   color: #302b23;
   padding-inline: 5px;
-  font-size: 19px;
+  font-size: 20px;
   font-weight: 750;
 }
 
-.desktop-home-brand > img { width: 36px; height: 36px; }
+.desktop-home-brand > img { width: 38px; height: 38px; }
 
 .desktop-home-sidebar .desktop-home-search {
   gap: 8px;
-  min-height: 38px;
+  min-height: 40px;
   margin: 14px 0 12px;
   padding: 0 11px;
-  border-radius: 20px;
-  background: #f4f2ef;
+  @apply rounded-pill border-[1.5px] border-black/10 bg-search-surface text-search-icon;
   font-size: 13px;
   font-weight: 600;
 }
@@ -51,15 +50,14 @@
 
 .desktop-home-sidebar nav :is(a, button),
 .desktop-home-sidebar .desktop-home-logout {
-  min-height: 40px;
+  min-height: 42px;
   padding-inline: 9px;
   border-radius: 10px;
 }
 
-.desktop-home-sidebar :is(nav :is(a, button), .desktop-home-search, .desktop-home-logout) > img,
-.desktop-search .desktop-home-sidebar form img { width: 21px; height: 21px; flex: none; opacity: 0.65; }
+.desktop-home-sidebar :is(nav :is(a, button), .desktop-home-search, .desktop-home-logout) > img { width: 22px; height: 22px; flex: none; opacity: 0.65; }
 
-.desktop-home-sidebar :is(nav :is(a, button), .desktop-home-search, .desktop-home-logout) > svg { flex: none; }
+.desktop-home-sidebar :is(nav :is(a, button), .desktop-home-search, .desktop-home-logout) > svg { width: 22px; height: 22px; flex: none; }
 
 .desktop-home-sidebar :is(a, button):focus-visible { outline: 2px solid #f5a623; outline-offset: 2px; }
 .desktop-home-sidebar nav :is([aria-current], [aria-expanded="true"]) { background: #fff1d7; color: #703800; font-weight: 750; }
@@ -105,7 +103,7 @@
   inset: 0 auto 0 83px;
   display: flex;
   flex-direction: column;
-  width: min(320px, calc(100vw - 83px));
+  width: min(352px, calc(100vw - 83px));
   background: white;
   color: #27221b;
   border-right: 1px solid #eee9e2;
@@ -128,14 +126,16 @@
 .desktop-notifications button:focus-visible { outline: 2px solid #f5a623; outline-offset: -2px; }
 .desktop-notifications-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .desktop-notifications-list h3 { padding: 12px 18px 4px; font-size: 15px; font-weight: 750; }
-.desktop-notifications-list li + li { margin-top: 4px; }
+.desktop-notifications-list ul { padding-inline: 10px; }
+.desktop-notifications-list li + li { margin-top: 6px; }
 .desktop-notifications-list button {
   display: flex;
   width: 100%;
   min-height: 68px;
   align-items: center;
   gap: 12px;
-  padding: 8px 18px;
+  padding: 8px 12px;
+  border-radius: 12px;
   text-align: left;
   font-size: 14px;
   font-weight: 650;
@@ -225,19 +225,27 @@
 }
 .desktop-home-caption { font-size: 12px; font-weight: 600; color: rgb(255 255 255 / 70%); }
 
+.desktop-home-controls {
+  position: absolute;
+  right: 14px;
+  bottom: 62px;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+
 .desktop-home-arrows,
 .desktop-home-actions {
-  position: absolute;
   display: grid;
   justify-items: center;
 }
 
-.desktop-home-arrows { right: 14px; bottom: 258px; gap: 7px; }
-.desktop-home-arrows button { display: grid; width: 36px; height: 36px; place-items: center; border-radius: 50%; background: rgb(0 0 0 / 40%); }
-.desktop-home-arrows img { width: 16px; height: 16px; object-fit: contain; }
-.desktop-home-actions { right: 14px; bottom: 62px; gap: 6px; }
-.desktop-home-actions :is(a, button) { display: grid; min-width: 36px; justify-items: center; gap: 2px; font-size: 12px; line-height: 16px; font-weight: 600; }
-.desktop-home-actions img { width: 24px; height: 24px; object-fit: contain; }
+.desktop-home-arrows { gap: 7px; }
+.desktop-home-arrows button { display: grid; width: 46px; height: 46px; place-items: center; border-radius: 50%; background: rgb(0 0 0 / 40%); }
+.desktop-home-arrows img { width: 20px; height: 20px; object-fit: contain; }
+.desktop-home-actions { gap: 6px; }
+.desktop-home-actions :is(a, button) { display: grid; min-width: 46px; justify-items: center; gap: 2px; font-size: 15px; line-height: 18px; font-weight: 600; }
+.desktop-home-actions img { width: 32px; height: 32px; object-fit: contain; }
 .desktop-home-actions [aria-pressed="true"] { color: #f5a623; }
 .desktop-home-actions [aria-pressed="true"] img { filter: brightness(0) saturate(100%) invert(73%) sepia(70%) saturate(1198%) hue-rotate(347deg); }
 .desktop-home-player { position: absolute; inset: auto 0 0; }
@@ -283,27 +291,27 @@
 
 .desktop-home-share {
   width: calc(100% - 16px);
-  max-width: 300px;
+  max-width: 348px;
   border-radius: 16px;
-  padding: 0 8px 8px;
+  padding: 0 10px 10px;
 }
-.desktop-home-share-header { display: grid; grid-template-columns: 28px 1fr 28px; align-items: center; padding: 2px 0; }
-.desktop-home-share-header h2 { font-size: 15px; font-weight: 700; text-align: center; }
-.desktop-home-share-header button { display: grid; min-height: 28px; place-items: center; }
-.desktop-home-share-header button img { width: 15px; height: 15px; }
+.desktop-home-share-header { display: grid; grid-template-columns: 30px 1fr 30px; align-items: center; padding: 2px 0; }
+.desktop-home-share-header h2 { font-size: 17px; font-weight: 700; text-align: center; }
+.desktop-home-share-header button { display: grid; min-height: 30px; place-items: center; }
+.desktop-home-share-header button img { width: 16px; height: 16px; }
 .desktop-home-share > .grid { padding-top: 5px; }
-.desktop-home-share > .grid button { font-size: 9px; }
-.desktop-home-recipient-name { max-width: 44px; }
+.desktop-home-share > .grid button { font-size: 11px; }
+.desktop-home-recipient-name { max-width: 52px; }
 .desktop-home-share button span.rounded-full,
-.desktop-home-share label span.rounded-full { width: 28px; height: 28px; font-size: 11px; }
-.desktop-home-share > .grid button img { width: 13px; height: 13px; }
-.desktop-home-share input:not([type="checkbox"]) { height: 28px; margin-bottom: 4px; font-size: 12px; }
-.desktop-home-share label { position: relative; min-height: 32px; gap: 5px; }
-.desktop-home-share label > span:nth-child(2) { line-height: 1.1; }
+.desktop-home-share label span.rounded-full { width: 34px; height: 34px; font-size: 12px; }
+.desktop-home-share > .grid button img { width: 14px; height: 14px; }
+.desktop-home-share input:not([type="checkbox"]) { height: 30px; margin-bottom: 4px; font-size: 14px; }
+.desktop-home-share label { position: relative; min-height: 38px; gap: 6px; }
+.desktop-home-share label > span:nth-child(2) { font-size: 14px; line-height: 1.2; }
 .desktop-home-recipient-checkbox:not(:checked) { opacity: 0; }
 .desktop-home-recipient-checkbox:focus-visible + img { outline: 2px solid #f5a623; }
 .desktop-home-recipient-checkbox:checked + img { display: none; }
-.desktop-home-checkbox-icon { position: absolute; right: 4px; width: 13px; height: 13px; pointer-events: none; }
+.desktop-home-checkbox-icon { position: absolute; right: 4px; width: 14px; height: 14px; pointer-events: none; }
 
 .desktop-home-options { padding: 10px 5px; }
 .desktop-home-options-header {
@@ -327,8 +335,7 @@
 .desktop-home-options[data-view="block"] { padding-inline: 16px; }
 
 .desktop-search .desktop-home-sidebar:not([data-notifications-open]) { position: sticky; top: 0; height: 100dvh; min-height: 580px; }
-.desktop-search .desktop-home-sidebar form { height: 38px; margin: 14px 0 12px; padding-inline: 11px 8px; flex: none; border: none; gap: 8px; background: #f4f2ef; }
-.desktop-search .desktop-home-sidebar form input { font-size: 13px; }
+.desktop-search .desktop-home-sidebar form { height: 40px; margin: 14px 0 12px; padding-inline: 11px 8px; flex: none; gap: 8px; }
 .desktop-search-main { min-width: 0; padding: 10px; color: black; }
 .desktop-search-toolbar { display: flex; align-items: center; justify-content: space-between; padding: 0 10px 0 15px; }
 .desktop-search-toolbar nav { margin: 0; padding: 0; gap: 14px; }

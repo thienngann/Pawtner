@@ -1,4 +1,5 @@
 import { Link as LinkIcon, Search } from 'lucide-react'
+import SearchBar from '../../../shared/ui/SearchBar'
 import { useEffect, useRef, useState } from 'react'
 import { AuthButton } from '../auth/AuthControls'
 import DialogHeader from '../../../shared/ui/DialogHeader'
@@ -75,14 +76,14 @@ export default function VideoShare({ onClose, desktop = false }: { onClose: () =
 
       {searching ? (
         <div>
-          <input
+          {desktop ? <div className="mb-2"><SearchBar asField autoFocus value={query} onChange={setQuery} onClear={() => setQuery('')} placeholder="Tìm người nhận" /></div> : <input
             autoFocus
             aria-label="Tìm người nhận"
             placeholder="Tìm người nhận"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             className="mb-2 h-9 w-full rounded-field border border-field-border px-3 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber"
-          />
+          />}
           {!searchTerm && <p className="mb-1 text-xs font-medium">Gần đây</p>}
           <ul className={desktop ? 'space-y-3' : 'space-y-1'}>
             {visibleRecipients.map((recipient) => (

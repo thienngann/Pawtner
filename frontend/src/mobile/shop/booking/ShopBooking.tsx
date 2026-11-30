@@ -18,13 +18,15 @@ import ShopBookingProfile from './ShopBookingProfile'
 import ShopBookingActionDialog from './ShopBookingActionDialog'
 import ShopBookingReschedule from './ShopBookingReschedule'
 import ShopBookingDayPicker from './ShopBookingDayPicker'
+import ShopBookingTimePicker from './ShopBookingTimePicker'
 import styles from './ShopBooking.module.css'
 import detailStyles from './ShopBookingDetails.module.css'
 
 const tabs = ['Tất cả', 'Sắp tới', 'Chờ xác nhận', 'Đang thực hiện', 'Đã hoàn thành', 'Đã hủy'] as const
 const pageSize = 10
 const actionClass = `${styles.action} desktop-action focus-visible:outline-amber`
-const fieldClass = 'w-full rounded-field border border-auth-line px-3 py-2 focus-visible:outline-amber'
+const fieldClass = 'min-h-10 w-full rounded-field border border-auth-line px-3 py-2 font-normal focus-visible:outline-amber'
+const pickerFieldClass = `${fieldClass} flex items-center justify-between gap-1 text-left tabular-nums`
 
 function exportAppointments(items: ShopAppointment[]) {
   const cell = (value: string | number) => {
@@ -65,8 +67,15 @@ function AppointmentRow({ item, onAction, onMenu, menuOpen }: { item: ShopAppoin
   </article>
 }
 
-function CreateAppointment({ onClose, onSave }: { onClose: () => void; onSave: (item: ShopAppointment) => void }) {
+function CreateAppointment({ initialDay, today, onClose, onSave }: {
+  initialDay: string
+  today: string
+  onClose: () => void
+  onSave: (item: ShopAppointment) => void
+}) {
   const [error, setError] = useState('')
+  const [day, setDay] = useState(initialDay)
+  const [time, setTime] = useState('')
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -78,11 +87,14 @@ function CreateAppointment({ onClose, onSave }: { onClose: () => void; onSave: (
       setError('Vui lòng nhập tên khách hàng, thú cưng và dịch vụ.')
       return
     }
-    const date = String(fields.get('date')).split('-').reverse().join('/')
+    if (!time) {
+      setError('Vui lòng chọn giờ hẹn.')
+      return
+    }
     try {
       onSave({
         id: `PL-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
-        customer, pet, service, date: `${date} - ${fields.get('time')}`,
+        customer, pet, service, date: `${displayDate(day)} - ${time}`,
         price: Number(fields.get('price')), status: 'Đã xác nhận',
       })
     } catch {
@@ -92,17 +104,20 @@ function CreateAppointment({ onClose, onSave }: { onClose: () => void; onSave: (
 
   return (
     <BottomSheet title="Tạo lịch hẹn" onClose={onClose}>
-      <form className="space-y-3 px-4 py-4 text-sm" onSubmit={submit}>
-        <label className="block font-bold">Khách hàng<input name="customer" required className={fieldClass} /></label>
-        <label className="block font-bold">Thú cưng<input name="pet" required className={fieldClass} /></label>
-        <label className="block font-bold">Dịch vụ<input name="service" required className={fieldClass} /></label>
+      <form className="space-y-3 px-4 py-4 text-sm font-medium" onSubmit={submit}>
+        <label className="grid gap-1">Khách hàng<input name="customer" required className={fieldClass} /></label>
+        <label className="grid gap-1">Thú cưng<input name="pet" required className={fieldClass} /></label>
+        <label className="grid gap-1">Dịch vụ<input name="service" required className={fieldClass} /></label>
         <div className="grid grid-cols-2 gap-3">
-          <label className="min-w-0 font-bold">Ngày hẹn<input type="date" name="date" required className={fieldClass} /></label>
-          <label className="min-w-0 font-bold">Giờ hẹn<input type="time" name="time" required className={fieldClass} /></label>
+          <div className="grid min-w-0 gap-1">
+            <span>Ngày hẹn</span>
+            <ShopBookingDayPicker value={day} today={today} onChange={setDay} fieldClassName={pickerFieldClass} />
+          </div>
+          <ShopBookingTimePicker value={time} onChange={value => { setTime(value); setError('') }} className={pickerFieldClass} />
         </div>
-        <label className="block font-bold">Giá (đ)<input type="number" name="price" min="0" step="1" required className={fieldClass} /></label>
+        <label className="grid gap-1">Giá (đ)<input type="number" name="price" min="0" step="1" required className={fieldClass} /></label>
         {error && <p role="alert" className="text-red-700">{error}</p>}
-        <button className={`${actionClass} w-full bg-amber`} type="submit">Lưu lịch hẹn</button>
+        <button className={`${actionClass} w-full bg-amber text-white`} type="submit">Lưu lịch hẹn</button>
       </form>
     </BottomSheet>
   )
@@ -181,10 +196,11 @@ export default function ShopBooking({ requestedId }: { requestedId: string | nul
     <div className={detailStyles.scope}>
     <AuthLayout lockViewport>
       <div className={styles.toolbar}>
-        <PageHeader title="Lịch hẹn">
+        <PageHeader title="Lịch hẹn" action={
+          <button type="button" onClick={() => exportAppointments(visible)} disabled={!visible.length} className={styles.exportButton} aria-label="Xuất danh sách lịch đang lọc"><Download size={18} aria-hidden="true" /></button>
+        }>
           <div className={styles.headingActions}>
             <button type="button" onClick={() => changeTab('Tất cả')} aria-pressed={tab === 'Tất cả'} className={styles.totalCount}>{dayAppointments.length} lịch trong ngày</button>
-            <button type="button" onClick={() => exportAppointments(visible)} disabled={!visible.length} className={styles.exportButton} aria-label="Xuất danh sách lịch đang lọc"><Download size={18} aria-hidden="true" /></button>
             <Button size="compact" className="min-h-10 gap-1.5 px-3 !text-xs" onClick={() => setCreating(true)}><Plus size={16} aria-hidden="true" />Tạo lịch hẹn</Button>
           </div>
         </PageHeader>
@@ -213,7 +229,7 @@ export default function ShopBooking({ requestedId }: { requestedId: string | nul
         </section>
       </div>
       <HomeNavigation onBooking />
-      {creating && <CreateAppointment onClose={() => setCreating(false)} onSave={save} />}
+      {creating && <CreateAppointment initialDay={selectedDate} today={today} onClose={() => setCreating(false)} onSave={save} />}
       {requestedId && (detail ? <ShopBookingProfile key={detail.id} item={detail} onClose={closeDetail} onSave={(patch, message) => updateAppointment(detail.id, patch, message)}
         actions={<AppointmentActions item={detail} onAction={type => openAction(detail, type)} onMenu={() => setMenuId(detail.id)} menuOpen={menuId === detail.id} />} />
         : <BookingModal title="Chi tiết lịch hẹn" onClose={closeDetail}><p role="status">Không tìm thấy lịch hẹn.</p></BookingModal>)}

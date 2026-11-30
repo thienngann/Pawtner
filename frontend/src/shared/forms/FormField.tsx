@@ -1,3 +1,4 @@
+import { Search } from 'lucide-react'
 import type { ComponentPropsWithoutRef, ReactNode } from 'react'
 import { formControlClass } from './formControlClass'
 
@@ -13,6 +14,8 @@ type FormFieldProps = ComponentPropsWithoutRef<'input'> & {
 export function FormField({ id, label, required, hint, error, trailingControl, hintClassName = 'text-[13px] text-auth-secondary', className = "", ...inputProps }: FormFieldProps) {
   const message = error || hint
   const describedBy = [inputProps['aria-describedby'], message && `${id}-message`].filter(Boolean).join(' ')
+  const isSearch = inputProps.type === 'search'
+  const searchClass = 'lg:!h-10 lg:!rounded-pill lg:!border-[1.5px] lg:!border-black/10 lg:!bg-search-surface lg:!pl-[52px] lg:!pr-3 lg:!text-xs lg:!font-semibold lg:!text-search-query lg:placeholder:!text-search-icon'
 
   const input = (
     <input
@@ -21,7 +24,7 @@ export function FormField({ id, label, required, hint, error, trailingControl, h
       required={required}
       aria-invalid={error ? true : inputProps['aria-invalid']}
       aria-describedby={describedBy || undefined}
-      className={`h-field-height ${formControlClass} ${className}`}
+      className={`h-field-height ${formControlClass} ${className} ${isSearch ? searchClass : ''}`}
     />
   )
 
@@ -30,10 +33,11 @@ export function FormField({ id, label, required, hint, error, trailingControl, h
       <label className="text-sm font-bold leading-[normal]" htmlFor={id}>
         {label}{required && ' *'}
       </label>
-      {trailingControl ? (
+      {trailingControl || isSearch ? (
         <div className="grid items-center">
           <div className="col-start-1 row-start-1">{input}</div>
-          <div className="col-start-1 row-start-1 mr-2 justify-self-end">{trailingControl}</div>
+          {isSearch && <Search size={22} aria-hidden="true" className="pointer-events-none col-start-1 row-start-1 ml-4 hidden text-search-icon lg:block" />}
+          {trailingControl && <div className="col-start-1 row-start-1 mr-2 justify-self-end">{trailingControl}</div>}
         </div>
       ) : input}
       {message && (

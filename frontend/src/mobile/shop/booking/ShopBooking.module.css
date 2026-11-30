@@ -95,6 +95,13 @@
 .searchField input::-webkit-search-cancel-button { display: none; }
 .searchField button { display: grid; min-width: 28px; min-height: 36px; place-items: center; color: #78717f; }
 
+@screen lg {
+  .searchField { @apply h-10 gap-3 rounded-pill border-[1.5px] border-black/10 bg-search-surface pl-4 pr-3; }
+  .searchField > svg { @apply size-[22px] text-search-icon; }
+  .searchField input { @apply min-h-0 text-xs font-semibold text-search-query; }
+  .searchField input::placeholder, .searchField button { @apply text-search-icon; }
+}
+
 .content {
   flex: 1;
   min-height: 0;
@@ -174,7 +181,7 @@
 .loadMore span { color: #78717f; font-size: 11px; font-weight: 500; }
 .empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 28px 14px; text-align: center; }
 .empty p { color: #78717f; font-size: 12px; }
-.action { display: inline-flex; min-height: 38px; align-items: center; justify-content: center; border-radius: 10px; padding: 0 8px; font-size: 14px; font-weight: 700; }
+.action { display: inline-flex; min-height: 38px; align-items: center; justify-content: center; border-radius: 10px; padding: 0 8px; font-size: 14px; font-weight: 600; }
 
 @media (hover: hover) { .appointmentRow:hover { background: #fcf8f2; } }
 @media (max-width: 359px) {

@@ -106,7 +106,7 @@ export default function Home() {
   }, [resolution?.deadline])
 
   const [shareOpen, setShareOpen] = useState(false)
-  const [optionsOpen, setOptionsOpen] = useState(false)
+  const [optionsOpen, setOptionsOpen] = useState<boolean | DOMRect>(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [readIds, setReadIds] = useContext(NotificationReadContext)!
   const unreadIds = notificationItems.filter(({ id, unread }) => unread && !readIds.includes(id)).map(({ id }) => id)
@@ -527,7 +527,7 @@ export default function Home() {
           onSave={() => toggleReaction('saved')}
           onExpand={() => setCaptionExpanded(!captionExpanded)}
           onShare={() => setShareOpen(true)}
-          onOptions={() => setOptionsOpen(true)}
+          onOptions={setOptionsOpen}
           onUnblock={() => setBlockedAuthors((prev) => prev.filter((a) => a !== demoPost.author))}
         />
       ) : (
@@ -586,6 +586,7 @@ export default function Home() {
       {optionsOpen && (
         <VideoOptions
           desktop={desktop}
+          anchor={typeof optionsOpen === 'boolean' ? undefined : optionsOpen}
           target={{
             ...demoPost,
             id: isFirstPost ? demoPost.id : activePost.id,

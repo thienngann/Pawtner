@@ -1,6 +1,9 @@
 import { Fragment } from 'react'
+import { ArrowLeftRight } from 'lucide-react'
 import { NavLink, useLocation, useOutlet } from 'react-router-dom'
-import { settingsPath } from '../../features/settings/accountPreferences'
+import { readPublishedShop } from '../../features/profile/shop/shopProfileData'
+import { readPreference, settingsPath } from '../../features/settings/accountPreferences'
+import { SettingsCard, SettingsLayout, settingsCopyClass } from '../../mobile/shared/settings/SettingsLayout'
 import DesktopSidebar from './DesktopSidebar'
 import './desktopSettings.css'
 
@@ -12,6 +15,20 @@ const settingsLinks = [
   ['language', 'Ngôn ngữ'],
   ['help', 'Trung tâm trợ giúp'],
 ] as const
+
+export function DesktopShopAccountSettings() {
+  const shop = readPreference('shop-owner', false) ? readPublishedShop() : undefined
+
+  return (
+    <SettingsLayout title="Tài khoản chủ cửa hàng">
+      {shop ? (
+        <SettingsCard title={shop.name} description={shop.address}>
+          <p className={settingsCopyClass}>{shop.phone}</p>
+        </SettingsCard>
+      ) : <p className={settingsCopyClass}>Bạn đang sử dụng tài khoản cá nhân.</p>}
+    </SettingsLayout>
+  )
+}
 
 export default function DesktopSettings() {
   const { key } = useLocation()
@@ -27,6 +44,10 @@ export default function DesktopSettings() {
             <span>{label}</span>
           </NavLink>
         ))}
+        <NavLink to={`${settingsPath}/shop-account`} className="mt-2 justify-between gap-2">
+          <span>Tài khoản chủ cửa hàng</span>
+          <ArrowLeftRight size={19} className="shrink-0" aria-hidden="true" />
+        </NavLink>
       </nav>
       <Fragment key={key}>{page}</Fragment>
     </div>

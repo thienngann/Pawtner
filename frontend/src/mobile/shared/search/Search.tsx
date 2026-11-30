@@ -7,7 +7,6 @@ import { Link } from 'react-router-dom'
 import DesktopSidebar from '../../../desktop/user/DesktopSidebar'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import desktopPets from '../../../assets/desktop-home/pets.png'
-import sidebarSearch from '../../../assets/desktop-home/sidebar-search.svg'
 import searchFriend from '../../../assets/desktop-home/search-friend.svg'
 import searchShop from '../../../assets/desktop-home/search-shop.png'
 import searchFood from '../../../assets/desktop-home/search-food.png'
@@ -165,7 +164,6 @@ export default function Search() {
     <SearchBar
       compact={!desktop}
       inputRef={inputRef}
-      icon={desktop ? <img src={sidebarSearch} alt="" /> : undefined}
       value={draft}
       onChange={(next) => {
         setDraft(next)
@@ -240,21 +238,21 @@ export default function Search() {
         </>
       ) : recent.length > 0 && (
         <section className="mt-3.5 px-5 text-black">
-          <h1 className="text-sm font-bold">Gần đây</h1>
-          <ul className="mt-[18px] flex flex-col gap-3 max-lg:mt-3 max-lg:gap-2">
+          <h1 className="text-lg font-bold max-lg:text-base">Gần đây</h1>
+          <ul className="mt-[18px] flex flex-col gap-4 max-lg:mt-3 max-lg:gap-3">
             {recent.map((item) => (
               <li key={item} className="flex items-center gap-2.5">
-                <button type="button" onClick={() => submitSearch(item)} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
-                  <span className={`grid size-[35px] shrink-0 place-items-center rounded-full max-lg:size-8 ${matchesProfile(item) ? 'bg-amber text-base font-semibold max-lg:text-sm' : 'bg-search-surface text-search-icon'}`}>
-                    {matchesProfile(item) ? 'V' : <SearchIcon size={24} className="max-lg:size-5" />}
+                <button type="button" onClick={() => submitSearch(item)} className="flex min-w-0 flex-1 items-center gap-3.5 text-left">
+                  <span className={`grid size-12 shrink-0 place-items-center rounded-full max-lg:size-10 ${matchesProfile(item) ? 'bg-amber text-xl font-semibold max-lg:text-lg' : 'bg-search-surface text-search-icon'}`}>
+                    {matchesProfile(item) ? 'V' : <SearchIcon size={28} className="max-lg:size-6" />}
                   </span>
                   <span className="min-w-0">
-                    <span className="block truncate text-base font-semibold leading-5 max-lg:text-sm">{item}</span>
-                    <span className="block text-xs leading-4">{matchesProfile(item) ? 'Trang cá nhân' : 'Thông tin'}</span>
+                    <span className="block truncate text-xl font-semibold leading-6 max-lg:text-base">{item}</span>
+                    <span className="block text-sm leading-5">{matchesProfile(item) ? 'Trang cá nhân' : 'Thông tin'}</span>
                   </span>
                 </button>
-                <button type="button" aria-label={`Xóa ${item} khỏi tìm kiếm gần đây`} onClick={() => setRecent((current) => current.filter((entry) => entry !== item))} className="grid size-5 place-items-center">
-                  <X size={17} />
+                <button type="button" aria-label={`Xóa ${item} khỏi tìm kiếm gần đây`} onClick={() => setRecent((current) => current.filter((entry) => entry !== item))} className="grid size-11 shrink-0 place-items-center">
+                  <X size={21} />
                 </button>
               </li>
             ))}
