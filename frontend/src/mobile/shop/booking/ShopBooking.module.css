@@ -1,124 +1,188 @@
-﻿.content {
-  scrollbar-width: none;
-}
-
-.body {
+.toolbar {
+  flex-shrink: 0;
+  border-bottom: 1px solid #e8e1d8;
+  background: white;
   color: #302b23;
 }
 
-.action {
-  display: inline-flex;
-  min-height: 38px;
+.headingActions {
+  display: flex;
   align-items: center;
-  justify-content: center;
-  border-radius: 10px;
-  padding: 0 8px;
-  font-size: 14px;
-  font-weight: 700;
+  gap: 8px;
 }
 
-.stats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px clamp(12px, 6vw, 24px);
-}
-
-.stat {
-  display: grid;
-  min-height: 59px;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: 'count icon' 'label label';
-  align-content: center;
-  align-items: center;
-  border: 1px solid #f5a623;
-  border-radius: 10px;
-  background: #fff4e2;
-  padding: 6px clamp(10px, 4vw, 16px);
-}
-
-.statLabel {
-  grid-area: label;
-  color: #756f65;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 15px;
-}
-
-.statCount {
-  grid-area: count;
-  font-size: 24px;
-  font-weight: 700;
-  line-height: 28px;
-  font-variant-numeric: tabular-nums;
-}
-
-.statIcon {
-  grid-area: icon;
-  color: #703800;
-}
-
-.pending {
-  border-radius: 10px;
-  background: #fff2d9;
-}
-
-.badge {
+.totalCount {
+  min-height: 36px;
+  margin-right: auto;
+  padding: 7px 10px;
+  border: 1px solid #e8e1d8;
   border-radius: 100px;
-  padding: 8px 10px;
-  font-size: 12px;
+  background: #fff1d7;
+  color: #703800;
+  font-size: 11px;
   font-weight: 700;
   white-space: nowrap;
 }
 
-.waiting {
-  background: #fad69e;
-  color: #865000;
+.totalCount[aria-pressed='true'] { border-color: #f5a623; }
+
+.exportButton, .dateArrow {
+  display: grid;
+  min-width: 36px;
+  min-height: 40px;
+  place-items: center;
+  border-radius: 100px;
+  color: #703800;
 }
 
-.confirmed {
-  background: #c4dad0;
-  color: #25664f;
+.exportButton:disabled { opacity: .45; }
+
+.controls {
+  display: grid;
+  gap: 8px;
+  padding: 8px 16px 0;
 }
 
-.inProgress {
-  background: #dbeafe;
-  color: #1e40af;
-}
-
-.finished {
-  background: #d1fae5;
-  color: #065f46;
-}
-
-.cancelled {
-  background: #fee2e2;
-  color: #991b1b;
-}
-
-.cardIcon {
-  flex-shrink: 0;
-  color: #81796c;
-}
-
-.details {
+.dateNavigation {
   display: flex;
-  width: max-content;
-  max-width: 100%;
-  min-height: 34px;
+  align-items: center;
+  gap: 0;
+  min-width: 0;
+  padding: 0 2px;
+  border: 1px solid #e8e1d8;
+  border-radius: 10px;
+  background: #fcf8f2;
+}
+
+.dateTrigger {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  margin: 16px 0 0 auto;
-  border-radius: 100px;
-  background: #f5a623;
-  padding: 4px 20px;
-  color: white;
-  font-size: 13px;
+  gap: 6px;
+  padding: 0 4px;
+  color: #4d1500;
+  text-align: left;
+}
+
+.dateTrigger > span { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.dateTrigger strong { font-size: 12px; text-transform: capitalize; }
+.dateTrigger > span > span { font-size: 12px; font-variant-numeric: tabular-nums; }
+
+.dayCalendar button[aria-pressed='false']:not([aria-current='date']) { font-weight: 500; }
+.dayCalendar button[aria-current='date'] {
+  border-color: #f5a623;
+  background: #fad69e;
+  color: #4d1500;
   font-weight: 700;
 }
 
-@media not all and (min-width: 1024px) {
-  .details:hover {
-    background: #df9020;
-  }
+.searchField {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid #e3d5bf;
+  border-radius: 10px;
+  background: white;
+}
+
+.searchField:focus-within { outline: 2px solid #f5a623; outline-offset: 2px; }
+.searchField input { min-width: 0; width: 100%; min-height: 42px; background: transparent; color: #292134; font-size: 13px; font-weight: 500; outline: none; }
+.searchField input::placeholder { color: #9a8b78; }
+.searchField input::-webkit-search-cancel-button { display: none; }
+.searchField button { display: grid; min-width: 28px; min-height: 36px; place-items: center; color: #78717f; }
+
+.content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 16px 20px;
+  color: #302b23;
+  scrollbar-width: none;
+}
+
+.listSection {
+  overflow: hidden;
+  border: 1px solid #e8e1d8;
+  border-radius: 16px;
+  background: white;
+}
+
+.appointmentRow {
+  display: grid;
+  min-height: 60px;
+  grid-template-columns: 52px minmax(0, 1fr) 18px;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px 4px;
+  color: #302b23;
+}
+
+.listSection li + li { border-top: 1px solid #e8e1d8; }
+.appointmentRow:focus-visible { outline: 2px solid #f5a623; outline-offset: -3px; border-radius: 10px; }
+.appointmentTime { display: grid; gap: 2px; font-variant-numeric: tabular-nums; }
+.appointmentTime strong { color: #4d1500; font-size: 17px; font-weight: 700; line-height: 22px; }
+.appointmentTime > span { color: #78717f; font-size: 11px; }
+.appointmentInfo { display: grid; min-width: 0; gap: 4px; }
+.appointmentTitle { display: flex; align-items: baseline; min-width: 0; gap: 4px; font-size: 12px; line-height: 18px; }
+.appointmentTitle strong { max-width: 45%; overflow: hidden; flex-shrink: 0; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 700; }
+.appointmentTitle > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.appointmentCustomer { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #78717f; font-size: 11px; }
+
+.rowFooter { display: flex; align-items: center; gap: 4px; min-height: 44px; margin-left: 74px; padding: 0 8px 8px 0; }
+.rowStatus { margin-right: auto; }
+.appointmentActions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.quickAction { min-width: 64px; min-height: 32px; flex-shrink: 0; padding: 5px 8px; border: 1px solid #c4dad0; border-radius: 100px; background: #eaf5ef; color: #25664f; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.quickAction[data-action='start'] { border-color: #b4c9e4; background: #edf4fa; color: #1e40af; }
+.quickAction[data-action='finish'] { border-color: #f5a623; background: #fff1d7; color: #865000; }
+.moreActions { display: grid; min-width: 32px; min-height: 36px; place-items: center; flex-shrink: 0; border-radius: 100px; color: #703800; }
+.quickAction:focus-visible, .moreActions:focus-visible, .menuAction:focus-visible { outline: 2px solid #f5a623; outline-offset: 2px; }
+.menuAction { display: flex; width: 100%; min-height: 48px; align-items: center; gap: 12px; padding: 12px 16px; font-size: 14px; font-weight: 700; text-align: left; }
+.menuAction + .menuAction { border-top: 1px solid #e8e1d8; }
+
+.badge {
+  justify-self: start;
+  border-radius: 100px;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.waiting { background: #fad69e; color: #865000; }
+.confirmed { background: #c4dad0; color: #25664f; }
+.inProgress { background: #dbeafe; color: #1e40af; }
+.finished { background: #d1fae5; color: #065f46; }
+.cancelled { background: #fee2e2; color: #991b1b; }
+
+.loadMore {
+  display: grid;
+  width: 100%;
+  min-height: 52px;
+  place-content: center;
+  gap: 2px;
+  border-top: 1px solid #e8e1d8;
+  color: #703800;
+  font-size: 12px;
+  font-weight: 700;
+}
+.loadMore span { color: #78717f; font-size: 11px; font-weight: 500; }
+.empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 28px 14px; text-align: center; }
+.empty p { color: #78717f; font-size: 12px; }
+.action { display: inline-flex; min-height: 38px; align-items: center; justify-content: center; border-radius: 10px; padding: 0 8px; font-size: 14px; font-weight: 700; }
+
+@media (hover: hover) { .appointmentRow:hover { background: #fcf8f2; } }
+@media (max-width: 359px) {
+  .headingActions { gap: 4px; }
+  .totalCount { padding-inline: 7px; font-size: 10px; }
+  .controls { padding-inline: 12px; }
+  .content { padding-inline: 12px; }
+  .appointmentRow { grid-template-columns: 48px minmax(0, 1fr) 16px; gap: 8px; padding-inline: 10px; }
+  .rowFooter { margin-left: 66px; padding-right: 6px; }
+  .quickAction { min-width: 58px; padding-inline: 6px; }
 }

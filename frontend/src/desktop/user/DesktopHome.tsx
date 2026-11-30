@@ -1,10 +1,12 @@
-import type { ReactNode } from 'react'
-import { Check, Plus } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import type { ReactNode, WheelEvent } from 'react'
+import { Check, Play, Plus } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { accountProfile } from '../../features/profile/user/profileData'
+import { fetchFeedPosts, formatTime, MOCK_DESKTOP_POSTS } from '../../features/feed/feedData'
+import type { DesktopFeedItem } from '../../features/feed/feedData'
 import petsIcon from '../../assets/desktop-home/pets.png'
 import locationIcon from '../../assets/desktop-home/location.svg'
-import progressElapsedIcon from '../../assets/desktop-home/progress-elapsed.svg'
 import progressTrackIcon from '../../assets/desktop-home/progress-track.svg'
 import commentsProgressIcon from '../../assets/desktop-home/comments-progress.svg'
 import progressThumbIcon from '../../assets/desktop-home/progress-thumb.svg'
@@ -42,67 +44,245 @@ export default function DesktopHome({
   blocked, unavailable, caption, revision, following, liked, saved, expanded, commentCount, comments,
   onFollow, onLike, onSave, onExpand, onShare, onOptions, onUnblock,
 }: DesktopHomeProps) {
+  const [posts, setPosts] = useState<DesktopFeedItem[]>(MOCK_DESKTOP_POSTS)
+  const [currentIndex, setCurrentIndex] = useState(0)
+  const [transition, setTransition] = useState<{ from: DesktopFeedItem; dir: 'next' | 'prev' } | null>(null)
+
+  const [extraStates, setExtraStates] = useState<
+    Record<string, { liked: boolean; saved: boolean; following: boolean; expanded: boolean }>
+  >({})
+
+  const [paused, setPaused] = useState(false)
+  const [elapsed, setElapsed] = useState(32)
+  const wheelLock = useRef(0)
+
+  useEffect(() => {
+    fetchFeedPosts().then((data) => {
+      if (data && data.length > 0) setPosts(data)
+    })
+  }, [])
+
+  const currentPost = posts[currentIndex] ?? MOCK_DESKTOP_POSTS[0]
+  const isFirstPost = currentIndex === 0
+
+  useEffect(() => {
+    setElapsed(currentIndex === 0 ? 32 : 0)
+    setPaused(false)
+  }, [currentIndex])
+
+  useEffect(() => {
+    if (paused || Boolean(comments) || (isFirstPost && (blocked || unavailable))) return
+    const timer = window.setInterval(() => {
+      setElapsed((prev) => (prev + 0.2 >= currentPost.durationSeconds ? 0 : prev + 0.2))
+    }, 200)
+    return () => window.clearInterval(timer)
+  }, [paused, comments, isFirstPost, blocked, unavailable, currentPost.durationSeconds])
+
+  // Xóa lớp slide cũ sau khi animation 340ms hoàn tất
+  useEffect(() => {
+    if (!transition) return
+    const timer = window.setTimeout(() => setTransition(null), 350)
+    return () => window.clearTimeout(timer)
+  }, [transition])
+
+  function goPrev() {
+    if (currentIndex <= 0) return
+    setTransition({ from: currentPost, dir: 'prev' })
+    setCurrentIndex((i) => i - 1)
+  }
+
+  function goNext() {
+    if (currentIndex >= posts.length - 1) return
+    setTransition({ from: currentPost, dir: 'next' })
+    setCurrentIndex((i) => i + 1)
+  }
+
+  function handleWheel(event: WheelEvent<HTMLElement>) {
+    if (Math.abs(event.deltaY) < 25) return
+    const now = Date.now()
+    if (now - wheelLock.current < 450) return
+    wheelLock.current = now
+    if (event.deltaY > 0) goNext()
+    else goPrev()
+  }
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      const tag = (event.target as HTMLElement)?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return
+      if (event.key === 'ArrowDown') {
+        event.preventDefault()
+        goNext()
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault()
+        goPrev()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  })
+
+  const extra = extraStates[currentPost.id] ?? { liked: false, saved: false, following: false, expanded: false }
+  const activeLiked = isFirstPost ? liked : extra.liked
+  const activeSaved = isFirstPost ? saved : extra.saved
+  const activeFollowing = isFirstPost ? following : extra.following
+  const activeExpanded = isFirstPost ? expanded : extra.expanded
+  const activeCaption = isFirstPost ? caption : currentPost.caption
+  const activeCommentCount = isFirstPost ? commentCount : currentPost.comments
+
+  function toggleExtra(field: 'liked' | 'saved' | 'following' | 'expanded') {
+    setExtraStates((prev) => ({
+      ...prev,
+      [currentPost.id]: { ...extra, [field]: !extra[field] },
+    }))
+  }
+
+  const progressPercent = Math.min(100, Math.max(0, (elapsed / currentPost.durationSeconds) * 100))
+
   return (
     <div className="desktop-home">
       <DesktopSidebar />
-      <main className="desktop-home-main" data-comments={Boolean(comments)}>
-        {unavailable ? <p className="m-auto text-center">Bài đăng hiện không khả dụng.</p> : blocked ? (
+      <main className="desktop-home-main" data-comments={Boolean(comments)} onWheel={handleWheel}>
+        {isFirstPost && unavailable ? <p className="m-auto text-center">Bài đăng hiện không khả dụng.</p> : isFirstPost && blocked ? (
           <div className="m-auto text-center">
             <p>Đã chặn Vitamin Mèo.</p>
             <button type="button" className="mt-2 font-bold text-caramel" onClick={onUnblock}>Hoàn tác</button>
           </div>
         ) : (
           <>
-            <article className="desktop-home-post" aria-label="Bài đăng của Vitamin Mèo">
-              <img className="desktop-home-media" src={petsIcon} alt="Một chú chó và sáu chú mèo trên sàn gạch" />
+            <article className="desktop-home-post" aria-label={`Bài đăng của ${currentPost.author}`}>
+              {/* Slide cũ đang trượt ra ngoài (nếu đang trong lúc chuyển bài) */}
+              {transition && (
+                <div
+                  key={`leaving-${transition.from.id}`}
+                  data-dir={transition.dir}
+                  className="desktop-home-media-layer desktop-home-media-leaving pointer-events-none"
+                >
+                  <img
+                    className="desktop-home-media"
+                    src={transition.from.media || petsIcon}
+                    alt=""
+                  />
+                </div>
+              )}
+
+              {/* Slide hiện tại trượt vào trong khung cố định */}
+              <div
+                key={`entering-${currentPost.id}`}
+                data-dir={transition?.dir}
+                className={`desktop-home-media-layer ${transition ? 'desktop-home-media-entering' : ''}`}
+              >
+                <img
+                  className="desktop-home-media cursor-pointer"
+                  src={currentPost.media || petsIcon}
+                  alt={currentPost.mediaAlt}
+                  onClick={() => setPaused((p) => !p)}
+                />
+              </div>
+
               <div className="desktop-home-post-info">
-                <Link to="/map?place=petcare-pawpaw" className="desktop-home-place">
-                  <span><img src={locationIcon} alt="" /></span>PetCare Store · Thủ Đức
-                </Link>
+                {currentPost.placeName && (
+                  <Link to={`/map?place=${currentPost.placeId ?? 'petcare-pawpaw'}`} className="desktop-home-place">
+                    <span><img src={locationIcon} alt="" /></span>{currentPost.placeName}
+                  </Link>
+                )}
                 <div className="desktop-home-author">
                   <div className="desktop-home-author-avatar">
-                    <Link to={accountProfile('Vitamin Mèo')} aria-label="Trang cá nhân của Vitamin Mèo">
-                      <img src={petsIcon} alt="" />
+                    <Link to={accountProfile(currentPost.author)} aria-label={`Trang cá nhân của ${currentPost.author}`}>
+                      <img src={currentPost.avatar} alt="" />
                     </Link>
                     <button
                       type="button"
-                      aria-label="Kết bạn với Vitamin Mèo"
-                      aria-pressed={following}
-                      onClick={onFollow}
-                      className={`desktop-home-friend ${following ? 'bg-white text-amber' : 'bg-amber text-white'}`}
+                      aria-label={`Kết bạn với ${currentPost.author}`}
+                      aria-pressed={activeFollowing}
+                      onClick={isFirstPost ? onFollow : () => toggleExtra('following')}
+                      className={`desktop-home-friend ${activeFollowing ? 'bg-white text-amber' : 'bg-amber text-white'}`}
                     >
-                      {following ? <Check size={12} strokeWidth={3} /> : <Plus size={13} strokeWidth={3} />}
+                      {activeFollowing ? <Check size={12} strokeWidth={3} /> : <Plus size={13} strokeWidth={3} />}
                     </button>
                   </div>
-                  <Link to={accountProfile('Vitamin Mèo')}>Vitamin Mèo</Link>
+                  <Link to={accountProfile(currentPost.author)}>{currentPost.author}</Link>
                 </div>
-                <p>{caption}</p>
-                {revision}
+                <p>{activeCaption}</p>
+                {isFirstPost && revision}
                 <div className="desktop-home-caption">
-                  #VitaminMeo #Meo #Cho #xh #xuhuong
-                  {expanded && ' #MeoMienTay'}{' '}
-                  <button type="button" aria-expanded={expanded} onClick={onExpand}>{expanded ? 'Ẩn bớt' : '… thêm'}</button>
+                  {currentPost.hashtags}
+                  {activeExpanded && currentPost.extraHashtags && ` ${currentPost.extraHashtags}`}{' '}
+                  {currentPost.extraHashtags && (
+                    <button
+                      type="button"
+                      aria-expanded={activeExpanded}
+                      onClick={isFirstPost ? onExpand : () => toggleExtra('expanded')}
+                    >
+                      {activeExpanded ? 'Ẩn bớt' : '… thêm'}
+                    </button>
+                  )}
                 </div>
               </div>
               <div className="desktop-home-arrows">
-                <button disabled type="button" aria-label="Bài đăng trước"><img src={upIcon} alt="" /></button>
-                <button disabled type="button" aria-label="Bài đăng tiếp theo"><img src={downIcon} alt="" /></button>
+                <button disabled={currentIndex === 0} type="button" onClick={goPrev} aria-label="Bài đăng trước">
+                  <img src={upIcon} alt="" />
+                </button>
+                <button disabled={currentIndex >= posts.length - 1} type="button" onClick={goNext} aria-label="Bài đăng tiếp theo">
+                  <img src={downIcon} alt="" />
+                </button>
               </div>
               <div className="desktop-home-actions" aria-label="Tương tác với bài đăng">
-                <button type="button" aria-label="Thích bài đăng" aria-pressed={liked} onClick={onLike}><img src={heartIcon} alt="" />{liked ? 712 : 711}</button>
-                <Link to="/home/comments" aria-label={`Xem ${commentCount} bình luận`}><img src={commentIcon} alt="" />{commentCount}</Link>
-                <button type="button" aria-label="Chia sẻ" aria-haspopup="dialog" onClick={onShare}><img src={sendIcon} alt="" />44</button>
-                <button type="button" aria-label="Lưu bài đăng" aria-pressed={saved} onClick={onSave}><img src={bookmarkIcon} alt="" />{saved ? 70 : 69}</button>
+                <button
+                  type="button"
+                  aria-label="Thích bài đăng"
+                  aria-pressed={activeLiked}
+                  onClick={isFirstPost ? onLike : () => toggleExtra('liked')}
+                >
+                  <img src={heartIcon} alt="" />{currentPost.likes + (activeLiked ? 1 : 0)}
+                </button>
+                <Link to="/home/comments" aria-label={`Xem ${activeCommentCount} bình luận`}>
+                  <img src={commentIcon} alt="" />{activeCommentCount}
+                </Link>
+                <button type="button" aria-label="Chia sẻ" aria-haspopup="dialog" onClick={onShare}>
+                  <img src={sendIcon} alt="" />{currentPost.shares}
+                </button>
+                <button
+                  type="button"
+                  aria-label="Lưu bài đăng"
+                  aria-pressed={activeSaved}
+                  onClick={isFirstPost ? onSave : () => toggleExtra('saved')}
+                >
+                  <img src={bookmarkIcon} alt="" />{currentPost.saves + (activeSaved ? 1 : 0)}
+                </button>
               </div>
               <footer className="desktop-home-player">
-                <div className="desktop-home-progress" aria-hidden="true">
+                <div
+                  className="desktop-home-progress"
+                  aria-hidden="true"
+                  onClick={(event) => {
+                    const rect = event.currentTarget.getBoundingClientRect()
+                    const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
+                    setElapsed(ratio * currentPost.durationSeconds)
+                  }}
+                >
                   <img src={comments ? commentsProgressIcon : progressTrackIcon} alt="" />
-                  <img src={progressElapsedIcon} alt="" />
-                  <img src={progressThumbIcon} alt="" />
+                  <div className="desktop-home-progress-fill" style={{ width: `${progressPercent}%` }} />
+                  <img
+                    className="desktop-home-progress-thumb"
+                    src={progressThumbIcon}
+                    alt=""
+                    style={{ left: `${progressPercent}%` }}
+                  />
                 </div>
                 <div className="desktop-home-player-controls">
-                  <span className="flex items-center gap-3"><img src={pauseIcon} alt="" />00:32 / 01:02</span>
-                  <button type="button" aria-label="Tùy chọn bài đăng" aria-haspopup="dialog" onClick={onOptions}><img src={moreIcon} alt="" /></button>
+                  <button
+                    type="button"
+                    aria-label={paused ? 'Tiếp tục phát' : 'Tạm dừng'}
+                    onClick={() => setPaused((p) => !p)}
+                    className="desktop-home-play-btn"
+                  >
+                    {paused ? <Play size={14} fill="currentColor" strokeWidth={0} /> : <img src={pauseIcon} alt="" />}
+                    <span>{formatTime(elapsed)} / {formatTime(currentPost.durationSeconds)}</span>
+                  </button>
+                  <button type="button" aria-label="Tùy chọn bài đăng" aria-haspopup="dialog" onClick={onOptions}>
+                    <img src={moreIcon} alt="" />
+                  </button>
                 </div>
               </footer>
             </article>
@@ -113,4 +293,3 @@ export default function DesktopHome({
     </div>
   )
 }
-

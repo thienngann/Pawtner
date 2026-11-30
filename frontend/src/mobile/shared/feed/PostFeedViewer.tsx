@@ -1,0 +1,804 @@
+import { useEffect, useRef, useState } from 'react'
+import type { ReactNode, WheelEvent } from 'react'
+import { Bookmark, Check, ChevronLeft, Heart, MapPin, MessageSquare, Play, Plus, Send, X } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { accountProfile } from '../../../features/profile/user/profileData'
+import { signedInEmail } from '../../../features/moderation/session'
+import { contentHidden, demoPost } from '../../../features/moderation/moderation'
+import { formatTime } from '../../../features/feed/feedData'
+import type { DesktopFeedItem } from '../../../features/feed/feedData'
+import { AuthLayout } from '../layout/AuthLayout'
+import PostComments from './PostComments'
+import type { Comment } from './PostComments'
+import VideoShare from './VideoShare'
+import VideoOptions from './VideoOptions'
+import locationIcon from '../../../assets/desktop-home/location.svg'
+import moreIcon from '../../../assets/desktop-home/more.svg'
+import upIcon from '../../../assets/desktop-home/up.svg'
+import downIcon from '../../../assets/desktop-home/down.svg'
+import sendIcon from '../../../assets/desktop-home/send.svg'
+import pauseIcon from '../../../assets/desktop-home/pause.svg'
+import '../../../desktop/user/desktopHome.css'
+
+const actionClass = 'flex min-h-10 min-w-10 flex-col items-center justify-center gap-0.5 text-xs font-semibold'
+
+const initialViewerComments: Comment[] = [
+  { id: 'original', author: 'Vitamin Mèo', text: 'ông nội Sú gơ và lục đại yang hồ', likes: 36 },
+  { id: 'reply', author: 'Việt Việt', text: 'Cả nhà đông đủ luôn!', likes: 4, parentAuthor: 'Vitamin Mèo', threadId: 'original' },
+]
+
+function PostAction({ label, count, pressed, onClick, children }: {
+  label: string
+  count: number
+  pressed?: boolean
+  onClick?: () => void
+  children: ReactNode
+}) {
+  return (
+    <button type="button" aria-label={label} aria-pressed={pressed} disabled={!onClick} onClick={onClick} className={actionClass}>
+      {children}
+      {count}
+    </button>
+  )
+}
+
+export default function PostFeedViewer({
+  posts,
+  initialIndex = 0,
+  desktop = false,
+  onClose,
+}: {
+  posts: DesktopFeedItem[]
+  initialIndex?: number
+  desktop?: boolean
+  onClose: () => void
+}) {
+  const safeInitial = Math.min(Math.max(0, initialIndex), Math.max(0, posts.length - 1))
+  const [activeIndex, setActiveIndex] = useState(safeInitial)
+  const activePost = posts[activeIndex] ?? posts[0]
+  const email = signedInEmail()
+
+  const [states, setStates] = useState<
+    Record<string, { liked: boolean; saved: boolean; following: boolean; expanded: boolean }>
+  >({})
+  const [commentsByPost, setCommentsByPost] = useState<Record<string, Comment[]>>({})
+  const [commentsOpen, setCommentsOpen] = useState(false)
+  const [shareOpen, setShareOpen] = useState(false)
+  const [optionsAnchor, setOptionsAnchor] = useState<DOMRect | null>(null)
+  const [blockedAuthors, setBlockedAuthors] = useState<string[]>([])
+
+  const [paused, setPaused] = useState(false)
+  const [elapsed, setElapsed] = useState(0)
+
+  const streamRef = useRef<HTMLDivElement>(null)
+  const slideRefs = useRef<(HTMLElement | null)[]>([])
+  const hold = useRef<{ timer: number; x: number; y: number } | null>(null)
+  const didLongPress = useRef(false)
+
+  const [transition, setTransition] = useState<{ from: DesktopFeedItem; dir: 'next' | 'prev' } | null>(null)
+  const wheelLock = useRef(0)
+
+  // Cuộn tới đúng vị trí bài viết được bấm trên Mobile lúc mới mở
+  useEffect(() => {
+    if (desktop) return
+    const targetEl = slideRefs.current[safeInitial]
+    if (targetEl) {
+      targetEl.scrollIntoView({ behavior: 'instant' as ScrollBehavior })
+    }
+  }, [desktop, safeInitial])
+
+  // Reset thanh tiến độ khi chuyển bài
+  useEffect(() => {
+    setElapsed(0)
+    setPaused(false)
+  }, [activeIndex])
+
+  // Bộ đếm chạy thanh tiến độ thực tế
+  useEffect(() => {
+    if (!activePost || paused || (!desktop && commentsOpen) || shareOpen || Boolean(optionsAnchor)) return
+    if (blockedAuthors.includes(activePost.author)) return
+
+    const timer = window.setInterval(() => {
+      setElapsed((prev) => (prev + 0.2 >= activePost.durationSeconds ? 0 : prev + 0.2))
+    }, 200)
+    return () => window.clearInterval(timer)
+  }, [activePost, paused, desktop, commentsOpen, shareOpen, optionsAnchor, blockedAuthors])
+
+  // Theo dõi bài đăng hiện tại khi vuốt trên Mobile
+  useEffect(() => {
+    if (desktop || commentsOpen) return
+    const container = streamRef.current
+    if (!container) return
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            const idx = Number((entry.target as HTMLElement).dataset.index)
+            if (!Number.isNaN(idx)) setActiveIndex(idx)
+          }
+        }
+      },
+      { root: container, threshold: 0.6 },
+    )
+
+    slideRefs.current.forEach((el) => {
+      if (el) observer.observe(el)
+    })
+
+    return () => observer.disconnect()
+  }, [desktop, commentsOpen, posts.length])
+
+  // Dọn dẹp animation chuyển bài trên Desktop
+  useEffect(() => {
+    if (!transition) return
+    const timer = window.setTimeout(() => setTransition(null), 350)
+    return () => window.clearTimeout(timer)
+  }, [transition])
+
+  // Phím tắt Esc, mũi tên lên/xuống trên Desktop
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      const tag = (event.target as HTMLElement)?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return
+      if (event.key === 'Escape') {
+        if (!desktop && commentsOpen) {
+          setCommentsOpen(false)
+          return
+        }
+        onClose()
+      } else if (desktop && event.key === 'ArrowDown') {
+        event.preventDefault()
+        goNext()
+      } else if (desktop && event.key === 'ArrowUp') {
+        event.preventDefault()
+        goPrev()
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  })
+
+  if (!activePost) return null
+
+  function getPostState(postId: string) {
+    return states[postId] ?? { liked: false, saved: false, following: false, expanded: false }
+  }
+
+  function toggleField(postId: string, field: 'liked' | 'saved' | 'following' | 'expanded') {
+    const current = getPostState(postId)
+    setStates((prev) => ({
+      ...prev,
+      [postId]: { ...current, [field]: !current[field] },
+    }))
+  }
+
+  function getComments(postId: string) {
+    return commentsByPost[postId] ?? initialViewerComments
+  }
+
+  function addComment(text: string, parent?: Comment) {
+    const id = crypto.randomUUID()
+    const current = getComments(activePost.id)
+    const activeThread = current.some((item) => item.id === parent?.threadId && !item.hidden)
+    const comment: Comment = {
+      id,
+      author: email.split('@')[0] || 'Bạn',
+      email: email || undefined,
+      text,
+      likes: 0,
+      parentAuthor: parent?.author,
+      threadId: activeThread ? parent?.threadId : parent?.id,
+    }
+    setCommentsByPost((prev) => ({
+      ...prev,
+      [activePost.id]: parent ? [...current, comment] : [comment, ...current],
+    }))
+  }
+
+  function cancelHold() {
+    if (hold.current) window.clearTimeout(hold.current.timer)
+    hold.current = null
+  }
+
+  function goPrev() {
+    if (activeIndex <= 0) return
+    setTransition({ from: activePost, dir: 'prev' })
+    setActiveIndex((i) => i - 1)
+  }
+
+  function goNext() {
+    if (activeIndex >= posts.length - 1) return
+    setTransition({ from: activePost, dir: 'next' })
+    setActiveIndex((i) => i + 1)
+  }
+
+  function handleDesktopWheel(event: WheelEvent<HTMLElement>) {
+    if (Math.abs(event.deltaY) < 25) return
+    const now = Date.now()
+    if (now - wheelLock.current < 450) return
+    wheelLock.current = now
+    if (event.deltaY > 0) goNext()
+    else goPrev()
+  }
+
+  const activeCommentsList = getComments(activePost.id).filter(({ id }) => !contentHidden(`home-comment:${id}`))
+  const activeCommentCount = activePost.comments + activeCommentsList.length - initialViewerComments.length
+  const activeState = getPostState(activePost.id)
+  const progressPercent = Math.min(100, Math.max(0, (elapsed / activePost.durationSeconds) * 100))
+
+  // === GIAO DIỆN DESKTOP (2 CỘT CHUẨN THEO SVG MẪU) ===
+  if (desktop) {
+    return (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Đang xem bài đăng của ${activePost.author}`}
+        className="desktop-viewer-backdrop"
+      >
+        {/* Cột trái: Khung trình phát Media (880px tỷ lệ theo SVG) */}
+        <section className="desktop-viewer-stage" onWheel={handleDesktopWheel}>
+          {/* Nút Đóng X góc trên bên trái */}
+          <button
+            type="button"
+            aria-label="Đóng trình xem"
+            onClick={onClose}
+            className="desktop-viewer-circle-btn desktop-viewer-close"
+          >
+            <X size={24} strokeWidth={1.8} />
+          </button>
+
+          {/* Nút Tùy chọn (...) góc trên bên phải */}
+          <button
+            type="button"
+            aria-label="Tùy chọn bài đăng"
+            aria-haspopup="dialog"
+            onClick={(event) => setOptionsAnchor(event.currentTarget.getBoundingClientRect())}
+            className="desktop-viewer-circle-btn desktop-viewer-more"
+          >
+            <img src={moreIcon} alt="" className="w-6" />
+          </button>
+
+          {/* Cụm nút Mũi tên lên/xuống chuyển bài bên phải */}
+          <div className="desktop-viewer-arrows">
+            <button disabled={activeIndex === 0} type="button" onClick={goPrev} aria-label="Bài đăng trước">
+              <img src={upIcon} alt="" className="w-4" />
+            </button>
+            <button disabled={activeIndex >= posts.length - 1} type="button" onClick={goNext} aria-label="Bài đăng tiếp theo">
+              <img src={downIcon} alt="" className="w-4" />
+            </button>
+          </div>
+
+          {/* 2 lớp Media trượt mượt khi chuyển bài */}
+          {transition && (
+            <div
+              key={`leaving-${transition.from.id}`}
+              data-dir={transition.dir}
+              className="desktop-home-media-layer desktop-home-media-leaving pointer-events-none"
+            >
+              <img className="desktop-home-media" src={transition.from.media} alt="" />
+            </div>
+          )}
+
+          <div
+            key={`entering-${activePost.id}`}
+            data-dir={transition?.dir}
+            className={`desktop-home-media-layer ${transition ? 'desktop-home-media-entering' : ''}`}
+          >
+            <img
+              className="desktop-home-media cursor-pointer"
+              src={activePost.media}
+              alt={activePost.mediaAlt}
+              onClick={() => setPaused((p) => !p)}
+            />
+          </div>
+
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/45 to-transparent" />
+
+          {/* Thanh tiến độ màu trắng & bộ điều khiển Pause/Play ở đáy khung media */}
+          <footer className="desktop-home-player z-10">
+            <div
+              className="desktop-viewer-progress"
+              aria-hidden="true"
+              onClick={(event) => {
+                const rect = event.currentTarget.getBoundingClientRect()
+                const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
+                setElapsed(ratio * activePost.durationSeconds)
+              }}
+            >
+              <div className="desktop-viewer-progress-fill" style={{ width: `${progressPercent}%` }} />
+              <span className="desktop-viewer-progress-thumb" style={{ left: `${progressPercent}%` }} />
+            </div>
+            <div className="desktop-home-player-controls">
+              <button
+                type="button"
+                aria-label={paused ? 'Tiếp tục phát' : 'Tạm dừng'}
+                onClick={() => setPaused((p) => !p)}
+                className="desktop-home-play-btn"
+              >
+                {paused ? <Play size={15} fill="currentColor" strokeWidth={0} /> : <img src={pauseIcon} alt="" />}
+                <span>{formatTime(elapsed)} / {formatTime(activePost.durationSeconds)}</span>
+              </button>
+            </div>
+          </footer>
+        </section>
+
+        {/* Cột phải: Bảng thông tin tác giả, tương tác ngang & Bình luận (520px bo góc 25px) */}
+        <aside className="desktop-viewer-panel" aria-label="Thông tin và bình luận bài đăng">
+          {blockedAuthors.includes(activePost.author) ? (
+            <div className="m-auto text-center">
+              <p className="font-semibold">Đã chặn {activePost.author}.</p>
+              <button
+                type="button"
+                className="mt-2 font-bold text-caramel"
+                onClick={() => setBlockedAuthors((prev) => prev.filter((a) => a !== activePost.author))}
+              >
+                Hoàn tác
+              </button>
+            </div>
+          ) : (
+            <>
+              {/* Hàng 1: Avatar 50x50 + Tên tác giả + Nút Kết bạn pill #F5A623 */}
+              <div className="flex items-center gap-3">
+                <Link
+                  to={accountProfile(activePost.author)}
+                  onClick={onClose}
+                  className="shrink-0 rounded-full focus-visible:outline-amber"
+                >
+                  <img src={activePost.avatar} alt="" className="size-[50px] rounded-full object-cover" />
+                </Link>
+                <Link
+                  to={accountProfile(activePost.author)}
+                  onClick={onClose}
+                  className="truncate text-[18px] font-bold text-black hover:text-[#703800]"
+                >
+                  {activePost.author}
+                </Link>
+                <button
+                  type="button"
+                  aria-pressed={activeState.following}
+                  onClick={() => toggleField(activePost.id, 'following')}
+                  className={`ml-1 inline-flex h-[31px] shrink-0 items-center gap-1.5 rounded-pill px-3.5 text-xs font-bold transition-colors ${
+                    activeState.following
+                      ? 'border border-auth-line bg-auth-cream text-cocoa'
+                      : 'bg-[#F5A623] text-white'
+                  }`}
+                >
+                  {activeState.following ? <Check size={14} strokeWidth={2.5} /> : <Plus size={14} strokeWidth={2.5} />}
+                  <span>{activeState.following ? 'Đã gửi' : 'Kết bạn'}</span>
+                </button>
+              </div>
+
+              {/* Hàng 2: Caption & Hashtags */}
+              <div className="mt-3 text-[13px] font-medium text-black">
+                <p>{activePost.caption}</p>
+                <p className="mt-1 text-xs font-semibold text-black/55">
+                  {activePost.hashtags}
+                  {activeState.expanded && activePost.extraHashtags && ` ${activePost.extraHashtags}`}{' '}
+                  {activePost.extraHashtags && (
+                    <button
+                      type="button"
+                      aria-expanded={activeState.expanded}
+                      onClick={() => toggleField(activePost.id, 'expanded')}
+                      className="font-bold text-black/80"
+                    >
+                      {activeState.expanded ? 'ẩn bớt' : '… thêm'}
+                    </button>
+                  )}
+                </p>
+              </div>
+
+              {/* Hàng 3: Thẻ địa điểm đính kèm */}
+              {activePost.placeName && (
+                <div className="mt-2.5">
+                  <Link
+                    to={`/map?place=${activePost.placeId ?? 'petcare-pawpaw'}`}
+                    onClick={onClose}
+                    className="inline-flex h-[31px] max-w-full items-center gap-2 rounded-[8px] bg-black/25 px-1.5 pr-3 text-xs font-bold text-white"
+                  >
+                    <span className="grid size-[21px] shrink-0 place-items-center rounded-[5px] bg-[#F5A623]">
+                      <img src={locationIcon} alt="" className="w-3.5" />
+                    </span>
+                    <span className="truncate">{activePost.placeName}</span>
+                  </Link>
+                </div>
+              )}
+
+              {/* Hàng 4: Thanh tương tác ngang (Like, Share, Save) */}
+              <div className="mt-4 mb-3 flex items-center gap-6 text-[13px] font-bold text-black">
+                <button
+                  type="button"
+                  aria-label="Thích bài đăng"
+                  aria-pressed={activeState.liked}
+                  onClick={() => toggleField(activePost.id, 'liked')}
+                  className="inline-flex items-center gap-1.5"
+                >
+                  <Heart
+                    size={20}
+                    className={activeState.liked ? 'fill-[#F5A623] text-[#F5A623]' : 'fill-black text-black'}
+                  />
+                  <span>{activePost.likes + (activeState.liked ? 1 : 0)}</span>
+                </button>
+                <button
+                  type="button"
+                  aria-label="Chia sẻ"
+                  aria-haspopup="dialog"
+                  onClick={() => setShareOpen(true)}
+                  className="inline-flex items-center gap-1.5"
+                >
+                  <img src={sendIcon} alt="" className="size-5 brightness-0" />
+                  <span>{activePost.shares}</span>
+                </button>
+                <button
+                  type="button"
+                  aria-label="Lưu bài đăng"
+                  aria-pressed={activeState.saved}
+                  onClick={() => toggleField(activePost.id, 'saved')}
+                  className="inline-flex items-center gap-1.5"
+                >
+                  <Bookmark
+                    size={20}
+                    className={activeState.saved ? 'fill-[#F5A623] text-[#F5A623]' : 'fill-black text-black'}
+                  />
+                  <span>{activePost.saves + (activeState.saved ? 1 : 0)}</span>
+                </button>
+              </div>
+
+              {/* Hàng 5: Khu vực Bình luận nhúng trực tiếp */}
+              <PostComments
+                desktop
+                embedded
+                comments={activeCommentsList}
+                onAdd={addComment}
+                onLike={(id) =>
+                  setCommentsByPost((prev) => ({
+                    ...prev,
+                    [activePost.id]: getComments(activePost.id).map((item) =>
+                      item.id === id ? { ...item, liked: !item.liked } : item,
+                    ),
+                  }))
+                }
+                onHide={(id) =>
+                  setCommentsByPost((prev) => ({
+                    ...prev,
+                    [activePost.id]: getComments(activePost.id).map((item) =>
+                      item.id === id
+                        ? { ...item, hidden: true, threadId: undefined }
+                        : item.threadId === id
+                          ? { ...item, threadId: undefined }
+                          : item,
+                    ),
+                  }))
+                }
+              />
+            </>
+          )}
+        </aside>
+
+        {shareOpen && <VideoShare desktop onClose={() => setShareOpen(false)} />}
+        {optionsAnchor && (
+          <VideoOptions
+            desktop
+            anchor={optionsAnchor}
+            target={{
+              ...demoPost,
+              id: activePost.id,
+              author: activePost.author,
+              text: activePost.caption,
+            }}
+            onClose={() => setOptionsAnchor(null)}
+            onBlock={() => {
+              setBlockedAuthors((prev) => [...prev, activePost.author])
+              setOptionsAnchor(null)
+            }}
+          />
+        )}
+      </div>
+    )
+  }
+
+  // === GIAO DIỆN MOBILE ===
+  const commentsPanel = commentsOpen && (
+    <PostComments
+      desktop={false}
+      onClose={() => setCommentsOpen(false)}
+      comments={activeCommentsList}
+      onAdd={addComment}
+      onLike={(id) =>
+        setCommentsByPost((prev) => ({
+          ...prev,
+          [activePost.id]: getComments(activePost.id).map((item) =>
+            item.id === id ? { ...item, liked: !item.liked } : item,
+          ),
+        }))
+      }
+      onHide={(id) =>
+        setCommentsByPost((prev) => ({
+          ...prev,
+          [activePost.id]: getComments(activePost.id).map((item) =>
+            item.id === id
+              ? { ...item, hidden: true, threadId: undefined }
+              : item.threadId === id
+                ? { ...item, threadId: undefined }
+                : item,
+          ),
+        }))
+      }
+    />
+  )
+
+  const isBlocked = blockedAuthors.includes(activePost.author)
+
+  return (
+    <div role="dialog" aria-modal="true" aria-label={`Bài đăng của ${activePost.author}`} className="fixed inset-0 z-40 bg-white">
+      <AuthLayout lockViewport>
+        {commentsOpen ? (
+          <div className="flex min-h-0 flex-1 flex-col bg-black">
+            <div className="relative flex items-center justify-center pt-2">
+              <button
+                type="button"
+                aria-label="Đóng bình luận"
+                onClick={() => setCommentsOpen(false)}
+                className="absolute left-2.5 top-2 z-10 grid size-9 place-items-center rounded-full bg-black/40 text-white"
+              >
+                <ChevronLeft size={24} />
+              </button>
+              <img
+                src={activePost.media}
+                alt={activePost.mediaAlt}
+                className="mx-auto my-[5px] aspect-[250/355] w-[min(250px,75%)] max-h-[46dvh] rounded-[26px] object-cover"
+              />
+            </div>
+            {commentsPanel}
+          </div>
+        ) : (
+          <div className="grid min-h-0 flex-1 overflow-hidden">
+            <header className="pointer-events-none z-20 col-start-1 row-start-1 flex items-center justify-between self-start px-2.5 pt-3">
+              <button
+                type="button"
+                aria-label="Quay lại"
+                onClick={onClose}
+                className={`pointer-events-auto grid size-9 place-items-center rounded-full ${
+                  isBlocked ? 'text-ink' : 'bg-black/25 text-white'
+                }`}
+              >
+                <ChevronLeft size={26} />
+              </button>
+            </header>
+
+            <div
+              ref={streamRef}
+              className="col-start-1 row-start-1 h-full min-h-0 w-full snap-y snap-mandatory overflow-y-auto bg-black [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
+              {posts.map((post, index) => {
+                const postBlocked = blockedAuthors.includes(post.author)
+                const state = getPostState(post.id)
+                const isCurrent = index === activeIndex
+                const postComments = isCurrent ? activeCommentCount : post.comments
+                const progress = isCurrent
+                  ? Math.min(100, Math.max(0, (elapsed / post.durationSeconds) * 100))
+                  : 0
+
+                if (postBlocked) {
+                  return (
+                    <section
+                      key={post.id}
+                      ref={(el) => {
+                        slideRefs.current[index] = el
+                      }}
+                      data-index={index}
+                      className="grid h-full w-full snap-start snap-always content-center justify-items-center gap-3 bg-white px-5 text-center"
+                    >
+                      <p>Đã chặn {post.author}.</p>
+                      <button
+                        type="button"
+                        className="text-sm font-bold text-caramel"
+                        onClick={() => setBlockedAuthors((prev) => prev.filter((a) => a !== post.author))}
+                      >
+                        Hoàn tác
+                      </button>
+                    </section>
+                  )
+                }
+
+                return (
+                  <section
+                    key={post.id}
+                    ref={(el) => {
+                      slideRefs.current[index] = el
+                    }}
+                    data-index={index}
+                    aria-label={`Bài đăng của ${post.author}`}
+                    className="grid h-full w-full snap-start snap-always overflow-hidden bg-black text-white"
+                  >
+                    <img src={post.media} alt={post.mediaAlt} className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover" />
+                    <div className="col-start-1 row-start-1 bg-gradient-to-b from-black/30 via-transparent to-black/45" />
+
+                    <button
+                      type="button"
+                      aria-label={paused ? 'Tiếp tục phát' : 'Tạm dừng'}
+                      aria-haspopup="dialog"
+                      onPointerDown={(event) => {
+                        if (!event.isPrimary || event.button !== 0) return
+                        didLongPress.current = false
+                        cancelHold()
+                        hold.current = {
+                          x: event.clientX,
+                          y: event.clientY,
+                          timer: window.setTimeout(() => {
+                            hold.current = null
+                            didLongPress.current = true
+                            setActiveIndex(index)
+                            setOptionsAnchor(new DOMRect())
+                          }, 500),
+                        }
+                      }}
+                      onPointerMove={(event) => {
+                        const start = hold.current
+                        if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 10) cancelHold()
+                      }}
+                      onPointerUp={cancelHold}
+                      onPointerCancel={cancelHold}
+                      onPointerLeave={cancelHold}
+                      onContextMenu={(event) => event.preventDefault()}
+                      onClick={(event) => {
+                        if (didLongPress.current) {
+                          didLongPress.current = false
+                          return
+                        }
+                        if (event.detail === 0) {
+                          setActiveIndex(index)
+                          setOptionsAnchor(new DOMRect())
+                          return
+                        }
+                        setPaused((p) => !p)
+                      }}
+                      className="col-start-1 row-start-1 grid touch-pan-y select-none place-items-center focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-amber"
+                    >
+                      {isCurrent && paused && (
+                        <Play aria-hidden="true" size={50} fill="currentColor" strokeWidth={0} className="-translate-y-[30px] text-white/85" />
+                      )}
+                    </button>
+
+                    <div className="col-start-1 row-start-1 flex min-w-0 items-end justify-between gap-2 self-end px-2.5 pb-4">
+                      <div className="min-w-0 flex-1">
+                        {post.placeName && (
+                          <Link
+                            to={`/map?place=${post.placeId ?? 'petcare-pawpaw'}`}
+                            onClick={onClose}
+                            className="inline-flex max-w-full items-center gap-1.5 rounded-field bg-black/30 p-1 text-[11px] font-bold"
+                          >
+                            <span className="grid size-[18px] shrink-0 place-items-center rounded-md bg-amber">
+                              <MapPin size={13} />
+                            </span>
+                            <span className="truncate">{post.placeName}</span>
+                          </Link>
+                        )}
+                        <div className="mt-1 flex flex-wrap items-baseline gap-x-1">
+                          <h1 className="text-base font-bold">{post.author}</h1>
+                          <span className="text-xs font-semibold text-white/80">
+                            · <time dateTime="2026-11-28">28-11-2026</time>
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[13px] font-medium">{post.caption}</p>
+                        <div className="mt-0.5 text-xs font-semibold text-white/80">
+                          <span>{post.hashtags}</span>{' '}
+                          {post.extraHashtags && (
+                            <>
+                              <div id={`viewer-caption-${post.id}`} hidden={!state.expanded}>{post.extraHashtags}</div>
+                              <button
+                                type="button"
+                                aria-controls={`viewer-caption-${post.id}`}
+                                aria-expanded={state.expanded}
+                                onClick={() => toggleField(post.id, 'expanded')}
+                                className={state.expanded ? 'block w-full text-right' : 'font-bold text-white'}
+                              >
+                                {state.expanded ? 'ẩn bớt' : '… Xem thêm'}
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+
+                      <aside aria-label="Tương tác với bài đăng" className="mr-0.5 flex shrink-0 flex-col items-center gap-2.5 pb-1.5">
+                        <div className="grid justify-items-center">
+                          <Link
+                            to={accountProfile(post.author)}
+                            onClick={onClose}
+                            aria-label={`Xem hồ sơ ${post.author}`}
+                            className="rounded-full focus-visible:outline-amber"
+                          >
+                            <img src={post.avatar} alt="" className="size-10 rounded-full object-cover" />
+                          </Link>
+                          <button
+                            type="button"
+                            aria-label={`Theo dõi ${post.author}`}
+                            aria-pressed={state.following}
+                            onClick={() => toggleField(post.id, 'following')}
+                            className={`z-10 -mt-2 grid size-[18px] place-items-center rounded-full ${
+                              state.following ? 'bg-white text-amber' : 'bg-amber text-white'
+                            }`}
+                          >
+                            {state.following ? <Check size={12} strokeWidth={3} /> : <Plus size={13} strokeWidth={3} />}
+                          </button>
+                        </div>
+                        <PostAction
+                          label="Thích bài đăng"
+                          count={post.likes + (state.liked ? 1 : 0)}
+                          pressed={state.liked}
+                          onClick={() => toggleField(post.id, 'liked')}
+                        >
+                          <Heart size={27} className={state.liked ? 'fill-amber text-amber' : 'fill-current'} />
+                        </PostAction>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveIndex(index)
+                            setCommentsOpen(true)
+                          }}
+                          aria-label={`Xem ${postComments} bình luận`}
+                          className={actionClass}
+                        >
+                          <MessageSquare size={26} fill="currentColor" />
+                          {postComments}
+                        </button>
+                        <PostAction
+                          label="Chia sẻ"
+                          count={post.shares}
+                          onClick={() => {
+                            setActiveIndex(index)
+                            setShareOpen(true)
+                          }}
+                        >
+                          <Send size={24} fill="currentColor" />
+                        </PostAction>
+                        <PostAction
+                          label="Lưu bài đăng"
+                          count={post.saves + (state.saved ? 1 : 0)}
+                          pressed={state.saved}
+                          onClick={() => toggleField(post.id, 'saved')}
+                        >
+                          <Bookmark size={26} className={state.saved ? 'fill-amber text-amber' : 'fill-current'} />
+                        </PostAction>
+                      </aside>
+                    </div>
+
+                    <div
+                      aria-hidden="true"
+                      onClick={(event) => {
+                        const rect = event.currentTarget.getBoundingClientRect()
+                        const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
+                        setElapsed(ratio * post.durationSeconds)
+                      }}
+                      className="col-start-1 row-start-1 h-[3px] cursor-pointer self-end bg-white/35"
+                    >
+                      <div className="h-full bg-white transition-[width] duration-200 ease-linear" style={{ width: `${progress}%` }} />
+                    </div>
+                  </section>
+                )
+              })}
+            </div>
+          </div>
+        )}
+      </AuthLayout>
+
+      {shareOpen && <VideoShare desktop={false} onClose={() => setShareOpen(false)} />}
+      {optionsAnchor && (
+        <VideoOptions
+          desktop={false}
+          target={{
+            ...demoPost,
+            id: activePost.id,
+            author: activePost.author,
+            text: activePost.caption,
+          }}
+          onClose={() => setOptionsAnchor(null)}
+          onBlock={() => {
+            setBlockedAuthors((prev) => [...prev, activePost.author])
+            setOptionsAnchor(null)
+          }}
+        />
+      )}
+    </div>
+  )
+}

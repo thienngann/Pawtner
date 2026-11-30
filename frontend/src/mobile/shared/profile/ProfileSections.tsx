@@ -5,8 +5,8 @@ import { Link } from 'react-router-dom'
 import Button from '../../../shared/ui/Button'
 import InitialAvatar from '../../../shared/ui/InitialAvatar'
 
-export function ProfileHeader({ role, menuLabel, menuOpen, onMenu, onSwitchRole }: {
-  role?: string
+export function ProfileHeader({ switchRoleLabel, menuLabel, menuOpen, onMenu, onSwitchRole }: {
+  switchRoleLabel?: string
   menuLabel: string
   menuOpen: boolean
   onMenu: MouseEventHandler<HTMLButtonElement>
@@ -15,10 +15,10 @@ export function ProfileHeader({ role, menuLabel, menuOpen, onMenu, onSwitchRole 
   return (
     <header className="flex min-h-12 items-center justify-between gap-3 px-5">
       <h1 className="text-xl font-bold leading-tight lg:text-2xl">Hồ sơ</h1>
-      {role && (
-        <Button variant="soft" size="social" onClick={onSwitchRole} className="ml-auto min-h-10 w-[148px] gap-2 border border-auth-line">
-          <span className="text-xs font-bold text-ink">{role}</span>
-          <ArrowLeftRight size={17} />
+      {switchRoleLabel && (
+        <Button variant="soft" size="social" onClick={onSwitchRole} aria-label={`Chuyển sang ${switchRoleLabel.toLocaleLowerCase('vi-VN')}`} className="ml-auto min-h-10 w-[148px] gap-2 border border-auth-line">
+          <span className="text-xs font-bold text-ink">{switchRoleLabel}</span>
+          <ArrowLeftRight size={17} aria-hidden="true" />
         </Button>
       )}
       <button type="button" aria-label={menuLabel} aria-haspopup="dialog"
@@ -82,23 +82,30 @@ export function ProfileShortcut({ icon: Icon, title, to, filled = false }: {
   )
 }
 
-export function VideoGrid({ videos, desktop = false, onSelect }: {
+export function VideoGrid({ videos, desktop = false, onSelect, onSelectVideo }: {
   videos: { image: string; views?: string; label?: string }[]
   desktop?: boolean
   onSelect?: (index: number) => void
+  onSelectVideo?: (index: number) => void
 }) {
+  const selectVideo = onSelect ?? onSelectVideo
   return (
     <ul aria-label="Video" className={desktop ? 'desktop-profile-videos' : 'grid grid-cols-3 gap-0.5'}>
       {videos.map(({ image, views = '0', label }, index) => {
         const preview = <>
-          <img src={image} alt={onSelect ? '' : 'Thú cưng'} className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover" />
+          <img src={image} alt={selectVideo ? '' : 'Thú cưng'} className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover" />
           <span className="col-start-1 row-start-1 flex items-center gap-1 self-end bg-gradient-to-t from-black/70 to-transparent px-2 pb-2 pt-4 text-xs font-bold text-white">
             <Play size={11} fill="currentColor" aria-hidden="true" />
             {views}
           </span>
         </>
         return <li key={index} className="grid aspect-[133/183] grid-cols-1 grid-rows-1 overflow-hidden">
-          {onSelect ? <button type="button" aria-label={label || `Xem video ${index + 1}`} className="grid min-h-0 grid-cols-1 grid-rows-1 text-left focus-visible:-outline-offset-2" onClick={() => onSelect(index)}>{preview}</button> : preview}
+          {selectVideo ? <button
+            type="button"
+            aria-label={label || `Xem video ${index + 1}`}
+            className="grid min-h-0 grid-cols-1 grid-rows-1 text-left focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-amber"
+            onClick={() => selectVideo(index)}
+          >{preview}</button> : preview}
         </li>
       })}
     </ul>

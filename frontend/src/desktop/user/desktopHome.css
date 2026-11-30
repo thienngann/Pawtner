@@ -59,10 +59,11 @@
 .desktop-home-sidebar :is(nav :is(a, button), .desktop-home-search, .desktop-home-logout) > img,
 .desktop-search .desktop-home-sidebar form img { width: 21px; height: 21px; flex: none; opacity: 0.65; }
 
+.desktop-home-sidebar :is(nav :is(a, button), .desktop-home-search, .desktop-home-logout) > svg { flex: none; }
+
 .desktop-home-sidebar :is(a, button):focus-visible { outline: 2px solid #f5a623; outline-offset: 2px; }
 .desktop-home-sidebar nav :is([aria-current], [aria-expanded="true"]) { background: #fff1d7; color: #703800; font-weight: 750; }
 .desktop-home-sidebar nav :is([aria-current], [aria-expanded="true"]):hover { color: #995d00; }
-.desktop-home-sidebar nav :is([aria-current], [aria-expanded="true"]) > img { filter: invert(23%) sepia(54%) saturate(1564%) hue-rotate(17deg); opacity: 1; }
 .desktop-home-sidebar .desktop-home-logout { margin-top: auto; }
 
 .desktop-home-sidebar[data-compact] {
@@ -72,7 +73,7 @@
   scrollbar-width: none;
 }
 
-.desktop-home-sidebar[data-compact] :is(.desktop-home-brand, .desktop-home-search, nav a, nav button, .desktop-home-logout) > span:not(.desktop-home-avatar) {
+.desktop-home-sidebar[data-compact] :is(.desktop-home-brand, .desktop-home-search, nav a, nav button, .desktop-home-logout) > span {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -147,18 +148,6 @@
 .desktop-notifications-list p { padding: 24px 18px; color: #625a50; font-size: 14px; }
 .desktop-notifications-read-all { min-height: 48px; flex: none; border-top: 1px solid #eee9e2; font-size: 14px; font-weight: 750; }
 .desktop-notifications-read-all:disabled { color: #625a50; }
-
-.desktop-home-avatar {
-  position: relative;
-  flex: none;
-  width: 23px;
-  height: 23px;
-  overflow: hidden;
-  border: 2px solid white;
-  border-radius: 50%;
-}
-
-.desktop-home-avatar img { position: absolute; top: -8.8%; left: -13.78%; width: 118%; height: 118%; max-width: none; }
 
 .desktop-home-main {
   display: flex;
@@ -371,3 +360,218 @@
 .desktop-search-filter fieldset legend { float: left; width: 140px; margin: 0; padding: 8px 0 0; }
 .desktop-search-filter fieldset > div { gap: 10px; padding: 0; }
 .desktop-search-filter fieldset label span { height: 40px; padding-inline: 10px; }
+
+/* === BỔ SUNG LƯỚT BÀI MƯỢT & SỬA THANH TIẾN ĐỘ / NÚT PLAY === */
+
+/* 1. Hiệu ứng trượt nối tiếp 2 lớp media trong khung cố định */
+.desktop-home-media-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+@keyframes slideOutUp {
+  from { transform: translateY(0); }
+  to { transform: translateY(-100%); }
+}
+
+@keyframes slideInFromBottom {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+@keyframes slideOutDown {
+  from { transform: translateY(0); }
+  to { transform: translateY(100%); }
+}
+
+@keyframes slideInFromTop {
+  from { transform: translateY(-100%); }
+  to { transform: translateY(0); }
+}
+
+.desktop-home-media-leaving[data-dir="next"] {
+  animation: slideOutUp 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.desktop-home-media-entering[data-dir="next"] {
+  animation: slideInFromBottom 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.desktop-home-media-leaving[data-dir="prev"] {
+  animation: slideOutDown 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.desktop-home-media-entering[data-dir="prev"] {
+  animation: slideInFromTop 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.desktop-home-arrows button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.desktop-home-progress {
+  width: 100%;
+  cursor: pointer;
+}
+
+/* Kéo giãn ảnh nền track (progress-track.svg) phủ kín 100% chiều ngang khung */
+.desktop-home-progress img:first-child {
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+}
+
+.desktop-home-progress-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  background: #f5a623;
+  pointer-events: none;
+}
+
+/* Ghi đè rule left: min(34.75%, 393px) của CSS gốc để chấm tròn đi theo đúng % thanh cam */
+.desktop-home-progress .desktop-home-progress-thumb {
+  position: absolute;
+  top: -2.5px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* 3. Sửa nút Pause/Play nằm ngang thẳng hàng với 00:36 / 01:02 và không bị nhảy khi hover */
+.desktop-home-player-controls .desktop-home-play-btn {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  min-width: auto;
+  min-height: 32px;
+  padding: 0;
+  color: white;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  translate: none !important;
+}
+
+.desktop-home-player-controls .desktop-home-play-btn img,
+.desktop-home-player-controls .desktop-home-play-btn svg {
+  flex: none;
+}
+
+/* === DESKTOP DETAIL MODAL VIEWER (KHI BẤM VIDEO TỪ PROFILE / SEARCH) === */
+.desktop-viewer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(520px, 38vw);
+  gap: 12px;
+  height: 100dvh;
+  padding: 12px 15px;
+  background: white;
+  font-family: 'Quicksand Variable', sans-serif;
+}
+
+.desktop-viewer-stage {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #1b1a18;
+  color: white;
+}
+
+.desktop-viewer-circle-btn {
+  position: absolute;
+  z-index: 20;
+  display: grid;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 40%);
+  color: white;
+}
+
+.desktop-viewer-circle-btn:hover:not(:disabled) {
+  background: rgb(0 0 0 / 60%);
+}
+
+.desktop-viewer-close {
+  top: 20px;
+  left: 22px;
+}
+
+.desktop-viewer-more {
+  top: 20px;
+  right: 16px;
+}
+
+.desktop-viewer-arrows {
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  z-index: 20;
+  display: grid;
+  gap: 14px;
+  transform: translateY(-50%);
+}
+
+.desktop-viewer-arrows button {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 40%);
+}
+
+.desktop-viewer-arrows button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.desktop-viewer-arrows button:not(:disabled):hover {
+  background: rgb(0 0 0 / 60%);
+}
+
+.desktop-viewer-progress {
+  position: relative;
+  width: 100%;
+  height: 5px;
+  background: rgb(255 255 255 / 45%);
+  cursor: pointer;
+}
+
+.desktop-viewer-progress-fill {
+  height: 100%;
+  background: white;
+  pointer-events: none;
+}
+
+.desktop-viewer-progress-thumb {
+  position: absolute;
+  top: 50%;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 35%);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.desktop-viewer-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 20px 20px 12px;
+  border-radius: 25px;
+  background: rgb(0 0 0 / 2%);
+  color: black;
+}

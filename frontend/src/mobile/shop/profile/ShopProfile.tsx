@@ -60,7 +60,7 @@ export default function ShopProfile({ visitor = false, showSettings = false }: {
     <AuthLayout lockViewport>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <ProfileHeader
-          role={visitor ? undefined : 'Cửa hàng'}
+          switchRoleLabel={visitor ? undefined : 'Người dùng'}
           menuLabel={visitor ? 'Menu hồ sơ' : 'Cài đặt tài khoản'}
           menuOpen={visitor ? Boolean(menuAnchor) : showSettings}
           onMenu={(event) => visitor ? setMenuAnchor(event.currentTarget.getBoundingClientRect()) : navigate(shopSettingsPath)}

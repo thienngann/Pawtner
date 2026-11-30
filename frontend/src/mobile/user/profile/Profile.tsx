@@ -1,3 +1,5 @@
+import PostFeedViewer from '../../shared/feed/PostFeedViewer'
+import { buildFeedItemsFromThumbnails } from '../../../features/feed/feedData'
 import { Bookmark, Grid2X2, Heart, MapPin, Menu, PawPrint, Settings, UserRoundMinus, UserRoundPlus } from 'lucide-react'
 import { useState, type MouseEvent, type ReactNode } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
@@ -48,6 +50,7 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
   const [notice, setNotice] = useState<{ message: string }>()
   const [savedProfile] = useState(() => readPreference<{ name: string; avatar?: string; bio?: string } | null>('profile', null))
   const [friendDialog, setFriendDialog] = useState<'invite' | 'remove'>()
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null)
   if (accountId === ownAccountId) return <Navigate to="/profile" replace />
 
   const profile = accountId ? findProfile(accountId) : {
@@ -107,7 +110,7 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
     <>
       {!desktop && (
         <ProfileHeader
-          role={accountId ? undefined : 'Người dùng'}
+          switchRoleLabel={accountId ? undefined : 'Cửa hàng'}
           menuLabel={accountId ? 'Menu hồ sơ' : 'Cài đặt tài khoản'}
           menuOpen={accountId ? accountActionsOpen : showSettings}
           onMenu={openMenu}
@@ -172,8 +175,8 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
       ) : (
         <UnderlineTabs label="Nội dung hồ sơ" items={tabs} selected={tab} onChange={setTab} variant="profile" className="mt-2.5 border-b border-auth-line" />
       )}
-      {videos.length ? <VideoGrid desktop={desktop} videos={videos} /> : (
-        <p role="status" className="px-4 py-8 text-sm text-muted">{tab === 'Đã lưu' ? 'Chưa có video đã lưu.' : 'Chưa có video đã thích.'}</p>
+      {videos.length ? <VideoGrid desktop={desktop} videos={videos} onSelectVideo={setViewerIndex} /> : (
+      <p role="status" className="px-4 py-8 text-sm text-muted">{tab === 'Đã lưu' ? 'Chưa có video đã lưu.' : 'Chưa có video đã thích.'}</p>
       )}
     </>,
     <>
@@ -188,6 +191,17 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
       )}
       {accountId && friendDialog === 'remove' && (
         <RemoveFriendDialog name={profile.name} onClose={() => setFriendDialog(undefined)} onConfirm={() => updateFriendship(withoutFriend(friendship, accountId))} />
+      )}
+      {viewerIndex !== null && (
+        <PostFeedViewer
+          desktop={desktop}
+          initialIndex={viewerIndex}
+          posts={buildFeedItemsFromThumbnails(
+            videos,
+            tab === videosTab ? { name: profile.name, avatar: profile.image } : undefined,
+          )}
+          onClose={() => setViewerIndex(null)}
+        />
       )}
     </>,
   )
