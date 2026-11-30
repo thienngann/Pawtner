@@ -412,7 +412,7 @@ export default function Home() {
                     <aside aria-label="Tương tác với bài đăng" className="mr-0.5 flex shrink-0 flex-col items-center gap-2.5 pb-1.5">
                       <div className="grid justify-items-center">
                         <Link to="/profile" aria-label={`Xem hồ sơ ${post.author}`} className="rounded-full focus-visible:outline-amber">
-                          <img src={post.media} alt="" className="size-10 rounded-full object-cover" />
+                          <img src={post.avatar} alt="" className="size-10 rounded-full object-cover" />
                         </Link>
                         <button
                           type="button"
