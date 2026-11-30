@@ -82,16 +82,27 @@ export function ProfileShortcut({ icon: Icon, title, to, filled = false }: {
   )
 }
 
-export function VideoGrid({ videos, desktop = false }: { videos: { image: string; views?: string }[]; desktop?: boolean }) {
+export function VideoGrid({ videos, desktop = false, onSelectVideo }: {
+  videos: { image: string; views?: string }[]
+  desktop?: boolean
+  onSelectVideo?: (index: number) => void
+}) {
   return (
     <ul aria-label="Video" className={desktop ? 'desktop-profile-videos' : 'grid grid-cols-3 gap-0.5'}>
       {videos.map(({ image, views = '0' }, index) => (
         <li key={index} className="grid aspect-[133/183] grid-cols-1 grid-rows-1 overflow-hidden">
-          <img src={image} alt="Thú cưng" className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover" />
-          <span className="col-start-1 row-start-1 flex items-center gap-1 self-end bg-gradient-to-t from-black/70 to-transparent px-2 pb-2 pt-4 text-xs font-bold text-white">
-            <Play size={11} fill="currentColor" />
-            {views}
-          </span>
+          <button
+            type="button"
+            aria-label={`Mở video số ${index + 1}`}
+            onClick={() => onSelectVideo?.(index)}
+            className="col-start-1 row-start-1 grid h-full w-full grid-cols-1 grid-rows-1 overflow-hidden text-left focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-amber"
+          >
+            <img src={image} alt="Thú cưng" className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover" />
+            <span className="col-start-1 row-start-1 flex items-center gap-1 self-end bg-gradient-to-t from-black/70 to-transparent px-2 pb-2 pt-4 text-xs font-bold text-white">
+              <Play size={11} fill="currentColor" />
+              {views}
+            </span>
+          </button>
         </li>
       ))}
     </ul>

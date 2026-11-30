@@ -1,3 +1,5 @@
+import PostFeedViewer from '../feed/PostFeedViewer'
+import { buildFeedItemsFromThumbnails } from '../../../features/feed/feedData'
 import { ChevronLeft, Funnel, Play, Search as SearchIcon, Star, UserRoundPlus, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -142,6 +144,7 @@ export default function Search() {
   const showShop = (matches(shopName) || matches(profileName)) && (category === 'Tất cả' || category === 'Cửa hàng')
   const showVideos = (matches(profileName) || matches(catQuery)) && (category === 'Tất cả' || category === 'Video')
   const videos = filterVideos(desktop ? desktopThumbnails : thumbnails, filters)
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null)
 
   function submitSearch(value: string) {
     const next = value.trim()
@@ -215,13 +218,19 @@ export default function Search() {
                 <h2 className={desktop ? 'sr-only' : 'mb-2.5 px-3.5 text-sm font-bold'}>Video</h2>
                 {videos.length === 0 && <p role="status" className="px-3.5 text-sm">Không có video phù hợp với bộ lọc.</p>}
                 <div className={`grid gap-0.5 ${desktop ? 'grid-cols-5' : 'grid-cols-3'}`}>
-                  {videos.map(({ src, alt, index }) => (
-                    <div key={index} className="grid aspect-[133/183] overflow-hidden bg-search-query text-white">
+                  {videos.map(({ src, alt, index }, gridIdx) => (
+                    <button
+                      key={index}
+                      type="button"
+                      aria-label={`Xem video: ${alt}`}
+                      onClick={() => setViewerIndex(gridIdx)}
+                      className="grid aspect-[133/183] overflow-hidden bg-search-query text-left text-white focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-amber"
+                    >
                       <img src={src} alt={alt} className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover" />
                       <span className="col-start-1 row-start-1 flex items-center gap-0.5 self-end bg-gradient-to-t from-black/50 to-transparent px-2 pb-2 pt-3 text-xs font-bold">
                         {desktop ? <img src={searchPlay} alt="" /> : <Play size={12} fill="currentColor" strokeWidth={0} />} 12,4K
                       </span>
-                    </div>
+                    </button>
                   ))}
                 </div>
               </section>
@@ -253,6 +262,14 @@ export default function Search() {
         </section>
       )}
       <SearchFilter desktop={desktop} open={filterOpen} onClose={() => setFilterOpen(false)} onApply={setFilters} />
+      {viewerIndex !== null && (
+        <PostFeedViewer
+          desktop={desktop}
+          initialIndex={viewerIndex}
+          posts={buildFeedItemsFromThumbnails(videos)}
+          onClose={() => setViewerIndex(null)}
+  />
+)}
     </>
   )
   return desktop ? (

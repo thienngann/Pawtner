@@ -32,11 +32,12 @@ const commentReasons = [
   'Cổ xúy hành vi ngược đãi, bạo hành động vật',
 ]
 
-export default function VideoOptions({ onClose, onBlock, target = demoPost, desktop = false }: {
+export default function VideoOptions({ onClose, onBlock, target = demoPost, desktop = false, anchor }: {
   onClose: () => void
   onBlock: () => void
   target?: ReportTarget
   desktop?: boolean
+  anchor?: DOMRect
 }) {
   const comment = target.kind === 'comment'
   const [feedback, setFeedback] = useState('')
@@ -58,9 +59,28 @@ export default function VideoOptions({ onClose, onBlock, target = demoPost, desk
   if (view === 'options') {
     const placement = !desktop
       ? 'bottom-24 right-4 top-auto'
-      : comment ? 'bottom-auto right-[35px] top-[92px]' : 'bottom-[63px] right-[30px] top-auto'
+      : anchor
+        ? 'bottom-auto'
+        : comment ? 'bottom-auto right-[35px] top-[92px]' : 'bottom-[63px] right-[30px] top-auto'
+
+    // Tính tọa độ neo sát ngay bên dưới nút 3 chấm vừa bấm trên Desktop
+    const anchorStyle = desktop && anchor
+      ? (() => {
+          const popupHeight = 104
+          const openAbove = anchor.bottom + 8 + popupHeight > window.innerHeight - 16
+          const top = openAbove ? Math.max(12, anchor.top - popupHeight - 8) : anchor.bottom + 8
+          const right = Math.max(12, window.innerWidth - anchor.right)
+          return { top: `${top}px`, right: `${right}px` }
+        })()
+      : undefined
+
     return (
-      <OptionsDialog label={subject} onClose={onClose} className={`left-auto w-[216px] ${placement}`}>
+      <OptionsDialog
+        label={subject}
+        onClose={onClose}
+        style={anchorStyle}
+        className={`left-auto w-[216px] ${placement}`}
+      >
         <button type="button" onClick={() => setView('report')} className={optionRowClass}>
           <img src={reportIcon} alt="" className="size-4 shrink-0" />
           Báo cáo {subject}
@@ -141,7 +161,7 @@ export default function VideoOptions({ onClose, onBlock, target = demoPost, desk
 
       {view === 'block' && (
         <div className="space-y-3">
-          <p className="text-sm font-bold">Chặn Vitamin Mèo?</p>
+          <p className="text-sm font-bold">Chặn {target.author}?</p>
           <AuthButton type="button" onClick={onBlock}>Chặn người dùng</AuthButton>
         </div>
       )}
