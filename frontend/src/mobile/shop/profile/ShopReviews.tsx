@@ -52,14 +52,14 @@ function RatingStars({ score }: { score: number }) {
 
 function RatingSummary() {
   return (
-    <section aria-label="Tổng quan đánh giá" className={`${cardClass} p-4`}>
-      <div className="flex flex-wrap items-center gap-3.5">
-        <p className="flex items-center gap-3 text-2xl text-settings-copy max-lg:text-xl"><strong className="text-[40px] leading-tight max-lg:text-[34px] text-[#302b23]">{shopRating.score}</strong> / 5</p>
+    <section aria-label="Tổng quan đánh giá" className={`${cardClass} p-3 lg:p-4`}>
+      <div className="flex flex-wrap items-center gap-3 lg:gap-3.5">
+        <p className="flex items-center gap-2 text-lg text-settings-copy lg:gap-3 lg:text-2xl"><strong className="text-[30px] leading-tight text-[#302b23] lg:text-[40px]">{shopRating.score}</strong> / 5</p>
         <RatingStars score={5} />
       </div>
-      <p className="mt-3.5 text-xs text-settings-copy">Từ {shopRating.reviews} đánh giá</p>
+      <p className="mt-2 text-xs text-settings-copy lg:mt-3.5">Từ {shopRating.reviews} đánh giá</p>
       <p className="mt-1.5 rounded-pill bg-[#e8f3ed] px-2.5 py-1.5 text-xs font-bold text-[#347e66]">+12 đánh giá tháng này</p>
-      <ul className="mt-4 space-y-2">
+      <ul className="mt-3 space-y-1.5 lg:mt-4 lg:space-y-2">
         {ratings.map((count, index) => (
           <li key={index} className="grid grid-cols-[28px_minmax(0,1fr)_26px] items-center gap-2.5 pr-5">
             <span className="flex items-center gap-1 text-sm">{5 - index}<Star size={13} className="fill-cocoa text-cocoa" aria-hidden="true" /></span>
@@ -143,31 +143,31 @@ export default function ShopReviews({ visitor = false, embedded = false }: { vis
         {!desktop && !embedded && <Link to={state?.fromInformation ? informationPath : profilePath} aria-label="Quay lại" className="grid size-6 shrink-0 place-items-center rounded-pill focus-visible:outline-amber">
           <ChevronLeft size={24} aria-hidden="true" />
         </Link>}
-        <div><h1 className="text-xl font-bold leading-tight lg:leading-7">{visitor ? 'Đánh giá cửa hàng' : 'Đánh giá từ khách hàng'}</h1>{desktop && !visitor && <p>Theo dõi và phản hồi trải nghiệm của khách hàng.</p>}</div>
+        <div><h1 className="text-lg font-bold leading-tight lg:text-xl lg:leading-7">{visitor ? 'Đánh giá cửa hàng' : 'Đánh giá từ khách hàng'}</h1>{desktop && !visitor && <p>Theo dõi và phản hồi trải nghiệm của khách hàng.</p>}</div>
         {desktop && !visitor && <Link to={profilePath} className="owner-button">Xem hồ sơ cửa hàng</Link>}
       </header>
 
-      <div className={desktop ? 'owner-stack' : `flex flex-1 flex-col gap-4 px-3 pb-6 text-[#302b23] ${visitor ? 'pt-5' : ''}`}>
+      <div className={desktop ? 'owner-stack' : `flex flex-1 flex-col gap-3 px-3 pb-6 text-[#302b23] ${visitor ? 'pt-5' : ''}`}>
         {error && <p role="alert" className="text-booking-danger">{error}</p>}
         <div className={desktop && !visitor ? 'owner-review-summary' : 'contents'}>
           <RatingSummary />
           {!visitor && (
             <div className="grid grid-cols-2 gap-3">
-              <div className={`${cardClass} flex items-center gap-2.5 p-3`}>
-                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-auth-cream text-booking-accent"><MessageCircle size={22} aria-hidden="true" /></span>
-                <div><p className="text-[26px] font-bold leading-8 max-lg:text-[22px]">{pending}</p><p className="text-xs text-settings-copy">Chờ trả lời</p></div>
+              <div className={`${cardClass} flex items-center gap-2 p-2.5 lg:gap-2.5 lg:p-3`}>
+                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-auth-cream text-booking-accent lg:size-10"><MessageCircle size={22} className="max-lg:size-[18px]" aria-hidden="true" /></span>
+                <div><p className="text-xl font-bold leading-6 lg:text-[26px] lg:leading-8">{pending}</p><p className="text-xs text-settings-copy">Chờ trả lời</p></div>
               </div>
-              <div className={`${cardClass} flex items-center gap-2.5 p-3`}>
-                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-post-cream text-caramel"><ThumbsUp size={22} aria-hidden="true" /></span>
-                <div><p className="text-[26px] font-bold leading-8 max-lg:text-[22px]">{responseRate}</p><p className="text-xs text-settings-copy">Tỷ lệ phản hồi</p></div>
+              <div className={`${cardClass} flex items-center gap-2 p-2.5 lg:gap-2.5 lg:p-3`}>
+                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-post-cream text-caramel lg:size-10"><ThumbsUp size={22} className="max-lg:size-[18px]" aria-hidden="true" /></span>
+                <div><p className="text-xl font-bold leading-6 lg:text-[26px] lg:leading-8">{responseRate}</p><p className="text-xs text-settings-copy">Tỷ lệ phản hồi</p></div>
               </div>
             </div>
           )}
         </div>
         {!visitor && (
           <>
-            <h2 className="px-1 text-xl font-bold max-lg:text-lg">Đánh giá gần đây</h2>
-            <UnderlineTabs label="Lọc đánh giá" items={tabs} selected={tab} onChange={(next) => { setTab(next); setEditing(undefined) }} variant="friends" className="gap-3 px-1" />
+            <h2 className="px-1 text-base font-bold lg:text-xl">Đánh giá gần đây</h2>
+            <UnderlineTabs label="Lọc đánh giá" items={tabs} selected={tab} onChange={(next) => { setTab(next); setEditing(undefined) }} variant="friends" className="gap-3 px-1 max-lg:[&>button]:!text-[13px] max-lg:[&>button]:!gap-2" />
           </>
         )}
         {desktop && <div className="owner-card owner-actions">
@@ -175,12 +175,12 @@ export default function ShopReviews({ visitor = false, embedded = false }: { vis
           <label className="owner-field">Xếp hạng<select value={score} onChange={(event) => setScore(event.target.value)}><option value="">Tất cả số sao</option>{[5, 4, 3, 2, 1].map((value) => <option key={value} value={value}>{value} sao</option>)}</select></label>
         </div>}
 
-        <ul aria-label="Danh sách đánh giá" className="space-y-4">
+        <ul aria-label="Danh sách đánh giá" className="space-y-3 lg:space-y-4">
           {visibleReviews.map((review) => {
             const thread = replies[review.id]
             const editor = editing?.id === review.id ? editing : undefined
             return (
-              <li key={review.id} className={`${cardClass} space-y-3.5 p-4`}>
+              <li key={review.id} className={`${cardClass} space-y-3 p-3 lg:space-y-3.5 lg:p-4`}>
                 <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1.5">
                   <div className="flex items-center gap-2.5">
                     <InitialAvatar initials={review.initials} className="size-[38px] bg-auth-cream text-[13px] text-booking-accent" />

@@ -157,18 +157,18 @@ dialog.desktop-pet-dialog {
   margin: auto;
   width: min(620px, calc(100% - 40px));
   max-width: none;
-  max-height: min(560px, calc(100dvh - 48px));
   border-radius: 20px;
   scrollbar-width: thin;
   scrollbar-color: theme('colors.auth-line') transparent;
   box-shadow: 0 24px 40px rgb(53 29 7 / 25%);
 }
-dialog.desktop-pet-edit-dialog {
-  max-height: min(700px, calc(100dvh - 48px));
+dialog.desktop-pet-dialog:not(.desktop-pet-health-dialog) {
+  height: min(700px, calc(100dvh - 48px));
+  max-height: none;
 }
 dialog.desktop-pet-health-dialog {
   width: min(500px, calc(100% - 40px));
-  max-height: min(540px, calc(100dvh - 64px));
+  max-height: min(700px, calc(100dvh - 48px));
 }
 .desktop-pet-dialog > div > :first-child {
   position: sticky;

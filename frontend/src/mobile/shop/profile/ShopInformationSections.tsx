@@ -7,22 +7,22 @@ const days = ['Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 
 
 const headingClass = 'text-xl font-bold leading-7 max-lg:text-lg'
 
-export function InformationCard({ title, children }: { title?: string; children: ReactNode }) {
+export function InformationCard({ title, children, titleClassName = headingClass }: { title?: string; children: ReactNode; titleClassName?: string }) {
   return (
     <section className="space-y-4 rounded-hero border border-auth-line p-4">
-      {title && <h3 className={headingClass}>{title}</h3>}
+      {title && <h3 className={titleClassName}>{title}</h3>}
       {children}
     </section>
   )
 }
 
-export function ShopInformationHeader({ title, backTo }: { title: string; backTo: string }) {
+export function ShopInformationHeader({ title, backTo, titleClassName = 'text-xl' }: { title: string; backTo: string; titleClassName?: string }) {
   return (
     <header className="flex min-h-12 items-center gap-3 px-4 lg:min-h-16 lg:gap-4">
       <Link to={backTo} aria-label="Quay lại" className="grid size-6 shrink-0 place-items-center rounded-pill focus-visible:outline-amber lg:size-7">
         <ChevronLeft size={24} className="lg:size-[25px]" aria-hidden="true" />
       </Link>
-      <h1 className="text-xl font-bold leading-tight lg:leading-7">{title}</h1>
+      <h1 className={`${titleClassName} font-bold leading-tight lg:leading-7`}>{title}</h1>
     </header>
   )
 }

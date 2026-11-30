@@ -29,7 +29,6 @@ const shopGroups = [
     title: 'Tài khoản',
     rows: [
       { label: 'Thông tin cá nhân', icon: UserRound, path: 'personal' },
-      { label: 'Thông tin cửa hàng', icon: Store, path: 'information' },
     ],
   },
   {

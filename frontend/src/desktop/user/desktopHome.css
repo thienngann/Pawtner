@@ -290,11 +290,11 @@
 
 .desktop-home-share {
   width: calc(100% - 16px);
-  max-width: 348px;
+  max-width: 384px;
   border-radius: 16px;
-  padding: 0 10px 10px;
+  padding: 4px 14px 14px;
 }
-.desktop-home-share-header { display: grid; grid-template-columns: 30px 1fr 30px; align-items: center; padding: 2px 0; }
+.desktop-home-share-header { display: grid; grid-template-columns: 30px 1fr 30px; align-items: center; padding: 4px 0; }
 .desktop-home-share-header h2 { font-size: 17px; font-weight: 700; text-align: center; }
 .desktop-home-share-header button { display: grid; min-height: 30px; place-items: center; }
 .desktop-home-share-header button img { width: 16px; height: 16px; }
@@ -305,7 +305,7 @@
 .desktop-home-share label span.rounded-full { width: 34px; height: 34px; font-size: 12px; }
 .desktop-home-share > .grid button img { width: 14px; height: 14px; }
 .desktop-home-share input:not([type="checkbox"]) { height: 30px; margin-bottom: 4px; font-size: 14px; }
-.desktop-home-share label { position: relative; min-height: 38px; gap: 6px; }
+.desktop-home-share li > label { position: relative; min-height: 42px; gap: 9px; }
 .desktop-home-share label > span:nth-child(2) { font-size: 14px; line-height: 1.2; }
 .desktop-home-recipient-checkbox:not(:checked) { opacity: 0; }
 .desktop-home-recipient-checkbox:focus-visible + img { outline: 2px solid #f5a623; }

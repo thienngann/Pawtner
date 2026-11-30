@@ -364,9 +364,9 @@ export default function PostFeedViewer({
               </div>
 
               {/* Hàng 2: Caption & Hashtags */}
-              <div className="mt-3 text-[13px] font-medium text-black">
+              <div className="mt-3 text-[15px] font-medium text-black">
                 <p>{activePost.caption}</p>
-                <p className="mt-1 text-xs font-semibold text-black/55">
+                <p className="mt-1 text-[14px] font-semibold text-black/55">
                   {activePost.hashtags}
                   {activeState.expanded && activePost.extraHashtags && ` ${activePost.extraHashtags}`}{' '}
                   {activePost.extraHashtags && (
@@ -527,26 +527,7 @@ export default function PostFeedViewer({
     <div role="dialog" aria-modal="true" aria-label={`Bài đăng của ${activePost.author}`} className="fixed inset-0 z-40 bg-white">
       <main className="flex h-dvh w-full flex-col">
         {commentsOpen ? (
-          <div className="flex min-h-0 flex-1 flex-col bg-black">
-            <div className="relative flex items-center justify-center pt-2">
-              <button
-                type="button"
-                aria-label="Đóng bình luận"
-                onClick={() => setCommentsOpen(false)}
-                className="absolute left-2.5 top-2 z-10 grid size-9 place-items-center rounded-full bg-black/40 text-white"
-              >
-                <ChevronLeft size={24} />
-              </button>
-              <video
-                {...videoProps}
-                src={activePost.videoSrc}
-                poster={activePost.media}
-                aria-label={activePost.mediaAlt}
-                className="mx-auto my-[5px] aspect-[250/355] w-[min(250px,75%)] max-h-[46dvh] rounded-[26px] object-cover"
-              />
-            </div>
-            {commentsPanel}
-          </div>
+          commentsPanel
         ) : (
           <div className="grid min-h-0 flex-1 overflow-hidden">
             <header className="pointer-events-none z-20 col-start-1 row-start-1 flex items-center justify-between self-start px-2.5 pt-3">

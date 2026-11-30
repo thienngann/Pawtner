@@ -303,16 +303,16 @@ export default function MapPage() {
         <div className="flex min-h-0 flex-1 flex-col lg:relative lg:flex-row">
           {desktop && placeDetails}
           {showResults && (
-            <section aria-label="Kết quả tìm địa điểm" className="order-last max-h-[40%] shrink-0 overflow-y-auto border-t border-auth-line bg-white lg:order-first lg:max-h-none lg:w-[min(38vw,340px)] lg:border-r lg:border-t-0 lg:pt-[60px]">
-              <h2 className="px-4 py-3 text-base font-bold">Kết quả tìm kiếm</h2>
+            <section aria-label="Kết quả tìm địa điểm" className="order-last max-h-[40%] shrink-0 overflow-y-auto border-t border-auth-line bg-white lg:order-first lg:max-h-none lg:w-[min(38vw,370px)] lg:border-r lg:border-t-0 lg:pt-[60px]">
+              <h2 className="px-4 py-3 text-base font-bold lg:text-lg">Kết quả tìm kiếm</h2>
               {visiblePlaces.length ? (
                 <ul className="divide-y divide-auth-line border-t border-auth-line">
                   {visiblePlaces.map((place) => (
                     <li key={place.id}>
                       <button type="button" onClick={() => openDetails(place)}
-                        className="flex w-full items-start gap-3 px-4 py-3 text-left max-lg:hover:bg-post-cream focus-visible:outline-amber">
-                        <span className="min-w-0 flex-1 space-y-1 text-xs text-muted">
-                          <strong className="block text-sm text-ink">{place.name}</strong>
+                        className="flex w-full items-start gap-3 px-4 py-3 text-left max-lg:hover:bg-post-cream focus-visible:outline-amber lg:gap-4 lg:py-4">
+                        <span className="min-w-0 flex-1 space-y-1 text-xs text-muted lg:text-sm">
+                          <strong className="block text-sm text-ink lg:text-base">{place.name}</strong>
                           {place.rating !== undefined && (
                             <span className="flex flex-wrap items-center gap-1">
                               <Star size={13} className="fill-cocoa text-cocoa" aria-hidden="true" />
@@ -324,7 +324,7 @@ export default function MapPage() {
                           {place.address && <span className="block">{place.address}</span>}
                           {place.hours && <span className="block">{place.hours}</span>}
                         </span>
-                        <img src={place.photos[0]} alt="" className="size-[72px] shrink-0 rounded-field object-cover" />
+                        <img src={place.photos[0]} alt="" className="size-[72px] shrink-0 rounded-field object-cover lg:size-20" />
                       </button>
                     </li>
                   ))}

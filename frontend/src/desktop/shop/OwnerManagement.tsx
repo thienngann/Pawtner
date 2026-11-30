@@ -8,9 +8,11 @@ import ShopInformationForm from '../../mobile/shop/profile/ShopInformationForm'
 import ShopPhotoGallery from '../../mobile/shop/profile/ShopPhotoGallery'
 import ShopServiceDialog from '../../mobile/shop/profile/ShopServiceDialog'
 import ShopServicePriceDialog from '../../mobile/shop/profile/ShopServicePriceDialog'
+import UnderlineTabs from '../../shared/layout/UnderlineTabs'
 import SearchBar from '../../shared/ui/SearchBar'
 import { normalizeSearch } from '../../shared/utils/normalizeSearch'
 
+const managementTabs = ['Hồ sơ & Địa điểm', 'Bảng dịch vụ'] as const
 const filters = ['Tất cả', 'Đang hoạt động', 'Tạm ngưng'] as const
 
 export default function OwnerManagement() {
@@ -48,10 +50,14 @@ export default function OwnerManagement() {
     <header className="owner-heading"><div><h1>Quản lý cửa hàng & dịch vụ</h1><p>Cập nhật hồ sơ, địa điểm và danh sách gói chăm sóc.</p></div>{servicesTab
       ? <button type="button" className="owner-button owner-button-primary" onClick={() => setDialog({ type: 'edit' })}><Plus size={17} />Thêm gói dịch vụ</button>
       : <Link className="owner-button" to={ownShopProfilePath}><ExternalLink size={17} />Xem trang cửa hàng</Link>}</header>
-    <nav className="owner-actions" aria-label="Quản lý cửa hàng">
-      <button className="owner-button" type="button" aria-pressed={!servicesTab} onClick={() => setParams({})}>Hồ sơ & Địa điểm</button>
-      <button className="owner-button" type="button" aria-pressed={servicesTab} onClick={() => setParams({ tab: 'services' })}>Bảng dịch vụ</button>
-    </nav>
+    <UnderlineTabs
+      label="Quản lý cửa hàng"
+      items={managementTabs}
+      selected={servicesTab ? managementTabs[1] : managementTabs[0]}
+      onChange={(tab) => setParams(tab === managementTabs[1] ? { tab: 'services' } : {})}
+      variant="friends"
+      className="gap-6"
+    />
     {!servicesTab ? <>
       <p className="owner-callout owner-person"><BadgeCheck size={18} />Hồ sơ đã được duyệt · Cửa hàng đang hiển thị trên bản đồ Pawtner.</p>
       <ShopInformationForm desktop><ShopPhotoGallery /></ShopInformationForm>

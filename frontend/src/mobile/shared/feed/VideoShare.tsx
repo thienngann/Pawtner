@@ -68,7 +68,7 @@ export default function VideoShare({ onClose, desktop = false }: { onClose: () =
           <h2 id="video-share-title">Gửi đến</h2>
           <button type="button" aria-label="Đóng" onClick={() => dialogRef.current?.close()}><img src={closeIcon} alt="" /></button>
         </header>
-      ) : <DialogHeader title="Gửi đến" titleId="video-share-title" onClose={() => dialogRef.current?.close()} actions={
+      ) : <DialogHeader title="Gửi đến" titleId="video-share-title" paddingClass="pl-4" onClose={() => dialogRef.current?.close()} actions={
         <button type="button" aria-label="Tìm người nhận" aria-expanded={searching} onClick={() => setSearching(!searching)} className="grid size-10 place-items-center rounded-pill focus-visible:outline-amber">
           <Search size={19} />
         </button>

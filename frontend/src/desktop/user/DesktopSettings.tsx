@@ -46,12 +46,9 @@ export default function DesktopSettings() {
             <span>{label}</span>
           </NavLink>
         ))}
-        <NavLink to={`${settingsPath}/shop-account`} className="mt-2 justify-between gap-2">
-          <span>Tài khoản chủ cửa hàng</span>
-          <ArrowLeftRight size={19} className="shrink-0" aria-hidden="true" />
-        </NavLink>
         <button type="button" className="mt-3 rounded-lg border border-auth-line px-3 py-2 text-left text-sm font-bold" onClick={() => navigate(switchToShopAccount())}>
-          Chuyển sang tài khoản chủ cửa hàng
+          <span>Chuyển sang tài khoản chủ cửa hàng</span>
+          <ArrowLeftRight size={19} className="shrink-0" aria-hidden="true" />
         </button>
       </nav>
       <Fragment key={key}>{page}</Fragment>

@@ -162,11 +162,11 @@ export function ShopReviewDialog({ item, action, onClose, onSaved }: { item: Sho
         <ShopIdentity item={item} />
         {view === 'revise' ? <>
           <fieldset className="admin-revision-fields">
-            <legend>Thông tin cần sửa</legend>
+              <legend>Thông tin cần sửa *</legend>
             {fieldsToReview.map((field) => <label key={field}><input type="checkbox" name="revision-field" value={field} className="accent-amber" />{field}</label>)}
           </fieldset>
-          <Notes label="Hướng dẫn chỉnh sửa" />
-        </> : view === 'reject' ? <Notes label="Lý do từ chối" /> : <p>{item.type === 'new' ? 'Phê duyệt toàn bộ hồ sơ đăng ký này?' : 'Phê duyệt các trường thay đổi trong yêu cầu này?'}</p>}
+            <Notes label="Hướng dẫn chỉnh sửa *" />
+          </> : view === 'reject' ? <Notes label="Lý do từ chối *" /> : <p>{item.type === 'new' ? 'Phê duyệt toàn bộ hồ sơ đăng ký này?' : 'Phê duyệt các trường thay đổi trong yêu cầu này?'}</p>}
         {error && <p role="alert" className="admin-error">{error}</p>}
       </div>
       <Actions busy={busy} label={view === 'approve' ? 'Phê duyệt' : view === 'revise' ? 'Gửi yêu cầu sửa' : 'Xác nhận từ chối'} onClose={() => { setError(''); setView('details') }} />
@@ -300,7 +300,7 @@ export function AccountDecision({ account, onClose }: { account: { email: string
     }}>
       <div className="admin-dialog-body space-y-4">
         <p className="break-words"><strong>{account.name}</strong> · {account.email}</p>
-        {account.lockReason ? <p className="admin-note">{account.lockReason}</p> : <Notes label="Lý do khóa tài khoản" />}
+        {account.lockReason ? <p className="admin-note">{account.lockReason}</p> : <Notes label="Lý do khóa tài khoản *" />}
         {error && <p role="alert" className="admin-error">{error}</p>}
       </div>
       <Actions onClose={onClose} label={label} />

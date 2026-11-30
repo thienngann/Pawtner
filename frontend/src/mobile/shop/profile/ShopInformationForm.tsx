@@ -6,12 +6,14 @@ import FormSelect from '../../../shared/forms/FormSelect'
 import { formControlClass } from '../../../shared/forms/formControlClass'
 import BottomSheet from '../../shared/ui/BottomSheet'
 import Button from '../../../shared/ui/Button'
+import ShopBookingTimePicker from '../booking/ShopBookingTimePicker'
 import { placeTypes } from '../../../features/places/mapPlaces'
 import { LocationPreview } from './ShopInformationSections'
 import { readShopInformationDraft, shopInformation, submitShopChange } from '../../../features/profile/shop/shopProfileData'
 import type { ShopRegistration, ShopRegistrationDetails } from '../../../features/profile/shop/shopRegistration'
 
 const inputClass = '!h-11 !border-auth-line !px-3'
+const timePickerClass = `${formControlClass} ${inputClass} flex items-center justify-between gap-2 tabular-nums`
 const rowClass = 'flex items-center gap-2 text-xs font-bold'
 const addressClass = `${formControlClass} col-start-1 row-start-1 min-w-0 !border-auth-line !px-3 !pr-8 py-2.5`
 type Pin = { x: number; y: number }
@@ -31,15 +33,27 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
     : readShopInformationDraft())
   const [pin, setPin] = useState(draft.pin ?? { x: 39, y: 28 })
   const [address, setAddress] = useState(draft.address)
+  const [hours, setHours] = useState({ opensAt: draft.opensAt, closesAt: draft.closesAt })
   const [adjustedPin, setAdjustedPin] = useState<Pin>()
   const [status, setStatus] = useState(draft.submitted ? 'Thay đổi đang chờ duyệt (mô phỏng).' : '')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const fullWidthSubmit = !desktop && !onRegister
+
+  function updateHours(field: keyof typeof hours, value: string) {
+    setHours(current => ({ ...current, [field]: value }))
+    setStatus('')
+    setError('')
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
     const form = new FormData(event.currentTarget)
+    if (!form.get('opensAt') || !form.get('closesAt')) {
+      setError('Chọn giờ mở cửa và giờ đóng cửa.')
+      return
+    }
     if (String(form.get('opensAt')) >= String(form.get('closesAt'))) {
       setError('Giờ đóng cửa phải sau giờ mở cửa.')
       return
@@ -97,12 +111,33 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
             options={[...new Set([shopInformation.category, ...placeTypes, draft.category])].map((category) => ({ value: category, label: category }))} />
         </div>
 
+        {!desktop && 'description' in draft && (
+          <label className="grid gap-2 text-xs font-bold">
+            Mô tả
+            <textarea name="description" defaultValue={draft.description} rows={4}
+              className={`${formControlClass} resize-y !border-auth-line !px-3 py-2.5`} />
+          </label>
+        )}
+
         <fieldset className="space-y-2">
           <legend className="mb-2 text-xs font-bold">Giờ mở cửa *</legend>
           <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
-            <input name="opensAt" aria-label="Giờ mở cửa" type="time" defaultValue={draft.opensAt} required className={`${formControlClass} ${inputClass} min-w-0`} />
-            <span aria-hidden="true" className="text-settings-copy">–</span>
-            <input name="closesAt" aria-label="Giờ đóng cửa" type="time" defaultValue={draft.closesAt} required className={`${formControlClass} ${inputClass} min-w-0`} />
+            {(['opensAt', 'closesAt'] as const).map((field, index) => {
+              const label = index === 0 ? 'Giờ mở cửa' : 'Giờ đóng cửa'
+              return (
+                <div key={field} className="contents">
+                  {index === 1 && <span aria-hidden="true" className="text-settings-copy">–</span>}
+                  {fullWidthSubmit ? (
+                    <>
+                      <input type="hidden" name={field} value={hours[field]} />
+                      <ShopBookingTimePicker label={label} showLabel={false} value={hours[field]} onChange={value => updateHours(field, value)} className={timePickerClass} />
+                    </>
+                  ) : (
+                    <input name={field} aria-label={label} type="time" defaultValue={draft[field]} required className={`${formControlClass} ${inputClass} min-w-0`} />
+                  )}
+                </div>
+              )
+            })}
           </div>
           <p className="text-xs text-settings-copy">Áp dụng từ Thứ hai đến Chủ nhật.</p>
         </fieldset>
@@ -137,7 +172,8 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
       <div className={desktop ? 'owner-stack' : 'contents'}>{children}</div>
       </div>
       <div className="space-y-2 pt-1">
-        <Button type="submit" form={formId} size="large" disabled={busy} className={`${onRegister ? 'ml-auto' : 'mx-auto'} gap-2 px-5 !text-sm disabled:opacity-60`}>
+        <Button type="submit" form={formId} size="large" disabled={busy}
+          className={`${fullWidthSubmit ? 'w-full px-4' : `${onRegister ? 'ml-auto' : 'mx-auto'} px-5`} gap-2 !text-sm disabled:opacity-60`}>
           <Send size={17} aria-hidden="true" />{busy ? 'Đang lưu hồ sơ…' : onRegister ? 'Gửi hồ sơ đăng ký' : 'Gửi duyệt thay đổi'}
         </Button>
         {status && <p role="status" className="text-center text-xs text-settings-copy">{status}</p>}

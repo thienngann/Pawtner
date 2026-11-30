@@ -7,10 +7,12 @@ const timeParts = [
   { label: 'Phút', options: Array.from({ length: 60 }, (_, index) => String(index).padStart(2, '0')) },
 ]
 
-export default function ShopBookingTimePicker({ value, onChange, className }: {
+export default function ShopBookingTimePicker({ value, onChange, className, label = 'Giờ hẹn', showLabel = true }: {
   value: string
   onChange: (time: string) => void
   className: string
+  label?: string
+  showLabel?: boolean
 }) {
   const id = useId()
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -30,12 +32,12 @@ export default function ShopBookingTimePicker({ value, onChange, className }: {
 
   return (
     <div className="grid min-w-0 gap-1">
-      <label htmlFor={id}>Giờ hẹn</label>
+      {showLabel && <label htmlFor={id}>{label}</label>}
       <button
         id={id}
         ref={triggerRef}
         type="button"
-        aria-label={value ? `Giờ hẹn, ${value}` : 'Chọn giờ hẹn'}
+        aria-label={value ? `${label}, ${value}` : label}
         aria-expanded={open}
         aria-controls={`${id}-options`}
         className={className}

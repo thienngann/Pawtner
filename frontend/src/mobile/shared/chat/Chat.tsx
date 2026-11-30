@@ -165,9 +165,12 @@ function ChatProfileLink({ name, initials, size }: { name: string; initials: str
 
 function messagePreview(message?: Message) {
   if (message?.removedForEveryone) return recalledMessageText
-  return message?.text || (message?.attachments?.length === 1
-    ? message.attachments[0].file.name
-    : message?.attachments?.length ? `${message.attachments.length} tệp đính kèm` : '')
+  if (message?.text) return message.text
+
+  const attachments = message?.attachments
+  if (!attachments?.length) return ''
+  if (attachments.some(({ kind }) => kind === 'image')) return '[Hình ảnh]'
+  return attachments.length === 1 ? attachments[0].file.name : `${attachments.length} tệp đính kèm`
 }
 
 function visibleMessages(messages: Message[], removals: ChatMessageRemoval[]) {
@@ -360,7 +363,7 @@ function ChatThread({ conversation, shopOwner, desktop, optionsOpen, ready, busy
                     )}
                   </div>
                   {(desktop || expanded) && (
-                    <button type="button" aria-label="Xóa tin nhắn" title="Xóa tin nhắn" aria-haspopup="dialog" disabled={!ready || busy} onClick={() => setSelectedMessageId(messageId)} className={`grid size-9 shrink-0 place-items-center rounded-pill text-muted hover:bg-auth-cream hover:text-cocoa focus-visible:outline-amber ${outgoing ? 'order-first' : ''} ${desktop ? 'self-center [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100' : 'self-end'}`}>
+                    <button type="button" aria-label="Xóa tin nhắn" title="Xóa tin nhắn" aria-haspopup="dialog" disabled={!ready || busy} onClick={() => setSelectedMessageId(messageId)} className={`grid size-9 shrink-0 place-items-center rounded-pill text-muted hover:text-muted focus-visible:outline-amber ${outgoing ? 'order-first' : ''} ${desktop ? 'self-center [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100' : 'self-end'}`}>
                       <Trash2 size={16} aria-hidden="true" />
                     </button>
                   )}
@@ -393,7 +396,7 @@ function OptionRow({ icon: Icon, label, compact = false, onClick }: { icon: Luci
   return (
     <button type="button" disabled={!onClick} aria-haspopup={onClick ? 'dialog' : undefined} onClick={onClick} className={compact
       ? 'flex min-w-0 flex-col items-center gap-1 rounded-field text-center text-[11px] font-semibold focus-visible:outline-amber'
-      : 'flex min-h-11 w-full items-center gap-5 rounded-field px-1 text-left text-sm font-semibold enabled:hover:bg-auth-cream focus-visible:outline-amber'}>
+      : 'flex min-h-11 w-full items-center gap-5 rounded-field px-1 text-left text-sm font-semibold focus-visible:outline-amber'}>
       <Icon size={compact ? 22 : 24} className="shrink-0 text-cocoa" aria-hidden="true" />
       {label}
     </button>
@@ -421,13 +424,13 @@ function ChatOptions({ conversation, desktop = false, blocked, ready, onAction }
 
   if (desktop) {
     return (
-      <aside aria-label="Tùy chọn đoạn chat" className="min-h-0 overflow-y-auto rounded-[25px] border border-auth-line bg-white px-4 pb-5 pt-9 [&_button]:text-[13px]">
+      <aside data-chat-options aria-label="Tùy chọn đoạn chat" className="min-h-0 overflow-y-auto rounded-[25px] border border-auth-line bg-white px-4 pb-5 pt-9 [&_button]:text-[13px]">
         <header className="flex flex-col items-center gap-3.5">
           <ChatProfileLink name={name} initials={initials} size="large" />
           <h2 className="break-words text-center text-base font-bold">{name}</h2>
         </header>
         <div className="mt-10 border-t border-gray-200 pt-2">
-          <Link to={accountProfile(name)} className="flex min-h-11 items-center gap-5 rounded-field px-1 text-[13px] font-semibold max-lg:hover:bg-search-surface focus-visible:outline-amber">
+          <Link to={accountProfile(name)} className="flex min-h-11 items-center gap-5 rounded-field px-1 text-[13px] font-semibold focus-visible:outline-amber">
             <CircleUserRound size={24} className="shrink-0 text-cocoa" />
             Trang cá nhân
           </Link>
@@ -682,7 +685,7 @@ export default function Chat() {
   ))
 
   if (desktop) {
-    const chat = (
+    return (
       <div className={shopOwner ? 'desktop-owner-chat grid grid-cols-[clamp(220px,27%,342px)_minmax(0,1fr)] text-ink' : 'grid h-dvh grid-cols-[83px_clamp(246px,calc(23vw+6px),346px)_minmax(0,1fr)] bg-[#f6f8fa] pr-6 font-sans text-black'}>
         {!shopOwner && <DesktopSidebar compact />}
         <ChatList desktop shopOwner={shopOwner} items={visibleItems} active={conversation} historyStatus={historyStatus} />
@@ -693,10 +696,6 @@ export default function Chat() {
         {confirmation}
       </div>
     )
-    return shopOwner ? <div>
-      <header className="owner-heading"><div><h1>Tin nhắn</h1><p>Trao đổi với khách hàng về lịch hẹn và dịch vụ.</p></div></header>
-      {chat}
-    </div> : chat
   }
 
   return (

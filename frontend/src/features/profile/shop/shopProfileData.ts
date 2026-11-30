@@ -49,7 +49,7 @@ export type ShopInformationDraft = typeof shopInformation & {
 }
 
 export const shopReviewFields = {
-  name: 'Tên cửa hàng', category: 'Loại hình', phone: 'Số điện thoại', address: 'Địa chỉ',
+  name: 'Tên cửa hàng', category: 'Loại hình', phone: 'Số điện thoại', address: 'Địa chỉ', description: 'Mô tả',
   email: 'Email liên hệ', opensAt: 'Giờ mở cửa', closesAt: 'Giờ đóng cửa',
   weeklyHours: 'Giờ theo ngày', paused: 'Tạm ngưng nhận lịch', pin: 'Ghim bản đồ',
 } as const
