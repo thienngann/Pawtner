@@ -8,6 +8,8 @@ import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
 import Button from '../../../shared/ui/Button'
 import InitialAvatar from '../../../shared/ui/InitialAvatar'
 import { readPreference } from '../../../features/settings/accountPreferences'
+import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
+import { normalizeSearch } from '../../../shared/utils/normalizeSearch'
 import { ownShopInformationPath, ownShopProfilePath, publicShopInformationPath, publicShopProfilePath, publicShopReviewsPath, shopProfile, shopRating } from '../../../features/profile/shop/shopProfileData'
 
 const reviews = [
@@ -95,10 +97,14 @@ function ReplyForm({ initialValue, onCancel, onSave }: { initialValue: string; o
   )
 }
 
-export default function ShopReviews({ visitor = false }: { visitor?: boolean }) {
+export default function ShopReviews({ visitor = false, embedded = false }: { visitor?: boolean; embedded?: boolean }) {
   const { state } = useLocation()
+  const desktop = useDesktopViewport()
   const [tab, setTab] = useState<(typeof tabs)[number]>('Tất cả')
+  const [score, setScore] = useState('')
+  const [query, setQuery] = useState('')
   const [replies, setReplies] = useState(readReplies)
+  const [error, setError] = useState('')
   const [editing, setEditing] = useState<{ id: string; index?: number } | undefined>(() =>
     !visitor && replies[reviews[0].id].length === 0 ? { id: reviews[0].id } : undefined,
   )
@@ -111,29 +117,41 @@ export default function ShopReviews({ visitor = false }: { visitor?: boolean }) 
   const informationPath = visitor ? publicShopInformationPath : ownShopInformationPath
   const pending = 4 - reviews.filter(({ id, reply }) => !reply && replies[id].length > 0).length
   const responseRate = ((shopRating.reviews - pending) / shopRating.reviews).toLocaleString('vi-VN', { style: 'percent', maximumFractionDigits: 1 })
-  const visibleReviews = reviews.filter(({ id }) => visitor || tab === 'Tất cả' || (replies[id].length > 0) === (tab === 'Đã trả lời'))
+  const visibleReviews = reviews.filter((review) => {
+    const hasReply = replies[review.id].length > 0
+    return (visitor || tab === 'Tất cả' || hasReply === (tab === 'Đã trả lời'))
+      && (!score || review.score === Number(score))
+      && normalizeSearch(`${review.name} ${review.text}`).includes(normalizeSearch(query.trim()))
+  })
   function saveReply(id: string, reply: string, index?: number) {
     const next = readReplies()
     const thread = next[id]
     next[id] = index === undefined ? [...thread, reply] : thread.map((text, position) => position === index ? reply : text)
-    localStorage.setItem(`pawtner:settings:${repliesKey}`, JSON.stringify(next))
-    setReplies(next)
-    setEditing(undefined)
+    try {
+      localStorage.setItem(`pawtner:settings:${repliesKey}`, JSON.stringify(next))
+      setReplies(next)
+      setEditing(undefined)
+      setError('')
+    } catch {
+      setError('Không thể lưu phản hồi. Vui lòng thử lại.')
+    }
   }
 
-  return (
-    <AuthLayout>
-      <header className="flex min-h-12 items-center gap-3 px-4 lg:min-h-14">
-        <Link to={state?.fromInformation ? informationPath : profilePath} aria-label="Quay lại" className="grid size-6 shrink-0 place-items-center rounded-pill focus-visible:outline-amber">
+  const content = (
+    <>
+      <header className={desktop ? 'owner-heading' : 'flex min-h-12 items-center gap-3 px-4 lg:min-h-14'}>
+        {!desktop && !embedded && <Link to={state?.fromInformation ? informationPath : profilePath} aria-label="Quay lại" className="grid size-6 shrink-0 place-items-center rounded-pill focus-visible:outline-amber">
           <ChevronLeft size={24} aria-hidden="true" />
-        </Link>
-        <h1 className="text-xl font-bold leading-tight lg:leading-7">{visitor ? 'Đánh giá cửa hàng' : 'Đánh giá từ khách hàng'}</h1>
+        </Link>}
+        <div><h1 className="text-xl font-bold leading-tight lg:leading-7">{visitor ? 'Đánh giá cửa hàng' : 'Đánh giá từ khách hàng'}</h1>{desktop && !visitor && <p>Theo dõi và phản hồi trải nghiệm của khách hàng.</p>}</div>
+        {desktop && !visitor && <Link to={profilePath} className="owner-button">Xem hồ sơ cửa hàng</Link>}
       </header>
 
-      <div className={`flex flex-1 flex-col gap-4 px-3 pb-6 text-[#302b23] ${visitor ? 'pt-5' : ''}`}>
-        <RatingSummary />
-        {!visitor && (
-          <>
+      <div className={desktop ? 'owner-stack' : `flex flex-1 flex-col gap-4 px-3 pb-6 text-[#302b23] ${visitor ? 'pt-5' : ''}`}>
+        {error && <p role="alert" className="text-booking-danger">{error}</p>}
+        <div className={desktop && !visitor ? 'owner-review-summary' : 'contents'}>
+          <RatingSummary />
+          {!visitor && (
             <div className="grid grid-cols-2 gap-3">
               <div className={`${cardClass} flex items-center gap-2.5 p-3`}>
                 <span className="grid size-10 shrink-0 place-items-center rounded-full bg-auth-cream text-booking-accent"><MessageCircle size={22} aria-hidden="true" /></span>
@@ -144,10 +162,18 @@ export default function ShopReviews({ visitor = false }: { visitor?: boolean }) 
                 <div><p className="text-[26px] font-bold leading-8 max-lg:text-[22px]">{responseRate}</p><p className="text-xs text-settings-copy">Tỷ lệ phản hồi</p></div>
               </div>
             </div>
+          )}
+        </div>
+        {!visitor && (
+          <>
             <h2 className="px-1 text-xl font-bold max-lg:text-lg">Đánh giá gần đây</h2>
             <UnderlineTabs label="Lọc đánh giá" items={tabs} selected={tab} onChange={(next) => { setTab(next); setEditing(undefined) }} variant="friends" className="gap-3 px-1" />
           </>
         )}
+        {desktop && <div className="owner-card owner-actions">
+          <label className="owner-field grow">Tìm đánh giá<input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tên khách hàng hoặc nội dung" /></label>
+          <label className="owner-field">Xếp hạng<select value={score} onChange={(event) => setScore(event.target.value)}><option value="">Tất cả số sao</option>{[5, 4, 3, 2, 1].map((value) => <option key={value} value={value}>{value} sao</option>)}</select></label>
+        </div>}
 
         <ul aria-label="Danh sách đánh giá" className="space-y-4">
           {visibleReviews.map((review) => {
@@ -192,6 +218,7 @@ export default function ShopReviews({ visitor = false }: { visitor?: boolean }) 
         </ul>
         {!visibleReviews.length && <p className="text-sm text-settings-copy">Không có đánh giá trong mục này.</p>}
       </div>
-    </AuthLayout>
+    </>
   )
+  return embedded ? <section className="owner-card">{content}</section> : <AuthLayout>{content}</AuthLayout>
 }

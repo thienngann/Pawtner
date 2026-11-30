@@ -3,7 +3,7 @@ import stylingPhoto from '../../assets/booking/styling.png'
 import checkupPhoto from '../../assets/booking/checkup.png'
 import nailsPhoto from '../../assets/booking/nails.png'
 import { bookingShops } from './bookingShops'
-import type { Appointment } from './bookingTypes'
+import type { Appointment, AppointmentDetails } from './bookingTypes'
 import { readPreference } from '../settings/accountPreferences'
 
 export type BookingItem = Appointment & {
@@ -11,12 +11,15 @@ export type BookingItem = Appointment & {
   photo: string
   address?: string
   servicePrice?: number | null
+  ownerDetails?: Pick<AppointmentDetails, 'cancellation'>
 }
 
 export type ScheduledAppointment = BookingItem & {
   customer: string
   phone: string
   notes: string
+  duration?: number
+  ownerDetails?: AppointmentDetails
 }
 
 const storageKey = 'pawtner-scheduled-appointments'
@@ -88,6 +91,12 @@ export function readScheduledAppointments(): ScheduledAppointment[] {
 
 export function addScheduledAppointment(appointment: ScheduledAppointment) {
   localStorage.setItem(storageKey, JSON.stringify([appointment, ...readScheduledAppointments()]))
+}
+
+export function updateScheduledAppointment(id: string, update: (item: ScheduledAppointment) => ScheduledAppointment) {
+  const records = readScheduledAppointments()
+  if (!records.some((item) => item.id === id)) throw new Error('Lịch hẹn không còn khả dụng.')
+  localStorage.setItem(storageKey, JSON.stringify(records.map((item) => item.id === id ? update(item) : item)))
 }
 
 export function cancelCustomerAppointment(id: string) {

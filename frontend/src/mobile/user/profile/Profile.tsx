@@ -33,7 +33,7 @@ export default function Profile({ showSettings = false, showFriends = false }: {
   if (showFriends && accountId === ownAccountId) return <Navigate to="/profile/friends" replace />
   if (showFriends && !desktop) return <Friends />
   if (accountId === shopAccountId) return <Navigate to={publicShopProfilePath} replace />
-  if (!desktop && !accountId && readPreference('shop-owner', false)) {
+  if (!accountId && readPreference('shop-owner', false)) {
     return <Navigate to={showSettings ? shopSettingsPath : ownShopProfilePath} replace />
   }
   return <UserProfile key={accountId} showSettings={showSettings} showFriends={showFriends} desktop={desktop} />

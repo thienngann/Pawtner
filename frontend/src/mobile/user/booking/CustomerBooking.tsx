@@ -23,10 +23,11 @@ import store from '../../../assets/booking/store.svg'
 import storeAlt from '../../../assets/booking/store-alt.svg'
 import message from '../../../assets/booking/message.svg'
 
-const tabs = ['Tất cả', 'Chờ xác nhận', 'Đã xác nhận', 'Hoàn thành', 'Đã hủy'] as const
+const tabs = ['Tất cả', 'Chờ xác nhận', 'Đã xác nhận', 'Đang thực hiện', 'Hoàn thành', 'Đã hủy'] as const
 const statusStyles: Record<Appointment['status'], string> = {
   'Chờ xác nhận': 'bg-auth-cream text-cocoa',
   'Đã xác nhận': 'bg-blue-100 text-blue-800',
+  'Đang thực hiện': 'bg-amber/20 text-cocoa',
   'Hoàn thành': 'bg-emerald-100 text-emerald-800',
   'Đã hủy': 'bg-neutral-100 text-neutral-600',
 }
@@ -42,6 +43,7 @@ function BookingCard({ appointment, review, onAction, onMessage, onRebook }: {
   const completed = status === 'Hoàn thành'
   const canceled = status === 'Đã hủy'
   const pending = status === 'Chờ xác nhận'
+  const cancellation = canceled ? appointment.ownerDetails?.cancellation : undefined
   const details = [
     { icon: pending ? clock : clockAlt, text: date },
     ...(appointment.address ? [{ icon: pending ? location : locationAlt, text: appointment.address }] : []),
@@ -72,6 +74,11 @@ function BookingCard({ appointment, review, onAction, onMessage, onRebook }: {
             ))}
           </div>
         </div>
+        {cancellation && <aside className="space-y-1 border-b border-auth-line bg-post-cream/40 px-4 py-3 text-xs">
+          <p className="font-bold">Lý do hủy · {cancellation.reason}</p>
+          {cancellation.message && <p>{cancellation.message}</p>}
+          {cancellation.suggestedSlot && <p>Khung giờ đề xuất · {cancellation.suggestedSlot}</p>}
+        </aside>}
         <footer className="flex flex-wrap items-center justify-end gap-1.5 bg-post-cream/30 px-2.5 py-3.5 lg:gap-2 lg:px-6 lg:py-3 lg:[&>button]:min-h-10">
           <p className="min-w-[72px] flex-1 text-[10px] leading-tight text-ink lg:text-xs">
             {review ? `Đã đánh giá ${review.rating}/5 sao` : completed ? 'Dịch vụ đã hoàn thành' : status === 'Đã hủy' ? 'Lịch hẹn đã hủy' : 'Cần hỗ trợ? Hãy nhắn với shop'}
@@ -83,7 +90,7 @@ function BookingCard({ appointment, review, onAction, onMessage, onRebook }: {
             </>
           ) : !canceled && (
             <>
-              <Button size="compact" variant="outline" aria-haspopup="dialog" className="px-2.5" onClick={() => onAction('cancel')}>Hủy lịch hẹn</Button>
+              {status !== 'Đang thực hiện' && <Button size="compact" variant="outline" aria-haspopup="dialog" className="px-2.5" onClick={() => onAction('cancel')}>Hủy lịch hẹn</Button>}
               <Button size="compact" className="gap-1.5 px-2.5" onClick={onMessage}>
                 <img src={message} alt="" width={18} height={18} className="lg:size-4" />
                 Nhắn với shop

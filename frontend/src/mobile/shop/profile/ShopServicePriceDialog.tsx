@@ -25,6 +25,14 @@ export default function ShopServicePriceDialog({ service, onClose, onSave }: {
     return () => dialog?.close()
   }, [])
 
+  function persist(price: ShopService['price']) {
+    try {
+      onSave(price)
+    } catch (issue) {
+      setError(issue instanceof Error && issue.name !== 'QuotaExceededError' ? issue.message : 'Không thể lưu giá dịch vụ.')
+    }
+  }
+
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const value = String(new FormData(event.currentTarget).get('price')).trim()
@@ -33,7 +41,7 @@ export default function ShopServicePriceDialog({ service, onClose, onSave }: {
       setError('Nhập giá hợp lệ bằng VNĐ, ví dụ 280.000.')
       return
     }
-    onSave(price)
+    persist(price)
   }
 
   return (
@@ -75,8 +83,9 @@ export default function ShopServicePriceDialog({ service, onClose, onSave }: {
           <p className="text-sm leading-5 text-muted">Dịch vụ vẫn được giữ lại và hiển thị “Liên hệ báo giá”. Các giá khác giữ nguyên.</p>
           <div className="grid grid-cols-2 gap-2.5">
             <Button size="large" variant="cancel" className={cancelClass} onClick={onClose} autoFocus>Giữ lại</Button>
-            <Button size="large" className="w-full !text-sm" onClick={() => onSave(null)}>Xóa giá</Button>
+            <Button size="large" className="w-full !text-sm" onClick={() => persist(null)}>Xóa giá</Button>
           </div>
+          {error && <p className="text-booking-danger" role="alert">{error}</p>}
         </section>
       )}
     </dialog>

@@ -27,12 +27,12 @@ import ShopManagementPage from './shop/profile/ShopManagementPage'
 import ShopRegistrationPage from './shop/profile/ShopRegistrationPage'
 import { shopRegistrationPath } from '../features/profile/shop/shopRegistration'
 import ShopReviews from './shop/profile/ShopReviews'
-import { ownShopInformationPath, ownShopManagementPath, ownShopOverviewPath, ownShopProfilePath, ownShopReviewsPath, publicShopInformationPath, publicShopLocationPath, publicShopProfilePath, publicShopReviewsPath, publicShopServicesPath } from '../features/profile/shop/shopProfileData'
+import { ownShopInformationPath, ownShopManagementPath, ownShopOverviewPath, ownShopProfilePath, ownShopReviewsPath, ownShopServicesPath, publicShopInformationPath, publicShopLocationPath, publicShopProfilePath, publicShopReviewsPath, publicShopServicesPath } from '../features/profile/shop/shopProfileData'
 import SavedPlaces from './user/places/SavedPlaces'
 import PetProfiles, { PetProfileDetails } from './user/pets/PetProfiles'
 import { HealthRecordFormPage, PetProfileFormPage } from './user/pets/PetProfileForms'
 import { petsPath } from '../features/pets/petProfileStore'
-import { settingsPath, shopSettingsPath } from '../features/settings/accountPreferences'
+import { readPreference, settingsPath, shopSettingsPath } from '../features/settings/accountPreferences'
 import { ShopSettingsGuard, ShopNotificationSettings, ShopLanguageSettings, ShopSecuritySettings, ShopTwoStepSettings } from './shop/settings/ShopSettings'
 import ShopInformationSettings from './shop/settings/ShopInformationSettings'
 import { EditProfileSettings, PasswordSettings } from './shared/settings/AccountPreferencePages'
@@ -41,6 +41,11 @@ import HelpCenter from './shared/settings/HelpCenter'
 import LandingPage from '../desktop/user/LandingPage'
 import DesktopSettings, { DesktopShopAccountSettings } from '../desktop/user/DesktopSettings'
 import DesktopShopLayout from '../desktop/user/DesktopShopLayout'
+import DesktopOwnerLayout from '../desktop/shop/DesktopOwnerLayout'
+import OwnerCommunity from '../desktop/shop/OwnerCommunity'
+import OwnerSettings from '../desktop/shop/OwnerSettings'
+import OwnerManagement from '../desktop/shop/OwnerManagement'
+import OwnerShopProfile, { ownShopPhotosPath, publicShopPhotosPath } from '../desktop/shop/OwnerShopProfile'
 import useDesktopViewport from '../shared/layout/useDesktopViewport'
 import { DesktopComposerContext } from '../shared/layout/desktopComposerContext'
 
@@ -66,6 +71,7 @@ function AppRoutes() {
     return () => window.removeEventListener('storage', update)
   }, [])
   const desktop = useDesktopViewport()
+  const desktopOwner = desktop && !isAdmin() && readPreference('shop-owner', false)
   const location = useLocation()
   const composer = useMatch('/posts/new/:picker?')
   const showComposerModal = desktop && Boolean(composer)
@@ -81,28 +87,40 @@ function AppRoutes() {
         <Route path="/" element={desktop ? <LandingPage /> : <Login />} />
         <Route path="/admin/*" element={isAdmin() ? <AdminWorkspace desktop={desktop} /> : <Navigate to="/login" replace />} />
         <Route path="/login" element={<Login />} />
-        <Route path="/home/comments?" element={<Home />} />
-        <Route path="/search" element={<Search />} />
-        <Route path="/booking" element={<BookingRoute />} />
+        <Route element={desktopOwner ? <DesktopOwnerLayout /> : undefined}>
+          <Route path="/home/comments?" element={desktopOwner ? <OwnerCommunity key="community" /> : <Home />} />
+          <Route path="/search" element={desktopOwner ? <OwnerCommunity key="search" search /> : <Search />} />
+          <Route path="/booking" element={<BookingRoute />} />
+          <Route path="/chat" element={<Chat />}>
+            <Route path=":conversationId" element={<></>}>
+              <Route path="options" element={<></>} />
+            </Route>
+          </Route>
+        </Route>
         <Route path="/map" element={<MapPage />} />
         <Route path="/profile" element={<Profile />} />
         <Route element={desktop ? <DesktopShopLayout /> : undefined}>
-          <Route path={publicShopProfilePath} element={<ShopProfile visitor />} />
           <Route path="/shops/:placeId/profile" element={<PlaceShopProfile />} />
-          <Route path={publicShopInformationPath} element={<ShopInformationPage visitor />} />
           <Route path={publicShopLocationPath} element={<ShopLocationPage />} />
-          <Route path={publicShopServicesPath} element={<ShopServicesPage />} />
-          <Route path={publicShopReviewsPath} element={<ShopReviews key="visitor" visitor />} />
         </Route>
-        <Route element={desktop ? <Navigate to="/profile" replace /> : undefined}>
-          <Route path={ownShopProfilePath} element={<ShopProfile />} />
-          <Route path={ownShopOverviewPath} element={<ShopOverview />} />
-          <Route path={ownShopInformationPath} element={<ShopInformationPage />} />
-          <Route path={ownShopManagementPath} element={<ShopManagementPage />} />
+        <Route path={publicShopProfilePath} element={desktop ? <OwnerShopProfile visitor /> : <ShopProfile visitor />} />
+        <Route path={publicShopInformationPath} element={desktop ? <OwnerShopProfile visitor tab="about" /> : <ShopInformationPage visitor />} />
+        <Route path={publicShopPhotosPath} element={desktop ? <OwnerShopProfile visitor tab="photos" /> : <Navigate to={publicShopInformationPath} replace />} />
+        <Route path={publicShopServicesPath} element={desktop ? <OwnerShopProfile visitor tab="services" /> : <ShopServicesPage />} />
+        <Route path={publicShopReviewsPath} element={desktop ? <OwnerShopProfile visitor tab="reviews" /> : <ShopReviews key="visitor" visitor />} />
+        <Route element={desktop ? <DesktopOwnerLayout registration /> : undefined}>
           <Route path={shopRegistrationPath} element={<ShopRegistrationPage />} />
-          <Route path={ownShopReviewsPath} element={<ShopReviews key="owner" />} />
+        </Route>
+        <Route element={desktop ? desktopOwner ? <DesktopOwnerLayout /> : <Navigate to="/profile" replace /> : undefined}>
+          <Route path={ownShopProfilePath} element={desktop ? <OwnerShopProfile /> : <ShopProfile />} />
+          <Route path={ownShopOverviewPath} element={<ShopOverview desktop={desktop} />} />
+          <Route path={ownShopInformationPath} element={desktop ? <OwnerShopProfile tab="about" /> : <ShopInformationPage />} />
+          <Route path={ownShopPhotosPath} element={desktop ? <OwnerShopProfile tab="photos" /> : <Navigate to={ownShopInformationPath} replace />} />
+          <Route path={ownShopManagementPath} element={desktop ? <OwnerManagement /> : <ShopManagementPage />} />
+          <Route path={ownShopServicesPath} element={desktop ? <OwnerShopProfile tab="services" /> : <Navigate to={ownShopInformationPath} replace />} />
+          <Route path={ownShopReviewsPath} element={desktop ? <OwnerShopProfile tab="reviews" /> : <ShopReviews key="owner" />} />
           <Route path={shopSettingsPath} element={<ShopSettingsGuard />}>
-            <Route index element={<ShopProfile showSettings />} />
+            <Route index element={desktop ? <OwnerSettings /> : <ShopProfile showSettings />} />
             <Route path="personal" element={<EditProfileSettings shop />} />
             <Route path="information" element={<ShopInformationSettings />} />
             <Route path="notifications" element={<ShopNotificationSettings />} />
@@ -140,11 +158,6 @@ function AppRoutes() {
         <Route path="/profile/friends" element={<Profile showFriends />} />
         <Route path="/profile/friends/requests" element={<Profile showFriends />} />
         <Route path="/profile/:accountId/friends" element={<Profile showFriends />} />
-        <Route path="/chat" element={<Chat />}>
-          <Route path=":conversationId" element={<></>}>
-            <Route path="options" element={<></>} />
-          </Route>
-        </Route>
         <Route path="/posts/new" element={<CreatePost />}>
           <Route path="tags" element={<></>} />
           <Route path="location" element={<></>} />

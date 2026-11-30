@@ -3,13 +3,13 @@ import { readPreference } from '../features/settings/accountPreferences'
 import useDesktopViewport from '../shared/layout/useDesktopViewport'
 import ShopBooking from './shop/booking/ShopBooking'
 import CustomerBooking from './user/booking/CustomerBooking'
+import DesktopOwnerBooking from '../desktop/shop/DesktopOwnerBooking'
 
 export default function BookingRoute() {
   const [searchParams] = useSearchParams()
   const desktop = useDesktopViewport()
   const requestedId = searchParams.get('appointment')
 
-  return !desktop && readPreference('shop-owner', false)
-    ? <ShopBooking requestedId={requestedId} />
-    : <CustomerBooking requestedId={requestedId} />
+  if (!readPreference('shop-owner', false)) return <CustomerBooking requestedId={requestedId} />
+  return desktop ? <DesktopOwnerBooking requestedId={requestedId} /> : <ShopBooking requestedId={requestedId} />
 }

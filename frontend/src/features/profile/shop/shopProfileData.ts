@@ -13,6 +13,7 @@ export const ownShopManagementPath = `${ownShopInformationPath}/edit`
 export const publicShopInformationPath = `${publicShopProfilePath}/information`
 export const publicShopLocationPath = `${publicShopInformationPath}/location`
 export const ownShopReviewsPath = `${ownShopProfilePath}/reviews`
+export const ownShopServicesPath = `${ownShopProfilePath}/services`
 export const publicShopReviewsPath = `${publicShopProfilePath}/reviews`
 export const publicShopServicesPath = `${publicShopProfilePath}/services`
 export const shopAccountId = accountId(bookingShops.petlovers.name)

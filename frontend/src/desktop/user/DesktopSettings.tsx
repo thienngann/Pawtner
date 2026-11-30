@@ -1,7 +1,8 @@
 import { Fragment } from 'react'
 import { ArrowLeftRight } from 'lucide-react'
-import { NavLink, useLocation, useOutlet } from 'react-router-dom'
+import { NavLink, useLocation, useNavigate, useOutlet } from 'react-router-dom'
 import { readPublishedShop } from '../../features/profile/shop/shopProfileData'
+import { switchToShopAccount } from '../../features/profile/shop/shopRegistration'
 import { readPreference, settingsPath } from '../../features/settings/accountPreferences'
 import { SettingsCard, SettingsLayout, settingsCopyClass } from '../../mobile/shared/settings/SettingsLayout'
 import DesktopSidebar from './DesktopSidebar'
@@ -32,6 +33,7 @@ export function DesktopShopAccountSettings() {
 
 export default function DesktopSettings() {
   const { key } = useLocation()
+  const navigate = useNavigate()
   const page = useOutlet()
 
   return (
@@ -48,6 +50,9 @@ export default function DesktopSettings() {
           <span>Tài khoản chủ cửa hàng</span>
           <ArrowLeftRight size={19} className="shrink-0" aria-hidden="true" />
         </NavLink>
+        <button type="button" className="mt-3 rounded-lg border border-auth-line px-3 py-2 text-left text-sm font-bold" onClick={() => navigate(switchToShopAccount())}>
+          Chuyển sang tài khoản chủ cửa hàng
+        </button>
       </nav>
       <Fragment key={key}>{page}</Fragment>
     </div>

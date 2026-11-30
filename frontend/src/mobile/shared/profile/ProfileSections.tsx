@@ -82,29 +82,32 @@ export function ProfileShortcut({ icon: Icon, title, to, filled = false }: {
   )
 }
 
-export function VideoGrid({ videos, desktop = false, onSelectVideo }: {
-  videos: { image: string; alt?: string; views?: string }[]
+export function VideoGrid({ videos, desktop = false, onSelect, onSelectVideo }: {
+  videos: { image: string; alt?: string; views?: string; label?: string }[]
   desktop?: boolean
+  onSelect?: (index: number) => void
   onSelectVideo?: (index: number) => void
 }) {
+  const selectVideo = onSelect ?? onSelectVideo
   return (
     <ul aria-label="Video" className={desktop ? 'desktop-profile-videos' : 'grid grid-cols-3 gap-0.5'}>
-      {videos.map(({ image, alt, views = '0' }, index) => (
-        <li key={index} className="grid aspect-[133/183] grid-cols-1 grid-rows-1 overflow-hidden">
-          <button
+      {videos.map(({ image, alt, views = '0', label }, index) => {
+        const preview = <>
+          <img src={image} alt={alt ?? (selectVideo ? '' : 'Thú cưng')} className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover" />
+          <span className="col-start-1 row-start-1 flex items-center gap-1 self-end bg-gradient-to-t from-black/70 to-transparent px-2 pb-2 pt-4 text-xs font-bold text-white">
+            <Play size={11} fill="currentColor" aria-hidden="true" />
+            {views}
+          </span>
+        </>
+        return <li key={index} className="grid aspect-[133/183] grid-cols-1 grid-rows-1 overflow-hidden">
+          {selectVideo ? <button
             type="button"
-            aria-label={`Mở video số ${index + 1}`}
-            onClick={() => onSelectVideo?.(index)}
-            className="col-start-1 row-start-1 grid h-full w-full grid-cols-1 grid-rows-1 overflow-hidden text-left focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-amber"
-          >
-            <img src={image} alt={alt ?? "Thú cưng"} className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover" />
-            <span className="col-start-1 row-start-1 flex items-center gap-1 self-end bg-gradient-to-t from-black/70 to-transparent px-2 pb-2 pt-4 text-xs font-bold text-white">
-              <Play size={11} fill="currentColor" />
-              {views}
-            </span>
-          </button>
+            aria-label={label || `Xem video ${index + 1}`}
+            className="col-start-1 row-start-1 grid h-full min-h-0 w-full grid-cols-1 grid-rows-1 overflow-hidden text-left focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-amber"
+            onClick={() => selectVideo(index)}
+          >{preview}</button> : preview}
         </li>
-      ))}
+      })}
     </ul>
   )
 }

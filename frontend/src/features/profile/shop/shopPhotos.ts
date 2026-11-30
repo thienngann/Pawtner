@@ -1,10 +1,20 @@
-import pets from '../../../assets/search/pets.jpg'
-import cover from '../../../assets/search/window-pets.jpg'
-import shorthair from '../../../assets/search/shorthair.jpg'
-import indoorPets from '../../../assets/login-pets.png'
+import reception from '../../../assets/shop-owner/reception.jpg'
+import interior from '../../../assets/shop-owner/interior.jpg'
+import care from '../../../assets/shop-owner/care.jpg'
+import bath from '../../../assets/shop-owner/bath.jpg'
+import coat from '../../../assets/shop-owner/coat.jpg'
+import waiting from '../../../assets/shop-owner/waiting.jpg'
 
-export type ShopPhoto = { id: string; source: string | File }
-export const samplePhotos: ShopPhoto[] = [cover, pets, shorthair, indoorPets].map((source, index) => ({ id: `sample-${index}`, source }))
+export type ShopPhoto = { id: string; source: string | File; label?: string; category?: 'Không gian' | 'Chăm sóc' }
+const designPhotos: Omit<ShopPhoto, 'id'>[] = [
+  { source: reception, label: 'Khu vực đón khách', category: 'Không gian' },
+  { source: interior, label: 'Góc cửa hàng', category: 'Không gian' },
+  { source: care, label: 'Khoảnh khắc chăm sóc', category: 'Chăm sóc' },
+  { source: bath, label: 'Khu vực tắm', category: 'Không gian' },
+  { source: coat, label: 'Chăm sóc lông', category: 'Chăm sóc' },
+  { source: waiting, label: 'Không gian chờ', category: 'Không gian' },
+]
+export const samplePhotos: ShopPhoto[] = designPhotos.map((photo, index) => ({ ...photo, id: `design-${index}` }))
 export const maxPhotos = 8
 export const maxFileSize = 5 * 1024 * 1024
 
@@ -24,7 +34,7 @@ export function loadShopPhotos(galleryKey = 'petlovers', update?: (photos: ShopP
       read.onsuccess = () => {
         const saved = read.result as { items: ShopPhoto[] } | File[] | undefined
         photos = Array.isArray(saved)
-          ? [...defaultPhotos, ...saved.map((source, index) => ({ id: `legacy-${index}`, source }))]
+          ? [...defaultPhotos.slice(0, Math.max(0, maxPhotos - saved.length)), ...saved.map((source, index) => ({ id: `legacy-${index}`, source }))]
           : saved?.items ?? defaultPhotos
         if (!update) return
         photos = update(photos)
