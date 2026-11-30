@@ -1,6 +1,6 @@
 import { ChevronDown, X } from 'lucide-react'
 import { useId, useState } from 'react'
-import { blockedAccountsKey, readBlockedAccounts } from '../../../features/settings/accountPreferences'
+import { readBlockedAccounts, setAccountBlocked } from '../../../features/settings/accountPreferences'
 import ProfileDialog from './ProfileDialog'
 import OptionsDialog, { optionRowClass } from '../../../shared/ui/OptionsDialog'
 import reportIcon from '../../../assets/desktop-home/report.svg'
@@ -83,9 +83,7 @@ export default function ProfileAccountActions({ accountId, name, initials, image
   const blocked = blockedIds.includes(accountId)
 
   function updateBlock() {
-    const next = blocked ? blockedIds.filter((id) => id !== accountId) : [...blockedIds, accountId]
-    localStorage.setItem(blockedAccountsKey, next.join(','))
-    setBlockedIds(next)
+    setBlockedIds(setAccountBlocked(accountId, !blocked))
     setView('menu')
   }
 
