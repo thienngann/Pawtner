@@ -244,7 +244,7 @@ export default function SearchContent({ desktop, autoFocus = false, panel = fals
         </>
       ) : recent.length > 0 && (
         <section className="mt-3.5 px-5 text-black">
-          <h1 className="text-lg font-bold max-lg:text-base">Gần đây</h1>
+          <h1 className={panel ? 'text-[17px] font-bold' : 'text-lg font-bold max-lg:text-base'}>Gần đây</h1>
           <ul className="mt-[18px] flex flex-col gap-4 max-lg:mt-3 max-lg:gap-3">
             {recent.map((item) => (
               <li key={item} className="flex items-center gap-2.5">
@@ -253,8 +253,8 @@ export default function SearchContent({ desktop, autoFocus = false, panel = fals
                     {matchesProfile(item) ? 'V' : <SearchIcon size={25} className="max-lg:size-6" />}
                   </span>
                   <span className="min-w-0">
-                    <span className="block truncate text-lg font-semibold leading-6 max-lg:text-base">{item}</span>
-                    <span className="block text-[13px] leading-5 max-lg:text-sm">{matchesProfile(item) ? 'Trang cá nhân' : 'Thông tin'}</span>
+                    <span className={`block truncate font-semibold leading-6 ${panel ? 'text-[17px]' : 'text-lg max-lg:text-base'}`}>{item}</span>
+                    <span className={`block leading-5 ${panel ? 'text-xs' : 'text-[13px] max-lg:text-sm'}`}>{matchesProfile(item) ? 'Trang cá nhân' : 'Thông tin'}</span>
                   </span>
                 </button>
                 <button type="button" aria-label={`Xóa ${item} khỏi tìm kiếm gần đây`} onClick={() => {

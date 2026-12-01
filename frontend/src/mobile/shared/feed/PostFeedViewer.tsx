@@ -4,6 +4,8 @@ import type { ReactNode, WheelEvent } from 'react'
 import { Bookmark, Check, ChevronLeft, Heart, MapPin, MessageSquare, Play, Plus, Send, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { accountProfile } from '../../../features/profile/user/profileData'
+import { petCarePawPawId } from '../../../features/places/mapPlaces'
+import { readPreference } from '../../../features/settings/accountPreferences'
 import { signedInEmail } from '../../../features/moderation/session'
 import { contentHidden, demoPost } from '../../../features/moderation/moderation'
 import { formatTime } from '../../../features/feed/feedData'
@@ -57,6 +59,7 @@ export default function PostFeedViewer({
   const [activeIndex, setActiveIndex] = useState(safeInitial)
   const activePost = posts[activeIndex] ?? posts[0]
   const email = signedInEmail()
+  const shopOwner = readPreference('shop-owner', false)
 
   const [states, setStates] = useState<
     Record<string, { liked: boolean; saved: boolean; following: boolean; expanded: boolean }>
@@ -383,10 +386,10 @@ export default function PostFeedViewer({
               </div>
 
               {/* Hàng 3: Thẻ địa điểm đính kèm */}
-              {activePost.placeName && (
+              {!shopOwner && activePost.placeName && activePost.placeId !== petCarePawPawId && (
                 <div className="mt-2.5">
                   <Link
-                    to={`/map?place=${activePost.placeId ?? 'petcare-pawpaw'}`}
+                    to={activePost.placeId ? `/map?place=${activePost.placeId}` : '/map'}
                     onClick={onClose}
                     className="inline-flex h-[31px] max-w-full items-center gap-2 rounded-[8px] bg-black/25 px-1.5 pr-3 text-xs font-bold text-white"
                   >
@@ -643,7 +646,7 @@ export default function PostFeedViewer({
 
                     <div className="col-start-1 row-start-1 flex min-w-0 items-end justify-between gap-2 self-end px-2.5 pb-4">
                       <div className="min-w-0 flex-1">
-                        {post.placeName && (
+                        {!shopOwner && post.placeName && (
                           <Link
                             to={`/map?place=${post.placeId ?? 'petcare-pawpaw'}`}
                             onClick={onClose}

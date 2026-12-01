@@ -22,12 +22,12 @@ export default function Register() {
   return (
     <AuthLayout screen="register">
       <AuthBrand />
-      <header className="auth-heading">
-        <h1 id="register-title">Đăng ký</h1>
+      <header className="auth-heading text-center">
+        <h1 id="register-title" className="relative -left-1 mt-2.5 text-center !text-lg lg:!text-login-title font-bold text-cocoa">Đăng ký</h1>
         <p>Tạo tài khoản để bắt đầu trải nghiệm của bạn.</p>
       </header>
       <form className="auth-form" aria-labelledby="register-title" onInput={() => setError('')} onSubmit={(event) => submitPasswordForm(event, setError, () => navigate('/login'))}>
-        <fieldset className="auth-roles">
+        <fieldset className="auth-roles mx-auto w-full max-w-[305px] rounded-[20px] bg-auth-tab p-1">
           <legend>Bạn đăng ký với vai trò</legend>
           {roles.map(({ value, label, icon }) => (
             <label key={value} className="relative cursor-pointer">

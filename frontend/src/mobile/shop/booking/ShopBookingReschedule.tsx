@@ -21,7 +21,7 @@ export default function ShopBookingReschedule({ item, appointments, onClose, onS
   const [cursor, setCursor] = useState(initialDay)
   const [selectedDay, setSelectedDay] = useState(initialDay)
   const publishedShop = readPublishedShop()
-  const services = [{ name: item.service, duration: `${item.duration ?? 60} phút`, price: item.price }, ...readShopServices().filter(service => !item.medical && service.active && service.name !== item.service).map(service => ({ ...service, price: service.price ?? undefined }))]
+  const services = [{ name: item.service, duration: `${item.duration ?? 60} phút`, price: item.price }, ...readShopServices().filter(service => !item.medical && !item.services?.length && service.active && service.name !== item.service).map(service => ({ ...service, price: service.price ?? undefined }))]
   const service = services.find(service => service.name === serviceName) ?? services[0]
   const duration = Number.parseInt(service.duration) || 60
   function hours(day: string) {
@@ -81,7 +81,7 @@ export default function ShopBookingReschedule({ item, appointments, onClose, onS
       <h3>Kiểm tra trước khi lưu</h3><div className={styles.compare}><section><small>LỊCH HIỆN TẠI</small><h3>{dateParts(item).date}</h3><h2>{dateParts(item).time} – {endTime(item)}</h2><p>Thời lượng: {item.duration ?? 60} phút</p></section><span aria-hidden="true"><BookingIcon name="reschedule-arrow" /></span><section><small>LỊCH MỚI</small><h3>{displayDate(choice.day)}</h3><h2>{choice.time} – {chosenEnd}</h2><p>Thời lượng: {duration} phút</p></section></div>
       <p>Dịch vụ: {serviceName} · {formatMoney(service.price)}</p><p>Lý do: {reason.trim()}</p><p className={styles.green}>✓ Khung mới còn trống và đủ thời lượng dịch vụ.</p>
     </> : <>
-      <FormSelect
+      {services.length > 1 ? <FormSelect
         id="reschedule-service"
         name="service"
         label="Dịch vụ"
@@ -94,7 +94,7 @@ export default function ShopBookingReschedule({ item, appointments, onClose, onS
           setSelected(undefined)
           setError('')
         }}
-      />
+      /> : <p>Dịch vụ: {serviceName} · {duration} phút</p>}
       <div className={styles.modeSwitch}><BookingButton variant={mode === 'nearest' ? 'primary' : 'outline'} onClick={() => { setMode('nearest'); setError('') }}>Khung trống gần nhất</BookingButton><BookingButton variant={mode === 'calendar' ? 'primary' : 'outline'} onClick={() => { setMode('calendar'); setError('') }}>Tự chọn trên calendar</BookingButton></div>
       {mode === 'nearest' ? nearest ? <div className={styles.nearest}><div><strong>✓ Khung trống gần nhất</strong><small>Đủ {duration} phút liên tục</small></div><h2>{fromDate(nearest.day).toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })} · {nearest.time} – {minutesTime(timeMinutes(nearest.time) + duration)}</h2><p>Khung giờ còn trống của cửa hàng · Đủ {duration} phút liên tục.</p></div> : <Notice tone="neutral">Chưa có khung giờ phù hợp trong 60 ngày tới. Vui lòng chọn lịch khác trên calendar.</Notice> : <>
         <div className={styles.calendarToolbar}><button type="button" aria-label={view === 'week' ? 'Tuần trước' : 'Tháng trước'} onClick={() => move(-1)}>‹</button><button type="button" aria-label={view === 'week' ? 'Tuần sau' : 'Tháng sau'} onClick={() => move(1)}>›</button><h3>{view === 'week' ? `${displayDate(weekDays[0])} – ${displayDate(weekDays[6])}` : cursorDate.toLocaleDateString('vi-VN', { month: 'long', year: 'numeric' })}</h3><div><BookingButton variant={view === 'week' ? 'primary' : 'outline'} onClick={() => setView('week')}>Tuần</BookingButton><BookingButton variant={view === 'month' ? 'primary' : 'outline'} onClick={() => setView('month')}>Tháng</BookingButton></div></div>

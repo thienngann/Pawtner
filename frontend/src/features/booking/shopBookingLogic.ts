@@ -1,4 +1,8 @@
 import type { ShopAppointment } from './shopBookingData'
+import { normalizeSearch } from '../../shared/utils/normalizeSearch'
+
+export const canEditShopRecord = (item: Pick<ShopAppointment, 'status'>) => item.status === 'Đang thực hiện'
+export const isHealthAppointment = (item: ShopAppointment) => item.medical ?? /kham|tiem|suc khoe/.test(normalizeSearch(item.service))
 
 export const shopStatuses: ShopAppointment['status'][] = ['Chờ xác nhận', 'Đã xác nhận', 'Đang thực hiện', 'Hoàn thành', 'Đã hủy']
 export type BookingAction = 'confirm' | 'start' | 'finish' | 'change' | 'cancel'

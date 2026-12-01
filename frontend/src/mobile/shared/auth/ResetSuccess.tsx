@@ -15,7 +15,7 @@ export default function ResetSuccess() {
             <img src={authCheck} width={36} height={36} alt="" />
           </div>
         </div>
-        <h1 id="reset-success-title" className="mt-7 text-[25px] font-bold max-lg:text-[22px] leading-[1.3] text-cocoa">
+        <h1 id="reset-success-title" className="mt-7 text-[25px] font-bold max-lg:text-lg leading-[1.3] text-cocoa">
           Mật khẩu đã được đặt lại!
         </h1>
         <p className="mt-4 text-sm leading-5 text-muted">

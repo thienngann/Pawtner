@@ -16,7 +16,7 @@ export function InformationCard({ title, children, titleClassName = headingClass
   )
 }
 
-export function ShopInformationHeader({ title, backTo, titleClassName = 'text-xl' }: { title: string; backTo: string; titleClassName?: string }) {
+export function ShopInformationHeader({ title, backTo, titleClassName = 'text-lg lg:text-xl' }: { title: string; backTo: string; titleClassName?: string }) {
   return (
     <header className="flex min-h-12 items-center gap-3 px-4 lg:min-h-16 lg:gap-4">
       <Link to={backTo} aria-label="Quay lại" className="grid size-6 shrink-0 place-items-center rounded-pill focus-visible:outline-amber lg:size-7">

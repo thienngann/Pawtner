@@ -178,6 +178,7 @@
 .modalFooter { padding: 0 16px 16px; }
 .drawer, .drawer.wide { inset: 0; width: min(100%, 402px); height: 100dvh; max-height: 100dvh; margin: 0 auto; border-radius: 0; }
 .drawer::backdrop { background: #302b2360; }
+.desktopProfile .drawer { inset-inline-start: auto; width: min(100%, 640px); max-width: 640px; }
 .dialogActions { gap: 8px; }
 .dialogActions > .button:first-child, .dialogActions > .button:last-child { min-width: 0; padding-inline: 12px !important; }
 .dialogActions > .button:last-child { flex: 1; }

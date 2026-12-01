@@ -3,7 +3,9 @@ import stylingPhoto from '../../assets/booking/styling.png'
 import checkupPhoto from '../../assets/booking/checkup.png'
 import nailsPhoto from '../../assets/booking/nails.png'
 import { bookingShops } from './bookingShops'
-import type { Appointment, AppointmentDetails } from './bookingTypes'
+import type { Appointment, AppointmentDetails, BookedService } from './bookingTypes'
+import { shopToday } from './shopBookingData'
+import type { ShopAppointment } from './shopBookingData'
 import { readPreference } from '../settings/accountPreferences'
 
 export type BookingItem = Appointment & {
@@ -20,10 +22,40 @@ export type ScheduledAppointment = BookingItem & {
   notes: string
   duration?: number
   ownerDetails?: AppointmentDetails
+  shopUpdate?: Partial<ShopAppointment>
 }
 
 const storageKey = 'pawtner-scheduled-appointments'
 const canceledSamplesKey = 'canceled-sample-appointments'
+
+const bath: BookedService = { name: 'Tắm vệ sinh', price: 250000, duration: 60 }
+const grooming: BookedService = { name: 'Tắm & cắt tỉa', price: 350000, duration: 90 }
+const earsAndNails: BookedService = { name: 'Vệ sinh tai & móng', price: 100000, duration: 30 }
+const coatBath: BookedService = { name: 'Tắm dưỡng lông', price: 320000, duration: 75 }
+
+function multiServiceSamples(): ScheduledAppointment[] {
+  const day = shopToday()
+  const examples = [
+    { id: 'PWT-MAU-01', time: '08:00', status: 'Chờ xác nhận', pet: 'Việt Việt • Corgi', photo: groomingPhoto, services: [bath, earsAndNails] },
+    { id: 'PWT-MAU-02', time: '10:00', status: 'Đã xác nhận', pet: 'Miu', photo: stylingPhoto, services: [grooming, earsAndNails] },
+    { id: 'PWT-MAU-03', time: '14:00', status: 'Chờ xác nhận', pet: 'Việt Việt • Corgi', photo: nailsPhoto, services: [coatBath, earsAndNails] },
+  ] as const
+
+  return examples.map(({ time, services, ...example }) => ({
+    ...example,
+    shopId: 'petlovers',
+    shop: bookingShops.petlovers.name,
+    address: '123 Nguyễn Đình Chiểu, Phường Xuân Hòa, TP. Hồ Chí Minh',
+    customer: 'Đỗ Mỹ Diệu',
+    phone: '',
+    notes: '',
+    date: `${time} • ${day}`,
+    service: services.map(({ name }) => name).join(' · '),
+    services: [...services],
+    servicePrice: services.reduce((total, { price }) => total + (price ?? 0), 0),
+    duration: services.reduce((total, { duration }) => total + duration, 0),
+  }))
+}
 
 const initialAppointments: BookingItem[] = [
   {
@@ -81,12 +113,24 @@ export function readCustomerAppointments(): BookingItem[] {
 }
 
 export function readScheduledAppointments(): ScheduledAppointment[] {
+  const samples = multiServiceSamples()
+  let records: ScheduledAppointment[] = []
   try {
     const items: unknown = JSON.parse(localStorage.getItem(storageKey) ?? '[]')
-    return Array.isArray(items) ? items : []
+    if (Array.isArray(items)) records = items
   } catch {
-    return []
+    return samples
   }
+  const missing = samples.filter(({ id }) => !records.some((record) => record.id === id))
+  if (!missing.length) return records
+
+  const appointments = [...records, ...missing]
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(appointments))
+  } catch {
+    // Keep the samples visible when storage is unavailable.
+  }
+  return appointments
 }
 
 export function addScheduledAppointment(appointment: ScheduledAppointment) {

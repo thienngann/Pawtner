@@ -42,12 +42,12 @@
   padding: 24px 20px 16px;
 }
 
-.desktop-search-panel-header h2 { font-size: 27px; font-weight: 750; }
+.desktop-search-panel-header h2 { font-size: 26px; font-weight: 750; }
 .desktop-search-panel-header button { display: grid; width: 36px; height: 36px; place-items: center; }
 .desktop-search-panel-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 24px; }
 .desktop-search-input { padding: 8px 20px 16px; }
 .desktop-search-panel .desktop-search-input form { height: 44px; }
-.desktop-search-panel .desktop-search-input input { font-size: 14px; }
+.desktop-search-panel .desktop-search-input input { font-size: 13px; }
 .desktop-search-panel button:focus-visible { outline: 2px solid #f5a623; outline-offset: -2px; }
 
 /* The owner layout has a topbar and its own navigation rail. */
@@ -56,7 +56,6 @@
 .owner-shell[data-search-open] .owner-sidebar :is(.owner-shop-link, nav a, .owner-exit) { position: relative; justify-content: center; padding-inline: 8px; }
 .owner-shell[data-search-open] .owner-sidebar :is(.owner-shop-link > span:last-child, nav a > span, .owner-exit > span, .owner-search-query > span) { @apply sr-only; }
 .owner-shell[data-search-open] .owner-sidebar nav p { display: none; }
-.owner-shell > .desktop-search-panel { top: 61px; }
 .owner-top-actions .owner-icon[aria-expanded='true'] { background: #fff1d7; color: #703800; }
 
 .owner-search-query {

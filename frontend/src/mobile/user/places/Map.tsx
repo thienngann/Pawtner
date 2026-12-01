@@ -22,7 +22,7 @@ import PageHeader from '../../../shared/layout/PageHeader'
 import OptionsDialog, { optionRowClass } from '../../../shared/ui/OptionsDialog'
 import PlaceDetails from './PlaceDetails'
 import MapViewport from './MapViewport'
-import { defaultSavedId, places, readSavedPlaces, toggleSavedPlace } from '../../../features/places/mapPlaces'
+import { defaultSavedId, placesForViewport, readSavedPlaces, toggleSavedPlace } from '../../../features/places/mapPlaces'
 import type { MapPlace } from '../../../features/places/mapPlaces'
 import SearchBar from '../../../shared/ui/SearchBar'
 import { normalizeSearch } from '../../../shared/utils/normalizeSearch'
@@ -175,6 +175,7 @@ function SavedPlaceList({ items, onSelect, onRemove, onSaveDefault, enlarged }: 
 
 export default function MapPage() {
   const desktop = useDesktopViewport()
+  const places = placesForViewport(desktop)
   const [searchParams, setSearchParams] = useSearchParams()
   const linkedPlace = places.find(({ id }) => id === searchParams.get('place'))
   const [query, setQuery] = useState('')
@@ -182,7 +183,9 @@ export default function MapPage() {
   const [menuAnchor, setMenuAnchor] = useState<DOMRect>()
   const [panel, setPanel] = useState<Panel | null>(null)
   const [openedDetails, setDetails] = useState<{ place: MapPlace; returnPanel: Panel | null }>()
-  const details = openedDetails ?? (linkedPlace ? { place: linkedPlace, returnPanel: null } : undefined)
+  const details = openedDetails && places.some(({ id }) => id === openedDetails.place.id)
+    ? openedDetails
+    : linkedPlace ? { place: linkedPlace, returnPanel: null } : undefined
   const [savedIds, setSavedIds] = useState(readSavedPlaces)
   const [filters, setFilters] = useState(initialFilters)
   const menuButton = useRef<HTMLButtonElement>(null)

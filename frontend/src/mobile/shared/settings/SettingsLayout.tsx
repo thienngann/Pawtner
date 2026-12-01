@@ -47,7 +47,7 @@ export function SettingsLayout({ title, description, children, backTo = settings
         <Link to={backTo} replace aria-label="Quay lại" className="grid size-8 shrink-0 place-items-center rounded-pill focus-visible:outline-amber">
           <ChevronLeft size={24} />
         </Link>
-        <h1 className="text-xl font-bold">{title}</h1>
+        <h1 className="text-lg font-bold">{title}</h1>
       </header>
       <div className="flex flex-1 flex-col gap-4 px-4 pb-6 pt-5">
         {description && <p className={settingsCopyClass}>{description}</p>}

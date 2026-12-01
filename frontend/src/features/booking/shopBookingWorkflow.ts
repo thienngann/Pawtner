@@ -1,14 +1,10 @@
-import type { Appointment, AppointmentDetails, CareRecord, HealthVisit } from './bookingTypes'
-import { readScheduledAppointments, updateScheduledAppointment } from './scheduledAppointments'
-import type { ScheduledAppointment } from './scheduledAppointments'
-import { shopBookingSamples, shopToday } from './shopBookingData'
+import type { Appointment, AppointmentDetails } from './bookingTypes'
+import { shopToday } from './shopBookingData'
 import type { ShopAppointment } from './shopBookingData'
 import { getShopHours, readPublishedShop, readShopServices } from '../profile/shop/shopProfileData'
-import { normalizeSearch } from '../../shared/utils/normalizeSearch'
+import { isHealthAppointment as classifyHealthAppointment, vaccineMissingFields } from './shopBookingLogic'
+import { createShopAppointment, readShopAppointments, updateShopAppointment } from './shopBookingStore'
 
-const createdKey = 'pawtner-shop-booking-created'
-const changesKey = 'pawtner-shop-booking-updates'
-const shopId = 'petlovers'
 const timeZone = 'Asia/Ho_Chi_Minh'
 export const money = new Intl.NumberFormat('vi-VN')
 export type Slot = { day: string; time: string }
@@ -16,22 +12,15 @@ export type AppointmentAction =
   | { type: 'confirm' | 'start' | 'finish' }
   | { type: 'cancel'; details: NonNullable<AppointmentDetails['cancellation']> }
   | { type: 'move'; slot: Slot }
-  | { type: 'care'; value: CareRecord }
-  | { type: 'health'; value: HealthVisit }
-
-function readLocal<T>(key: string, fallback: T): T {
-  try {
-    const text = localStorage.getItem(key)
-    return text === null ? fallback : JSON.parse(text) as T
-  } catch {
-    return fallback
-  }
-}
 
 export const displayDay = (value: string) => value.split('-').reverse().join('/')
 export const currentDay = () => new Intl.DateTimeFormat('sv-SE', { timeZone }).format(new Date())
 export const formatSlot = ({ day, time }: Slot) => `${displayDay(day)} - ${time}`
-export const isHealthAppointment = (item: ShopAppointment) => /kham|tiem|suc khoe/.test(normalizeSearch(item.service))
+export { readShopAppointments as readOwnerAppointments }
+
+export function isHealthAppointment(item: ShopAppointment) {
+  return Boolean(item.medical) || classifyHealthAppointment({ ...item, medical: undefined })
+}
 
 export function appointmentSlot(date: string): Slot | undefined {
   const day = date.match(/\b(\d{2})\/(\d{2})\/(\d{4})\b/)
@@ -44,25 +33,6 @@ const timeMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(tim
 export const formatTime = (minute: number) => `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`
 export const durationForService = (service: string) => parseInt(readShopServices().find(({ name }) => name === service)?.duration ?? '', 10) || 60
 export const appointmentDuration = (item: ShopAppointment) => item.duration ?? durationForService(item.service)
-
-function fromScheduled(record: ScheduledAppointment): ShopAppointment {
-  const slot = appointmentSlot(record.date)
-  return {
-    id: record.id, customer: record.customer, phone: record.phone, pet: record.pet,
-    service: record.service, price: record.servicePrice ?? undefined, duration: record.duration,
-    notes: record.notes, date: slot ? formatSlot(slot) : record.date,
-    status: record.status, details: record.ownerDetails,
-  }
-}
-
-export function readOwnerAppointments() {
-  const created = readLocal<ShopAppointment[]>(createdKey, [])
-  const changes = readLocal<Record<string, ShopAppointment>>(changesKey, {})
-  return [
-    ...readScheduledAppointments().filter((item) => item.shopId === shopId).map(fromScheduled),
-    ...[...(Array.isArray(created) ? created : []), ...shopBookingSamples()].map((item) => changes?.[item.id] ?? item),
-  ]
-}
 
 export function addDays(day: string, amount: number) {
   const date = new Date(`${day}T00:00:00Z`)
@@ -103,10 +73,9 @@ export function availableSlots(day: string, appointment: ShopAppointment, items:
 }
 
 export function createOwnerAppointment(input: Omit<ShopAppointment, 'id' | 'status' | 'date' | 'details'>, slot: Slot) {
-  if (!slotAvailable(slot, input.duration ?? durationForService(input.service), readOwnerAppointments())) throw new Error('Khung giờ không còn trống hoặc nằm ngoài giờ hoạt động.')
+  if (!slotAvailable(slot, input.duration ?? durationForService(input.service), readShopAppointments())) throw new Error('Khung giờ không còn trống hoặc nằm ngoài giờ hoạt động.')
   const id = `PL-${crypto.randomUUID().slice(0, 8).toUpperCase()}`
-  const records = readLocal<ShopAppointment[]>(createdKey, [])
-  localStorage.setItem(createdKey, JSON.stringify([{ ...input, id, date: formatSlot(slot), status: 'Đã xác nhận' }, ...(Array.isArray(records) ? records : [])]))
+  createShopAppointment({ ...input, id, date: formatSlot(slot), status: 'Đã xác nhận' })
   return id
 }
 
@@ -118,59 +87,31 @@ const transitions = {
 } satisfies Record<string, { from: Appointment['status'][]; to: Appointment['status']; label: string }>
 
 export function hasFinalRecord(item: ShopAppointment) {
-  return isHealthAppointment(item) ? Boolean(item.details?.health?.findings?.trim() || item.details?.health?.diagnosis?.trim()) : Boolean(item.details?.care?.work.trim())
-}
-
-function reviseAppointment(item: ShopAppointment, action: AppointmentAction, items: ShopAppointment[]): ShopAppointment {
-  const details: AppointmentDetails = { ...item.details }
-  let before: string | undefined
-  let after: string | undefined
-  let label: string
-  let status = item.status
-  let date = item.date
-  if (action.type === 'move') {
-    if (item.status !== 'Chờ xác nhận' && item.status !== 'Đã xác nhận') throw new Error('Lịch hẹn này không còn cho phép đổi giờ.')
-    if (!slotAvailable(action.slot, appointmentDuration(item), items, item.id)) throw new Error('Khung giờ đã có lịch khác hoặc đã qua.')
-    label = 'Đổi lịch hẹn'
-    before = item.date
-    after = date = formatSlot(action.slot)
-  } else if (action.type === 'care' || action.type === 'health') {
-    if (item.status !== 'Đang thực hiện') throw new Error('Chỉ có thể cập nhật hồ sơ khi dịch vụ đang thực hiện.')
-    if (action.type === 'care') {
-      label = 'Cập nhật hồ sơ chăm sóc'
-      details.care = action.value
-    } else {
-      label = 'Lưu hồ sơ sức khỏe'
-      details.health = action.value
-    }
-  } else {
-    const next = transitions[action.type]
-    const allowed: readonly Appointment['status'][] = next.from
-    if (!allowed.includes(item.status)) throw new Error('Trạng thái lịch hẹn đã thay đổi. Vui lòng cập nhật lại danh sách.')
-    if (action.type === 'finish' && !hasFinalRecord(item)) throw new Error('Cần lưu kết quả chăm sóc hoặc khám trước khi hoàn tất.')
-    label = next.label
-    before = status
-    after = status = next.to
-    if (action.type === 'cancel') details.cancellation = action.details
-  }
-  details.history = [{ label, before, after, at: new Date().toISOString() }, ...(item.details?.history ?? [])]
-  return { ...item, details, status, date }
+  if (!isHealthAppointment(item)) return Boolean(item.care?.performed.trim())
+  const fields = item.health?.fields
+  return Boolean(fields && (fields.exam?.trim() || fields.diagnosis?.trim()) && !vaccineMissingFields(fields).length)
 }
 
 export function saveOwnerAppointment(id: string, action: AppointmentAction) {
-  const items = readOwnerAppointments()
-  const appointment = items.find((item) => item.id === id)
-  if (!appointment) throw new Error('Không tìm thấy lịch hẹn.')
-  if (readScheduledAppointments().some((item) => item.id === id && item.shopId === shopId)) {
-    updateScheduledAppointment(id, (current) => {
-      const next = reviseAppointment(fromScheduled(current), action, items)
-      const slot = appointmentSlot(next.date)
-      return { ...current, status: next.status, ownerDetails: next.details, date: slot ? `${slot.time} • ${displayDay(slot.day)}` : current.date }
-    })
-  } else {
-    const next = reviseAppointment(appointment, action, items)
-    localStorage.setItem(changesKey, JSON.stringify({ ...readLocal<Record<string, ShopAppointment>>(changesKey, {}), [id]: next }))
+  const items = readShopAppointments()
+  const item = items.find(appointment => appointment.id === id)
+  if (!item) throw new Error('Không tìm thấy lịch hẹn.')
+  if (action.type === 'move') {
+    if (item.status !== 'Chờ xác nhận' && item.status !== 'Đã xác nhận') throw new Error('Lịch hẹn này không còn cho phép đổi giờ.')
+    if (!slotAvailable(action.slot, appointmentDuration(item), items, item.id)) throw new Error('Khung giờ đã có lịch khác hoặc đã qua.')
+    updateShopAppointment(id, { date: formatSlot(action.slot) }, 'Đổi lịch hẹn')
+    return
   }
+  const next = transitions[action.type]
+  const allowed: readonly Appointment['status'][] = next.from
+  if (!allowed.includes(item.status)) throw new Error('Trạng thái lịch hẹn đã thay đổi. Vui lòng cập nhật lại danh sách.')
+  if (action.type === 'finish' && !hasFinalRecord(item)) throw new Error('Cần lưu kết quả chăm sóc hoặc khám trước khi hoàn tất.')
+  const patch: Partial<ShopAppointment> = { status: next.to }
+  if (action.type === 'cancel') {
+    patch.details = { ...item.details, cancellation: action.details }
+    patch.cancellationReason = [action.details.reason, action.details.message].filter(Boolean).join(' · ')
+  }
+  updateShopAppointment(id, patch, next.label)
 }
 
 export function bookingSummary(items: ShopAppointment[]) {

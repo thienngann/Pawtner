@@ -27,7 +27,7 @@ function SettingsGroup({ title, children }: { title: string; children: ReactNode
   return (
     <section>
       <h2 className="mb-2 text-[11px] font-bold uppercase text-muted">{title}</h2>
-      <div className="rounded-hero border border-auth-line py-1">{children}</div>
+      <div className="settings-card rounded-hero border border-auth-line py-1">{children}</div>
     </section>
   )
 }

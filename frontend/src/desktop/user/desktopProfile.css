@@ -31,12 +31,16 @@
 .desktop-profile-identity div:has(> a > strong) { margin-top: 12px; column-gap: 22px; font-size: 15px; }
 .desktop-profile-identity strong { display: inline; margin-right: 6px; font-size: inherit; }
 
+.desktop-profile-actions,
+.shop-profile-visitor-actions {
+  margin-top: 20px;
+}
+
 .desktop-profile-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  margin-top: 14px;
 }
 .desktop-profile-actions > a {
   min-width: 172px;
@@ -225,6 +229,7 @@ dialog.desktop-profile-dialog {
 }
 
 .desktop-friends-dialog {
+  --friends-dialog-min-height: min(560px, calc(100dvh - 40px));
   position: fixed;
   inset: 0;
   margin: auto;
@@ -242,11 +247,12 @@ dialog.desktop-profile-dialog {
 .desktop-friends-content {
   display: flex;
   flex-direction: column;
+  min-height: var(--friends-dialog-min-height);
   max-height: min(718px, calc(100dvh - 40px));
 }
 
 .desktop-friends-dialog:not(.desktop-friends-public) .desktop-friends-content {
-  height: min(492px, calc(100dvh - 40px));
+  height: var(--friends-dialog-min-height);
 }
 
 .desktop-friends-header {

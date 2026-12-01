@@ -7,12 +7,13 @@ const timeParts = [
   { label: 'Phút', options: Array.from({ length: 60 }, (_, index) => String(index).padStart(2, '0')) },
 ]
 
-export default function ShopBookingTimePicker({ value, onChange, className, label = 'Giờ hẹn', showLabel = true }: {
+export default function ShopBookingTimePicker({ value, onChange, className, label = 'Giờ hẹn', showLabel = true, disabled = false }: {
   value: string
   onChange: (time: string) => void
   className: string
   label?: string
   showLabel?: boolean
+  disabled?: boolean
 }) {
   const id = useId()
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -37,8 +38,9 @@ export default function ShopBookingTimePicker({ value, onChange, className, labe
         id={id}
         ref={triggerRef}
         type="button"
+        disabled={disabled}
         aria-label={value ? `${label}, ${value}` : label}
-        aria-expanded={open}
+        aria-expanded={open && !disabled}
         aria-controls={`${id}-options`}
         className={className}
         onClick={() => {
@@ -49,7 +51,7 @@ export default function ShopBookingTimePicker({ value, onChange, className, labe
         <span className={value ? undefined : 'text-muted'}>{value || 'HH:mm'}</span>
         <Clock size={16} className="shrink-0 text-muted" aria-hidden="true" />
       </button>
-      <FieldPopover id={`${id}-options`} triggerId={id} open={open} onClose={() => setOpen(false)} minWidth={220}>
+      <FieldPopover id={`${id}-options`} triggerId={id} open={open && !disabled} onClose={() => setOpen(false)} minWidth={220}>
         <div className="rounded-hero border border-auth-line bg-white p-2.5 text-sm">
           <div ref={optionsRef} className="grid grid-cols-2 gap-2">
             {timeParts.map(({ label, options }, index) => (

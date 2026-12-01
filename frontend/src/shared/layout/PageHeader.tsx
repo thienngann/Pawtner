@@ -8,7 +8,7 @@ export default function PageHeader({ title, action, children }: {
   return (
     <header className="mx-6 flex shrink-0 flex-col gap-3 pt-3 lg:gap-4">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-xl font-bold leading-tight lg:text-2xl lg:leading-8">{title}</h1>
+        <h1 className="text-lg font-bold leading-tight lg:text-2xl lg:leading-8">{title}</h1>
         {action}
       </div>
       {children}

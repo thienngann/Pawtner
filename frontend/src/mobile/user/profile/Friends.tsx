@@ -12,8 +12,6 @@ import declineRequestIcon from '../../../assets/friends/decline-request.svg'
 import { accountId, accountProfile, findProfile, friends, isFriend, otherAccountFriends, ownAccountId, readFriendshipChanges, saveFriendshipChanges, withFriendInvite, withoutFriend } from '../../../features/profile/user/profileData'
 
 const tabs = ['Bạn bè', 'Lời mời kết bạn'] as const
-const ownFriendsPath = '/profile/friends'
-const requestsPath = `${ownFriendsPath}/requests`
 type Friend = ReturnType<typeof otherAccountFriends>[number]
 
 function FriendAvatar({ friend }: { friend: Friend }) {
@@ -37,17 +35,21 @@ function RequestActions({ name, onResolve, desktop }: { name: string; onResolve:
   )
 }
 
-export default function Friends({ desktopAccount, onFriendshipChange }: {
+export default function Friends({ currentAccountId = ownAccountId, ownFriendsPath = '/profile/friends', backTo, desktopAccount, onFriendshipChange }: {
+  currentAccountId?: string
+  ownFriendsPath?: string
+  backTo?: string
   desktopAccount?: { name: string; email: string }
   onFriendshipChange?: (changes: ReturnType<typeof readFriendshipChanges>) => void
 }) {
   const { accountId: owner } = useParams()
   const desktop = Boolean(desktopAccount)
+  const requestsPath = `${ownFriendsPath}/requests`
   const requests = Boolean(useMatch(requestsPath))
   const navigate = useNavigate()
   const modalRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
-  const [changes, setChanges] = useState(readFriendshipChanges)
+  const [changes, setChanges] = useState(() => readFriendshipChanges(currentAccountId))
   const [notice, setNotice] = useState<{ message: string }>()
   const [dialog, setDialog] = useState<{ action: 'invite' | 'remove'; friend: Friend }>()
 
@@ -62,9 +64,12 @@ export default function Friends({ desktopAccount, onFriendshipChange }: {
 
   const hiddenIds = requests ? changes.resolved : changes.removed
   const visibleFriends = owner
-    ? otherAccountFriends(owner)
-    : friends.filter(({ name }) => !hiddenIds.includes(accountId(name)))
-  const profilePath = owner ? `/profile/${owner}` : '/profile'
+    ? otherAccountFriends(owner, desktop)
+    : friends.filter(({ name }) => {
+      const id = accountId(name)
+      return id !== currentAccountId && !hiddenIds.includes(id)
+    })
+  const profilePath = backTo ?? (owner ? `/profile/${owner}` : '/profile')
   const listSpacing = desktop
     ? 'desktop-friends-list'
     : requests
@@ -77,7 +82,7 @@ export default function Friends({ desktopAccount, onFriendshipChange }: {
 
   function update(next: typeof changes) {
     setChanges(next)
-    saveFriendshipChanges(next)
+    saveFriendshipChanges(next, currentAccountId)
     onFriendshipChange?.(next)
   }
 
@@ -96,7 +101,7 @@ export default function Friends({ desktopAccount, onFriendshipChange }: {
             <Link to={profilePath} aria-label="Quay lại hồ sơ" className="grid size-7 shrink-0 place-items-center rounded-full focus-visible:outline-amber">
               <ChevronLeft size={24} />
             </Link>
-            <h1 className={`text-xl font-bold leading-7 ${owner ? '' : 'ml-3'}`}>{owner ? 'Danh sách bạn bè' : 'Bạn bè của tôi'}</h1>
+            <h1 className={`text-lg font-bold leading-7 ${owner ? '' : 'ml-3'}`}>{owner ? 'Danh sách bạn bè' : 'Bạn bè của tôi'}</h1>
           </header>
         )}
         {!owner && (

@@ -1,27 +1,38 @@
-import { Bell, ChevronRight, CircleHelp, Globe, LockKeyhole, ShieldCheck, Store, UserRound } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { ArrowLeftRight, Bell } from 'lucide-react'
+import { NavLink, useNavigate } from 'react-router-dom'
 import { readAccountEmail } from '../../features/profile/accountEmail'
-import { readPublishedShop } from '../../features/profile/shop/shopProfileData'
+import { readPublishedShop, setShopOwner } from '../../features/profile/shop/shopProfileData'
 import { readPreference, shopSettingsPath } from '../../features/settings/accountPreferences'
 import { ShopNotificationSettings } from '../../mobile/shop/settings/ShopSettings'
 
-const groups = [
-  {
-    title: 'Cửa hàng',
-    links: [
-      { label: 'Thông tin cửa hàng', path: 'information', icon: Store },
-      { label: 'Ngôn ngữ & khu vực', path: 'language', icon: Globe },
-    ],
-  },
-  {
-    title: 'Bảo mật & hỗ trợ',
-    links: [
-      { label: 'Bảo mật và xác thực', path: 'security', icon: ShieldCheck },
-      { label: 'Quyền riêng tư & dữ liệu', path: 'privacy', icon: LockKeyhole },
-      { label: 'Trung tâm trợ giúp', path: 'help', icon: CircleHelp },
-    ],
-  },
-]
+const settingsLinks = [
+  ['personal', 'Thông tin cá nhân'],
+  ['notifications', 'Thông báo'],
+  ['security', 'Bảo mật và xác thực'],
+  ['privacy', 'Quyền riêng tư & dữ liệu'],
+  ['language', 'Ngôn ngữ & khu vực'],
+  ['help', 'Trung tâm trợ giúp'],
+] as const
+
+export function OwnerSettingsNav() {
+  const navigate = useNavigate()
+
+  return (
+    <nav className="desktop-settings-nav" aria-label="Quản lý cài đặt">
+      <h2>Quản lý cài đặt</h2>
+      {settingsLinks.map(([path, label]) => (
+        <NavLink key={path} to={`${shopSettingsPath}/${path}`}>{label}</NavLink>
+      ))}
+      <button type="button" className="mt-3 rounded-lg border border-auth-line px-3 py-2 text-left text-sm font-bold" onClick={() => {
+        setShopOwner(false)
+        navigate('/profile', { replace: true })
+      }}>
+        <span>Chuyển sang tài khoản cá nhân</span>
+        <ArrowLeftRight size={19} className="shrink-0" aria-hidden="true" />
+      </button>
+    </nav>
+  )
+}
 
 export default function OwnerSettings() {
   const profile = readPreference<{ name?: string; avatar?: string } | null>('profile', null)
@@ -30,50 +41,22 @@ export default function OwnerSettings() {
   const email = readAccountEmail() || readPublishedShop().email
 
   return (
-    <main className="owner-settings">
-      <header className="owner-heading">
-        <div>
-          <h1>Cài đặt cửa hàng</h1>
-          <p>Quản lý tài khoản và chọn thông báo bạn muốn nhận.</p>
-        </div>
-      </header>
-
-      <section className="owner-card owner-settings-account" aria-labelledby="owner-settings-account-title">
-        <div className="owner-person">
-          {profile?.avatar
-            ? <img className="owner-settings-avatar" src={profile.avatar} alt="" />
-            : <span className="owner-monogram owner-settings-avatar" aria-hidden="true">{initials}</span>}
-          <div className="owner-settings-account-name">
-            <h2 id="owner-settings-account-title">{name}</h2>
-            {email && <p className="owner-muted">{email}</p>}
-            <p className="owner-muted">Chủ cửa hàng</p>
+    <main>
+      <header className="desktop-settings-header"><h1>Cài đặt cửa hàng</h1></header>
+      <div className="desktop-settings-content">
+        <section className="owner-card owner-settings-account" aria-label="Tài khoản chủ cửa hàng">
+          <div className="owner-person">
+            {profile?.avatar
+              ? <img className="owner-settings-avatar" src={profile.avatar} alt="" />
+              : <span className="owner-monogram owner-settings-avatar" aria-hidden="true">{initials}</span>}
+            <div>
+              <h2>{name}</h2>
+              {email && <p className="owner-muted">{email}</p>}
+              <p className="owner-muted">Chủ cửa hàng</p>
+            </div>
           </div>
-        </div>
-        <Link className="owner-button" to={`${shopSettingsPath}/personal`}>
-          <UserRound size={16} aria-hidden="true" />Thông tin cá nhân
-        </Link>
-      </section>
-
-      <div className="owner-settings-layout">
-        <nav className="owner-stack" aria-label="Danh mục cài đặt">
-          {groups.map(({ title, links }) => (
-            <section className="owner-card owner-settings-group" key={title}>
-              <h2>{title}</h2>
-              <ul>
-                {links.map(({ label, path, icon: Icon }) => (
-                  <li key={path}>
-                    <Link className="owner-settings-link" to={`${shopSettingsPath}/${path}`}>
-                      <span className="owner-settings-link-icon"><Icon size={17} aria-hidden="true" /></span>
-                      <span>{label}</span>
-                      <ChevronRight size={16} aria-hidden="true" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
-        </nav>
-        <section className="owner-card owner-settings-notifications" aria-labelledby="owner-settings-notifications-title">
+        </section>
+        <section className="owner-card" aria-labelledby="owner-settings-notifications-title">
           <h2 className="owner-person" id="owner-settings-notifications-title">
             <Bell size={19} aria-hidden="true" />Thông báo
           </h2>

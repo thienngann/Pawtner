@@ -2,10 +2,13 @@ import { CalendarDays, Check, ChevronLeft, ChevronRight, ClipboardCheck, Downloa
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { ShopAppointment } from '../../features/booking/shopBookingData'
+import { canEditShopRecord } from '../../features/booking/shopBookingLogic'
+import { updateShopAppointment } from '../../features/booking/shopBookingStore'
 import { appointmentDuration, appointmentSlot, bookingSummary, currentDay, exportOwnerAppointments, money, readOwnerAppointments, saveOwnerAppointment } from '../../features/booking/shopBookingWorkflow'
 import type { AppointmentAction } from '../../features/booking/shopBookingWorkflow'
 import { normalizeSearch } from '../../shared/utils/normalizeSearch'
 import FormSelect from '../../shared/forms/FormSelect'
+import Button from '../../shared/ui/Button'
 import ShopBookingDayPicker from '../../mobile/shop/booking/ShopBookingDayPicker'
 import { AppointmentDialog, CreateOwnerAppointmentDialog } from './OwnerBookingDialogs'
 import type { BookingMode } from './OwnerBookingDialogs'
@@ -26,7 +29,7 @@ const emptyFilters: TableFilters = { code: '', day: '', customer: '', pet: '', s
 const labels: Record<BookingMode, string> = { confirm: 'Xác nhận', start: 'Bắt đầu', finish: 'Hoàn tất', move: 'Đổi lịch', cancel: 'Hủy lịch' }
 const messages: Record<AppointmentAction['type'], string> = {
   confirm: 'Đã xác nhận lịch hẹn.', start: 'Đã bắt đầu dịch vụ.', finish: 'Đã hoàn tất lịch hẹn.',
-  cancel: 'Đã hủy lịch hẹn.', move: 'Đã cập nhật lịch hẹn.', care: 'Đã lưu hồ sơ thú cưng.', health: 'Đã lưu nháp hồ sơ sức khỏe.',
+  cancel: 'Đã hủy lịch hẹn.', move: 'Đã cập nhật lịch hẹn.',
 }
 const actionIcons = { confirm: Check, start: Play, finish: ClipboardCheck, move: CalendarDays, cancel: X }
 const statusRank: Record<ShopAppointment['status'], number> = {
@@ -69,13 +72,13 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
     && matches(`${item.customer} ${item.phone ?? ''}`, filters.customer)
     && matches(`${item.pet} ${item.breed ?? ''}`, filters.pet)
     && (!filters.day || appointmentSlot(item.date)?.day === filters.day)
-    && (!filters.service || item.service === filters.service),
+    && (!filters.service || (item.services?.some(({ name }) => name === filters.service) ?? item.service === filters.service)),
   ).sort((a, b) => statusRank[a.status] - statusRank[b.status])
   const pages = Math.max(1, Math.ceil(visible.length / pageSize))
   const displayedPage = Math.min(page, pages)
   const pageItems = visible.slice((displayedPage - 1) * pageSize, displayedPage * pageSize)
   const pending = items.filter(({ status }) => status === 'Chờ xác nhận')
-  const services = Array.from(new Set(items.map(({ service }) => service)))
+  const services = Array.from(new Set(items.flatMap((item) => item.services?.map(({ name }) => name) ?? [item.service])))
   const appointment = items.find(({ id, reference }) => id === requestedId || reference === requestedId)
   const dialogItem = dialog && items.find(({ id }) => id === dialog.id)
 
@@ -123,8 +126,31 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
     }
   }
 
+  function saveRecord(id: string, patch: Partial<ShopAppointment>, message: string) {
+    try {
+      updateShopAppointment(id, patch, message)
+      setNotice(message)
+      return true
+    } catch {
+      setNotice('')
+      return false
+    } finally {
+      setItems(readOwnerAppointments())
+    }
+  }
+
   return <main className="owner-bookings">
-    <header className="owner-heading"><div><h1>Tiếp nhận và xử lý lịch hẹn</h1><p>Theo dõi lịch chăm sóc và điều phối ca hằng ngày.</p></div><div className="owner-actions"><button type="button" className="owner-button" onClick={() => exportOwnerAppointments(visible)}><Download size={16} />Xuất danh sách</button><button type="button" className="owner-button owner-button-primary" onClick={() => setCreating(true)}><Plus size={17} />Tạo lịch hẹn</button></div></header>
+    <header className="owner-heading">
+      <div><h1>Tiếp nhận và xử lý lịch hẹn</h1><p>Theo dõi lịch chăm sóc và điều phối ca hằng ngày.</p></div>
+      <div className="flex items-center gap-2">
+        <Button size="compact" variant="outline" className="w-auto whitespace-nowrap" onClick={() => exportOwnerAppointments(visible)}>
+          <Download size={15} aria-hidden="true" />Xuất danh sách
+        </Button>
+        <Button size="compact" className="w-auto whitespace-nowrap" aria-haspopup="dialog" onClick={() => setCreating(true)}>
+          <Plus size={15} aria-hidden="true" />Đặt lịch mới
+        </Button>
+      </div>
+    </header>
     <dl className="owner-stats">{bookingSummary(items).map(({ label, value }) => <div className="owner-card owner-booking-stat" key={label}><div><dd>{String(value).padStart(2, '0')}</dd><dt>{label}</dt></div><CalendarDays size={20} aria-hidden="true" /></div>)}</dl>
     {pending.length > 0 && <aside className="owner-callout owner-actions justify-between mb-4"><p><strong>{pending.length} yêu cầu đang chờ xác nhận</strong><span className="ml-2 owner-muted">{pending.slice(0, 3).map(({ pet }) => pet).join(', ')} đang chờ phản hồi.</span></p><button className="font-bold" type="button" onClick={() => changeStatus('pending')}>Xem yêu cầu mới</button></aside>}
     {notice && !appointment && <p className="owner-callout mb-4" role="status">{notice}</p>}
@@ -148,7 +174,7 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
             return <tr key={item.id} data-selected={appointment?.id === item.id || undefined}>
               <td><strong>#{item.reference ?? item.id}</strong></td><td>{date}<small>{time}</small></td>
               <td>{item.customer}{item.phone && <small>{item.phone}</small>}</td>
-              <td><strong>{item.pet}</strong>{item.breed && <small>{item.breed}</small>}<button type="button" className="owner-profile-button" aria-label={`Xem hồ sơ · ${item.pet}`} onClick={() => showRecord(item.id)}>{item.status === 'Đang thực hiện' ? 'Cập nhật hồ sơ' : 'Xem hồ sơ'}</button></td>
+              <td><strong>{item.pet}</strong>{item.breed && <small>{item.breed}</small>}<button type="button" className="owner-profile-button" aria-label={`Xem hồ sơ · ${item.pet}`} onClick={() => showRecord(item.id)}>{canEditShopRecord(item) ? 'Cập nhật hồ sơ' : 'Xem hồ sơ'}</button></td>
               <td>{item.service}<small>{item.price === undefined ? '' : `${money.format(item.price)}đ · `}{appointmentDuration(item)} phút</small></td>
               <td><span className="owner-status" data-status={item.status}>{item.status}</span></td>
               <td><RowActions item={item} open={(mode) => openDialog(mode, item.id)} /></td>
@@ -158,7 +184,7 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
       </div>
       <footer className="owner-booking-list-heading"><p className="owner-muted">{visible.length ? (displayedPage - 1) * pageSize + 1 : 0}–{Math.min(displayedPage * pageSize, visible.length)} / {visible.length} lịch hẹn</p><div className="owner-actions"><button className="owner-button" type="button" aria-label="Trang trước" disabled={displayedPage <= 1} onClick={() => setPage(displayedPage - 1)}><ChevronLeft size={15} /></button><span>Trang {displayedPage} / {pages}</span><button className="owner-button" type="button" aria-label="Trang sau" disabled={displayedPage >= pages} onClick={() => setPage(displayedPage + 1)}><ChevronRight size={15} /></button></div></footer>
     </section>
-    {appointment && <OwnerPetRecord key={appointment.id} item={appointment} close={() => showRecord()} apply={(action) => save(appointment.id, action)} finish={() => openDialog('finish', appointment.id)} cancel={() => openDialog('cancel', appointment.id)} notice={notice} error={dialog ? '' : error} />}
+    {appointment && <OwnerPetRecord item={appointment} onClose={() => showRecord()} onSave={(patch, message) => saveRecord(appointment.id, patch, message)} notice={notice} />}
     {dialog && dialogItem && <AppointmentDialog key={`${dialog.id}-${dialog.mode}`} mode={dialog.mode} item={dialogItem} items={items} error={error} close={() => { setDialog(undefined); setError('') }} apply={(action) => { save(dialog.id, action) }} editRecord={() => { showRecord(dialog.id); setDialog(undefined) }} />}
     {creating && <CreateOwnerAppointmentDialog close={() => setCreating(false)} onCreated={(id) => {
       setItems(readOwnerAppointments())

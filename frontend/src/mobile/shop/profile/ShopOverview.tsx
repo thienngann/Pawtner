@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronDown, CircleCheck, Star, Wallet } from 'lucide-react'
+import { CalendarDays, ChevronDown, CircleCheck, Download, Star, Wallet } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import CalendarMonth from '../../../shared/forms/CalendarMonth'
@@ -7,7 +7,7 @@ import { AuthLayout } from '../../shared/layout/AuthLayout'
 import HomeNavigation from '../../shared/layout/HomeNavigation'
 import PageHeader from '../../../shared/layout/PageHeader'
 import { readPreference } from '../../../features/settings/accountPreferences'
-import { ownShopReviewsPath, readPublishedShop, shopRating } from '../../../features/profile/shop/shopProfileData'
+import { ownShopReviewsPath, shopRating } from '../../../features/profile/shop/shopProfileData'
 import { readOwnerAppointments } from '../../../features/booking/shopBookingWorkflow'
 import { shopToday } from '../../../features/booking/shopBookingData'
 
@@ -30,7 +30,7 @@ const modes = { week: 'Theo tuần', month: 'Theo tháng', custom: 'Tùy chỉnh
 type Mode = keyof typeof modes
 const revenueChange = '+12,5% so với tuần trước'
 const number = new Intl.NumberFormat('vi-VN')
-const cardClass = 'rounded-hero border border-auth-line p-3.5 min-[380px]:p-4'
+const cardClass = 'rounded-hero border border-auth-line p-3.5 min-[380px]:p-4 max-lg:!p-3'
 const mutedClass = 'text-[#756f65]'
 const sampleRange: DateRange = { from: '2026-11-02', to: '2026-11-08' }
 const isoDate = (date: Date) => date.toISOString().slice(0, 10)
@@ -43,7 +43,7 @@ function weekDate(date: string, day: number) {
   return isoDate(point)
 }
 
-function OverviewDatePicker({ range, onChange }: { range: DateRange; onChange: (range: DateRange) => void }) {
+function OverviewDatePicker({ range, onChange, compact = false }: { range: DateRange; onChange: (range: DateRange) => void; compact?: boolean }) {
   const id = useId()
   const trigger = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
@@ -66,7 +66,7 @@ function OverviewDatePicker({ range, onChange }: { range: DateRange; onChange: (
       <button ref={trigger} id={`${id}-trigger`} type="button" aria-label={`Chọn thời gian, ${label}`} aria-expanded={open} aria-controls={id} onClick={() => {
         if (!open) setDraft(range)
         setOpen(!open)
-      }} className="flex w-full items-center gap-2 rounded-field border border-auth-line px-4 py-3 text-left text-sm font-bold max-lg:hover:bg-auth-cream focus-visible:outline-amber">
+      }} className={`flex w-full items-center gap-2 border text-left font-bold max-lg:hover:bg-auth-cream focus-visible:outline-amber ${compact ? 'min-h-10 rounded-[10px] border-[#e8e1d8] bg-[#fcf8f2] px-3 py-1.5 text-xs text-cocoa' : 'owner-overview-action'}`}>
         <CalendarDays size={16} className={mutedClass} aria-hidden="true" />
         <span className="flex-1">{label}</span>
         <ChevronDown size={16} className={mutedClass} aria-hidden="true" />
@@ -116,18 +116,18 @@ function RevenueChart({ days, revenue, showComparison }: { days: typeof dailySta
     <section className={cardClass} aria-labelledby="shop-revenue-title">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h2 id="shop-revenue-title" className="text-lg font-bold">Doanh thu dịch vụ</h2>
+          <h2 id="shop-revenue-title" className="text-base font-bold lg:text-lg">Doanh thu dịch vụ</h2>
           <p className={`mt-1 text-xs ${mutedClass}`}>Doanh thu từ các lịch hẹn đã hoàn thành</p>
         </div>
         <p className={`mt-1 flex shrink-0 items-center gap-1.5 text-xs ${mutedClass}`}>
           <span className="size-2 rounded-sm bg-amber" aria-hidden="true" />Kỳ đã chọn
         </p>
       </div>
-      <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <strong className="text-2xl max-lg:text-xl">{number.format(revenue)}đ</strong>
+      <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 lg:mt-4">
+        <strong className="text-lg lg:text-2xl">{number.format(revenue)}đ</strong>
         {showComparison && <span className="text-xs font-bold text-[#347e66]">{revenueChange}</span>}
       </p>
-      <figure aria-label="Doanh thu theo ngày" className="mt-6 grid grid-cols-[auto_1fr] gap-x-2 text-[9px]">
+      <figure aria-label="Doanh thu theo ngày" className="mt-4 grid grid-cols-[auto_1fr] gap-x-2 text-[9px] lg:mt-6">
         <div aria-hidden="true" className={`flex h-24 flex-col justify-between ${mutedClass}`}>
           <span>1,5 tr</span><span>1,0 tr</span><span>0,5 tr</span><span>0</span>
         </div>
@@ -163,11 +163,11 @@ function ServiceChart({ counts, appointmentCount }: { counts: number[]; appointm
 
   return (
     <section className={cardClass} aria-labelledby="shop-services-title">
-      <h2 id="shop-services-title" className="text-lg font-bold">Dịch vụ được đặt</h2>
+      <h2 id="shop-services-title" className="text-base font-bold lg:text-lg">Dịch vụ được đặt</h2>
       <p className={`mt-1 text-xs ${mutedClass}`}>{appointmentCount} lịch hẹn trong kỳ đã chọn</p>
-      <div aria-hidden="true" className="mx-auto my-4 grid aspect-square w-[56%] max-w-[170px] place-items-center rounded-full" style={{ background: `conic-gradient(${serviceGradient})` }}>
+      <div aria-hidden="true" className="mx-auto my-3 grid aspect-square w-[56%] max-w-[140px] place-items-center rounded-full lg:my-4 lg:max-w-[170px]" style={{ background: `conic-gradient(${serviceGradient})` }}>
         <div className="grid size-[76%] place-content-center rounded-full bg-white text-center">
-          <strong className="text-[32px] leading-tight max-lg:text-[28px]">{appointmentCount}</strong>
+          <strong className="text-2xl leading-tight lg:text-[32px]">{appointmentCount}</strong>
           <span className={`mt-1 text-xs ${mutedClass}`}>lịch hẹn</span>
         </div>
       </div>
@@ -195,6 +195,23 @@ export default function ShopOverview({ desktop = false }: { desktop?: boolean })
   const appointmentCount = counts.reduce((total, count) => total + count, 0)
   const completedCount = days.reduce((total, day) => total + day.completed, 0)
   const showComparison = range.from === sampleRange.from && range.to === sampleRange.to
+
+  function exportOverview() {
+    const rows = [
+      ['Ngày', 'Doanh thu (VND)', 'Lịch hẹn hoàn thành', ...services.map(({ name }) => name)],
+      ...days.map(({ date, revenue, completed, bookings }) => [date, revenue, completed, ...bookings]),
+    ]
+    const csv = rows.map((row) => row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(',')).join('\r\n')
+    const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `tong-quan-${range.from}_${range.to}.csv`
+    document.body.append(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+
   const stats = [
     { label: 'Doanh thu trong kỳ', value: `${number.format(revenue)}đ`, icon: Wallet, detail: showComparison ? revenueChange : undefined, positive: true },
     { label: 'Lịch hẹn trong kỳ', value: appointmentCount, icon: CalendarDays, detail: showComparison ? '+4 lịch so với tuần trước' : undefined, positive: true },
@@ -203,22 +220,32 @@ export default function ShopOverview({ desktop = false }: { desktop?: boolean })
   ]
 
   const dashboard = (
-        <div className={desktop ? 'owner-overview space-y-4' : 'space-y-4 px-4 pb-6 pt-4 text-[#302b23]'}>
-          {desktop ? <header className="owner-heading"><div><h1>Chào Minh Anh, một ngày thật vui!</h1><p>Cùng {readPublishedShop().name} chăm sóc thú cưng hôm nay.</p></div><OverviewDatePicker range={range} onChange={setRange} /></header> : <OverviewDatePicker range={range} onChange={setRange} />}
+        <div className={desktop ? 'owner-overview space-y-4' : 'space-y-3 px-4 pb-4 pt-2 text-[#302b23]'}>
+          {desktop ? (
+            <header className="owner-heading owner-overview-header">
+              <h1>Tổng quan</h1>
+              <div className="owner-actions">
+                <OverviewDatePicker range={range} onChange={setRange} />
+                <button type="button" className="owner-overview-action" onClick={exportOverview} disabled={!days.length}>
+                  <Download size={16} aria-hidden="true" />Xuất file
+                </button>
+              </div>
+            </header>
+          ) : <OverviewDatePicker range={range} onChange={setRange} compact />}
           {days.length > 0 ? (
             <>
-              <dl className={desktop ? 'owner-stats' : 'grid grid-cols-2 gap-3'}>
+              <dl className={desktop ? 'owner-stats' : 'grid grid-cols-2 gap-2'}>
                 {stats.map(({ label, value, icon: Icon, detail, positive }) => (
                   <div key={label} className={cardClass}>
                     <dt className={`flex items-start justify-between gap-1.5 text-xs font-semibold ${mutedClass}`}>
                       {label}<Icon size={17} className="shrink-0 text-cocoa" aria-hidden="true" />
                     </dt>
-                    <dd className="mt-2 text-xl font-bold lg:text-2xl">{value}</dd>
+                    <dd className="mt-1 text-lg font-bold lg:mt-2 lg:text-2xl">{value}</dd>
                     {detail && <dd className={`mt-2 text-xs font-medium ${positive ? 'text-[#347e66]' : mutedClass}`}>{detail}</dd>}
                   </div>
                 ))}
               </dl>
-              <div className={desktop ? 'owner-grid' : 'space-y-4'}>
+              <div className={desktop ? 'owner-grid' : 'space-y-3'}>
                 <RevenueChart days={days} revenue={revenue} showComparison={showComparison} />
                 <ServiceChart counts={counts} appointmentCount={appointmentCount} />
               </div>
@@ -248,7 +275,12 @@ export default function ShopOverview({ desktop = false }: { desktop?: boolean })
   return (
     <AuthLayout lockViewport>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <PageHeader title="Tổng quan" />
+        <PageHeader title="Tổng quan" action={
+          <button type="button" aria-label="Xuất báo cáo tổng quan" onClick={exportOverview} disabled={!days.length}
+            className="grid h-10 w-9 place-items-center rounded-pill text-[#703800] enabled:hover:bg-auth-cream focus-visible:outline-amber disabled:opacity-45">
+            <Download size={18} aria-hidden="true" />
+          </button>
+        } />
         {dashboard}
       </div>
       <HomeNavigation onOverview />

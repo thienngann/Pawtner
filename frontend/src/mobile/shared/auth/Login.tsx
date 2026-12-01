@@ -25,8 +25,10 @@ export default function Login() {
         alt=""
       />
 
-      <header className="auth-heading">
-        <h1 id="login-title">Đăng nhập</h1>
+      <header className="auth-heading text-center">
+        <h1 className="relative -left-1 mt-[27px] text-center !text-lg lg:!text-login-title font-bold text-cocoa" id="login-title">
+          Đăng nhập
+        </h1>
         <p>Nhập thông tin tài khoản để tiếp tục.</p>
       </header>
 

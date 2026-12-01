@@ -1,10 +1,11 @@
-import { Bell, Calendar, House, LogOut, MapPin, MessageCircle, Search, SquarePlus, UserRound } from 'lucide-react'
+import { ArrowLeftRight, Bell, Calendar, House, LayoutDashboard, LogOut, MapPin, MessageCircle, Search, SquarePlus, UserRound } from 'lucide-react'
 import { useCallback, useContext, useRef, useState } from 'react'
-import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { DesktopComposerContext } from '../../shared/layout/desktopComposerContext'
-import { setShopOwner } from '../../features/profile/shop/shopProfileData'
+import { ownShopOverviewPath, ownShopProfilePath, setShopOwner } from '../../features/profile/shop/shopProfileData'
 import { setAccountEmail } from '../../features/profile/accountEmail'
-import { setShopRegistrationEmail } from '../../features/profile/shop/shopRegistration'
+import { readPreference, shopSettingsPath } from '../../features/settings/accountPreferences'
+import { setShopRegistrationEmail, switchToShopAccount } from '../../features/profile/shop/shopRegistration'
 import brandIcon from '../../assets/desktop-home/brand.svg'
 import DesktopNotifications from './DesktopNotifications'
 import DesktopSearch from './DesktopSearch'
@@ -20,10 +21,18 @@ const navigation = [
   { label: 'Trang cá nhân', icon: UserRound, to: '/profile' },
 ]
 
+const ownerNavigation = navigation.map((item) => {
+  if (item.to === '/map') return { label: 'Tổng quan', icon: LayoutDashboard, to: ownShopOverviewPath, activeIconClass: 'fill-none' }
+  if (item.to === '/profile') return { ...item, to: ownShopProfilePath }
+  return item
+})
+
 export default function DesktopSidebar({ compact = false }: {
   compact?: boolean
 }) {
   const location = useLocation()
+  const navigate = useNavigate()
+  const shopOwner = readPreference('shop-owner', false)
   const [searchParams] = useSearchParams()
   const searchLabel = location.pathname === '/search' ? searchParams.get('q')?.trim() || 'Tìm kiếm' : 'Tìm kiếm'
   const composerOpen = useContext(DesktopComposerContext)
@@ -44,9 +53,10 @@ export default function DesktopSidebar({ compact = false }: {
         <Search size={21} aria-hidden="true" /><span className="truncate">{searchLabel}</span>
       </button>
       <nav aria-label="Điều hướng chính">
-        {navigation.map(({ label, icon: Icon, to, activeIconClass }) => {
+        {(shopOwner ? ownerNavigation : navigation).map(({ label, icon: Icon, to, activeIconClass }) => {
           const uploads = to === '/posts/new'
-          const active = composerOpen ? uploads : !notificationsOpen && !searchOpen && Boolean(to && (location.pathname === to || location.pathname.startsWith(`${to}/`)))
+          const ownerSettings = to === ownShopProfilePath && (location.pathname === shopSettingsPath || location.pathname.startsWith(`${shopSettingsPath}/`))
+          const active = composerOpen ? uploads : !notificationsOpen && !searchOpen && Boolean(to && (location.pathname === to || location.pathname.startsWith(`${to}/`) || ownerSettings))
           const selected = active || (!to && notificationsOpen)
           const content = <><Icon size={24} color={selected ? 'black' : undefined} fill={selected ? 'black' : 'none'} className={selected ? activeIconClass : undefined} aria-hidden="true" /><span>{label}</span></>
           return to ? (
@@ -56,13 +66,25 @@ export default function DesktopSidebar({ compact = false }: {
           )
         })}
       </nav>
-      <Link className="desktop-home-logout" to="/login" replace onClick={() => {
-        setShopOwner(false)
-        setAccountEmail()
-        setShopRegistrationEmail()
-      }}><LogOut size={24} aria-hidden="true" /><span>Đăng xuất</span></Link>
+      <div className="desktop-home-account-actions">
+        <button type="button" onClick={() => {
+          if (shopOwner) {
+            setShopOwner(false)
+            navigate('/profile', { replace: true })
+          } else {
+            navigate(switchToShopAccount())
+          }
+        }}>
+          <ArrowLeftRight size={24} color="black" aria-hidden="true" /><span>{shopOwner ? 'Tài khoản cá nhân' : 'Tài khoản cửa hàng'}</span>
+        </button>
+        <Link to="/login" replace onClick={() => {
+          setShopOwner(false)
+          setAccountEmail()
+          setShopRegistrationEmail()
+        }}><LogOut size={24} aria-hidden="true" /><span>Đăng xuất</span></Link>
+      </div>
     </aside>
-    {notificationsOpen && <DesktopNotifications trigger={trigger} onClose={closePanel} />}
+    {notificationsOpen && <DesktopNotifications trigger={trigger} onClose={closePanel} shopOwner={shopOwner} />}
     {searchOpen && <DesktopSearch trigger={searchTrigger} onClose={closePanel} />}
     </>
   )
