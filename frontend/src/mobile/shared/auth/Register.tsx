@@ -9,8 +9,8 @@ import { PasswordFields } from './PasswordFields'
 import { submitPasswordForm } from './submitPasswordForm'
 
 const roles = [
-  { value: 'pet-owner', label: 'Chủ thú cưng', icon: petRole },
-  { value: 'shop-owner', label: 'Chủ cửa hàng', icon: shopRole },
+  { value: 'pet-owner', label: 'Người dùng', icon: petRole },
+  { value: 'shop-owner', label: 'Cửa hàng', icon: shopRole },
 ]
 
 export default function Register() {
@@ -27,17 +27,19 @@ export default function Register() {
         <p>Tạo tài khoản để bắt đầu trải nghiệm của bạn.</p>
       </header>
       <form className="auth-form" aria-labelledby="register-title" onInput={() => setError('')} onSubmit={(event) => submitPasswordForm(event, setError, () => navigate('/login'))}>
-        <fieldset className="auth-roles mx-auto w-full max-w-[305px] rounded-[20px] bg-auth-tab p-1">
+        <fieldset className="auth-roles mx-auto w-full max-w-[305px]">
           <legend>Bạn đăng ký với vai trò</legend>
-          {roles.map(({ value, label, icon }) => (
-            <label key={value} className="relative cursor-pointer">
-              <input className="peer sr-only" type="radio" name="role" value={value} defaultChecked={value === initialRole} />
-              <span className="auth-role-option peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-amber">
-                <img src={icon} width={24} height={24} alt="" />
-                {label}
-              </span>
-            </label>
-          ))}
+          <div className="auth-role-options bg-auth-tab">
+            {roles.map(({ value, label, icon }) => (
+              <label key={value} className="relative cursor-pointer">
+                <input className="peer sr-only" type="radio" name="role" value={value} defaultChecked={value === initialRole} />
+                <span className="auth-role-option peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-amber">
+                  <img src={icon} width={20} height={20} alt="" />
+                  {label}
+                </span>
+              </label>
+            ))}
+          </div>
         </fieldset>
         <div className="auth-register-fields">
           <FormField id="full-name" name="fullName" autoComplete="name" label="Họ và tên" placeholder="Nhập họ và tên của bạn" required />
