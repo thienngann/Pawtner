@@ -5,6 +5,7 @@ import { Bookmark, Check, ChevronLeft, Heart, MapPin, MessageSquare, Play, Plus,
 import { Link } from 'react-router-dom'
 import { accountProfile } from '../../../features/profile/user/profileData'
 import { petCarePawPawId } from '../../../features/places/mapPlaces'
+import { readPreference } from '../../../features/settings/accountPreferences'
 import { signedInEmail } from '../../../features/moderation/session'
 import { contentHidden, demoPost } from '../../../features/moderation/moderation'
 import { formatTime } from '../../../features/feed/feedData'
@@ -58,6 +59,7 @@ export default function PostFeedViewer({
   const [activeIndex, setActiveIndex] = useState(safeInitial)
   const activePost = posts[activeIndex] ?? posts[0]
   const email = signedInEmail()
+  const shopOwner = readPreference('shop-owner', false)
 
   const [states, setStates] = useState<
     Record<string, { liked: boolean; saved: boolean; following: boolean; expanded: boolean }>
@@ -384,7 +386,7 @@ export default function PostFeedViewer({
               </div>
 
               {/* Hàng 3: Thẻ địa điểm đính kèm */}
-              {activePost.placeName && activePost.placeId !== petCarePawPawId && (
+              {!shopOwner && activePost.placeName && activePost.placeId !== petCarePawPawId && (
                 <div className="mt-2.5">
                   <Link
                     to={activePost.placeId ? `/map?place=${activePost.placeId}` : '/map'}
@@ -644,7 +646,7 @@ export default function PostFeedViewer({
 
                     <div className="col-start-1 row-start-1 flex min-w-0 items-end justify-between gap-2 self-end px-2.5 pb-4">
                       <div className="min-w-0 flex-1">
-                        {post.placeName && (
+                        {!shopOwner && post.placeName && (
                           <Link
                             to={`/map?place=${post.placeId ?? 'petcare-pawpaw'}`}
                             onClick={onClose}

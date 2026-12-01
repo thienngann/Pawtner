@@ -42,7 +42,6 @@ import LandingPage from '../desktop/user/LandingPage'
 import DesktopSettings, { DesktopShopAccountSettings } from '../desktop/user/DesktopSettings'
 import DesktopShopLayout from '../desktop/user/DesktopShopLayout'
 import DesktopOwnerLayout from '../desktop/shop/DesktopOwnerLayout'
-import OwnerCommunity from '../desktop/shop/OwnerCommunity'
 import OwnerSettings from '../desktop/shop/OwnerSettings'
 import OwnerManagement from '../desktop/shop/OwnerManagement'
 import OwnerShopProfile, { ownShopPhotosPath, publicShopPhotosPath } from '../desktop/shop/OwnerShopProfile'
@@ -89,7 +88,6 @@ function AppRoutes() {
         <Route path="/login" element={<Login />} />
         <Route element={desktopOwner ? <DesktopOwnerLayout /> : undefined}>
           <Route path="/home/comments?" element={<Home insideOwnerLayout={desktopOwner} />} />
-          <Route path="/search" element={desktopOwner ? <OwnerCommunity key="search" search /> : <Search />} />
           <Route path="/booking" element={<BookingRoute />} />
           <Route path="/chat" element={<Chat />}>
             <Route path=":conversationId" element={<></>}>
@@ -97,6 +95,7 @@ function AppRoutes() {
             </Route>
           </Route>
         </Route>
+        <Route path="/search" element={<Search />} />
         <Route path="/map" element={<MapPage />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/shops/:placeId/profile" element={<PlaceShopProfile showProfile />} />

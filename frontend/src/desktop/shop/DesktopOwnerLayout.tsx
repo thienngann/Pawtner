@@ -5,7 +5,6 @@ import { setShopOwner } from '../../features/profile/shop/shopProfileData'
 import { setShopRegistrationEmail } from '../../features/profile/shop/shopRegistration'
 import { setAccountEmail } from '../../features/profile/accountEmail'
 import { shopSettingsPath } from '../../features/settings/accountPreferences'
-import Search from '../../mobile/shared/search/Search'
 import { OwnerSettingsNav } from './OwnerSettings'
 import DesktopSidebar from '../user/DesktopSidebar'
 import '../user/desktopSettings.css'
@@ -15,8 +14,6 @@ export default function DesktopOwnerLayout({ registration = false }: { registrat
   const { key, pathname } = useLocation()
 
   if (!registration) {
-    if (pathname === '/search') return <Search />
-
     const chat = pathname === '/chat' || pathname.startsWith('/chat/')
     if (pathname === shopSettingsPath || pathname.startsWith(`${shopSettingsPath}/`)) {
       return (

@@ -24,6 +24,7 @@ export default function SearchFilter({ open, onClose, onApply, desktop = false }
   return (
     <FilterSheet
       desktop={desktop}
+      nonModal={desktop}
       onClose={() => { setDraft(applied); onClose() }}
       onReset={() => setDraft(defaults)}
       onApply={() => { setApplied(draft); onApply(draft); onClose() }}

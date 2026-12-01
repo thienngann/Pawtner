@@ -49,13 +49,14 @@ function PostAction({ label, count, pressed, onClick, children }: {
 
 export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?: boolean }) {
   const desktop = useDesktopViewport()
+  const shopOwner = readPreference('shop-owner', false)
   const shopPreferences = readPreference(shopNotificationKey, shopNotificationDefaults)
   const moderation = readModeration()
   const email = signedInEmail()
   const caption = moderation.captions[demoPost.id] ?? demoPost.text
   const resolution = moderation.resolutions[demoPost.id]
   const unavailable = contentHidden(demoPost.id)
-  const baseNotifications = !desktop && readPreference('shop-owner', false)
+  const baseNotifications = !desktop && shopOwner
     ? shopNotifications.filter(({ category }) => shopPreferences.enabled && shopPreferences[category])
     : notifications
   const notificationItems = [...moderation.notices.filter((item) => item.email === email), ...baseNotifications]
@@ -372,7 +373,7 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
                   </button>
                   <div className="col-start-1 row-start-1 flex min-w-0 items-end justify-between gap-2 self-end px-2.5 pb-3">
                     <div className="min-w-0 flex-1">
-                      {post.placeName && (
+                      {!shopOwner && post.placeName && (
                         <Link
                           to={`/map?place=${post.placeId ?? 'petcare-pawpaw'}`}
                           className="inline-flex max-w-full items-center gap-1.5 rounded-field bg-black/30 p-1 text-[11px] font-bold"

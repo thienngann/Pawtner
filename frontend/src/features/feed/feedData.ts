@@ -18,6 +18,7 @@ import petsIcon from '../../assets/desktop-home/pets.png'
 import corgiImg from '../../assets/pets/corgi.jpg'
 import pugImg from '../../assets/pets/pug.jpg'
 import shorthairImg from '../../assets/search/shorthair.jpg'
+import type { MapPlace } from '../places/mapPlaces'
 
 export interface DesktopFeedItem {
   id: string
@@ -25,7 +26,7 @@ export interface DesktopFeedItem {
   avatar: string
   media: string
   mediaAlt: string
-  placeId?: string
+  placeId?: MapPlace['id']
   placeName?: string
   caption: string
   hashtags: string
@@ -61,8 +62,8 @@ export const MOCK_DESKTOP_POSTS: DesktopFeedItem[] = [
     avatar: corgiImg,
     media: corgiPoster,
     mediaAlt: 'Chó Pembroke Welsh Corgi',
-    placeId: 'happy-paws-clinic',
-    placeName: 'Happy Paws Clinic · Quận 1',
+    placeId: 'pawcare-clinic',
+    placeName: 'PawCare Clinic · Thủ Đức',
     caption: 'Một khoảnh khắc của bé Corgi.',
     hashtags: '#Corgi #TiemPhong #NhatKyThuCung #Pawtner',
     extraHashtags: '#ThuYQuan1',
@@ -78,8 +79,8 @@ export const MOCK_DESKTOP_POSTS: DesktopFeedItem[] = [
     avatar: shorthairImg,
     media: clawsPoster,
     mediaAlt: 'Mèo đưa chân ra chơi',
-    placeId: 'meow-spa-binhthanh',
-    placeName: 'Meow Grooming · Bình Thạnh',
+    placeId: 'milu-pet-spa',
+    placeName: 'Milu Pet Spa · Bình Thạnh',
     caption: 'Bé mèo giơ chân ra chơi cùng sen.',
     hashtags: '#MeoAnhLongNgan #ChamSocMeo #MeoVatThuCung',
     extraHashtags: '#GroomingMeo',
@@ -95,8 +96,6 @@ export const MOCK_DESKTOP_POSTS: DesktopFeedItem[] = [
     avatar: pugImg,
     media: pugsPoster,
     mediaAlt: 'Những chú chó Pug',
-    placeId: 'tram-cuu-ho-td',
-    placeName: 'Trạm Cứu Hộ · Làng Đại Học',
     caption: 'Chào buổi sáng cùng hội Pug!',
     hashtags: '#CuuTroDongVat #TimChuMoi #Pug #ThuDuc',
     extraHashtags: '#NhanNuoiThuCung',

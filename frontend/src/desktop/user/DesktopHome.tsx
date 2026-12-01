@@ -190,7 +190,7 @@ export default function DesktopHome({
               </button>
 
               <div className="desktop-home-post-info">
-                {currentPost.placeName && currentPost.placeId !== petCarePawPawId && (
+                {!insideOwnerLayout && currentPost.placeName && currentPost.placeId !== petCarePawPawId && (
                   <Link to={currentPost.placeId ? `/map?place=${currentPost.placeId}` : '/map'} className="desktop-home-place">
                     <span><img src={locationIcon} alt="" /></span>{currentPost.placeName}
                   </Link>
