@@ -8,11 +8,12 @@ import Button from '../../../shared/ui/Button'
 import DialogHeader from '../../../shared/ui/DialogHeader'
 import InitialAvatar from '../../../shared/ui/InitialAvatar'
 import { accountProfile } from '../../../features/profile/user/profileData'
+import { readPublishedShop, shopProfile } from '../../../features/profile/shop/shopProfileData'
+import { readPreference } from '../../../features/settings/accountPreferences'
 import SearchBar from '../../../shared/ui/SearchBar'
 import { normalizeSearch } from '../../../shared/utils/normalizeSearch'
 
 const composerPath = '/posts/new'
-const authorName = 'Đỗ Mỹ Diệu'
 const locations = ['UIT', 'Quán ăn Bạn tôi']
 const pets = [
   { name: 'Việt Việt', image: chowChow },
@@ -125,6 +126,9 @@ function PostPicker({ desktop, tags, selectedTags, onToggleTag, onSelectLocation
 export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
   const navigate = useNavigate()
   const { state } = useLocation()
+  const author = readPreference('shop-owner', false)
+    ? { ...shopProfile, name: readPublishedShop().name }
+    : { name: 'Đỗ Mỹ Diệu', initials: 'U', image: undefined }
   const pickingTags = Boolean(useMatch(`${composerPath}/tags`))
   const pickingLocation = Boolean(useMatch(`${composerPath}/location`))
   const [caption, setCaption] = useState('')
@@ -181,9 +185,9 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
             if (caption.trim() || video) closeComposer()
           }}>
             <div className="flex items-center gap-3 pl-0.5">
-              <PostAvatar initials="U" size={desktop ? 'size-9' : 'size-10'} />
+              <PostAvatar initials={author.initials} image={author.image} size={desktop ? 'size-9' : 'size-10'} />
               <div className="min-w-0">
-                <p className={`${desktop ? 'text-base' : 'text-sm'} font-medium`}>{authorName}</p>
+                <p className={`${desktop ? 'text-base' : 'text-sm'} font-medium`}>{author.name}</p>
                 {(location || selectedTags.length > 0) && (
                   <p className={`break-words ${desktop ? 'text-base' : 'text-sm'} text-cocoa`}>{[location, ...selectedTags].filter(Boolean).join(' · ')}</p>
                 )}
