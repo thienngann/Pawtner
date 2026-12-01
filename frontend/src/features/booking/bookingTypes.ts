@@ -1,6 +1,9 @@
+export type BookedService = { name: string; price: number | null; duration: number }
+
 export type Appointment = {
   id: string
   service: string
+  services?: BookedService[]
   shop: string
   pet: string
   date: string

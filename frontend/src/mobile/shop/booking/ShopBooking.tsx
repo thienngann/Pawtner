@@ -55,7 +55,7 @@ function AppointmentRow({ item, onAction, onMenu, menuOpen }: { item: ShopAppoin
     aria-label={`Xem chi tiết lịch ${item.reference ?? item.id}, ${item.pet}, ${item.service}, ${time} ngày ${date}, ${item.status}`}>
     <span className={styles.appointmentTime}><strong>{time}</strong><span>{endTime(item)}</span></span>
     <span className={styles.appointmentInfo}>
-      <span className={styles.appointmentTitle}><strong>{item.pet}</strong><span aria-hidden="true">·</span><span>{item.service}</span></span>
+      <span className={styles.appointmentTitle}><strong>{item.pet}</strong><span aria-hidden="true">·</span><span>{item.services && item.services.length > 1 ? `${item.services[0].name} +${item.services.length - 1}` : item.service}</span></span>
       <span className={styles.appointmentCustomer}>{item.customer} · #{item.reference ?? item.id}</span>
     </span>
     <ChevronRight size={18} className="text-muted" aria-hidden="true" />

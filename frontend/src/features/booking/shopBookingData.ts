@@ -1,4 +1,4 @@
-﻿import type { Appointment, AppointmentDetails } from './bookingTypes'
+import type { Appointment, AppointmentDetails, BookedService } from './bookingTypes'
 import { thuHaBooking } from './shopBookingSample'
 import { createShopCareHistoryMock } from './shopBookingHistoryMock'
 
@@ -11,6 +11,7 @@ export type ShopAppointment = {
   breed?: string
   notes?: string
   service: string
+  services?: BookedService[]
   price?: number
   duration?: number
   date: string

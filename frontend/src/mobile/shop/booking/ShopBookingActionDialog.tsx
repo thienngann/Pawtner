@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { ShopAppointment } from '../../../features/booking/shopBookingData'
 import { AppointmentSummary, BookingButton, BookingModal, Notice, type BookingAction } from './ShopBookingUi'
-import { vaccineMissingFields } from '../../../features/booking/shopBookingLogic'
+import { isHealthAppointment, vaccineMissingFields } from '../../../features/booking/shopBookingLogic'
 import styles from './ShopBookingDetails.module.css'
 
 export default function ShopBookingActionDialog({ item, action, onClose, onSave, onOpenHealth }: {
@@ -14,7 +14,7 @@ export default function ShopBookingActionDialog({ item, action, onClose, onSave,
   const [careNote, setCareNote] = useState(item.care?.notes ?? '')
   const [checked, setChecked] = useState(false)
   const [error, setError] = useState('')
-  const medical = item.medical && action === 'finish'
+  const medical = action === 'finish' && isHealthAppointment(item)
   const title = action === 'confirm' ? 'Xác nhận lịch hẹn?' : action === 'start' ? `Bắt đầu dịch vụ cho ${item.pet}?` : action === 'cancel' ? `Hủy lịch hẹn của ${item.pet}?` : medical ? `Hoàn tất lượt khám của ${item.pet}?` : `Hoàn tất dịch vụ cho ${item.pet}?`
   const subtitle = action === 'confirm' ? 'Lịch hẹn sẽ chuyển từ Chờ xác nhận sang Đã xác nhận.' : action === 'start' ? 'Chỉ bắt đầu khi cửa hàng đã tiếp nhận thú cưng.' : action === 'cancel' ? 'Vui lòng chọn lý do trước khi xác nhận hủy.' : medical ? 'Kiểm tra nội dung khám và tình trạng thực hiện tiêm chủng.' : 'Kiểm tra hồ sơ lần chăm sóc trước khi chuyển sang Đã hoàn thành.'
   const vaccineMissing = vaccineMissingFields(item.health?.fields ?? {})

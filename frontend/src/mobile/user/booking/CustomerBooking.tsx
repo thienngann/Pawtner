@@ -103,6 +103,16 @@ function BookingCard({ appointment, review, onAction, onMessage, onRebook }: {
   )
 }
 
+function currentShopBookingPlace(): MapPlace | undefined {
+  const [first, ...rest] = readShopServices().filter(({ active }) => active).map((service) => ({
+    ...service,
+    description: service.description || shopPlace.services.find(({ name }) => name === service.name)?.description || '',
+  }))
+  if (!first) return
+  const shop = readPublishedShop()
+  return { ...shopPlace, name: shop.name, address: shop.address, services: [first, ...rest] }
+}
+
 export default function CustomerBooking({ requestedId }: { requestedId: string | null }) {
   const navigate = useNavigate()
   const desktop = useDesktopViewport()
@@ -115,7 +125,9 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
     ? appointments.filter(({ id }) => id === requestedId)
     : appointments.filter(({ status }) => selectedTab === 'Tất cả' || selectedTab === status)
   const activeAppointment = appointments.find(({ id }) => id === active?.id)
-  const rebookPlace = active?.mode === 'rebook' && places.find(({ id }) => id === activeAppointment?.shopId)
+  const rebookPlace = active?.mode === 'rebook' && (activeAppointment?.shopId === shopPlace.id
+    ? currentShopBookingPlace()
+    : places.find(({ id }) => id === activeAppointment?.shopId))
 
   function closeDialog() {
     setActive(undefined)
@@ -123,13 +135,9 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
   }
 
   function startBooking() {
-    const [first, ...rest] = readShopServices().filter(({ active }) => active).map((service) => ({
-      ...service,
-      description: service.description || shopPlace.services.find(({ name }) => name === service.name)?.description || '',
-    }))
-    const shop = readPublishedShop()
+    const shop = currentShopBookingPlace()
     const options: MapPlace[] = places.filter(({ id }) => id !== shopPlace.id)
-    if (first) options.unshift({ ...shopPlace, name: shop.name, address: shop.address, services: [first, ...rest] })
+    if (shop) options.unshift(shop)
     setNewBookingPlaces(options)
   }
 
@@ -209,14 +217,15 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
         }} />
       )}
       {newBookingPlaces && <ScheduleBookingDialog bookingPlaces={newBookingPlaces} onClose={closeDialog} onBooked={refreshAppointments} />}
-      {rebookPlace && (
+      {rebookPlace ? (
         <ScheduleBookingDialog
           place={rebookPlace}
+          initialServiceNames={activeAppointment?.services?.map(({ name }) => name).filter((name) => rebookPlace.services.some((service) => service.name === name))}
           initialService={rebookPlace.services.find(({ name }) => name === activeAppointment?.service)}
           onClose={closeDialog}
           onBooked={refreshAppointments}
         />
-      )}
+      ) : active?.mode === 'rebook' && <ScheduleBookingDialog bookingPlaces={places.filter(({ id }) => id !== shopPlace.id)} onClose={closeDialog} onBooked={refreshAppointments} />}
     </>
   )
 }

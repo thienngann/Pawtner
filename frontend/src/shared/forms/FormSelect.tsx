@@ -3,7 +3,7 @@ import { useRef, useState } from 'react'
 import FieldPopover from './FieldPopover'
 import { formControlClass } from './formControlClass'
 
-export default function FormSelect({ id, label, name, options, initialValue, value, onChange, inline = false, required = true, className = '', labelClassName = '', popoverMinWidth, chevron }: {
+export default function FormSelect({ id, label, name, options, initialValue, value, onChange, multiple, inline = false, required = true, disabled = false, className = '', labelClassName = '', popoverMinWidth, chevron }: {
   id: string
   label: string
   name: string
@@ -11,8 +11,10 @@ export default function FormSelect({ id, label, name, options, initialValue, val
   initialValue?: string
   value?: string
   onChange?: (value: string) => void
+  multiple?: { values: string[]; onChange: (values: string[]) => void }
   inline?: boolean
   required?: boolean
+  disabled?: boolean
   className?: string
   labelClassName?: string
   popoverMinWidth?: number
@@ -21,47 +23,63 @@ export default function FormSelect({ id, label, name, options, initialValue, val
   const triggerRef = useRef<HTMLButtonElement>(null)
   const [selection, setSelection] = useState(initialValue)
   const selected = options.find((option) => option.value === (value ?? selection)) ?? options[0]
+  const selectedValues = multiple?.values ?? (selected ? [selected.value] : [])
+  const selectedLabel = selectedValues.length > 1
+    ? `${selectedValues.length} dịch vụ đã chọn`
+    : options.find((option) => option.value === selectedValues[0])?.label ?? 'Chọn dịch vụ'
   const [open, setOpen] = useState(false)
   const listId = `${id}-options`
+
+  function close() {
+    setOpen(false)
+    triggerRef.current?.focus()
+  }
 
   return (
     <div className={`flex gap-field-gap ${inline ? 'items-center' : 'flex-col'}`}>
       <span id={`${id}-label`} className={`${inline ? 'w-24 shrink-0 text-xs font-bold' : 'text-sm font-bold'} ${labelClassName}`}>{label}{required && ' *'}</span>
-      <input type="hidden" name={name} value={selected.value} />
+      {selectedValues.map((selectedValue) => <input key={selectedValue} type="hidden" name={name} value={selectedValue} disabled={disabled} />)}
       <button
         id={id}
         ref={triggerRef}
         type="button"
-        aria-label={`${label}, ${selected.label}`}
-        aria-expanded={open}
+        disabled={disabled}
+        aria-label={`${label}, ${selectedLabel}`}
+        aria-expanded={open && !disabled}
         aria-controls={listId}
         onClick={() => setOpen((current) => !current)}
         className={`flex h-field-height items-center justify-between gap-2 text-left ${formControlClass} ${inline ? 'min-w-0 flex-1' : ''} ${className}`}
       >
-        <span className="min-w-0 truncate">{selected.label}</span>
+        <span className="min-w-0 truncate">{selectedLabel}</span>
         {chevron
           ? <img src={chevron} alt="" width={18} height={18} className={`shrink-0 ${open ? 'rotate-180' : ''}`} />
           : <ChevronDown size={17} aria-hidden="true" className={`shrink-0 text-muted ${open ? 'rotate-180' : ''}`} />}
       </button>
-      <FieldPopover id={listId} triggerId={id} open={open} onClose={() => setOpen(false)} minWidth={popoverMinWidth}>
+      <FieldPopover id={listId} triggerId={id} open={open && !disabled} onClose={() => setOpen(false)} minWidth={popoverMinWidth}>
         <div role="group" aria-labelledby={`${id}-label`} className="space-y-1 rounded-hero border border-auth-line bg-white p-1.5">
           {options.map((option) => (
             <button
               key={option.value}
               type="button"
-              aria-pressed={option.value === selected.value}
+              aria-pressed={selectedValues.includes(option.value)}
               onClick={() => {
+                if (multiple) {
+                  multiple.onChange(selectedValues.includes(option.value)
+                    ? selectedValues.filter((value) => value !== option.value)
+                    : [...selectedValues, option.value])
+                  return
+                }
                 if (value === undefined) setSelection(option.value)
                 onChange?.(option.value)
-                setOpen(false)
-                triggerRef.current?.focus()
+                close()
               }}
               className="flex min-h-10 w-full items-center justify-between gap-2 rounded-field px-3 py-2 text-left text-sm font-semibold focus-visible:outline-amber aria-pressed:bg-amber/20 aria-pressed:text-cocoa"
             >
               {option.label}
-              {option.value === selected.value && <Check size={16} aria-hidden="true" className="shrink-0" />}
+              {selectedValues.includes(option.value) && <Check size={16} aria-hidden="true" className="shrink-0" />}
             </button>
           ))}
+          {multiple && <button type="button" onClick={close} className="min-h-9 w-full rounded-field border-t border-auth-line text-sm font-bold text-cocoa focus-visible:outline-amber">Xong</button>}
         </div>
       </FieldPopover>
     </div>
