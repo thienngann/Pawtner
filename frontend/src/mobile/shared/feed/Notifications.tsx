@@ -1,25 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import avatar from '../../../assets/search/pets.jpg'
-import type { NotificationItem } from '../../../features/feed/notificationData'
+import { useNavigate } from 'react-router-dom'
+import { useNotifications } from '../../../features/notifications/notificationContext'
 import DialogHeader from '../../../shared/ui/DialogHeader'
 import GestureBar from '../layout/GestureBar'
 import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
 
 const filters = ['Tất cả', 'Chưa đọc'] as const
 
-export default function Notifications({ items, open, unreadIds, onRead, onReadAll, onClose }: {
-  items: readonly NotificationItem[]
-  open: boolean
-  unreadIds: string[]
-  onRead: (id: string) => void
-  onReadAll: () => void
-  onClose: () => void
-}) {
+export default function Notifications({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { items, unreadCount, loading, error, inboxUnavailable, retry, hasMore, loadMore, markRead, markAllRead } = useNotifications()
+  const navigate = useNavigate()
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [filter, setFilter] = useState<(typeof filters)[number]>(filters[0])
   const visibleNotifications = filter === filters[0]
     ? items
-    : items.filter(({ id }) => unreadIds.includes(id))
+    : items.filter(({ unread }) => unread)
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -46,48 +42,54 @@ export default function Notifications({ items, open, unreadIds, onRead, onReadAl
             items={filters}
             selected={filter}
             onChange={setFilter}
-            counts={{ 'Tất cả': items.length, 'Chưa đọc': unreadIds.length }}
+            counts={{ 'Tất cả': items.length, 'Chưa đọc': unreadCount }}
             className="mx-4"
           />
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {visibleNotifications.length ? (
-            <ul className="flex flex-col gap-1">
-              {visibleNotifications.map(({ id, message, time }) => {
-                const unread = unreadIds.includes(id)
-                return (
-                  <li key={id} className={unread ? 'bg-auth-cream' : undefined}>
-                    <button
-                      type="button"
-                      aria-disabled={!unread}
-                      onClick={() => {
-                        if (unread) onRead(id)
-                      }}
-                      className="flex min-h-[68px] w-full items-center gap-3 px-3 py-2 text-left text-[#27221b] focus-visible:outline focus-visible:-outline-offset-2"
-                    >
-                      <img src={avatar} alt="" className="size-11 shrink-0 rounded-full object-cover" />
-                      <span className="min-w-0 flex-1">
-                        <span className={`block text-sm ${unread ? 'font-bold' : 'font-semibold'}`}>{message}</span>
-                        <span className="mt-1 block text-xs">{time}</span>
+            <ul className="flex flex-col gap-1 px-2">
+              {visibleNotifications.map(({ id, message, body, time, unread, to }) => (
+                <li key={id} className={`overflow-hidden rounded-lg ${unread ? 'bg-auth-cream' : ''}`}>
+                  <button
+                    type="button"
+                    aria-disabled={!unread && !to}
+                    onClick={() => {
+                      if (unread) markRead(id)
+                      if (to) {
+                        onClose()
+                        navigate(to)
+                      }
+                    }}
+                    className="flex min-h-[68px] w-full items-center gap-3 px-3 py-2 text-left text-[#27221b] focus-visible:outline focus-visible:-outline-offset-2"
+                  >
+                    <img src={avatar} alt="" className="size-11 shrink-0 rounded-full object-cover" />
+                    <span className="min-w-0 flex-1">
+                      <span className={`block text-sm ${unread ? 'font-bold' : 'font-semibold'}`}>{message}</span>
+                      {body && <span className="block text-sm">{body}</span>}
+                      <span className="mt-1 block text-xs">{time}</span>
+                    </span>
+                    {unread && (
+                      <span className="size-[7px] shrink-0 rounded-full bg-[#a35e00]">
+                        <span className="sr-only">Chưa đọc</span>
                       </span>
-                      {unread && (
-                        <span className="size-[7px] shrink-0 rounded-full bg-[#a35e00]">
-                          <span className="sr-only">Chưa đọc</span>
-                        </span>
-                      )}
-                    </button>
-                  </li>
-                )
-              })}
+                    )}
+                  </button>
+                </li>
+              ))}
             </ul>
-          ) : (
-            <p role="status" className="px-4 py-8 text-center text-sm text-muted">Không có thông báo chưa đọc.</p>
+          ) : !loading && !error && !inboxUnavailable && !hasMore && (
+            <p role="status" className="px-4 py-8 text-center text-sm text-muted">{filter === 'Chưa đọc' ? 'Không có thông báo chưa đọc.' : 'Chưa có thông báo.'}</p>
           )}
+          {inboxUnavailable && <p role="status" className="p-4 text-sm">{inboxUnavailable}</p>}
+          {loading && <p role="status" className="p-4 text-sm">Đang tải thông báo…</p>}
+          {error && <div role="alert" className="p-4 text-sm">{error} <button type="button" className="underline" onClick={retry}>Thử lại</button></div>}
+          {hasMore && !loading && !error && <button type="button" className="w-full p-3 text-sm font-bold" onClick={loadMore}>Tải thêm</button>}
         </div>
         <button
           type="button"
-          disabled={unreadIds.length === 0}
-          onClick={onReadAll}
+          disabled={unreadCount === 0}
+          onClick={markAllRead}
           className="min-h-11 shrink-0 border-t border-black/5 px-3 text-sm font-bold disabled:text-search-inactive"
         >
           Đánh dấu tất cả đã đọc

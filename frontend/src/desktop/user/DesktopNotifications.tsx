@@ -1,35 +1,25 @@
-import { useContext, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { X } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import avatar from '../../assets/search/pets.jpg'
-import { readModeration } from '../../features/moderation/moderation'
-import { signedInEmail } from '../../features/moderation/session'
-import { notifications as sampleNotifications, shopNotifications } from '../../features/feed/notificationData'
-import type { NotificationItem } from '../../features/feed/notificationData'
-import { readPreference, shopNotificationDefaults, shopNotificationKey } from '../../features/settings/accountPreferences'
-import { NotificationReadContext } from '../../features/feed/notificationReadContext'
+import { useNotifications } from '../../features/notifications/notificationContext'
 import UnderlineTabs from '../../shared/layout/UnderlineTabs'
 
 const filters = ['Tất cả', 'Chưa đọc'] as const
 
-export default function DesktopNotifications({ trigger, onClose, shopOwner = false }: {
+export default function DesktopNotifications({ trigger, onClose }: {
   trigger: RefObject<HTMLButtonElement | null>
   onClose: () => void
-  shopOwner?: boolean
 }) {
   const panel = useRef<HTMLElement>(null)
   const navigate = useNavigate()
-  const [readIds, setReadIds] = useContext(NotificationReadContext)!
+  const { items: notifications, unreadCount, loading, error, inboxUnavailable, retry, hasMore, loadMore, markRead, markAllRead } = useNotifications()
   const [filter, setFilter] = useState<(typeof filters)[number]>('Tất cả')
-  const preferences = readPreference(shopNotificationKey, shopNotificationDefaults)
-  const items = shopOwner ? shopNotifications.filter(({ category }) => preferences.enabled && preferences[category]) : sampleNotifications
-  const notifications: NotificationItem[] = [...readModeration().notices.filter(({ email }) => email === signedInEmail()), ...items]
-  const unread = notifications.filter(({ id, unread }) => unread && !readIds.includes(id))
-  const unreadIds = new Set(unread.map(({ id }) => id))
-  const earlier = notifications.filter(({ id }) => !unreadIds.has(id))
+  const unreadItems = notifications.filter((item) => item.unread)
+  const earlier = notifications.filter((item) => !item.unread)
   const groups = [
-    { label: 'Chưa đọc', items: unread },
+    { label: 'Chưa đọc', items: unreadItems },
     ...(filter === 'Tất cả' ? [{ label: 'Đã đọc', items: earlier }] : []),
   ].filter(({ items }) => items.length)
 
@@ -69,7 +59,7 @@ export default function DesktopNotifications({ trigger, onClose, shopOwner = fal
         items={filters}
         selected={filter}
         onChange={setFilter}
-        counts={{ 'Tất cả': notifications.length, 'Chưa đọc': unread.length }}
+        counts={{ 'Tất cả': notifications.length, 'Chưa đọc': unreadCount }}
         className="desktop-notifications-filters"
       />
       <div className="desktop-notifications-list">
@@ -77,28 +67,32 @@ export default function DesktopNotifications({ trigger, onClose, shopOwner = fal
           <section key={label}>
             <h3>{label}</h3>
             <ul>
-              {items.map(({ id, message, time, to }) => (
+              {items.map(({ id, message, body, time, to, unread }) => (
                 <li key={id}>
-                  <button type="button" aria-disabled={!to && !unreadIds.has(id)} onClick={() => {
-                    if (unreadIds.has(id)) setReadIds((current) => [...current, id])
+                  <button type="button" data-unread={unread || undefined} aria-disabled={!to && !unread} onClick={() => {
+                    if (unread) markRead(id)
                     if (to) { onClose(); navigate(to) }
                   }}>
                     <img src={avatar} alt="" />
-                    <span>{message}<small>{time}</small></span>
-                    {unreadIds.has(id) && <span className="desktop-notifications-dot"><span className="sr-only">Chưa đọc</span></span>}
+                    <span>{message}{body && <span className="block text-sm font-normal">{body}</span>}<small>{time}</small></span>
+                    {unread && <span className="desktop-notifications-dot"><span className="sr-only">Chưa đọc</span></span>}
                   </button>
                 </li>
               ))}
             </ul>
           </section>
         ))}
-        {!groups.length && <p role="status">Không có thông báo chưa đọc.</p>}
+        {!groups.length && !loading && !error && !inboxUnavailable && !hasMore && <p role="status">{filter === 'Chưa đọc' ? 'Không có thông báo chưa đọc.' : 'Chưa có thông báo.'}</p>}
+        {inboxUnavailable && <p role="status">{inboxUnavailable}</p>}
+        {loading && <p role="status">Đang tải thông báo…</p>}
+        {error && <p role="alert">{error} <button type="button" className="underline" onClick={retry}>Thử lại</button></p>}
+        {hasMore && !loading && !error && <button type="button" className="w-full p-3 text-sm font-bold" onClick={loadMore}>Tải thêm</button>}
       </div>
       <button
         className="desktop-notifications-read-all"
         type="button"
-        disabled={!unread.length}
-        onClick={() => setReadIds((current) => [...current, ...unreadIds])}
+        disabled={!unreadCount}
+        onClick={markAllRead}
       >
         Đánh dấu tất cả đã đọc
       </button>

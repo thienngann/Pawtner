@@ -1,0 +1,72 @@
+package pawtner.notification;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+@Repository
+public class NotificationRepository {
+    private final JdbcClient jdbc;
+    private final JsonMapper json;
+
+    public NotificationRepository(JdbcClient jdbc, JsonMapper json) {
+        this.jdbc = jdbc;
+        this.json = json;
+    }
+
+    private static final String COLUMNS = "id, type, title, body, url, data, created_at, read_at";
+
+    public record Item(UUID id, NotificationType type, String title, String body, String url, JsonNode data,
+            OffsetDateTime createdAt, OffsetDateTime readAt) {}
+
+    record Cursor(OffsetDateTime createdAt, UUID id) {}
+
+    private org.springframework.jdbc.core.RowMapper<Item> mapper() {
+        return (row, index) -> {
+            String data = row.getString("data");
+            return new Item(row.getObject("id", UUID.class), NotificationType.valueOf(row.getString("type")),
+                    row.getString("title"), row.getString("body"), row.getString("url"),
+                    data == null ? null : json.readTree(data), row.getObject("created_at", OffsetDateTime.class),
+                    row.getObject("read_at", OffsetDateTime.class));
+        };
+    }
+
+    List<Item> list(UUID userId, Cursor cursor, int limit, boolean unreadOnly) {
+        var query = jdbc.sql("SELECT " + COLUMNS + " FROM notifications WHERE user_id = :userId"
+                + (unreadOnly ? " AND read_at IS NULL" : "")
+                + (cursor == null ? "" : " AND (created_at, id) < (:createdAt, :id)")
+                + " ORDER BY created_at DESC, id DESC LIMIT :limit")
+                .param("userId", userId).param("limit", limit);
+        if (cursor != null) query.param("createdAt", cursor.createdAt()).param("id", cursor.id());
+        return query.query(mapper()).list();
+    }
+
+    long unreadCount(UUID userId) {
+        return jdbc.sql("SELECT count(*) FROM notifications WHERE user_id = :userId AND read_at IS NULL")
+                .param("userId", userId).query(Long.class).single();
+    }
+
+    Item markRead(UUID userId, UUID id) {
+        return jdbc.sql("""
+                UPDATE notifications SET read_at = COALESCE(read_at, clock_timestamp())
+                WHERE user_id = :userId AND id = :id RETURNING
+                """ + COLUMNS).param("userId", userId).param("id", id).query(mapper()).optional().orElse(null);
+    }
+
+    void markAllRead(UUID userId) {
+        jdbc.sql("UPDATE notifications SET read_at = clock_timestamp() WHERE user_id = :userId AND read_at IS NULL")
+                .param("userId", userId).update();
+    }
+
+    Item insert(UUID userId, NotificationType type, String title, String body, String url) {
+        return jdbc.sql("""
+                INSERT INTO notifications (user_id, type, title, body, url)
+                VALUES (:userId, :type, :title, :body, :url) RETURNING
+                """ + COLUMNS).param("userId", userId).param("type", type.name())
+                .param("title", title).param("body", body).param("url", url).query(mapper()).single();
+    }
+}
