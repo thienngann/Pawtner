@@ -7,7 +7,6 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import desktopPets from '../../../assets/desktop-home/pets.png'
 import searchFriend from '../../../assets/desktop-home/search-friend.svg'
 import searchShop from '../../../assets/desktop-home/search-shop.png'
-import searchStar from '../../../assets/desktop-home/search-star.svg'
 import searchFollow from '../../../assets/desktop-home/search-follow.svg'
 import searchPlay from '../../../assets/desktop-home/search-play.svg'
 import { accountProfile } from '../../../features/profile/user/profileData'
@@ -18,11 +17,12 @@ import SearchFilter from './SearchFilter'
 import SearchBar from '../../../shared/ui/SearchBar'
 import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
 import { normalizeSearch } from '../../../shared/utils/normalizeSearch'
+import { shopDetailsPath } from '../../../features/shops/shopApi'
+import { useShops } from '../../../features/shops/useShopRequest'
 import { readRecentSearches, rememberSearch, saveRecentSearches } from './searchHistory'
 
 const categories = ['Tất cả', 'Người dùng', 'Video', 'Cửa hàng']
 const profileName = 'Vitamin Mèo'
-const shopName = 'Vitamin Chó Mèo'
 const catQuery = 'Mèo tây chân ngắn'
 const videoFilters = [
   { daysAgo: 2, group: 'Đã thích' },
@@ -63,12 +63,14 @@ function filterVideos(videos: typeof thumbnails, filters: Record<string, string>
   return results
 }
 
-function ResultProfile({ name, image, isShop = false, desktop, children }: {
+function ResultProfile({ name, image, isShop = false, desktop, to, usePlaceholder = false, children }: {
   name: string
   image: string
   isShop?: boolean
   desktop: boolean
-  children: ReactNode
+  to?: string
+  usePlaceholder?: boolean
+  children?: ReactNode
 }) {
   const [active, setActive] = useState(false)
 
@@ -76,12 +78,12 @@ function ResultProfile({ name, image, isShop = false, desktop, children }: {
     <section className="px-3.5">
       <h2 className="text-sm font-bold">{isShop ? 'Cửa hàng' : 'Người dùng'}</h2>
       <div className="mt-3.5 flex items-center gap-2.5 pr-1.5">
-        <Link to={accountProfile(name)} aria-label={`Xem hồ sơ ${name}`} className="shrink-0 rounded-full focus-visible:outline-amber">
-          <img src={image} alt="" className={`size-[45px] rounded-full ${isShop && !desktop ? 'bg-auth-tab object-contain p-2' : 'object-cover'}`} />
+        <Link to={to ?? accountProfile(name)} aria-label={`Xem hồ sơ ${name}`} className="shrink-0 rounded-full focus-visible:outline-amber">
+          <img src={image} alt="" className={`size-[45px] rounded-full ${usePlaceholder && !desktop ? 'bg-auth-tab object-contain p-2' : 'object-cover'}`} />
         </Link>
         <div className="min-w-0 flex-1">
           <h3 className="text-sm font-semibold">
-            {name}{isShop && <span className="ml-1.5 whitespace-nowrap text-xs font-medium">(2.0 km)</span>}
+            {to ? <Link to={to}>{name}</Link> : name}
           </h3>
           <div className={`text-xs font-medium ${isShop ? 'mt-0.5' : 'mt-1'}`}>{children}</div>
         </div>
@@ -120,7 +122,9 @@ export default function SearchContent({ desktop, autoFocus = false, panel = fals
   const term = normalizeSearch(query)
   const matches = (value: string) => normalizeSearch(value).includes(term)
   const showUser = matches(profileName) && ((!desktop && category === 'Tất cả') || category === 'Người dùng')
-  const showShop = (matches(shopName) || matches(profileName)) && ((!desktop && category === 'Tất cả') || category === 'Cửa hàng')
+  const shops = useShops()
+  const searchShops = category === 'Tất cả' || category === 'Cửa hàng'
+  const matchingShops = searchShops && shops.status === 'ready' ? shops.data.filter(({ name, category, address }) => matches([name, category, address].join(' '))) : []
   const matchingVideos = matches(profileName) || matches(catQuery) ? thumbnails : thumbnails.filter(({ post }) =>
     normalizeSearch(`${post.author} ${post.caption} ${post.mediaAlt} ${post.hashtags}`).includes(term))
   const showVideos = matchingVideos.length > 0 && (category === 'Tất cả' || category === 'Video')
@@ -194,16 +198,24 @@ export default function SearchContent({ desktop, autoFocus = false, panel = fals
           </div>
           <div className={`mt-2.5 flex flex-col gap-4 ${desktop ? 'desktop-search-results' : ''}`}>
             {showUser && <ResultProfile desktop={desktop} name={profileName} image={desktop ? desktopPets : petsImage}>Sống tại Cần Thơ</ResultProfile>}
-            {showShop && (
-              <ResultProfile desktop={desktop} name={shopName} image={desktop ? searchShop : pawPrint} isShop>
-                <span className="flex flex-wrap items-center gap-1.5">
-                  {desktop ? <img src={searchStar} alt="" /> : <Star size={12} className="fill-cocoa text-cocoa" strokeWidth={0} />}
-                  <strong>4.9</strong> <span className={desktop ? 'basis-full' : undefined}>Đồ chơi thú cưng</span>
-                </span>
+            {searchShops && shops.status === 'loading' && <p role="status" className="px-3.5 text-sm">Đang tải cửa hàng…</p>}
+            {searchShops && shops.status === 'error' && <p role="alert" className="px-3.5 text-sm">{shops.message}</p>}
+            {matchingShops.map((shop) => (
+              <ResultProfile key={shop.id} desktop={desktop} name={shop.name} image={shop.imageUrl ?? (desktop ? searchShop : pawPrint)}
+                usePlaceholder={!shop.imageUrl} to={shopDetailsPath(shop.id)} isShop>
+                {typeof shop.averageRating === 'number' && (
+                  <span className="flex items-center gap-1">
+                    <Star size={12} className="fill-cocoa text-cocoa" aria-hidden="true" />
+                    <strong>{shop.averageRating.toLocaleString('vi-VN', { minimumFractionDigits: 1 })}</strong>
+                    <span>({shop.reviewCount})</span>
+                  </span>
+                )}
+                {shop.description && <span className="block">{shop.description}</span>}
+                {shop.address && <span className="block">{shop.address}</span>}
               </ResultProfile>
-            )}
+            ))}
             {showVideos && (
-              <section className={desktop ? 'desktop-search-videos' : showShop || showUser ? 'pt-1' : undefined}>
+              <section className={desktop ? 'desktop-search-videos' : matchingShops.length > 0 || showUser ? 'pt-1' : undefined}>
                 <h2 className={desktop ? 'sr-only' : 'mb-2.5 px-3.5 text-sm font-bold'}>Video</h2>
                 {videos.length === 0 && <p role="status" className="px-3.5 text-sm">Không có video phù hợp với bộ lọc.</p>}
                 <div className={desktop ? 'search-video-grid' : 'grid grid-cols-3 gap-0.5'}>
@@ -239,7 +251,7 @@ export default function SearchContent({ desktop, autoFocus = false, panel = fals
                 </div>
               </section>
             )}
-            {!showUser && !showShop && !showVideos && <p role="status" className="px-3.5 text-sm">Không tìm thấy kết quả.</p>}
+            {!showUser && !matchingShops.length && !showVideos && (!searchShops || shops.status === 'ready') && <p role="status" className="px-3.5 text-sm">Không tìm thấy kết quả.</p>}
           </div>
         </>
       ) : recent.length > 0 && (

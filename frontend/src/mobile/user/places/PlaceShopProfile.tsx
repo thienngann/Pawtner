@@ -1,6 +1,10 @@
 import { Link, Navigate, useLocation, useMatch, useParams } from 'react-router-dom'
 import { Star } from 'lucide-react'
+import { useCallback } from 'react'
 import type { ReactNode } from 'react'
+import type { ShopDetails } from '../../../features/shops/shopApi'
+import { getShop, shopDetailsPath } from '../../../features/shops/shopApi'
+import { useShopRequest } from '../../../features/shops/useShopRequest'
 import OwnerShopProfile from '../../../desktop/shop/OwnerShopProfile'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import { formatServicePrice, placesForViewport } from '../../../features/places/mapPlaces'
@@ -26,7 +30,7 @@ export default function PlaceShopProfile({ showProfile = false, showReviews = fa
   const { state } = useLocation()
   const informationPath = useMatch('/shops/:placeId/information')
   const place = placesForViewport(desktop).find(({ id }) => id === placeId)
-  if (!place) return <Navigate to="/map" replace />
+  if (!place) return placeId ? <ApiShopProfile id={placeId} desktop={desktop} showReviews={showReviews} /> : <Navigate to="/map" replace />
   const hasPetCareReviews = place.id === 'petcare-pawpaw'
 
   if (showProfile) return desktop
@@ -112,6 +116,126 @@ export default function PlaceShopProfile({ showProfile = false, showReviews = fa
             </InformationCard>
           </Link>
         )}
+      </div>
+    </PlaceShopPageLayout>
+  )
+}
+
+const reviewDateFormat = new Intl.DateTimeFormat('vi-VN', {
+  dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh',
+})
+const reviewMonthFormat = new Intl.DateTimeFormat('vi-VN', {
+  month: 'numeric', year: 'numeric', timeZone: 'Asia/Ho_Chi_Minh',
+})
+
+function formatDuration(minutes: number) {
+  const hours = Math.floor(minutes / 60)
+  const remainder = minutes % 60
+  return [
+    hours ? `${hours} giờ` : '',
+    remainder ? `${remainder} phút` : '',
+  ].filter(Boolean).join(' ')
+}
+
+function ApiShopReviews({ shop }: { shop: ShopDetails }) {
+  if (typeof shop.averageRating !== 'number') {
+    return <InformationCard><p className="text-settings-copy">Chưa có đánh giá.</p></InformationCard>
+  }
+
+  const currentMonth = reviewMonthFormat.format(new Date())
+  const counts = [5, 4, 3, 2, 1].map((score) => shop.reviews.filter(({ rating }) => rating === score).length)
+  const recentCount = shop.reviews.filter(({ createdAt }) => reviewMonthFormat.format(new Date(createdAt)) === currentMonth).length
+  return (
+    <>
+      <RatingSummary score={shop.averageRating} count={shop.reviewCount}>
+        <RatingBreakdown counts={counts} total={shop.reviewCount} recentCount={recentCount} />
+      </RatingSummary>
+      <h2 className="px-1 text-base font-bold">Đánh giá gần đây</h2>
+      <ul aria-label="Danh sách đánh giá" className="space-y-3 lg:space-y-4">
+        {shop.reviews.map(({ id, reviewerName, createdAt, rating, comment }) => (
+          <ShopReviewCard key={id} review={{
+            name: reviewerName,
+            initials: reviewerName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase(),
+            date: reviewDateFormat.format(new Date(createdAt)),
+            score: rating,
+            text: comment,
+          }} />
+        ))}
+      </ul>
+    </>
+  )
+}
+
+function ApiShopInformation({ shop }: { shop: ShopDetails }) {
+  return (
+    <>
+      {shop.description && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-bold lg:text-2xl">Giới thiệu</h2>
+          <p className="text-settings-copy">{shop.description}</p>
+        </section>
+      )}
+      <InformationCard title="Thông tin cửa hàng">
+        <dl className="space-y-4 [&_dt]:mb-2 [&_dt]:text-xs [&_dt]:text-settings-copy">
+          <div><dt>Tên cửa hàng</dt><dd>{shop.name}</dd></div>
+          {shop.category && <div><dt>Loại hình</dt><dd>{shop.category}</dd></div>}
+          {shop.phone && <div><dt>Điện thoại</dt><dd><a href={`tel:${shop.phone.replaceAll(' ', '')}`}>{shop.phone}</a></dd></div>}
+          {shop.address && <div><dt>Địa chỉ</dt><dd>{shop.address}</dd></div>}
+        </dl>
+      </InformationCard>
+      {shop.imageUrl && (
+        <InformationCard title="Hình ảnh cửa hàng">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <img src={shop.imageUrl} alt={shop.name} className="aspect-video w-full rounded-field object-cover" />
+          </div>
+        </InformationCard>
+      )}
+      <section className="space-y-3">
+        <h2 className="text-lg font-bold leading-7 lg:text-xl">Dịch vụ cửa hàng</h2>
+        {shop.services.length === 0 ? <p>Chưa có dịch vụ.</p> : (
+          <ul className="divide-y divide-auth-line rounded-hero border border-auth-line">
+            {shop.services.map((service) => (
+              <li key={service.id} className="flex min-h-[84px] items-center gap-3 p-3.5">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <h3 className="font-bold">{service.name}</h3>
+                  {service.description && <p className="text-xs text-settings-copy">{service.description}</p>}
+                  {typeof service.durationMinutes === 'number' && (
+                    <p className="text-xs text-settings-copy">{formatDuration(service.durationMinutes)}</p>
+                  )}
+                </div>
+                <p className="shrink-0 whitespace-nowrap text-[13px] font-bold">{formatServicePrice(service.price)}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      {shop.openingHours && <InformationCard title="Giờ mở cửa"><p className="text-settings-copy">{shop.openingHours}</p></InformationCard>}
+      <Link to={`/shops/${shop.id}/reviews`} className="block rounded-hero focus-visible:outline-amber">
+        <InformationCard title="Đánh giá">
+          {typeof shop.averageRating !== 'number' ? <p>Chưa có đánh giá.</p> : (
+            <p className="flex items-center gap-1.5">
+              <Star size={20} aria-hidden="true" />
+              <span><strong>{shop.averageRating.toLocaleString('vi-VN')}</strong> / 5 · {shop.reviewCount} lượt</span>
+            </p>
+          )}
+        </InformationCard>
+      </Link>
+    </>
+  )
+}
+
+function ApiShopProfile({ id, desktop, showReviews }: { id: string; desktop: boolean; showReviews: boolean }) {
+  const load = useCallback((signal: AbortSignal) => getShop(id, signal), [id])
+  const shop = useShopRequest(load)
+
+  return (
+    <PlaceShopPageLayout desktop={desktop}>
+      <ShopInformationHeader title={showReviews ? 'Đánh giá cửa hàng' : 'Thông tin cửa hàng'}
+        backTo={showReviews ? shopDetailsPath(id) : desktop ? '/' : '/search'} />
+      <div className="flex flex-1 flex-col gap-4 px-4 pb-6 pt-5 text-sm font-medium leading-5 text-[#302b23] lg:text-[15px]">
+        {shop.status === 'loading' && <p role="status">Đang tải thông tin cửa hàng…</p>}
+        {shop.status === 'error' && <p role="alert">{shop.message}</p>}
+        {shop.status === 'ready' && (showReviews ? <ApiShopReviews shop={shop.data} /> : <ApiShopInformation shop={shop.data} />)}
       </div>
     </PlaceShopPageLayout>
   )

@@ -4,11 +4,11 @@ import pets from '../../assets/login-pets.png'
 import logo from '../../assets/paw-print.svg'
 import communityPhoto from '../../assets/search/pets.jpg'
 import communityCat from '../../assets/search/window-pets.jpg'
-import { placesForViewport, placeTypes } from '../../features/places/mapPlaces'
+import { placeTypes } from '../../features/places/mapPlaces'
+import { shopDetailsPath } from '../../features/shops/shopApi'
+import { useShops } from '../../features/shops/useShopRequest'
 import './landingPage.css'
 
-const places = placesForViewport(true)
-const featuredPlace = places[0]
 const categoryDescriptions = {
   'Thú y': 'Tìm phòng khám và bệnh viện thú y để chăm sóc sức khỏe cho bé.',
   'Pet shop': 'Tìm đồ dùng, thức ăn và các dịch vụ chăm sóc như tắm, cắt tỉa lông.',
@@ -45,6 +45,8 @@ function Brand() {
 }
 
 export default function LandingPage() {
+  const shops = useShops()
+  const featuredPlace = shops.status === 'ready' ? shops.data.find(({ imageUrl }) => imageUrl) ?? shops.data[0] : undefined
   return (
     <div className="landing-page">
       <header className="landing-warm">
@@ -88,10 +90,11 @@ export default function LandingPage() {
           </div>
           <div className="landing-grid">
             {placeTypes.map((type) => {
-              const place = places.find((item) => item.type === type)
+              const place = shops.status === 'ready' ? shops.data.find((item) => item.category === type) : undefined
               return (
-                <Link className="landing-category" key={type} to={place ? `/map?place=${place.id}` : '/map'}>
-                  <img src={place?.photos[0]} alt="" loading="lazy" />
+                <Link className="landing-category" key={type} to={place ? shopDetailsPath(place.id) : '/map'}>
+                  <img src={place?.imageUrl ?? logo} alt="" loading="lazy"
+                    className={place?.imageUrl ? undefined : '!object-contain bg-auth-cream p-8'} />
                   <h3>{type}<ArrowUpRight size={21} aria-hidden="true" /></h3>
                   <p>{categoryDescriptions[type]}</p>
                 </Link>
@@ -103,13 +106,19 @@ export default function LandingPage() {
           <div className="landing-container landing-section landing-split">
             <div className="landing-place">
               <p className="landing-kicker">Khám phá cơ sở</p>
-              <article>
-                <img src={featuredPlace.photos[0]} alt="" loading="lazy" />
-                <h3>{featuredPlace.name}</h3>
-                <p>{featuredPlace.description}</p>
-                <p className="landing-place-address"><MapPin size={18} /> {featuredPlace.address}</p>
-                <div className="landing-tags"><span>Hình ảnh</span><span>Giờ mở cửa</span><span>Liên hệ</span></div>
-              </article>
+              {shops.status === 'loading' && <p role="status">Đang tải cửa hàng…</p>}
+              {shops.status === 'error' && <p role="alert">{shops.message}</p>}
+              {shops.status === 'ready' && !featuredPlace && <p>Chưa có cửa hàng.</p>}
+              {featuredPlace && (
+                <article>
+                  <img src={featuredPlace.imageUrl ?? logo} alt="" loading="lazy"
+                    className={featuredPlace.imageUrl ? undefined : '!object-contain bg-auth-cream p-8'} />
+                  <h3><Link to={shopDetailsPath(featuredPlace.id)}>{featuredPlace.name}</Link></h3>
+                  {featuredPlace.description && <p>{featuredPlace.description}</p>}
+                  {featuredPlace.address && <p className="landing-place-address"><MapPin size={18} /> {featuredPlace.address}</p>}
+                  {featuredPlace.openingHours && <p>Giờ mở cửa {featuredPlace.openingHours}</p>}
+                </article>
+              )}
             </div>
             <div>
               <p className="landing-kicker">Hiểu thêm trước khi lựa chọn</p>
