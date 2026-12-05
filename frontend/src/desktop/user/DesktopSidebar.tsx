@@ -7,6 +7,7 @@ import { setAccountEmail } from '../../features/profile/accountEmail'
 import { readPreference, shopSettingsPath } from '../../features/settings/accountPreferences'
 import { setShopRegistrationEmail, switchToShopAccount } from '../../features/profile/shop/shopRegistration'
 import brandIcon from '../../assets/desktop-home/brand.svg'
+import { useNotifications } from '../../features/notifications/notificationContext'
 import DesktopNotifications from './DesktopNotifications'
 import DesktopSearch from './DesktopSearch'
 import './desktopHome.css'
@@ -41,6 +42,7 @@ export default function DesktopSidebar({ compact = false }: {
   const [activePanel, setActivePanel] = useState<{ kind: 'search' | 'notifications'; locationKey: string } | null>(null)
   const closePanel = useCallback(() => setActivePanel(null), [])
   if (activePanel !== null && activePanel.locationKey !== location.key) setActivePanel(null)
+  const { unreadCount, retry } = useNotifications()
   const notificationsOpen = activePanel?.kind === 'notifications' && activePanel.locationKey === location.key && !composerOpen
   const searchOpen = activePanel?.kind === 'search' && activePanel.locationKey === location.key && !composerOpen
 
@@ -62,7 +64,10 @@ export default function DesktopSidebar({ compact = false }: {
           return to ? (
             <Link key={label} to={to} state={uploads ? { composerBackground: location } : undefined} aria-haspopup={uploads ? 'dialog' : undefined} aria-current={active ? 'page' : undefined}>{content}</Link>
           ) : (
-            <button key={label} ref={trigger} type="button" onClick={() => setActivePanel(notificationsOpen ? null : { kind: 'notifications', locationKey: location.key })} aria-haspopup="dialog" aria-expanded={notificationsOpen} aria-controls={notificationsOpen ? 'desktop-notifications' : undefined}>{content}</button>
+            <button key={label} ref={trigger} type="button" className="relative" onClick={() => {
+              if (!notificationsOpen) retry()
+              setActivePanel(notificationsOpen ? null : { kind: 'notifications', locationKey: location.key })
+            }} aria-haspopup="dialog" aria-expanded={notificationsOpen} aria-controls={notificationsOpen ? 'desktop-notifications' : undefined} aria-label={`Thông báo, ${unreadCount} chưa đọc`}>{content}{unreadCount > 0 && <small aria-hidden="true" className="absolute right-0 top-1/2 -translate-y-1/2 rounded-full bg-amber px-1.5 text-xs text-white">{unreadCount}</small>}</button>
           )
         })}
       </nav>
@@ -84,7 +89,7 @@ export default function DesktopSidebar({ compact = false }: {
         }}><LogOut size={24} aria-hidden="true" /><span>Đăng xuất</span></Link>
       </div>
     </aside>
-    {notificationsOpen && <DesktopNotifications trigger={trigger} onClose={closePanel} shopOwner={shopOwner} />}
+    {notificationsOpen && <DesktopNotifications trigger={trigger} onClose={closePanel} />}
     {searchOpen && <DesktopSearch trigger={searchTrigger} onClose={closePanel} />}
     </>
   )

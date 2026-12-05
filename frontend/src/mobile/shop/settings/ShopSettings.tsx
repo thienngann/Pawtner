@@ -3,8 +3,9 @@ import type { LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, Navigate, Outlet } from 'react-router-dom'
+import { useNotifications } from '../../../features/notifications/notificationContext'
 import Button from '../../../shared/ui/Button'
-import { readPreference, shopNotificationDefaults, shopNotificationKey, shopSettingsPath } from '../../../features/settings/accountPreferences'
+import { notificationPreferenceFields, readPreference, shopNotificationDefaults, shopNotificationKey, shopSettingsPath } from '../../../features/settings/accountPreferences'
 import { SettingsCard, SettingsField, SettingsForm, SettingsLayout, settingsCopyClass } from '../../shared/settings/SettingsLayout'
 
 const settingsRowClass = 'flex min-h-12 w-full items-center gap-4 rounded-field px-3.5 py-2 text-left text-sm font-bold focus-visible:outline-amber'
@@ -36,12 +37,12 @@ export function ShopSettingsNote({ children }: { children: ReactNode }) {
   return <aside className={`flex items-center gap-3 rounded-hero bg-auth-cream p-4 ${settingsCopyClass}`}><CircleHelp size={20} className="shrink-0 text-cocoa" aria-hidden="true" />{children}</aside>
 }
 
-export function ShopSettingsToggle({ label, description, checked, onChange }: { label: string; description: string; checked: boolean; onChange: (checked: boolean) => void }) {
+export function ShopSettingsToggle({ label, description, checked, disabled, onChange }: { label: string; description: string; checked: boolean; disabled?: boolean; onChange: (checked: boolean) => void }) {
   return (
     <label className="flex cursor-pointer items-center justify-between gap-3">
       <span className="grid gap-1 text-sm font-bold">{label}<span className={settingsCopyClass}>{description}</span></span>
       <span className="shrink-0">
-        <input role="switch" type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} className="peer sr-only" />
+        <input role="switch" type="checkbox" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} className="peer sr-only" />
         <span aria-hidden="true" className="flex h-6 w-[42px] items-center rounded-pill border border-auth-line bg-settings-toggle px-0.5 peer-checked:justify-end peer-checked:border-amber peer-checked:bg-amber peer-focus-visible:outline peer-focus-visible:outline-amber">
           <span className="size-[18px] rounded-full bg-white" />
         </span>
@@ -64,14 +65,15 @@ const notificationGroups = [
   ] },
 ] as const
 export function ShopNotificationSettings({ embedded = false }: { embedded?: boolean }) {
-  const [preferences, setPreferences] = useState(() => ({ ...shopNotificationDefaults, ...readPreference(shopNotificationKey, shopNotificationDefaults) }))
+  const { preferences, savingPreferences, preferenceError, retryPreferences, savePreferences } = useNotifications()
+  const [local, setLocal] = useState(() => readPreference(shopNotificationKey, { email: true, news: false }))
   const [error, setError] = useState('')
 
-  function update(key: keyof typeof shopNotificationDefaults, checked: boolean) {
-    const next = { ...preferences, [key]: checked }
+  function updateLocal(key: keyof typeof local, checked: boolean) {
+    const next = { ...local, [key]: checked }
     try {
       localStorage.setItem(`pawtner:settings:${shopNotificationKey}`, JSON.stringify(next))
-      setPreferences(next)
+      setLocal(next)
       setError('')
     } catch {
       setError('Không thể lưu tùy chọn trên thiết bị này.')
@@ -82,12 +84,22 @@ export function ShopNotificationSettings({ embedded = false }: { embedded?: bool
     <>
       {notificationGroups.map(({ title, rows }) => (
         <SettingsCard key={title} title={title}>
-          {rows.map(([key, label, description]) => <ShopSettingsToggle key={key} label={label} description={description} checked={preferences[key]}
-            onChange={(checked) => update(key, checked)} />)}
+          {rows.map(([key, label, description]) => {
+            if (key === 'email' || key === 'news') {
+              return <ShopSettingsToggle key={key} label={label} description={description} checked={local[key]}
+                onChange={(checked) => updateLocal(key, checked)} />
+            }
+            const field = notificationPreferenceFields[key]
+            return <ShopSettingsToggle key={key} label={label} description={description}
+              checked={preferences?.[field] ?? shopNotificationDefaults[key]} disabled={!preferences || savingPreferences}
+              onChange={(checked) => void savePreferences({ [field]: checked })} />
+          })}
         </SettingsCard>
       ))}
       {error && <p role="alert" className="text-sm text-booking-danger">{error}</p>}
-      <p className={settingsCopyClass}>Tùy chọn được lưu tự động trên thiết bị này.</p>
+      {!preferences && !preferenceError && <p role="status">Đang tải cài đặt…</p>}
+      {preferenceError && <p role="alert">{preferenceError} <button type="button" className="underline" onClick={retryPreferences}>Thử lại</button></p>}
+      <p className={settingsCopyClass}>Tùy chọn được lưu tự động.</p>
     </>
   )
   return embedded ? <div className="mt-3 space-y-3">{fields}</div> : <SettingsLayout title="Thông báo" backTo={shopSettingsPath}>{fields}</SettingsLayout>

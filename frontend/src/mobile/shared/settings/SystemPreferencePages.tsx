@@ -1,7 +1,9 @@
 import { ArrowRight } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { readBlockedAccounts, readPreference, setAccountBlocked, settingsPath, shopSettingsPath } from '../../../features/settings/accountPreferences'
+import { notificationPreferenceFields, readBlockedAccounts, readPreference, setAccountBlocked, settingsPath, shopSettingsPath } from '../../../features/settings/accountPreferences'
+import { useNotifications } from '../../../features/notifications/notificationContext'
+import type { NotificationPreferences } from '../../../features/notifications/notificationApi'
 import Button from '../../../shared/ui/Button'
 import { PetSelect } from '../../user/pets/PetProfileFields'
 import { SettingsCard, SettingsForm, SettingsLayout, settingsCopyClass } from './SettingsLayout'
@@ -77,7 +79,7 @@ export function BlockedAccountsSettings({ shop = false }: { shop?: boolean }) {
   )
 }
 
-const notificationDefaults = { enabled: true, appointments: true, messages: true, community: true, offers: false, browser: false, email: false }
+const notificationDefaults = { enabled: true, appointments: true, messages: true, community: true, system: true, offers: false, email: false }
 const notificationGroups = [
   {
     title: 'Thông báo từ Pawtner',
@@ -91,6 +93,7 @@ const notificationGroups = [
       ['appointments', 'Lịch hẹn & nhắc lịch', 'Xác nhận, thay đổi, hủy lịch và lời nhắc trước giờ hẹn.'],
       ['messages', 'Tin nhắn', 'Tin nhắn mới từ cửa hàng và bạn bè.'],
       ['community', 'Tương tác cộng đồng', 'Lượt yêu thích, bình luận và lời mời kết bạn.'],
+      ['system', 'Cập nhật hệ thống', 'Thông tin về tài khoản và ứng dụng Pawtner.'],
       ['offers', 'Ưu đãi & gợi ý', 'Khám phá dịch vụ, chương trình và nội dung mới.'],
     ],
   },
@@ -105,31 +108,43 @@ const notificationGroups = [
 ] as const
 
 export function NotificationSettings() {
-  const [preferences, setPreferences] = useState(() => readPreference('notifications', notificationDefaults))
+  const { preferences, savingPreferences, preferenceError, retryPreferences, savePreferences } = useNotifications()
+  const [changes, setChanges] = useState<Partial<NotificationPreferences>>({})
+  const [local, setLocal] = useState(() => readPreference('notifications', { offers: false, email: false }))
 
   return (
     <SettingsLayout title="Thông báo" description="Chọn những cập nhật bạn muốn nhận từ Pawtner.">
-      <SettingsForm storageKey="notifications" value={preferences}>
+      <SettingsForm storageKey="notifications" value={local} saveDisabled={savingPreferences}
+        onSave={() => Object.keys(changes).length ? savePreferences(changes) : true}>
+        {!preferences && !preferenceError && <p role="status">Đang tải cài đặt…</p>}
+        {preferenceError && <p role="alert">{preferenceError} <button type="button" className="underline" onClick={retryPreferences}>Thử lại</button></p>}
         {notificationGroups.map(({ title, description, rows }) => (
           <SettingsCard key={title} title={title} description={description}>
-            {rows.map(([key, label, hint]) => (
-              <label key={key} className="flex cursor-pointer items-center justify-between gap-3">
-                <span className="flex min-w-0 flex-col gap-2">
-                  <strong id={`notification-${key}`} className="text-sm">{label}</strong>
-                  <span id={`notification-${key}-hint`} className={settingsCopyClass}>{hint}</span>
-                </span>
-                <span className="flex shrink-0">
-                  <input role="switch" type="checkbox" checked={preferences[key]} aria-labelledby={`notification-${key}`} aria-describedby={`notification-${key}-hint`}
-                    onChange={(event) => {
-                      const checked = event.target.checked
-                      setPreferences((current) => ({ ...current, [key]: checked }))
-                    }} className="peer sr-only" />
-                  <span aria-hidden="true" className="flex h-6 w-[42px] items-center rounded-pill border border-field-placeholder bg-settings-toggle px-0.5 peer-checked:justify-end peer-checked:border-amber peer-checked:bg-amber peer-focus-visible:outline peer-focus-visible:outline-amber">
-                    <span className="size-[18px] shrink-0 rounded-full border border-field-placeholder bg-white" />
+            {rows.map(([key, label, hint]) => {
+              const field = key in notificationPreferenceFields
+                ? notificationPreferenceFields[key as keyof typeof notificationPreferenceFields] : undefined
+              const checked = field ? changes[field] ?? preferences?.[field] ?? notificationDefaults[key as keyof typeof notificationDefaults]
+                : key === 'browser' ? preferences?.pushEnabled ?? false : local[key as keyof typeof local]
+              return (
+                <label key={key} className="flex cursor-pointer items-center justify-between gap-3">
+                  <span className="flex min-w-0 flex-col gap-2">
+                    <strong id={`notification-${key}`} className="text-sm">{label}</strong>
+                    <span id={`notification-${key}-hint`} className={settingsCopyClass}>{hint}</span>
                   </span>
-                </span>
-              </label>
-            ))}
+                  <span className="flex shrink-0">
+                    <input role="switch" type="checkbox" checked={checked} disabled={key === 'browser' || Boolean(field && (!preferences || savingPreferences))} aria-labelledby={`notification-${key}`} aria-describedby={`notification-${key}-hint`}
+                      onChange={(event) => {
+                        const checked = event.target.checked
+                        if (field) setChanges((current) => ({ ...current, [field]: checked }))
+                        else setLocal((current) => ({ ...current, [key]: checked }))
+                      }} className="peer sr-only" />
+                    <span aria-hidden="true" className="flex h-6 w-[42px] items-center rounded-pill border border-field-placeholder bg-settings-toggle px-0.5 peer-checked:justify-end peer-checked:border-amber peer-checked:bg-amber peer-focus-visible:outline peer-focus-visible:outline-amber">
+                      <span className="size-[18px] shrink-0 rounded-full border border-field-placeholder bg-white" />
+                    </span>
+                  </span>
+                </label>
+              )
+            })}
           </SettingsCard>
         ))}
       </SettingsForm>

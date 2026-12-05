@@ -1,7 +1,7 @@
 import { useFeedPlayback } from '../../../features/feed/useFeedPlayback'
 import { contentHidden, demoPost, readModeration, reviseDemoPost } from '../../../features/moderation/moderation'
 import { signedInEmail } from '../../../features/moderation/session'
-import { useContext, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Bell, Bookmark, Check, Heart, MapPin, MessageSquare, Play, Plus, Search, Send } from 'lucide-react'
 import { Link, useMatch } from 'react-router-dom'
@@ -9,14 +9,13 @@ import { AuthBrand } from '../auth/AuthControls'
 import { AuthLayout } from '../layout/AuthLayout'
 import HomeNavigation from '../layout/HomeNavigation'
 import Notifications from './Notifications'
-import { NotificationReadContext } from '../../../features/feed/notificationReadContext'
+import { useNotifications } from '../../../features/notifications/notificationContext'
 import PostComments from './PostComments'
 import type { Comment } from './PostComments'
 import VideoShare from './VideoShare'
 import VideoOptions from './VideoOptions'
-import { notifications, shopNotifications } from '../../../features/feed/notificationData'
 import { readSamplePostReactions, saveSamplePostReactions } from '../../../features/feed/samplePostReactions'
-import { readPreference, shopNotificationDefaults, shopNotificationKey } from '../../../features/settings/accountPreferences'
+import { readPreference } from '../../../features/settings/accountPreferences'
 import DesktopHome from '../../../desktop/user/DesktopHome'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import { fetchFeedPosts, MOCK_DESKTOP_POSTS } from '../../../features/feed/feedData'
@@ -50,16 +49,11 @@ function PostAction({ label, count, pressed, onClick, children }: {
 export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?: boolean }) {
   const desktop = useDesktopViewport()
   const shopOwner = readPreference('shop-owner', false)
-  const shopPreferences = readPreference(shopNotificationKey, shopNotificationDefaults)
   const moderation = readModeration()
   const email = signedInEmail()
   const caption = moderation.captions[demoPost.id] ?? demoPost.text
   const resolution = moderation.resolutions[demoPost.id]
   const unavailable = contentHidden(demoPost.id)
-  const baseNotifications = !desktop && shopOwner
-    ? shopNotifications.filter(({ category }) => shopPreferences.enabled && shopPreferences[category])
-    : notifications
-  const notificationItems = [...moderation.notices.filter((item) => item.email === email), ...baseNotifications]
   const showComments = Boolean(useMatch('/home/comments'))
 
   // State danh sách bài đăng (dùng chung Mock Data & cổng API với Desktop)
@@ -109,8 +103,7 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
   const [shareOpen, setShareOpen] = useState(false)
   const [optionsOpen, setOptionsOpen] = useState<boolean | DOMRect>(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
-  const [readIds, setReadIds] = useContext(NotificationReadContext)!
-  const unreadIds = notificationItems.filter(({ id, unread }) => unread && !readIds.includes(id)).map(({ id }) => id)
+  const { unreadCount, retry: refreshNotifications } = useNotifications()
   const [blockedAuthors, setBlockedAuthors] = useState<string[]>([])
 
  const [paused, setPaused] = useState(false)
@@ -234,15 +227,18 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
               <Link to="/search" aria-label="Tìm kiếm" className="grid size-7 place-items-center"><Search size={21} /></Link>
               <button
                 type="button"
-                aria-label={`Thông báo, ${unreadIds.length} chưa đọc`}
+                aria-label={`Thông báo, ${unreadCount} chưa đọc`}
                 aria-haspopup="dialog"
-                onClick={() => setNotificationsOpen(true)}
+                onClick={() => {
+                  refreshNotifications()
+                  setNotificationsOpen(true)
+                }}
                 className="relative grid size-7 place-items-center"
               >
                 <Bell size={19} fill="currentColor" />
-                {unreadIds.length > 0 && (
+                {unreadCount > 0 && (
                   <span aria-hidden="true" className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-pill bg-[#F5A623] px-1 text-[10px] font-bold leading-none text-white">
-                    {unreadIds.length}
+                    {unreadCount}
                   </span>
                 )}
               </button>
@@ -281,7 +277,10 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
                     className="grid h-full w-full snap-start snap-always content-center justify-items-center gap-3 bg-white px-5 text-center"
                   >
                     <p>Bài đăng hiện không khả dụng.</p>
-                    <button type="button" className="font-bold text-caramel" onClick={() => setNotificationsOpen(true)}>
+                    <button type="button" className="font-bold text-caramel" onClick={() => {
+                  refreshNotifications()
+                  setNotificationsOpen(true)
+                }}>
                       Thông báo
                     </button>
                   </section>
@@ -510,11 +509,7 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
       )}
       {!desktop && (
         <Notifications
-          items={notificationItems}
           open={notificationsOpen}
-          unreadIds={unreadIds}
-          onRead={(id) => setReadIds((current) => [...current, id])}
-          onReadAll={() => setReadIds((current) => [...current, ...unreadIds])}
           onClose={() => setNotificationsOpen(false)}
         />
       )}

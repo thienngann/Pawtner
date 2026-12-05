@@ -2,7 +2,8 @@ import AdminWorkspace from '../desktop/admin/AdminWorkspace'
 import { isAdmin, signedInEmail } from '../features/moderation/session'
 import { readModeration } from '../features/moderation/moderation'
 import { useEffect, useState } from 'react'
-import { NotificationReadContext } from '../features/feed/notificationReadContext'
+import { NotificationProvider } from '../features/notifications/NotificationProvider'
+import NotificationToastHost from '../shared/ui/NotificationToastHost'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useMatch } from 'react-router-dom'
 import ForgotPassword from './shared/auth/ForgotPassword'
 import Register from './shared/auth/Register'
@@ -49,13 +50,12 @@ import useDesktopViewport from '../shared/layout/useDesktopViewport'
 import { DesktopComposerContext } from '../shared/layout/desktopComposerContext'
 
 export default function MobileApp() {
-  const notificationReadState = useState<string[]>([])
-
   return (
     <BrowserRouter>
-      <NotificationReadContext.Provider value={notificationReadState}>
+      <NotificationProvider>
         <AppRoutes />
-      </NotificationReadContext.Provider>
+        <NotificationToastHost />
+      </NotificationProvider>
     </BrowserRouter>
   )
 }
