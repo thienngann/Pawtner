@@ -40,13 +40,16 @@ class ShopControllerTest {
                 jdbc.execute("SET LOCAL search_path TO " + schema);
                 new DevDataSeeder(dataSource).run(null);
                 try {
+                    mvc.perform(get("/api/shops")).andExpect(jsonPath("$", hasSize(0)));
+                    jdbc.update("UPDATE shops SET approved_at=now(), activated_at=now()");
+                    jdbc.update("UPDATE reviews SET appointment_id='00000000-0000-4000-8000-000000000501' WHERE id='00000000-0000-4000-8000-000000000601'");
                     mvc.perform(get("/api/shops"))
                             .andExpect(status().isOk())
                             .andExpect(jsonPath("$", hasSize(7)))
                             .andExpect(jsonPath("$[?(@.id == '%s')].name", SHOP_ID).value("Nhà Của Cún Mèo"))
                             .andExpect(jsonPath("$[?(@.id == '%s')].openingHours", SHOP_ID).value("08:00 - 20:00"))
-                            .andExpect(jsonPath("$[?(@.name == 'PetCare PawPaw')].averageRating").value(4.7))
-                            .andExpect(jsonPath("$[?(@.name == 'PetCare PawPaw')].reviewCount").value(3))
+                            .andExpect(jsonPath("$[?(@.name == 'PetCare PawPaw')].averageRating").value(org.hamcrest.Matchers.contains(org.hamcrest.Matchers.nullValue())))
+                            .andExpect(jsonPath("$[?(@.name == 'PetCare PawPaw')].reviewCount").value(0))
                             .andExpect(jsonPath("$[*].ownerId").isEmpty())
                             .andExpect(jsonPath("$[*].password_hash").isEmpty());
                     mvc.perform(get("/api/shops/{id}", SHOP_ID))

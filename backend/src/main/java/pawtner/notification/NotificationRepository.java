@@ -45,6 +45,15 @@ public class NotificationRepository {
         return query.query(mapper()).list();
     }
 
+    void publishAppointmentUpdate(UUID id, NotificationStreamRegistry streams) {
+        jdbc.sql("""
+                SELECT n.user_id FROM notifications n LEFT JOIN notification_preferences p ON p.user_id=n.user_id
+                WHERE n.id=? AND coalesce(p.in_app_enabled,true) AND coalesce(p.booking_enabled,true)
+                """).param(id).query(UUID.class).optional().ifPresent(user ->
+            jdbc.sql("SELECT " + COLUMNS + " FROM notifications WHERE user_id=? AND id=?")
+                .params(user,id).query(mapper()).optional().ifPresent(item -> streams.publish(user,item)));
+    }
+
     long unreadCount(UUID userId) {
         return jdbc.sql("SELECT count(*) FROM notifications WHERE user_id = :userId AND read_at IS NULL")
                 .param("userId", userId).query(Long.class).single();
