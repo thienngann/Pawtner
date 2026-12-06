@@ -12,6 +12,7 @@ import { readPublishedShop, shopProfile } from '../../../features/profile/shop/s
 import { readPreference } from '../../../features/settings/accountPreferences'
 import SearchBar from '../../../shared/ui/SearchBar'
 import { normalizeSearch } from '../../../shared/utils/normalizeSearch'
+import { createPostApi, resolveUserEmail, uploadPostVideoApi } from '../../../features/feed/feedData'
 
 const composerPath = '/posts/new'
 const locations = ['UIT', 'Quán ăn Bạn tôi']
@@ -135,6 +136,8 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
   const [selectedTags, setSelectedTags] = useState<string[]>([])
   const [location, setLocation] = useState('')
   const [video, setVideo] = useState<File>()
+  const [submitting, setSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState('')
   const videoInput = useRef<HTMLInputElement>(null)
   const dialogRef = useRef<HTMLDialogElement>(null)
 
@@ -180,10 +183,52 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
       ) : (
         <>
           <DialogHeader title="Bài đăng mới" as="h1" centered onClose={closeComposer} />
-          <form className="flex w-full min-w-0 flex-1 flex-col px-5 pb-[15px] pt-3" onSubmit={(event) => {
-            event.preventDefault()
-            if (caption.trim() || video) closeComposer()
-          }}>
+          <form
+            className="flex w-full min-w-0 flex-1 flex-col px-5 pb-[15px] pt-3"
+            onSubmit={async (event) => {
+              event.preventDefault()
+              if (submitting || (!caption.trim() && !video)) return
+              setSubmitting(true)
+              setSubmitError('')
+              try {
+                let uploadedVideoUrl: string | null = null
+                if (video) {
+                  const uploaded = await uploadPostVideoApi(video)
+                  if (!uploaded?.videoUrl) {
+                    setSubmitError('Tải video lên máy chủ thất bại. Kiểm tra console/network và thử lại.')
+                    setSubmitting(false)
+                    return
+                  }
+                  uploadedVideoUrl = uploaded.videoUrl
+                }
+
+                const created = await createPostApi(
+                  {
+                    author: author.name,
+                    caption: caption.trim(),
+                    placeName: location || null,
+                    tags: selectedTags,
+                    videoSrc: uploadedVideoUrl,
+                    visibility: 'public',
+                  },
+                  resolveUserEmail(),
+                )
+
+                if (!created) {
+                  setSubmitError('Tạo bài đăng trên máy chủ thất bại. Kiểm tra backend đang chạy ở 127.0.0.1:8080.')
+                  setSubmitting(false)
+                  return
+                }
+
+                setSubmitting(false)
+                closeComposer()
+              } catch (err) {
+                console.error('Submit post error:', err)
+                setSubmitError('Có lỗi xảy ra khi đăng bài.')
+                setSubmitting(false)
+              }
+            }}
+          >
             <div className="flex items-center gap-3 pl-0.5">
               <PostAvatar initials={author.initials} image={author.image} size={desktop ? 'size-9' : 'size-10'} />
               <div className="min-w-0">
@@ -197,7 +242,10 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
               aria-label="Nội dung bài đăng"
               placeholder="Thú cưng của bạn hôm nay thế nào?"
               value={caption}
-              onChange={(event) => setCaption(event.target.value)}
+              onChange={(event) => {
+                setCaption(event.target.value)
+                if (submitError) setSubmitError('')
+              }}
               className={`mt-[15px] min-h-20 w-full min-w-0 flex-1 resize-none bg-transparent font-medium placeholder:text-search-icon focus-visible:outline-amber ${desktop ? 'text-lg' : 'text-[15px]'}`}
             />
             <input
@@ -207,7 +255,10 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
               hidden
               onChange={(event) => {
                 const file = event.target.files?.[0]
-                if (file) setVideo(file)
+                if (file) {
+                  setVideo(file)
+                  if (submitError) setSubmitError('')
+                }
                 event.target.value = ''
               }}
             />
@@ -217,13 +268,20 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
                 <button type="button" aria-label="Xóa video" className={actionClass} onClick={() => setVideo(undefined)}><X size={18} /></button>
               </div>
             )}
+            {submitError && (
+              <p role="alert" className="mt-1.5 text-xs font-semibold text-booking-danger">
+                {submitError}
+              </p>
+            )}
             <div className="mt-2 flex flex-col gap-2">
               <div role="group" aria-label="Tùy chọn bài đăng" className={`mx-auto flex h-9 items-center justify-center gap-0.5 rounded-pill border-2 border-auth-line text-cocoa ${desktop ? 'w-32' : 'w-36'}`}>
                 <button type="button" aria-label="Thêm video" className={toolbarActionClass} onClick={() => videoInput.current?.click()}><Video size={21} fill="currentColor" /></button>
                 <Link to={`${composerPath}/tags`} replace={desktop} state={pickerState} aria-label="Gắn thẻ" className={toolbarActionClass}><AtSign size={20} strokeWidth={3} /></Link>
                 <Link to={`${composerPath}/location`} replace={desktop} state={pickerState} aria-label="Thêm địa điểm" className={toolbarActionClass}><MapPin size={20} strokeWidth={2.75} /></Link>
               </div>
-              <Button type="submit" className={`w-full !h-9 ${desktop ? '!text-base' : '!text-[13px]'}`} disabled={!caption.trim() && !video}>Đăng bài</Button>
+              <Button type="submit" className={`w-full !h-9 ${desktop ? '!text-base' : '!text-[13px]'}`} disabled={submitting || (!caption.trim() && !video)}>
+                {submitting ? 'Đang đăng…' : 'Đăng bài'}
+              </Button>
             </div>
           </form>
         </>

@@ -28,6 +28,7 @@ export interface DesktopFeedItem {
   mediaAlt: string
   placeId?: MapPlace['id']
   placeName?: string
+  tags?: string[]
   caption: string
   hashtags: string
   extraHashtags?: string
@@ -36,6 +37,76 @@ export interface DesktopFeedItem {
   shares: number
   saves: number
   videoSrc: string
+  createdAt?: string
+}
+
+export interface FeedCommentItem {
+  id: string
+  postId: string
+  author: string
+  email?: string
+  text: string
+  parentAuthor?: string | null
+  threadId?: string | null
+  likes: number
+  createdAt?: string
+}
+
+export interface CreatePostPayload {
+  author?: string
+  caption: string
+  hashtags?: string
+  extraHashtags?: string | null
+  placeId?: string | null
+  placeName?: string | null
+  tags?: string[]
+  visibility?: 'public' | 'friends' | 'private'
+  media?: string
+  mediaAlt?: string
+  videoSrc?: string | null
+}
+
+const API_BASE_URL = 'http://127.0.0.1:8080'
+
+const ASSET_FALLBACKS: Record<string, string> = {
+  '/assets/desktop-home/pets.png': petsIcon,
+  '/assets/pets/corgi.jpg': corgiImg,
+  '/assets/pets/pug.jpg': pugImg,
+  '/assets/search/shorthair.jpg': shorthairImg,
+  '/assets/feed-videos/cat-plays.jpg': catPoster,
+  '/assets/feed-videos/cat-plays.webm': catVideo,
+  '/assets/feed-videos/corgi.jpg': corgiPoster,
+  '/assets/feed-videos/corgi.webm': corgiVideo,
+  '/assets/feed-videos/cat-claws.jpg': clawsPoster,
+  '/assets/feed-videos/cat-claws.webm': clawsVideo,
+  '/assets/feed-videos/pugs.jpg': pugsPoster,
+  '/assets/feed-videos/pugs.webm': pugsVideo,
+}
+
+function resolveAssetUrl(url: string | undefined, fallback: string): string {
+  if (!url || !url.trim()) return fallback
+  const trimmed = url.trim()
+  if (ASSET_FALLBACKS[trimmed]) return ASSET_FALLBACKS[trimmed]
+  if (trimmed.startsWith('/uploads/')) return `${API_BASE_URL}${trimmed}`
+  return trimmed
+}
+
+export function resolveUserEmail(explicitEmail?: string): string {
+  const candidate = (explicitEmail ?? '').trim()
+  if (candidate) return candidate
+  try {
+    const rawProfile = localStorage.getItem('pawtner:settings:profile')
+    if (rawProfile) {
+      const parsed = JSON.parse(rawProfile) as { email?: unknown }
+      if (typeof parsed.email === 'string' && parsed.email.trim()) {
+        return parsed.email.trim()
+      }
+    }
+  } catch {
+    // Bỏ qua lỗi đọc localStorage
+  }
+  const sessionEmail = sessionStorage.getItem('pawtner:demo-account-email')?.trim()
+  return sessionEmail || 'vitaminmeo@pawtner.demo'
 }
 
 export const MOCK_DESKTOP_POSTS: DesktopFeedItem[] = [
@@ -169,12 +240,204 @@ export function formatTime(totalSeconds: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
 }
 
-/**
- * Cổng chờ gắn API Backend sau này.
- */
-export async function fetchFeedPosts(): Promise<DesktopFeedItem[]> {
-  // TODO: Khi có Backend, thay bằng:
-  // const res = await fetch('/api/posts')
-  // return res.json()
-  return Promise.resolve(MOCK_DESKTOP_POSTS)
+export function formatCreatedAt(isoOrMs?: string | number | null): string {
+  if (!isoOrMs) return 'Vừa xong'
+  const time = typeof isoOrMs === 'number' ? isoOrMs : Date.parse(isoOrMs)
+  if (Number.isNaN(time)) return 'Vừa xong'
+  const diffSec = Math.max(0, Math.floor((Date.now() - time) / 1000))
+  if (diffSec < 60) return 'Vừa xong'
+  const diffMin = Math.floor(diffSec / 60)
+  if (diffMin < 60) return `${diffMin} phút trước`
+  const diffHour = Math.floor(diffMin / 60)
+  if (diffHour < 24) return `${diffHour} giờ trước`
+  const diffDay = Math.floor(diffHour / 24)
+  if (diffDay < 7) return `${diffDay} ngày trước`
+  return new Date(time).toLocaleDateString('vi-VN')
+}
+
+function mapApiPost(raw: Record<string, unknown>, index: number): DesktopFeedItem {
+  const fallback = MOCK_DESKTOP_POSTS[index % MOCK_DESKTOP_POSTS.length]
+  return {
+    id: typeof raw.id === 'string' && raw.id ? raw.id : `${fallback.id}-${index}`,
+    author: typeof raw.author === 'string' && raw.author ? raw.author : fallback.author,
+    avatar: resolveAssetUrl(typeof raw.avatar === 'string' ? raw.avatar : undefined, fallback.avatar),
+    media: resolveAssetUrl(typeof raw.media === 'string' ? raw.media : undefined, fallback.media),
+    mediaAlt: typeof raw.mediaAlt === 'string' && raw.mediaAlt ? raw.mediaAlt : fallback.mediaAlt,
+    placeId: typeof raw.placeId === 'string' && raw.placeId ? (raw.placeId as MapPlace['id']) : undefined,
+    placeName: typeof raw.placeName === 'string' && raw.placeName ? raw.placeName : undefined,
+    caption: typeof raw.caption === 'string' ? raw.caption : fallback.caption,
+    hashtags: typeof raw.hashtags === 'string' ? raw.hashtags : fallback.hashtags,
+    extraHashtags:
+      typeof raw.extraHashtags === 'string' && raw.extraHashtags ? raw.extraHashtags : fallback.extraHashtags,
+    likes: typeof raw.likes === 'number' ? raw.likes : fallback.likes,
+    comments: typeof raw.comments === 'number' ? raw.comments : fallback.comments,
+    shares: typeof raw.shares === 'number' ? raw.shares : fallback.shares,
+    saves: typeof raw.saves === 'number' ? raw.saves : fallback.saves,
+    videoSrc: resolveAssetUrl(typeof raw.videoSrc === 'string' ? raw.videoSrc : undefined, fallback.videoSrc),
+    tags: Array.isArray(raw.tags) ? raw.tags.filter((t): t is string => typeof t === 'string') : fallback.tags,
+    createdAt: typeof raw.createdAt === 'string' && raw.createdAt ? raw.createdAt : undefined,
+  }
+}
+
+export async function fetchFeedPosts(page = 1, size = 20, userEmail?: string): Promise<DesktopFeedItem[]> {
+  try {
+    const headers: Record<string, string> = {}
+    if (userEmail && userEmail.trim()) {
+      headers['X-User-Email'] = userEmail.trim()
+    }
+
+    const res = await fetch(`${API_BASE_URL}/api/posts?page=${page}&size=${size}`, { headers })
+    if (!res.ok) {
+      return MOCK_DESKTOP_POSTS
+    }
+
+    const data = (await res.json()) as { items?: unknown }
+    if (!Array.isArray(data.items) || data.items.length === 0) {
+      return MOCK_DESKTOP_POSTS
+    }
+
+    return data.items.map((item, idx) =>
+      mapApiPost(item && typeof item === 'object' ? (item as Record<string, unknown>) : {}, idx),
+    )
+  } catch {
+    return MOCK_DESKTOP_POSTS
+  }
+}
+
+export async function uploadPostVideoApi(
+  file: File,
+): Promise<{ videoUrl: string; size: number } | null> {
+  try {
+    const buffer = await file.arrayBuffer()
+    const safeHeaderName = encodeURIComponent(file.name || 'video.mp4')
+    const res = await fetch(`${API_BASE_URL}/api/posts/upload`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': file.type || 'application/octet-stream',
+        'X-File-Name': safeHeaderName,
+      },
+      body: buffer,
+    })
+    if (!res.ok) {
+      console.error('Upload video failed with status:', res.status, await res.text())
+      return null
+    }
+    return (await res.json()) as { videoUrl: string; size: number }
+  } catch (err) {
+    console.error('Upload video network error:', err)
+    return null
+  }
+}
+
+export async function createPostApi(
+  payload: CreatePostPayload,
+  userEmail?: string,
+): Promise<DesktopFeedItem | null> {
+  try {
+    const email = resolveUserEmail(userEmail)
+    const res = await fetch(`${API_BASE_URL}/api/posts`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-User-Email': email,
+      },
+      body: JSON.stringify(payload),
+    })
+    if (!res.ok) {
+      console.error('Create post failed with status:', res.status, await res.text())
+      return null
+    }
+    const raw = (await res.json()) as Record<string, unknown>
+    window.dispatchEvent(new Event('pawtner:feed-updated'))
+    return mapApiPost(raw, 0)
+  } catch (err) {
+    console.error('Create post network error:', err)
+    return null
+  }
+}
+
+export async function togglePostLikeApi(
+  postId: string,
+  userEmail?: string,
+): Promise<{ postId: string; liked: boolean; likes: number } | null> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/posts/${encodeURIComponent(postId)}/like`, {
+      method: 'POST',
+      headers: { 'X-User-Email': resolveUserEmail(userEmail) },
+    })
+    if (!res.ok) return null
+    return (await res.json()) as { postId: string; liked: boolean; likes: number }
+  } catch {
+    return null
+  }
+}
+
+export async function togglePostSaveApi(
+  postId: string,
+  userEmail?: string,
+): Promise<{ postId: string; saved: boolean; saves: number } | null> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/posts/${encodeURIComponent(postId)}/save`, {
+      method: 'POST',
+      headers: { 'X-User-Email': resolveUserEmail(userEmail) },
+    })
+    if (!res.ok) return null
+    return (await res.json()) as { postId: string; saved: boolean; saves: number }
+  } catch {
+    return null
+  }
+}
+
+export async function sharePostApi(
+  postId: string,
+  userEmail?: string,
+): Promise<{ postId: string; shares: number; shareUrl: string } | null> {
+  try {
+    const headers: Record<string, string> = {}
+    const email = resolveUserEmail(userEmail)
+    if (email) headers['X-User-Email'] = email
+    const res = await fetch(`${API_BASE_URL}/api/posts/${encodeURIComponent(postId)}/share`, {
+      method: 'POST',
+      headers,
+    })
+    if (!res.ok) return null
+    return (await res.json()) as { postId: string; shares: number; shareUrl: string }
+  } catch {
+    return null
+  }
+}
+
+export async function fetchPostCommentsApi(postId: string, userEmail?: string): Promise<FeedCommentItem[] | null> {
+  try {
+    const headers: Record<string, string> = {}
+    const email = resolveUserEmail(userEmail)
+    if (email) headers['X-User-Email'] = email
+    const res = await fetch(`${API_BASE_URL}/api/posts/${encodeURIComponent(postId)}/comments`, { headers })
+    if (!res.ok) return null
+    const data = await res.json()
+    return Array.isArray(data) ? (data as FeedCommentItem[]) : null
+  } catch {
+    return null
+  }
+}
+
+export async function addPostCommentApi(
+  postId: string,
+  payload: { author?: string; text: string; parentAuthor?: string | null; threadId?: string | null },
+  userEmail?: string,
+): Promise<FeedCommentItem | null> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/posts/${encodeURIComponent(postId)}/comments`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-User-Email': resolveUserEmail(userEmail),
+      },
+      body: JSON.stringify(payload),
+    })
+    if (!res.ok) return null
+    return (await res.json()) as FeedCommentItem
+  } catch {
+    return null
+  }
 }
