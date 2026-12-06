@@ -8,7 +8,13 @@ import { petCarePawPawId } from '../../../features/places/mapPlaces'
 import { readPreference } from '../../../features/settings/accountPreferences'
 import { signedInEmail } from '../../../features/moderation/session'
 import { contentHidden, demoPost } from '../../../features/moderation/moderation'
-import { formatTime } from '../../../features/feed/feedData'
+import {
+  formatTime,
+  resolveUserEmail,
+  sharePostApi,
+  togglePostLikeApi,
+  togglePostSaveApi,
+} from '../../../features/feed/feedData'
 import type { DesktopFeedItem } from '../../../features/feed/feedData'
 import PostComments from './PostComments'
 import type { Comment } from './PostComments'
@@ -45,7 +51,7 @@ function PostAction({ label, count, pressed, onClick, children }: {
 }
 
 export default function PostFeedViewer({
-  posts,
+  posts: initialPosts,
   initialIndex = 0,
   desktop = false,
   onClose,
@@ -55,6 +61,11 @@ export default function PostFeedViewer({
   desktop?: boolean
   onClose: () => void
 }) {
+  const [posts, setPosts] = useState<DesktopFeedItem[]>(initialPosts)
+  useEffect(() => {
+    setPosts(initialPosts)
+  }, [initialPosts])
+
   const safeInitial = Math.min(Math.max(0, initialIndex), Math.max(0, posts.length - 1))
   const [activeIndex, setActiveIndex] = useState(safeInitial)
   const activePost = posts[activeIndex] ?? posts[0]
@@ -80,7 +91,6 @@ export default function PostFeedViewer({
   const [transition, setTransition] = useState<{ from: DesktopFeedItem; dir: 'next' | 'prev' } | null>(null)
   const wheelLock = useRef(0)
 
-  // Cuộn tới đúng vị trí bài viết được bấm trên Mobile lúc mới mở
   useEffect(() => {
     if (desktop) return
     const targetEl = slideRefs.current[safeInitial]
@@ -89,7 +99,7 @@ export default function PostFeedViewer({
     }
   }, [desktop, safeInitial])
 
- useEffect(() => {
+  useEffect(() => {
     setPaused(false)
   }, [activeIndex])
 
@@ -99,9 +109,8 @@ export default function PostFeedViewer({
       && !blockedAuthors.includes(activePost.author)),
   )
 
-  // Theo dõi bài đăng hiện tại khi vuốt trên Mobile
   useEffect(() => {
-    if (desktop || commentsOpen) return
+    if (!desktop || commentsOpen) return
     const container = streamRef.current
     if (!container) return
 
@@ -124,14 +133,12 @@ export default function PostFeedViewer({
     return () => observer.disconnect()
   }, [desktop, commentsOpen, posts.length])
 
-  // Dọn dẹp animation chuyển bài trên Desktop
   useEffect(() => {
     if (!transition) return
     const timer = window.setTimeout(() => setTransition(null), 350)
     return () => window.clearTimeout(timer)
   }, [transition])
 
-  // Phím tắt Esc, mũi tên lên/xuống trên Desktop
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       const tag = (event.target as HTMLElement)?.tagName
@@ -166,6 +173,29 @@ export default function PostFeedViewer({
       ...prev,
       [postId]: { ...current, [field]: !current[field] },
     }))
+    const userEmail = email || resolveUserEmail()
+    if (field === 'liked') {
+      void togglePostLikeApi(postId, userEmail).then((res) => {
+        if (res && typeof res.likes === 'number') {
+          setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, likes: res.likes } : p)))
+        }
+      })
+    } else if (field === 'saved') {
+      void togglePostSaveApi(postId, userEmail).then((res) => {
+        if (res && typeof res.saves === 'number') {
+          setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, saves: res.saves } : p)))
+        }
+      })
+    }
+  }
+
+  function triggerShare() {
+    void sharePostApi(activePost.id, email || resolveUserEmail()).then((res) => {
+      if (res && typeof res.shares === 'number') {
+        setPosts((prev) => prev.map((p) => (p.id === activePost.id ? { ...p, shares: res.shares } : p)))
+      }
+    })
+    setShareOpen(true)
   }
 
   function getComments(postId: string) {
@@ -218,11 +248,9 @@ export default function PostFeedViewer({
   }
 
   const activeCommentsList = getComments(activePost.id).filter(({ id }) => !contentHidden(`home-comment:${id}`))
-  const activeCommentCount = activePost.comments + activeCommentsList.length - initialViewerComments.length
   const activeState = getPostState(activePost.id)
   const progressPercent = videoProgress
 
-  // === GIAO DIỆN DESKTOP (2 CỘT CHUẨN THEO SVG MẪU) ===
   if (desktop) {
     return (
       <div
@@ -231,9 +259,7 @@ export default function PostFeedViewer({
         aria-label={`Đang xem bài đăng của ${activePost.author}`}
         className="desktop-viewer-backdrop"
       >
-        {/* Cột trái: Khung trình phát Media (880px tỷ lệ theo SVG) */}
         <section className="desktop-viewer-stage" onWheel={handleDesktopWheel}>
-          {/* Nút Đóng X góc trên bên trái */}
           <button
             type="button"
             aria-label="Đóng trình xem"
@@ -243,7 +269,6 @@ export default function PostFeedViewer({
             <X size={24} strokeWidth={1.8} />
           </button>
 
-          {/* Nút Tùy chọn (...) góc trên bên phải */}
           <button
             type="button"
             aria-label="Tùy chọn bài đăng"
@@ -254,7 +279,6 @@ export default function PostFeedViewer({
             <img src={moreIcon} alt="" className="w-6" />
           </button>
 
-          {/* Cụm nút Mũi tên lên/xuống chuyển bài bên phải */}
           <div className="desktop-viewer-arrows">
             <button disabled={activeIndex === 0} type="button" onClick={goPrev} aria-label="Bài đăng trước">
               <img src={upIcon} alt="" className="w-4" />
@@ -264,7 +288,6 @@ export default function PostFeedViewer({
             </button>
           </div>
 
-          {/* 2 lớp Media trượt mượt khi chuyển bài */}
           {transition && (
             <div
               key={`leaving-${transition.from.id}`}
@@ -292,7 +315,6 @@ export default function PostFeedViewer({
 
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/45 to-transparent" />
 
-          {/* Thanh tiến độ màu trắng & bộ điều khiển Pause/Play ở đáy khung media */}
           <footer className="desktop-home-player z-10">
             <div
               className="desktop-viewer-progress"
@@ -320,7 +342,6 @@ export default function PostFeedViewer({
           </footer>
         </section>
 
-        {/* Cột phải: Bảng thông tin tác giả, tương tác ngang & Bình luận (520px bo góc 25px) */}
         <aside className="desktop-viewer-panel" aria-label="Thông tin và bình luận bài đăng">
           {blockedAuthors.includes(activePost.author) ? (
             <div className="m-auto text-center">
@@ -366,7 +387,6 @@ export default function PostFeedViewer({
                 </Link>
               </div>
 
-              {/* Hàng 2: Caption & Hashtags */}
               <div className="mt-3 text-[15px] font-medium text-black">
                 <p>{activePost.caption}</p>
                 <p className="mt-1 text-[14px] font-semibold text-black/55">
@@ -385,7 +405,6 @@ export default function PostFeedViewer({
                 </p>
               </div>
 
-              {/* Hàng 3: Thẻ địa điểm đính kèm */}
               {!shopOwner && activePost.placeName && activePost.placeId !== petCarePawPawId && (
                 <div className="mt-2.5">
                   <Link
@@ -401,7 +420,6 @@ export default function PostFeedViewer({
                 </div>
               )}
 
-              {/* Hàng 4: Thanh tương tác ngang (Like, Share, Save) */}
               <div className="mt-4 mb-3 flex items-center gap-6 text-[13px] font-bold text-black">
                 <button
                   type="button"
@@ -414,13 +432,13 @@ export default function PostFeedViewer({
                     size={20}
                     className={activeState.liked ? 'fill-[#F5A623] text-[#F5A623]' : 'fill-black text-black'}
                   />
-                  <span>{activePost.likes + (activeState.liked ? 1 : 0)}</span>
+                  <span>{activePost.likes}</span>
                 </button>
                 <button
                   type="button"
                   aria-label="Chia sẻ"
                   aria-haspopup="dialog"
-                  onClick={() => setShareOpen(true)}
+                  onClick={triggerShare}
                   className="inline-flex items-center gap-1.5"
                 >
                   <img src={sendIcon} alt="" className="size-5 brightness-0" />
@@ -437,12 +455,12 @@ export default function PostFeedViewer({
                     size={20}
                     className={activeState.saved ? 'fill-[#F5A623] text-[#F5A623]' : 'fill-black text-black'}
                   />
-                  <span>{activePost.saves + (activeState.saved ? 1 : 0)}</span>
+                  <span>{activePost.saves}</span>
                 </button>
               </div>
 
-              {/* Hàng 5: Khu vực Bình luận nhúng trực tiếp */}
               <PostComments
+                postId={activePost.id}
                 desktop
                 embedded
                 comments={activeCommentsList}
@@ -494,9 +512,9 @@ export default function PostFeedViewer({
     )
   }
 
-  // === GIAO DIỆN MOBILE ===
   const commentsPanel = commentsOpen && (
     <PostComments
+      postId={activePost.id}
       desktop={false}
       onClose={() => setCommentsOpen(false)}
       comments={activeCommentsList}
@@ -554,7 +572,6 @@ export default function PostFeedViewer({
                 const postBlocked = blockedAuthors.includes(post.author)
                 const state = getPostState(post.id)
                 const isCurrent = index === activeIndex
-                const postComments = isCurrent ? activeCommentCount : post.comments
                 const progress = isCurrent
                   ? videoProgress
                   : 0
@@ -708,7 +725,7 @@ export default function PostFeedViewer({
                         </div>
                         <PostAction
                           label="Thích bài đăng"
-                          count={post.likes + (state.liked ? 1 : 0)}
+                          count={post.likes}
                           pressed={state.liked}
                           onClick={() => toggleField(post.id, 'liked')}
                         >
@@ -720,25 +737,25 @@ export default function PostFeedViewer({
                             setActiveIndex(index)
                             setCommentsOpen(true)
                           }}
-                          aria-label={`Xem ${postComments} bình luận`}
+                          aria-label={`Xem ${post.comments} bình luận`}
                           className={actionClass}
                         >
                           <MessageSquare size={26} fill="currentColor" />
-                          {postComments}
+                          {post.comments}
                         </button>
                         <PostAction
                           label="Chia sẻ"
                           count={post.shares}
                           onClick={() => {
                             setActiveIndex(index)
-                            setShareOpen(true)
+                            triggerShare()
                           }}
                         >
                           <Send size={24} fill="currentColor" />
                         </PostAction>
                         <PostAction
                           label="Lưu bài đăng"
-                          count={post.saves + (state.saved ? 1 : 0)}
+                          count={post.saves}
                           pressed={state.saved}
                           onClick={() => toggleField(post.id, 'saved')}
                         >
