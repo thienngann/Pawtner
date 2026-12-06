@@ -1,5 +1,6 @@
 package pawtner.shop;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -20,43 +21,43 @@ public class ShopController {
     private static final String SHOP_SUMMARIES = """
             SELECT shop.id, shop.name, shop.address, shop.phone, shop.opening_hours,
                    shop.image_url, shop.category, shop.description,
-                   round(stats.average_rating, 1) AS average_rating, stats.review_count
-            FROM shops shop
-            CROSS JOIN LATERAL (
-                SELECT avg(rating) AS average_rating, count(*) AS review_count
-                FROM reviews WHERE shop_id = shop.id
-            ) stats
+                   shop.average_rating, shop.review_count, shop.open_now, shop.accepting_bookings,
+                   EXISTS(SELECT FROM saved_places sp WHERE sp.shop_id=shop.id AND sp.user_id=CAST(:viewer AS uuid)) AS is_saved
+            FROM public_shops shop
             """;
 
     private final JdbcClient jdbc;
 
-    public ShopController(JdbcClient jdbc) {
+    private final ShopViewer viewer;
+
+    public ShopController(JdbcClient jdbc, ShopViewer viewer) {
+        this.viewer = viewer;
         this.jdbc = jdbc;
     }
 
     @GetMapping
-    public List<ShopSummary> list() {
+    public List<ShopSummary> list(HttpServletRequest request) {
         return jdbc.sql(SHOP_SUMMARIES + "ORDER BY shop.name, shop.id")
-                .query(ShopSummary.class).list();
+                .param("viewer", viewer.optional(request)).query(ShopSummary.class).list();
     }
 
     @GetMapping("/{id}")
-    public ShopDetails detail(@PathVariable("id") String id) {
+    public ShopDetails detail(@PathVariable("id") String id, HttpServletRequest request) {
         UUID shopId = parseId(id);
         var shop = jdbc.sql(SHOP_SUMMARIES + "WHERE shop.id = :id")
                 .param("id", shopId)
-                .query(ShopSummary.class).optional()
+                .param("viewer", viewer.optional(request)).query(ShopSummary.class).optional()
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Không tìm thấy cửa hàng."));
         var services = jdbc.sql("""
                 SELECT id, name, price, description, duration_minutes FROM services
-                WHERE shop_id = :id ORDER BY id
+                WHERE shop_id = :id AND active ORDER BY id
                 """)
                 .param("id", shopId)
                 .query(ShopService.class).list();
         var reviews = jdbc.sql("""
                 SELECT review.id, reviewer.full_name AS reviewer_name,
                        review.rating, review.comment, review.created_at
-                FROM reviews review JOIN users reviewer ON reviewer.id = review.user_id
+                FROM verified_shop_reviews review JOIN users reviewer ON reviewer.id = review.user_id
                 WHERE review.shop_id = :id
                 ORDER BY review.created_at DESC, review.id
                 """)
@@ -64,7 +65,7 @@ public class ShopController {
                 .query(ShopReview.class).list();
         return new ShopDetails(shop.id(), shop.name(), shop.address(), shop.phone(), shop.openingHours(),
                 shop.imageUrl(), shop.category(), shop.description(), shop.averageRating(), shop.reviewCount(),
-                services, reviews);
+                shop.openNow(), shop.acceptingBookings(), shop.isSaved(), services, reviews);
     }
 
     private static UUID parseId(String id) {
@@ -85,11 +86,11 @@ public class ShopController {
     }
 
     public record ShopSummary(UUID id, String name, String address, String phone, String openingHours,
-            String imageUrl, String category, String description, BigDecimal averageRating, long reviewCount) {}
+            String imageUrl, String category, String description, BigDecimal averageRating, long reviewCount, boolean openNow, boolean acceptingBookings, boolean isSaved) {}
 
     public record ShopDetails(UUID id, String name, String address, String phone, String openingHours,
             String imageUrl, String category, String description, BigDecimal averageRating, long reviewCount,
-            List<ShopService> services, List<ShopReview> reviews) {}
+            boolean openNow, boolean acceptingBookings, boolean isSaved, List<ShopService> services, List<ShopReview> reviews) {}
 
     public record ShopService(UUID id, String name, BigDecimal price, String description, Integer durationMinutes) {}
 
