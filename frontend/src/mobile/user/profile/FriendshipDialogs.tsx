@@ -1,4 +1,4 @@
-import { Check, X } from 'lucide-react'
+import { Check, Lock, X } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
 import { ownProfile } from '../../../features/profile/user/profileData'
 import { readPreference } from '../../../features/settings/accountPreferences'
@@ -55,7 +55,7 @@ export function RemoveFriendDialog({ name, onClose, onConfirm }: {
 }
 
 export function FriendshipNotice({ notice, onDismiss }: {
-  notice?: { message: string }
+  notice?: { message: string; variant?: 'success' | 'info' }
   onDismiss: () => void
 }) {
   useEffect(() => {
@@ -64,11 +64,18 @@ export function FriendshipNotice({ notice, onDismiss }: {
     return () => window.clearTimeout(timeout)
   }, [notice, onDismiss])
 
+  const isInfo = notice?.variant === 'info'
+  const Icon = isInfo ? Lock : Check
+
   return (
     <div role="status" className="pointer-events-none relative z-10 mx-auto w-full max-w-[404px]">
       {notice && (
-        <p className="absolute inset-x-4 top-2 flex items-center gap-2 rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800 shadow-md">
-          <Check size={18} aria-hidden="true" className="shrink-0" />
+        <p className={`absolute inset-x-4 top-2 flex items-center gap-2 rounded-xl border px-4 py-3 text-sm font-bold shadow-md ${
+          isInfo
+            ? 'border-amber/40 bg-auth-cream text-cocoa'
+            : 'border-emerald-100 bg-emerald-50 text-emerald-800'
+        }`}>
+          <Icon size={18} aria-hidden="true" className="shrink-0" />
           {notice.message}
         </p>
       )}

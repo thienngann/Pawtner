@@ -1,16 +1,26 @@
 import { ArrowRight } from 'lucide-react'
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { notificationPreferenceFields, readBlockedAccounts, readPreference, setAccountBlocked, settingsPath, shopSettingsPath } from '../../../features/settings/accountPreferences'
 import { useNotifications } from '../../../features/notifications/notificationContext'
 import type { NotificationPreferences } from '../../../features/notifications/notificationApi'
 import Button from '../../../shared/ui/Button'
+import InitialAvatar from '../../../shared/ui/InitialAvatar'
 import { PetSelect } from '../../user/pets/PetProfileFields'
 import { SettingsCard, SettingsForm, SettingsLayout, settingsCopyClass } from './SettingsLayout'
 import { findProfile } from '../../../features/profile/user/profileData'
+import { getDevSocialUser, initialsFromName, labelToVisibility, socialApi, visibilityToLabel, type BlockedAccountDto } from '../../../features/profile/socialApi'
 
 const audiences = ['Mọi người', 'Bạn bè', 'Chỉ mình tôi']
-const privacyDefaults = { profile: audiences[0], posts: audiences[1], messages: audiences[1], pets: audiences[2] }
+const privacyDefaults = {
+  profile: audiences[0],
+  posts: audiences[1],
+  messages: audiences[1],
+  pets: audiences[2],
+  savedVideos: audiences[2],
+  likedVideos: audiences[2],
+  savedPlaces: audiences[2],
+}
 
 function AudienceField({ name, label, description, value, onChange }: {
   name: string
@@ -29,13 +39,93 @@ function AudienceField({ name, label, description, value, onChange }: {
 
 export function PrivacySettings({ shop = false }: { shop?: boolean }) {
   const backTo = shop ? shopSettingsPath : settingsPath
+  const devUser = getDevSocialUser()
   const [privacy, setPrivacy] = useState(() => ({ ...privacyDefaults, ...readPreference('privacy', privacyDefaults) }))
-  const [blockedAccounts] = useState(readBlockedAccounts)
+  const [blockedCount, setBlockedCount] = useState(() => readBlockedAccounts().length)
+  const [loading, setLoading] = useState(Boolean(devUser))
+  const [saving, setSaving] = useState(false)
+  const [apiError, setApiError] = useState('')
   const update = (key: keyof typeof privacy) => (value: string) => setPrivacy((current) => ({ ...current, [key]: value }))
+
+  const loadPrivacy = useCallback(async (signal?: AbortSignal) => {
+    if (!devUser) return
+    setLoading(true)
+    setApiError('')
+    try {
+      const [remotePrivacy, remoteBlocks] = await Promise.all([
+        socialApi.getPrivacy(devUser, signal),
+        socialApi.listBlocks(devUser, signal),
+      ])
+      if (signal?.aborted) return
+      setPrivacy({
+        profile: visibilityToLabel(remotePrivacy.profile),
+        posts: visibilityToLabel(remotePrivacy.posts),
+        messages: visibilityToLabel(remotePrivacy.messages),
+        pets: visibilityToLabel(remotePrivacy.pets),
+        savedVideos: visibilityToLabel(remotePrivacy.savedVideos ?? 'PRIVATE'),
+        likedVideos: visibilityToLabel(remotePrivacy.likedVideos ?? 'PRIVATE'),
+        savedPlaces: visibilityToLabel(remotePrivacy.savedPlaces ?? 'PRIVATE'),
+      })
+      setBlockedCount(remoteBlocks.length)
+    } catch (cause) {
+      if (!signal?.aborted) setApiError(cause instanceof Error ? cause.message : 'Không thể tải cài đặt quyền riêng tư.')
+    } finally {
+      if (!signal?.aborted) setLoading(false)
+    }
+  }, [devUser])
+
+  useEffect(() => {
+    if (!devUser) return
+    const controller = new AbortController()
+    queueMicrotask(() => {
+      if (!controller.signal.aborted) void loadPrivacy(controller.signal)
+    })
+    return () => controller.abort()
+  }, [devUser, loadPrivacy])
+
+  async function savePrivacy() {
+    if (!devUser) return true
+    setSaving(true)
+    setApiError('')
+    try {
+      const saved = await socialApi.updatePrivacy(devUser, {
+        profile: labelToVisibility(privacy.profile),
+        posts: labelToVisibility(privacy.posts),
+        messages: labelToVisibility(privacy.messages),
+        pets: labelToVisibility(privacy.pets),
+        savedVideos: labelToVisibility(privacy.savedVideos),
+        likedVideos: labelToVisibility(privacy.likedVideos),
+        savedPlaces: labelToVisibility(privacy.savedPlaces),
+      })
+      setPrivacy({
+        profile: visibilityToLabel(saved.profile),
+        posts: visibilityToLabel(saved.posts),
+        messages: visibilityToLabel(saved.messages),
+        pets: visibilityToLabel(saved.pets),
+        savedVideos: visibilityToLabel(saved.savedVideos ?? 'PRIVATE'),
+        likedVideos: visibilityToLabel(saved.likedVideos ?? 'PRIVATE'),
+        savedPlaces: visibilityToLabel(saved.savedPlaces ?? 'PRIVATE'),
+      })
+      return true
+    } catch (cause) {
+      setApiError(cause instanceof Error ? cause.message : 'Không thể lưu quyền riêng tư.')
+      return false
+    } finally {
+      setSaving(false)
+    }
+  }
 
   return (
     <SettingsLayout title={shop ? 'Quyền riêng tư & dữ liệu' : 'Quyền riêng tư'} backTo={backTo} description="Chủ động quản lý những thông tin bạn chia sẻ.">
-      <SettingsForm backTo={backTo} primaryOnly={shop} storageKey="privacy" value={privacy}>
+      <SettingsForm backTo={backTo} primaryOnly={shop} storageKey="privacy" value={privacy}
+        saveDisabled={loading || saving} onSave={devUser ? savePrivacy : undefined}>
+        {loading && <p role="status" className={settingsCopyClass}>Đang tải cài đặt…</p>}
+        {apiError && (
+          <p role="alert" className="text-sm font-semibold text-booking-danger">
+            {apiError}{' '}
+            {devUser && <button type="button" className="underline" onClick={() => void loadPrivacy()}>Thử lại</button>}
+          </p>
+        )}
         <SettingsCard title="Hiển thị & kết nối" description="Chọn ai có thể xem thông tin và tương tác với bạn.">
           <AudienceField name="profile" label="Trang cá nhân" description="Ảnh đại diện, tên và phần giới thiệu." value={privacy.profile} onChange={update('profile')} />
           <AudienceField name="posts" label="Bài đăng mới" description="Lựa chọn mặc định khi đăng bài trong cộng đồng." value={privacy.posts} onChange={update('posts')} />
@@ -44,7 +134,12 @@ export function PrivacySettings({ shop = false }: { shop?: boolean }) {
         <SettingsCard title="Hồ sơ thú cưng" description="Thông tin chi tiết chỉ được chia sẻ với cơ sở khi bạn đính kèm vào lịch hẹn.">
           <AudienceField name="pets" label="Hiển thị hồ sơ thú cưng" description="Giới hạn người xem ngoài các lịch hẹn đã đặt." value={privacy.pets} onChange={update('pets')} />
         </SettingsCard>
-        <SettingsCard title="Tài khoản đã chặn" description={`${blockedAccounts.length ? `Bạn đã chặn ${blockedAccounts.length} tài khoản.` : 'Bạn chưa chặn tài khoản nào.'} Người bị chặn không thể nhắn tin hoặc tương tác với bạn.`}>
+        <SettingsCard title="Hoạt động & nội dung đã lưu" description="Kiểm soát ai có thể xem các mục trên trang cá nhân của bạn.">
+          <AudienceField name="savedVideos" label="Video đã lưu" description="Ai có thể xem danh sách video bạn đã lưu." value={privacy.savedVideos} onChange={update('savedVideos')} />
+          <AudienceField name="likedVideos" label="Video đã thích" description="Ai có thể xem danh sách video bạn đã thích." value={privacy.likedVideos} onChange={update('likedVideos')} />
+          <AudienceField name="savedPlaces" label="Địa điểm đã lưu" description="Ai có thể xem các địa điểm thú cưng bạn đã lưu." value={privacy.savedPlaces} onChange={update('savedPlaces')} />
+        </SettingsCard>
+        <SettingsCard title="Tài khoản đã chặn" description={`${blockedCount ? `Bạn đã chặn ${blockedCount} tài khoản.` : 'Bạn chưa chặn tài khoản nào.'} Người bị chặn không thể nhắn tin hoặc tương tác với bạn.`}>
           <Link to={`${backTo}/privacy/blocked`} className="flex items-center gap-2 text-sm font-bold text-ink">
             Quản lý người dùng đã chặn <ArrowRight size={15} aria-hidden="true" />
           </Link>
@@ -55,21 +150,88 @@ export function PrivacySettings({ shop = false }: { shop?: boolean }) {
 }
 
 export function BlockedAccountsSettings({ shop = false }: { shop?: boolean }) {
-  const [accounts, setAccounts] = useState(readBlockedAccounts)
+  const devUser = getDevSocialUser()
+  const [localAccounts, setLocalAccounts] = useState(readBlockedAccounts)
+  const [apiAccounts, setApiAccounts] = useState<BlockedAccountDto[]>([])
+  const [loading, setLoading] = useState(Boolean(devUser))
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const [apiError, setApiError] = useState('')
 
-  function unblock(id: string) {
-    setAccounts(setAccountBlocked(id, false))
+  const loadBlocks = useCallback(async (signal?: AbortSignal) => {
+    if (!devUser) return
+    setLoading(true)
+    setApiError('')
+    try {
+      const list = await socialApi.listBlocks(devUser, signal)
+      if (!signal?.aborted) setApiAccounts(list)
+    } catch (cause) {
+      if (!signal?.aborted) setApiError(cause instanceof Error ? cause.message : 'Không thể tải danh sách đã chặn.')
+    } finally {
+      if (!signal?.aborted) setLoading(false)
+    }
+  }, [devUser])
+
+  useEffect(() => {
+    if (!devUser) return
+    const controller = new AbortController()
+    queueMicrotask(() => {
+      if (!controller.signal.aborted) void loadBlocks(controller.signal)
+    })
+    return () => controller.abort()
+  }, [devUser, loadBlocks])
+
+  async function unblock(id: string) {
+    if (!devUser) {
+      setLocalAccounts(setAccountBlocked(id, false))
+      return
+    }
+    setBusyId(id)
+    setApiError('')
+    try {
+      await socialApi.unblockUser(devUser, id)
+      setAccountBlocked(id, false)
+      setApiAccounts((current) => current.filter(({ account }) => account.id !== id))
+    } catch (cause) {
+      setApiError(cause instanceof Error ? cause.message : 'Không thể bỏ chặn tài khoản.')
+    } finally {
+      setBusyId(null)
+    }
   }
 
   return (
     <SettingsLayout title="Tài khoản đã chặn" backTo={`${shop ? shopSettingsPath : settingsPath}/privacy`}>
       <SettingsCard title="Quản lý người dùng đã chặn">
-        {accounts.length ? (
+        {loading && <p role="status" className={settingsCopyClass}>Đang tải danh sách…</p>}
+        {apiError && (
+          <p role="alert" className="text-sm font-semibold text-booking-danger">
+            {apiError}{' '}
+            {devUser && <button type="button" className="underline" onClick={() => void loadBlocks()}>Thử lại</button>}
+          </p>
+        )}
+        {devUser ? (
+          !loading && (apiAccounts.length ? (
+            <ul className="flex flex-col gap-3">
+              {apiAccounts.map(({ account }) => (
+                <li key={account.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    {account.avatarUrl
+                      ? <img src={account.avatarUrl} alt="" className="size-8 shrink-0 rounded-full object-cover" />
+                      : <InitialAvatar initials={initialsFromName(account.fullName)} className="size-8 bg-amber text-xs" />}
+                    <span className="break-words font-semibold">{account.fullName}</span>
+                  </span>
+                  <Button size="social" variant="outline" className="w-auto" disabled={busyId === account.id} onClick={() => void unblock(account.id)}>
+                    {busyId === account.id ? 'Đang xử lý…' : 'Bỏ chặn'}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ) : <p className={settingsCopyClass}>Bạn chưa chặn tài khoản nào.</p>)
+        ) : localAccounts.length ? (
           <ul className="flex flex-col gap-2">
-            {accounts.map((account) => (
+            {localAccounts.map((account) => (
               <li key={account} className="flex flex-wrap items-center justify-between gap-2 text-sm">
                 <span>{findProfile(account)?.name ?? account}</span>
-                <Button size="social" variant="outline" className="w-auto" onClick={() => unblock(account)}>Bỏ chặn</Button>
+                <Button size="social" variant="outline" className="w-auto" onClick={() => void unblock(account)}>Bỏ chặn</Button>
               </li>
             ))}
           </ul>

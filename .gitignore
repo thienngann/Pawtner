@@ -15,6 +15,7 @@ dist-ssr
 /backend/target/
 .env
 /backend/target/
+/backend/uploads/
 
 # Editor directories and files
 .vscode/*

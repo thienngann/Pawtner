@@ -178,4 +178,79 @@ class AuthWorkflowTest {
                 {"email":"%s","resetToken":"%s","password":"%s"}
                 """.formatted(email, grant, CHANGED)));
     }
+
+    @Test
+    void generatesUniqueUsernameAllowsUpdatingAndResolvesProfileByUuidOrUsername() throws Exception {
+        String email = address();
+        mvc.perform(post(AUTH + "/register").contentType("application/json").content("""
+                {"email":"%s","fullName":"Phạm Bảo Trâm","password":"%s"}
+                """.formatted(email, ORIGINAL))).andExpect(status().isCreated());
+
+        var cookie = TestSessions.login(mvc, email, ORIGINAL);
+        var profileJson = json.readTree(mvc.perform(get("/api/profile/me").cookie(cookie))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        String userId = profileJson.get("id").asText();
+        String generated = profileJson.get("username").asText();
+        assertThat(generated).matches("^phambaotram\\d+$");
+
+        mvc.perform(put("/api/profile/me").cookie(cookie).contentType("application/json").content("""
+                {"fullName":"Phạm Bảo Trâm","username":"settings","gender":"Nữ","bio":""}
+                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.username").isNotEmpty());
+
+        mvc.perform(put("/api/profile/me").cookie(cookie).contentType("application/json").content("""
+                {"fullName":"Phạm Bảo Trâm","username":"ab","gender":"Nữ","bio":""}
+                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.username").isNotEmpty());
+
+        mvc.perform(put("/api/profile/me").cookie(cookie).contentType("application/json").content("""
+                {"fullName":"Phạm Bảo Trâm","username":"PhamBaoTram","gender":"Nữ","bio":""}
+                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.fieldErrors.username").value("Username này đã được sử dụng."));
+
+        String custom = "tram_" + UUID.randomUUID().toString().substring(0, 8);
+        mvc.perform(put("/api/profile/me").cookie(cookie).contentType("application/json").content("""
+                {"fullName":"Phạm Bảo Trâm","username":"%s","gender":"Nữ","bio":""}
+                """.formatted(custom)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value(custom));
+
+        var viewer = TestSessions.demoLogin(mvc, "user@pawtner.demo");
+        mvc.perform(get("/api/users/{idOrUsername}/profile", custom.toUpperCase(Locale.ROOT)).cookie(viewer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(userId))
+                .andExpect(jsonPath("$.username").value(custom));
+        mvc.perform(get("/api/users/{idOrUsername}/profile", userId).cookie(viewer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(userId))
+                .andExpect(jsonPath("$.username").value(custom));
+
+        String seededPostId = "00000000-0000-4000-8000-000000000701";
+        mvc.perform(post("/api/posts/{id}/like", seededPostId).cookie(viewer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.liked").value(true))
+                .andExpect(jsonPath("$.likes").value(712));
+        mvc.perform(post("/api/posts/{id}/like", seededPostId).cookie(viewer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.liked").value(false))
+                .andExpect(jsonPath("$.likes").value(711));
+
+        var commentJson = json.readTree(mvc.perform(post("/api/posts/{id}/comments", seededPostId).cookie(viewer)
+                        .contentType("application/json").content("""
+                                {"text":"Bình luận mới","parentAuthorId":"00000000-0000-4000-8000-000000000105","threadId":"00000000-0000-4000-8000-000000000801"}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.authorUsername").value("nguyenminhanh"))
+                .andExpect(jsonPath("$.parentAuthorUsername").value("nguyenminhkhang"))
+                .andReturn().getResponse().getContentAsString());
+
+        mvc.perform(post("/api/posts/{postId}/comments/{commentId}/like", seededPostId, commentJson.get("id").asText()).cookie(viewer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.liked").value(true))
+                .andExpect(jsonPath("$.likes").value(1));
+    }
 }

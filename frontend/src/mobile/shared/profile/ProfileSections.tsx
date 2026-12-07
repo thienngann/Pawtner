@@ -60,7 +60,7 @@ export function ProfileIdentity({ profile, subtitle, bio, friendsPath, friendCou
       </div>
       {profile.image
         ? <img src={profile.image} alt={profile.name} className={`mt-1 ${avatarSize} rounded-full border-[3px] border-auth-cream object-cover`} />
-        : <InitialAvatar initials={profile.initials} className={`mt-1 ${avatarSize} border-[3px] border-auth-cream text-2xl ${profile.isShop ? 'bg-cocoa text-white' : 'bg-amber'}`} />}
+        : <InitialAvatar initials={profile.initials} className={`mt-1 ${avatarSize} border-[3px] border-auth-cream ${desktop ? 'text-5xl' : 'text-2xl'} ${profile.isShop ? 'bg-cocoa text-white' : 'bg-amber text-ink'}`} />}
     </section>
   )
 }

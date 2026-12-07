@@ -84,11 +84,17 @@ Trên macOS hoặc Linux, chạy `./mvnw spring-boot:run -Dspring-boot.run.profi
 Mỗi lần khởi động với profile này sẽ bổ sung các bản ghi demo còn thiếu theo UUID
 cố định. Lệnh khởi động mặc định không chạy seed.
 
-| Email | Mật khẩu demo | Vai trò |
-| --- | --- | --- |
-| `user@pawtner.demo` | `PawtnerDemo2026!` | `USER` |
-| `owner@pawtner.demo` | `PawtnerDemo2026!` | `SHOP_OWNER` |
-| `admin@pawtner.demo` | `PawtnerDemo2026!` | `ADMIN` |
+| UUID (`X-Dev-User-Id`) | Username | Họ tên | Email | Mật khẩu demo | Vai trò |
+| --- | --- | --- | --- | --- | --- |
+| `00000000-0000-4000-8000-000000000101` | `nguyenminhanh` | Nguyễn Minh Anh | `user@pawtner.demo` | `PawtnerDemo2026!` | `USER` |
+| `00000000-0000-4000-8000-000000000102` | `tranhoangnam` | Trần Hoàng Nam | `owner@pawtner.demo` | `PawtnerDemo2026!` | `SHOP_OWNER` |
+| `00000000-0000-4000-8000-000000000103` | `lethaovy` | Lê Thảo Vy | `admin@pawtner.demo` | `PawtnerDemo2026!` | `ADMIN` |
+| `00000000-0000-4000-8000-000000000104` | `phambaotram` | Phạm Bảo Trâm | `bao-tram@pawtner.demo` | `PawtnerDemo2026!` | `USER` |
+| `00000000-0000-4000-8000-000000000105` | `nguyenminhkhang` | Nguyễn Minh Khang | `minh-khang@pawtner.demo` | `PawtnerDemo2026!` | `USER` |
+| `00000000-0000-4000-8000-000000000106` | `tranngochan` | Trần Ngọc Hân | `ngoc-han@pawtner.demo` | `PawtnerDemo2026!` | `USER` |
+| `00000000-0000-4000-8000-000000000107` | `dothienngan` | Đỗ Thiên Ngân | `thien-ngan@pawtner.demo` | `PawtnerDemo2026!` | `USER` |
+| `00000000-0000-4000-8000-000000000108` | `lemaichi` | Lê Mai Chi | `mai-chi@pawtner.demo` | `PawtnerDemo2026!` | `USER` |
+| `00000000-0000-4000-8000-000000000109` | `vuminhtuan` | Vũ Minh Tuấn | `minh-tuan@pawtner.demo` | `PawtnerDemo2026!` | `USER` |
 
 | Cửa hàng demo | Dịch vụ | Đánh giá |
 | --- | ---: | ---: |
@@ -105,8 +111,7 @@ Seed có 9 tài khoản (gồm 6 tài khoản người đánh giá), 2 thú cưn
 API tính điểm trung bình và số lượt từ bảng đánh giá. Ảnh demo được Vite phục vụ
 từ `frontend/public/demo/shops/`. Dùng mục **Tìm kiếm** để mở trang chi tiết và đánh giá của từng cửa hàng.
 
-Các tài khoản trên là dữ liệu PostgreSQL dành cho dev. Chỉ dùng mật khẩu này
-trong môi trường dev. Luồng đăng nhập mô phỏng của frontend dùng bảng **Đăng nhập demo** bên dưới.
+Các tài khoản trên là dữ liệu PostgreSQL dành cho dev. Chỉ dùng mật khẩu này trong môi trường dev.
 
 Để dựng lại DB từ đầu, dừng backend rồi chạy các lệnh sau từ thư mục gốc.
 Lệnh `docker compose down -v` xóa toàn bộ dữ liệu trong volume PostgreSQL của dự án.
@@ -149,18 +154,3 @@ Mở địa chỉ Vite in ra trong terminal. Vite chuyển các yêu cầu `/api
 backend ở cổng 8080. Nếu Vite dùng cổng mặc định, kiểm tra proxy bằng
 `curl.exe http://localhost:5173/api/health` trên Windows hoặc
 `curl http://localhost:5173/api/health` trên macOS/Linux.
-
-## Đăng nhập demo
-
-Mở `/login` và dùng email mẫu bên dưới. Mật khẩu demo quyết định luồng đăng nhập.
-
-| Luồng demo | Email mẫu | Mật khẩu | Sau khi đăng nhập |
-| --- | --- | --- | --- |
-| Đã có cửa hàng | `owner@pawtner.demo` | `1` | Vào bảng tin với giao diện người dùng |
-| Chưa có cửa hàng | `user@pawtner.demo` | `2` | Vào bảng tin với giao diện người dùng |
-| Quản trị viên | `admin@pawtner.demo` | `3` | Vào trang quản trị |
-
-Để thử luồng cửa hàng, dùng giao diện mobile hoặc bật chế độ mô phỏng điện thoại
-trong trình duyệt. Vào **Hồ sơ → Cài đặt → Chuyển sang tài khoản chủ cửa hàng**.
-Với mật khẩu `1`, thao tác này mở hồ sơ cửa hàng. Với mật khẩu `2`, thao tác này
-mở trang đăng ký cửa hàng hoặc hồ sơ đăng ký đã lưu cho email đó.

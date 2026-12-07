@@ -25,14 +25,15 @@ export default function SearchFilter({ open, onClose, onApply, desktop = false }
     <FilterSheet
       desktop={desktop}
       nonModal={desktop}
+      compact
       onClose={() => { setDraft(applied); onClose() }}
       onReset={() => setDraft(defaults)}
       onApply={() => { setApplied(draft); onApply(draft); onClose() }}
     >
       {filterGroups.map(({ name, title, options }) => (
         <fieldset key={name} className="min-w-0">
-          <legend className="mb-3 px-4 text-base font-bold">{title}</legend>
-          <div className="flex flex-wrap gap-4 px-3 py-0.5">
+          <legend className="mb-1.5 px-3.5 text-[13px] font-bold text-ink">{title}</legend>
+          <div className="flex flex-wrap gap-1.5 px-3.5">
             {options.map((option) => (
               <FilterChip
                 key={option}

@@ -1,4 +1,4 @@
-import { AtSign, ChevronLeft, MapPin, Square, SquareCheck, Video, X } from 'lucide-react'
+import { AtSign, ChevronDown, ChevronLeft, Globe, Lock, MapPin, Square, SquareCheck, Users, Video, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useMatch, useNavigate } from 'react-router-dom'
 import chowChow from '../../../assets/search/chow-chow.jpg'
@@ -7,7 +7,8 @@ import { AuthLayout } from '../layout/AuthLayout'
 import Button from '../../../shared/ui/Button'
 import DialogHeader from '../../../shared/ui/DialogHeader'
 import InitialAvatar from '../../../shared/ui/InitialAvatar'
-import { accountProfile } from '../../../features/profile/user/profileData'
+import { accountProfile, ownProfile } from '../../../features/profile/user/profileData'
+import { getDevSocialUser, socialApi, type ProfileDto, type Visibility } from '../../../features/profile/socialApi'
 import { readPublishedShop, shopProfile } from '../../../features/profile/shop/shopProfileData'
 import { readPreference } from '../../../features/settings/accountPreferences'
 import SearchBar from '../../../shared/ui/SearchBar'
@@ -124,12 +125,73 @@ function PostPicker({ desktop, tags, selectedTags, onToggleTag, onSelectLocation
   )
 }
 
+function authorInitials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (!parts.length) return ownProfile.initials
+  if (parts.length === 1) return parts[0][0].toLocaleUpperCase('vi-VN')
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toLocaleUpperCase('vi-VN')
+}
+
+const visibilityOptions = [
+  { value: 'public', label: 'Mọi người', icon: Globe },
+  { value: 'friends', label: 'Bạn bè', icon: Users },
+  { value: 'private', label: 'Chỉ mình tôi', icon: Lock },
+] as const
+
+type PostVisibilityOption = (typeof visibilityOptions)[number]['value']
+
+function apiVisibilityToOption(value?: Visibility): PostVisibilityOption {
+  if (value === 'PRIVATE') return 'private'
+  if (value === 'FRIENDS_ONLY') return 'friends'
+  return 'public'
+}
+
+function labelToOption(label?: string): PostVisibilityOption {
+  if (label === 'Chỉ mình tôi') return 'private'
+  if (label === 'Bạn bè') return 'friends'
+  return 'public'
+}
+
 export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
   const navigate = useNavigate()
   const { state } = useLocation()
-  const author = readPreference('shop-owner', false)
+  const shopOwner = readPreference('shop-owner', false)
+  const devUser = getDevSocialUser()
+  const [apiProfile, setApiProfile] = useState<ProfileDto | null>(null)
+  const [visibility, setVisibility] = useState<PostVisibilityOption>(() =>
+    labelToOption(readPreference<{ posts?: string } | null>('privacy', null)?.posts),
+  )
+  const visibilityChangedRef = useRef(false)
+
+  useEffect(() => {
+    if (!devUser) return
+    const controller = new AbortController()
+    if (!shopOwner) {
+      socialApi.getOwnProfile(devUser, controller.signal)
+        .then((profile) => {
+          if (!controller.signal.aborted) setApiProfile(profile)
+        })
+        .catch(() => {})
+    }
+    socialApi.getPrivacy(devUser, controller.signal)
+      .then((privacy) => {
+        if (!controller.signal.aborted && !visibilityChangedRef.current) {
+          setVisibility(apiVisibilityToOption(privacy.posts))
+        }
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [devUser, shopOwner])
+
+  const savedProfile = readPreference<{ name?: string; avatar?: string } | null>('profile', null)
+  const userName = apiProfile?.fullName?.trim() || savedProfile?.name?.trim() || ownProfile.name
+  const author = shopOwner
     ? { ...shopProfile, name: readPublishedShop().name }
-    : { name: 'Đỗ Mỹ Diệu', initials: 'U', image: undefined }
+    : {
+        name: userName,
+        initials: authorInitials(userName),
+        image: apiProfile ? (apiProfile.avatarUrl || ownProfile.image) : (savedProfile?.avatar ?? ownProfile.image),
+      }
   const pickingTags = Boolean(useMatch(`${composerPath}/tags`))
   const pickingLocation = Boolean(useMatch(`${composerPath}/location`))
   const [caption, setCaption] = useState('')
@@ -209,7 +271,7 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
                     placeName: location || null,
                     tags: selectedTags,
                     videoSrc: uploadedVideoUrl,
-                    visibility: 'public',
+                    visibility,
                   },
                   resolveUserEmail(),
                 )
@@ -229,12 +291,34 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
               }
             }}
           >
-            <div className="flex items-center gap-3 pl-0.5">
+            <div className="flex items-start gap-3 pl-0.5">
               <PostAvatar initials={author.initials} image={author.image} size={desktop ? 'size-9' : 'size-10'} />
-              <div className="min-w-0">
-                <p className={`${desktop ? 'text-base' : 'text-sm'} font-medium`}>{author.name}</p>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className={`${desktop ? 'text-base' : 'text-sm'} font-medium`}>{author.name}</p>
+                  <label className="relative inline-flex items-center rounded-pill border border-auth-line bg-post-cream px-2 py-0.5 text-[11px] font-bold text-cocoa focus-within:outline focus-within:outline-amber">
+                    {(() => {
+                      const ActiveIcon = visibilityOptions.find((opt) => opt.value === visibility)?.icon ?? Globe
+                      return <ActiveIcon size={12} aria-hidden="true" className="mr-1 shrink-0" />
+                    })()}
+                    <select
+                      aria-label="Quyền riêng tư bài đăng"
+                      value={visibility}
+                      onChange={(event) => {
+                        visibilityChangedRef.current = true
+                        setVisibility(event.target.value as PostVisibilityOption)
+                      }}
+                      className="cursor-pointer appearance-none bg-transparent pr-4 font-bold text-cocoa focus:outline-none"
+                    >
+                      {visibilityOptions.map((opt) => (
+                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                      ))}
+                    </select>
+                    <ChevronDown size={12} aria-hidden="true" className="pointer-events-none absolute right-1.5" />
+                  </label>
+                </div>
                 {(location || selectedTags.length > 0) && (
-                  <p className={`break-words ${desktop ? 'text-base' : 'text-sm'} text-cocoa`}>{[location, ...selectedTags].filter(Boolean).join(' · ')}</p>
+                  <p className={`mt-0.5 break-words ${desktop ? 'text-sm' : 'text-xs'} text-cocoa`}>{[location, ...selectedTags].filter(Boolean).join(' · ')}</p>
                 )}
               </div>
             </div>

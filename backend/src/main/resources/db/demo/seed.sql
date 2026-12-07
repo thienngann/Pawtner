@@ -1,16 +1,16 @@
-INSERT INTO users (id, email, password_hash, full_name, role) VALUES
-    ('00000000-0000-4000-8000-000000000101', 'user@pawtner.demo', '$2b$12$JpuR4hcd7aZITYdXf4oBruudnwRp359uHi67/f.Y2YRXBU3ZBiTLy', 'Nguyễn Minh Anh', 'USER'),
-    ('00000000-0000-4000-8000-000000000102', 'owner@pawtner.demo', '$2b$12$yEqDrka.ba5BCTpwpcpeF.adp1aigVubqyQaHuWh81IIo57HRN5I.', 'Trần Hoàng Nam', 'SHOP_OWNER'),
-    ('00000000-0000-4000-8000-000000000103', 'admin@pawtner.demo', '$2b$12$T26HX5nJrPYKpUrEgABqDuUQ92xPbZIHhjb7qJNAp6khQQKlJhoea', 'Lê Thảo Vy', 'ADMIN')
+INSERT INTO users (id, email, username, password_hash, full_name, role) VALUES
+    ('00000000-0000-4000-8000-000000000101', 'user@pawtner.demo', 'nguyenminhanh', '$2b$12$JpuR4hcd7aZITYdXf4oBruudnwRp359uHi67/f.Y2YRXBU3ZBiTLy', 'Nguyễn Minh Anh', 'USER'),
+    ('00000000-0000-4000-8000-000000000102', 'owner@pawtner.demo', 'tranhoangnam', '$2b$12$yEqDrka.ba5BCTpwpcpeF.adp1aigVubqyQaHuWh81IIo57HRN5I.', 'Trần Hoàng Nam', 'SHOP_OWNER'),
+    ('00000000-0000-4000-8000-000000000103', 'admin@pawtner.demo', 'lethaovy', '$2b$12$T26HX5nJrPYKpUrEgABqDuUQ92xPbZIHhjb7qJNAp6khQQKlJhoea', 'Lê Thảo Vy', 'ADMIN')
 ON CONFLICT (id) DO NOTHING;
 
-INSERT INTO users (id, email, password_hash, full_name, role) VALUES
-    ('00000000-0000-4000-8000-000000000104', 'bao-tram@pawtner.demo', '$2b$12$JpuR4hcd7aZITYdXf4oBruudnwRp359uHi67/f.Y2YRXBU3ZBiTLy', 'Phạm Bảo Trâm', 'USER'),
-    ('00000000-0000-4000-8000-000000000105', 'minh-khang@pawtner.demo', '$2b$12$JpuR4hcd7aZITYdXf4oBruudnwRp359uHi67/f.Y2YRXBU3ZBiTLy', 'Nguyễn Minh Khang', 'USER'),
-    ('00000000-0000-4000-8000-000000000106', 'ngoc-han@pawtner.demo', '$2b$12$JpuR4hcd7aZITYdXf4oBruudnwRp359uHi67/f.Y2YRXBU3ZBiTLy', 'Trần Ngọc Hân', 'USER'),
-    ('00000000-0000-4000-8000-000000000107', 'thien-ngan@pawtner.demo', '$2b$12$JpuR4hcd7aZITYdXf4oBruudnwRp359uHi67/f.Y2YRXBU3ZBiTLy', 'Đỗ Thiên Ngân', 'USER'),
-    ('00000000-0000-4000-8000-000000000108', 'mai-chi@pawtner.demo', '$2b$12$JpuR4hcd7aZITYdXf4oBruudnwRp359uHi67/f.Y2YRXBU3ZBiTLy', 'Lê Mai Chi', 'USER'),
-    ('00000000-0000-4000-8000-000000000109', 'minh-tuan@pawtner.demo', '$2b$12$JpuR4hcd7aZITYdXf4oBruudnwRp359uHi67/f.Y2YRXBU3ZBiTLy', 'Vũ Minh Tuấn', 'USER')
+INSERT INTO users (id, email, username, password_hash, full_name, role) VALUES
+    ('00000000-0000-4000-8000-000000000104', 'bao-tram@pawtner.demo', 'phambaotram', '$2b$12$JpuR4hcd7aZITYdXf4oBruudnwRp359uHi67/f.Y2YRXBU3ZBiTLy', 'Phạm Bảo Trâm', 'USER'),
+    ('00000000-0000-4000-8000-000000000105', 'minh-khang@pawtner.demo', 'nguyenminhkhang', '$2b$12$JpuR4hcd7aZITYdXf4oBruudnwRp359uHi67/f.Y2YRXBU3ZBiTLy', 'Nguyễn Minh Khang', 'USER'),
+    ('00000000-0000-4000-8000-000000000106', 'ngoc-han@pawtner.demo', 'tranngochan', '$2b$12$JpuR4hcd7aZITYdXf4oBruudnwRp359uHi67/f.Y2YRXBU3ZBiTLy', 'Trần Ngọc Hân', 'USER'),
+    ('00000000-0000-4000-8000-000000000107', 'thien-ngan@pawtner.demo', 'dothienngan', '$2b$12$JpuR4hcd7aZITYdXf4oBruudnwRp359uHi67/f.Y2YRXBU3ZBiTLy', 'Đỗ Thiên Ngân', 'USER'),
+    ('00000000-0000-4000-8000-000000000108', 'mai-chi@pawtner.demo', 'lemaichi', '$2b$12$JpuR4hcd7aZITYdXf4oBruudnwRp359uHi67/f.Y2YRXBU3ZBiTLy', 'Lê Mai Chi', 'USER'),
+    ('00000000-0000-4000-8000-000000000109', 'minh-tuan@pawtner.demo', 'vuminhtuan', '$2b$12$JpuR4hcd7aZITYdXf4oBruudnwRp359uHi67/f.Y2YRXBU3ZBiTLy', 'Vũ Minh Tuấn', 'USER')
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO pets (id, user_id, name) VALUES
@@ -84,4 +84,21 @@ INSERT INTO reviews (id, shop_id, user_id, rating, comment, created_at) VALUES
     ('00000000-0000-4000-8000-000000000609', '00000000-0000-4000-8000-000000000305', '00000000-0000-4000-8000-000000000101', 5, 'Bác sĩ khám nhẹ nhàng và giải thích kết quả cho mình dễ hiểu.', '2026-11-25 14:00:00+07'),
     ('00000000-0000-4000-8000-000000000610', '00000000-0000-4000-8000-000000000306', '00000000-0000-4000-8000-000000000104', 5, 'Tắm và cắt tỉa kỹ, bé về nhà vẫn thoải mái.', '2026-11-29 17:00:00+07'),
     ('00000000-0000-4000-8000-000000000611', '00000000-0000-4000-8000-000000000307', '00000000-0000-4000-8000-000000000105', 5, 'Có chỗ nghỉ riêng, nhân viên cập nhật tình hình của bé trong ngày.', '2026-11-30 13:00:00+07')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO posts (id, user_id, caption, media_url, media_alt, video_url, place_id, place_name, hashtags, extra_hashtags, likes, comments, shares, saves, visibility, created_at) VALUES
+    ('00000000-0000-4000-8000-000000000701', '00000000-0000-4000-8000-000000000104', 'Chơi cùng bé mèo đen trắng hôm nay.', '/assets/feed-videos/cat-plays.jpg', 'Mèo lông đen trắng đang chơi', '/assets/feed-videos/cat-plays.webm', 'petcare-pawpaw', 'PetCare Store · Thủ Đức', '#Meo #Cho #xh #xuhuong', '#MeoMienTay', 711, 36, 44, 69, 'PUBLIC', '2026-12-01 09:00:00+07'),
+    ('00000000-0000-4000-8000-000000000702', '00000000-0000-4000-8000-000000000105', 'Một khoảnh khắc của bé Corgi.', '/assets/feed-videos/corgi.jpg', 'Chó Pembroke Welsh Corgi', '/assets/feed-videos/corgi.webm', 'pawcare-clinic', 'PawCare Clinic · Thủ Đức', '#Corgi #TiemPhong #NhatKyThuCung #Pawtner', '#ThuYQuan1', 1240, 89, 112, 205, 'PUBLIC', '2026-11-30 14:00:00+07'),
+    ('00000000-0000-4000-8000-000000000703', '00000000-0000-4000-8000-000000000106', 'Bé mèo giơ chân ra chơi cùng sen.', '/assets/feed-videos/cat-claws.jpg', 'Mèo đưa chân ra chơi', '/assets/feed-videos/cat-claws.webm', 'milu-pet-spa', 'Milu Pet Spa · Bình Thạnh', '#MeoAnhLongNgan #ChamSocMeo #MeoVatThuCung', '#GroomingMeo', 854, 52, 93, 410, 'PUBLIC', '2026-11-29 16:00:00+07'),
+    ('00000000-0000-4000-8000-000000000704', '00000000-0000-4000-8000-000000000107', 'Chào buổi sáng cùng hội Pug!', '/assets/feed-videos/pugs.jpg', 'Những chú chó Pug', '/assets/feed-videos/pugs.webm', NULL, NULL, '#CuuTroDongVat #TimChuMoi #Pug #ThuDuc', '#NhanNuoiThuCung', 2310, 164, 530, 318, 'PUBLIC', '2026-11-28 08:30:00+07'),
+    ('00000000-0000-4000-8000-000000000705', '00000000-0000-4000-8000-000000000108', 'Bé mèo con tìm trò chơi mới.', '/assets/feed-videos/cat-plays.jpg', 'Mèo con đang chơi', '/assets/feed-videos/cat-plays.webm', NULL, NULL, '#MeoCon #NhatKyThuCung', NULL, 936, 24, 14, 38, 'PUBLIC', '2026-11-27 11:15:00+07'),
+    ('00000000-0000-4000-8000-000000000706', '00000000-0000-4000-8000-000000000109', 'Trời mưa vẫn có chỗ cho một vòng chạy chơi.', '/assets/feed-videos/corgi.jpg', 'Chó chạy chơi dưới mưa', '/assets/feed-videos/corgi.webm', NULL, NULL, '#Cho #NgayMua', NULL, 682, 32, 19, 50, 'PUBLIC', '2026-11-26 17:45:00+07'),
+    ('00000000-0000-4000-8000-000000000707', '00000000-0000-4000-8000-000000000101', 'Nhìn dáng bé mèo đoán tâm trạng thử nhé.', '/assets/feed-videos/cat-claws.jpg', 'Mèo thể hiện ngôn ngữ cơ thể', '/assets/feed-videos/cat-claws.webm', NULL, NULL, '#Meo #ChamSocMeo', NULL, 510, 40, 24, 62, 'PUBLIC', '2026-11-25 10:00:00+07'),
+    ('00000000-0000-4000-8000-000000000708', '00000000-0000-4000-8000-000000000102', 'Đôi bạn cún con rủ nhau chơi.', '/assets/feed-videos/pugs.jpg', 'Hai chú cún con chơi với nhau', '/assets/feed-videos/pugs.webm', NULL, NULL, '#CunCon #ThuCung', NULL, 788, 48, 29, 74, 'PUBLIC', '2026-11-24 15:20:00+07')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO post_comments (id, post_id, user_id, parent_author_id, thread_id, text, likes, created_at) VALUES
+    ('00000000-0000-4000-8000-000000000801', '00000000-0000-4000-8000-000000000701', '00000000-0000-4000-8000-000000000105', NULL, NULL, 'Bé mèo nhìn cưng quá, lông mượt ghê!', 36, '2026-12-01 10:00:00+07'),
+    ('00000000-0000-4000-8000-000000000802', '00000000-0000-4000-8000-000000000701', '00000000-0000-4000-8000-000000000104', '00000000-0000-4000-8000-000000000105', '00000000-0000-4000-8000-000000000801', 'Cảm ơn Khang nhiều nha!', 4, '2026-12-01 10:15:00+07'),
+    ('00000000-0000-4000-8000-000000000803', '00000000-0000-4000-8000-000000000702', '00000000-0000-4000-8000-000000000106', NULL, NULL, 'Chân ngắn chạy lon ton dễ thương xỉu.', 12, '2026-11-30 15:00:00+07')
 ON CONFLICT (id) DO NOTHING;

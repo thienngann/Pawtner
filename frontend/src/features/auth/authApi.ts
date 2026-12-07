@@ -1,6 +1,6 @@
 export type Role = 'USER' | 'SHOP_OWNER' | 'ADMIN'
 
-export type Identity = { id: string; email: string; fullName: string; role: Role }
+export type Identity = { id: string; email: string; fullName: string; username?: string; role: Role }
 export type Session = { user: Identity; expiresAt: string }
 export type AccountSummary = Identity & { createdAt: string; lockReason: string | null }
 
