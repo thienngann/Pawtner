@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.BooleanSupplier;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.MediaType;
 import org.springframework.scheduling.annotation.EnableScheduling;
@@ -13,48 +14,56 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 @Component
 public class NotificationStreamRegistry {
-    private final ConcurrentHashMap<UUID, CopyOnWriteArrayList<SseEmitter>> streams = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<UUID, CopyOnWriteArrayList<Client>> streams = new ConcurrentHashMap<>();
 
-    SseEmitter open(UUID userId) {
+    SseEmitter open(UUID userId, BooleanSupplier valid) {
         var emitter = new SseEmitter(0L);
-        emitter.onCompletion(() -> remove(userId, emitter));
-        emitter.onTimeout(() -> remove(userId, emitter));
-        emitter.onError(error -> remove(userId, emitter));
+        var client = new Client(emitter, valid);
+        emitter.onCompletion(() -> remove(userId, client));
+        emitter.onTimeout(() -> remove(userId, client));
+        emitter.onError(error -> remove(userId, client));
         streams.compute(userId, (id, clients) -> {
-            var active = clients == null ? new CopyOnWriteArrayList<SseEmitter>() : clients;
-            active.add(emitter);
+            var active = clients == null ? new CopyOnWriteArrayList<Client>() : clients;
+            active.add(client);
             return active;
         });
-        send(userId, emitter, SseEmitter.event().comment("connected"));
+        send(userId, client, SseEmitter.event().comment("connected"));
         return emitter;
     }
 
-    private void remove(UUID userId, SseEmitter emitter) {
+    private void remove(UUID userId, Client client) {
         streams.computeIfPresent(userId, (id, clients) -> {
-            clients.remove(emitter);
+            clients.remove(client);
             return clients.isEmpty() ? null : clients;
         });
     }
 
     void publish(UUID userId, NotificationRepository.Item item) {
         var clients = streams.get(userId);
-        if (clients != null) clients.forEach(emitter ->
-                send(userId, emitter, SseEmitter.event().name("notification").data(item, MediaType.APPLICATION_JSON)));
+        if (clients != null) clients.forEach(client ->
+                send(userId, client, SseEmitter.event().name("notification").data(item, MediaType.APPLICATION_JSON)));
     }
 
     @Scheduled(fixedRate = 25_000)
     void heartbeat() {
-        streams.forEach((user, clients) -> clients.forEach(emitter ->
-                send(user, emitter, SseEmitter.event().comment("heartbeat"))));
+        streams.forEach((user, clients) -> clients.forEach(client ->
+                send(user, client, SseEmitter.event().comment("heartbeat"))));
     }
 
-    private void send(UUID userId, SseEmitter emitter, SseEmitter.SseEventBuilder event) {
+    private void send(UUID userId, Client client, SseEmitter.SseEventBuilder event) {
+        if (!client.valid().getAsBoolean()) {
+            remove(userId, client);
+            client.emitter().complete();
+            return;
+        }
         try {
-            emitter.send(event);
+            client.emitter().send(event);
         } catch (IOException | IllegalStateException exception) {
-            remove(userId, emitter);
+            remove(userId, client);
         }
     }
+
+    private record Client(SseEmitter emitter, BooleanSupplier valid) {}
 }
 
 @Configuration(proxyBeanMethods = false)

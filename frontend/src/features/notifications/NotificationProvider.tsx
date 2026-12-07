@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { readModeration } from '../moderation/moderation'
-import { signedInEmail } from '../moderation/session'
-import { getDevNotificationUser, notificationApi, notificationPath, type NotificationItem, type NotificationPreferences } from './notificationApi'
+import { useAuthSession } from '../auth/authSession'
+import { notificationApi, notificationPath, type NotificationItem, type NotificationPreferences } from './notificationApi'
 import { NotificationContext } from './notificationContext'
 import { useNotificationStream } from './useNotificationStream'
 
@@ -18,8 +18,8 @@ function errorMessage(error: unknown) {
 
 export function NotificationProvider({ children }: { children: ReactNode }) {
   useLocation()
-  const email = signedInEmail()
-  return <NotificationSession key={email} email={email} user={getDevNotificationUser()}>{children}</NotificationSession>
+  const user = useAuthSession()?.user
+  return <NotificationSession key={user?.id} email={user?.email ?? ''} user={user?.id}>{children}</NotificationSession>
 }
 
 function NotificationSession({ email, user, children }: { email: string; user?: string; children: ReactNode }) {
@@ -57,7 +57,7 @@ function NotificationSession({ email, user, children }: { email: string; user?: 
     const request = new AbortController()
     countRequest.current = request
     try {
-      const result = await notificationApi.count(user, request.signal)
+      const result = await notificationApi.count(request.signal)
       if (!request.signal.aborted) setUnreadCount(result.unreadCount)
     } catch (cause) {
       if (!request.signal.aborted) setError(errorMessage(cause))
@@ -74,7 +74,7 @@ function NotificationSession({ email, user, children }: { email: string; user?: 
     setLoading(true)
     setError('')
     try {
-      const page = await notificationApi.list(user, request.signal, next)
+      const page = await notificationApi.list(request.signal, next)
       if (request.signal.aborted) return
       setItems((current) => {
         const pageItems = next ? merge(current, page.items) : page.items
@@ -100,7 +100,7 @@ function NotificationSession({ email, user, children }: { email: string; user?: 
     preferenceRequest.current = request
     setPreferenceError('')
     try {
-      const result = await notificationApi.preferences(user, request.signal)
+      const result = await notificationApi.preferences(request.signal)
       if (!request.signal.aborted) setPreferences(result)
     } catch (cause) {
       if (!request.signal.aborted) setPreferenceError(errorMessage(cause))
@@ -181,13 +181,13 @@ function NotificationSession({ email, user, children }: { email: string; user?: 
       if (signal.aborted) return
       try {
         if (id) {
-          const updated = await notificationApi.read(user, id, signal)
+          const updated = await notificationApi.read(id, signal)
           if (signal.aborted) return
           if (inboxRequest.current) inboxUpdates.current.set(id, updated)
           setItems((current) => current.map((item) => item.id === id ? updated : item))
           void refreshCount()
         } else {
-          await notificationApi.readAll(user, signal)
+          await notificationApi.readAll(signal)
           if (!signal.aborted) retry()
         }
       } catch (cause) {
@@ -203,7 +203,7 @@ function NotificationSession({ email, user, children }: { email: string; user?: 
     setSavingPreferences(true)
     setPreferenceError('')
     try {
-      const saved = await notificationApi.savePreferences(user, { ...preferences, ...changes }, signal)
+      const saved = await notificationApi.savePreferences({ ...preferences, ...changes }, signal)
       if (signal.aborted) return false
       setPreferences(saved)
       if (!saved.inAppEnabled) setToasts([])
@@ -232,9 +232,7 @@ function NotificationSession({ email, user, children }: { email: string; user?: 
       unreadCount: unreadCount + localUnread.length,
       loading,
       error,
-      inboxUnavailable: import.meta.env.DEV && !user
-        ? 'Để xem hộp thư demo, đăng nhập bằng user@pawtner.demo hoặc owner@pawtner.demo.'
-        : '',
+      inboxUnavailable: !user ? 'Đăng nhập để xem thông báo.' : '',
       retry,
       hasMore: Boolean(cursor),
       loadMore: () => { if (cursor && !loading) void load(cursor) },
@@ -242,7 +240,7 @@ function NotificationSession({ email, user, children }: { email: string; user?: 
       markAllRead: () => changeRead(),
       preferences,
       savingPreferences,
-      preferenceError: preferenceError || (!user ? 'Cài đặt thông báo API hiện dùng tài khoản demo Pawtner.' : ''),
+      preferenceError: preferenceError || (!user ? 'Đăng nhập để cài đặt thông báo.' : ''),
       retryPreferences: () => void refreshPreferences(),
       savePreferences,
       toasts,

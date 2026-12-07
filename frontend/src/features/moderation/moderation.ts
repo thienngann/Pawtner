@@ -42,13 +42,6 @@ export function notifyModeration(email: string, message: string) {
   save(state)
 }
 
-export function trackAccount(email: string, name: string, role: Account['role']) {
-  const state = readModeration()
-  const existing = state.accounts[email]
-  state.accounts[email] = { ...existing, email, name, role, joined: existing?.joined ?? new Date().toISOString() }
-  save(state)
-}
-
 export function sendReport(target: ReportTarget, reporter: string, reason: string, details: string) {
   const state = readModeration()
   if (state.reports.some((report) => report.target.id === target.id && report.reporter === reporter && (!state.resolutions[target.id]?.revised || report.created > state.resolutions[target.id].date))) return false
@@ -69,12 +62,6 @@ function updateLock(state: State, email: string, reason?: string) {
   if (!account) return
   account.lockReason = reason
   addNotice(state, email, reason ? `Tài khoản đã bị khóa. Lý do: ${reason}` : 'Tài khoản đã được mở khóa.')
-}
-
-export function setAccountLock(email: string, reason?: string) {
-  const state = readModeration()
-  updateLock(state, email, reason)
-  save(state)
 }
 
 export function resolveReports(target: ReportTarget, decision: Decision, note: string, deadline?: string, lock?: boolean) {

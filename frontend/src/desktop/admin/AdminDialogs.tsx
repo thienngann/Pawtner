@@ -12,7 +12,8 @@ import { reviewShopChange, shopReviewFields, shopWeekdays } from '../../features
 import type { ShopInformationDraft } from '../../features/profile/shop/shopProfileData'
 import { reviewShopRegistration, shopStatuses } from '../../features/profile/shop/shopRegistration'
 import type { ShopRegistration } from '../../features/profile/shop/shopRegistration'
-import { decisions, demoPost, notifyModeration, readModeration, resolveReports, setAccountLock } from '../../features/moderation/moderation'
+import { decisions, demoPost, notifyModeration, readModeration, resolveReports } from '../../features/moderation/moderation'
+import { authApi, AuthError, authMessage, type AccountSummary } from '../../features/auth/authApi'
 import type { Decision, Report, ReportTarget } from '../../features/moderation/moderation'
 
 type ShopStatus = keyof typeof shopStatuses
@@ -182,21 +183,31 @@ export function ReportDecision({ group, onClose }: { group: ReportGroup; onClose
   const [decision, setDecision] = useState<Decision>(resolution?.decision ?? 'keep')
   const [visibleReportCount, setVisibleReportCount] = useState(reportsPerBatch)
   const [error, setError] = useState('')
-  function submit(event: FormEvent<HTMLFormElement>) {
+  const [busy, setBusy] = useState(false)
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (busy) return
     const fields = new FormData(event.currentTarget)
     const note = String(fields.get('note') ?? '').trim()
     if (!note) { setError('Nhập lý do xử lý.'); return }
     const deadline = fields.get('deadline')
     if (decision === 'revise' && !deadline) { setError('Chọn hạn tác giả chỉnh sửa.'); return }
+    const deadlineAt = deadline ? new Date(String(deadline)).toISOString() : undefined
+    if (deadlineAt && Date.parse(deadlineAt) <= Date.now()) { setError('Hạn chỉnh sửa phải ở tương lai.'); return }
+    const lock = decision !== 'revise' && fields.has('lock')
+    setBusy(true)
     try {
-      resolveReports(target, decision, note, deadline ? new Date(String(deadline)).toISOString() : undefined, fields.has('lock'))
+      if (lock && target.email) await authApi.setAccountLock(target.email, true, note)
+      resolveReports(target, decision, note, deadlineAt, lock)
       onClose()
     } catch (error) {
-      setError(error instanceof Error ? error.message : 'Không thể lưu quyết định.')
+      setError(error instanceof TypeError || error instanceof AuthError ? authMessage(error) :
+        error instanceof Error ? error.message : 'Không thể lưu quyết định.')
+    } finally {
+      setBusy(false)
     }
   }
-  return <AdminDialog title="Chi tiết báo cáo" onClose={onClose}>
+  return <AdminDialog title="Chi tiết báo cáo" onClose={onClose} busy={busy}>
     <form onSubmit={submit}>
       <div className="admin-dialog-body space-y-5">
         <div className="admin-note flex items-start gap-4">
@@ -239,7 +250,7 @@ export function ReportDecision({ group, onClose }: { group: ReportGroup; onClose
           {resolution.deadline && <small>Hạn chỉnh sửa {new Date(resolution.deadline).toLocaleString('vi-VN')}</small>}
         </div>}
       </div>
-      <Actions onClose={onClose} label="Lưu quyết định" />
+      <Actions onClose={onClose} label="Lưu quyết định" busy={busy} />
     </form>
   </AdminDialog>
 }
@@ -287,23 +298,37 @@ function ReportDeadlineField() {
   </fieldset>
 }
 
-export function AccountDecision({ account, onClose }: { account: { email: string; name: string; lockReason?: string }; onClose: () => void }) {
+export function AccountDecision({ account, onClose, onSaved }: {
+  account: AccountSummary
+  onClose: () => void
+  onSaved: (lockReason: string | null) => void
+}) {
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
   const label = account.lockReason ? 'Mở khóa tài khoản' : 'Khóa tài khoản'
-  return <AdminDialog title={label} onClose={onClose} className="admin-account-dialog">
-    <form onSubmit={(event) => {
+  return <AdminDialog title={label} onClose={onClose} busy={busy} className="admin-account-dialog">
+    <form onSubmit={async (event) => {
       event.preventDefault()
+      if (busy) return
       const note = String(new FormData(event.currentTarget).get('note') ?? '').trim()
       if (!account.lockReason && !note) { setError('Nhập lý do khóa tài khoản.'); return }
-      try { setAccountLock(account.email, account.lockReason ? undefined : note); onClose() }
-      catch { setError('Không thể cập nhật tài khoản. Vui lòng thử lại.') }
+      setBusy(true)
+      setError('')
+      try {
+        await authApi.setAccountLock(account.email, !account.lockReason, note || undefined)
+        onSaved(account.lockReason ? null : note)
+      } catch (cause) {
+        setError(authMessage(cause))
+      } finally {
+        setBusy(false)
+      }
     }}>
       <div className="admin-dialog-body space-y-4">
-        <p className="break-words"><strong>{account.name}</strong> · {account.email}</p>
+        <p className="break-words"><strong>{account.fullName}</strong> · {account.email}</p>
         {account.lockReason ? <p className="admin-note">{account.lockReason}</p> : <Notes label="Lý do khóa tài khoản *" />}
         {error && <p role="alert" className="admin-error">{error}</p>}
       </div>
-      <Actions onClose={onClose} label={label} />
+      <Actions onClose={onClose} label={label} busy={busy} />
     </form>
   </AdminDialog>
 }

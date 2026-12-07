@@ -2,25 +2,20 @@ import type { ShopPhoto } from './shopPhotos'
 import type { ShopService } from './shopProfileData'
 import { ownShopProfilePath, setShopOwner } from './shopProfileData'
 import { sampleRegistrations } from './sampleRegistrations'
+import { getAuthSession } from '../../auth/authSession'
 
 export const shopStatuses = { pending: 'Chờ duyệt', approved: 'Đã phê duyệt', rejected: 'Đã từ chối', revision: 'Cần chỉnh sửa' }
 export type ShopReviewDecision = Exclude<keyof typeof shopStatuses, 'pending'>
 export const shopRegistrationPath = '/shop/register'
-const registrationEmailKey = 'pawtner:demo-shop-registration-email'
-
 export function getShopRegistrationEmail() {
-  return sessionStorage.getItem(registrationEmailKey)
+  const user = getAuthSession()?.user
+  return user?.role === 'USER' ? user.email : undefined
 }
 
 export function switchToShopAccount() {
-  if (getShopRegistrationEmail()) return shopRegistrationPath
+  if (getAuthSession()?.user.role !== 'SHOP_OWNER') return shopRegistrationPath
   setShopOwner(true)
   return ownShopProfilePath
-}
-
-export function setShopRegistrationEmail(email?: string) {
-  if (email) sessionStorage.setItem(registrationEmailKey, email)
-  else sessionStorage.removeItem(registrationEmailKey)
 }
 
 export type ShopRegistrationDetails = {
@@ -109,4 +104,3 @@ export async function submitShopRegistration(application: ShopRegistration) {
   })
   return saved
 }
-
