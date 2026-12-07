@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, Clock, Heart, Phone, Pin, Star } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import DesktopSidebar from '../../../desktop/user/DesktopSidebar'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import { AuthLayout } from '../../shared/layout/AuthLayout'
@@ -56,16 +56,18 @@ function SavedPlaceCard({ place, onRemove, onBook }: { place: MapPlace; onRemove
 }
 
 export default function SavedPlaces() {
+  const { accountId } = useParams()
   const desktop = useDesktopViewport()
   const navigate = useNavigate()
   const [savedIds, setSavedIds] = useState(readSavedPlaces)
   const [bookingPlace, setBookingPlace] = useState<MapPlace>()
-  const items = placesForViewport(desktop).filter(({ id }) => savedIds.includes(id))
+  const items = accountId ? [] : placesForViewport(desktop).filter(({ id }) => savedIds.includes(id))
+  const backTo = accountId ? `/profile/${accountId}` : '/profile'
 
   const content = (
     <>
       <header className="flex shrink-0 items-center gap-3 px-5 pb-4 pt-1 lg:gap-2 lg:px-0 lg:pb-0 lg:pt-0">
-        <Link to="/profile" aria-label="Quay lại hồ sơ" className="grid size-7 shrink-0 place-items-center rounded-full focus-visible:outline-amber lg:size-8">
+        <Link to={backTo} aria-label="Quay lại hồ sơ" className="grid size-7 shrink-0 place-items-center rounded-full focus-visible:outline-amber lg:size-8">
           <ChevronLeft size={24} />
         </Link>
         <h1 id="saved-places-title" className="text-lg font-bold lg:text-xl">Địa điểm đã lưu{!desktop && ` (${items.length})`}</h1>
@@ -84,7 +86,9 @@ export default function SavedPlaces() {
             </ul>
           </>
         ) : (
-          <p className="text-sm text-muted">Bạn chưa lưu địa điểm nào. <Link to="/map" className="font-bold text-cocoa underline">Khám phá bản đồ</Link></p>
+          <p className="text-sm text-muted">
+            {accountId ? 'Người dùng này chưa chia sẻ địa điểm đã lưu nào.' : <>Bạn chưa lưu địa điểm nào. <Link to="/map" className="font-bold text-cocoa underline">Khám phá bản đồ</Link></>}
+          </p>
         )}
       </section>
       {bookingPlace && <ScheduleBookingDialog place={bookingPlace} onClose={() => setBookingPlace(undefined)} onBooked={desktop ? () => navigate('/booking') : undefined} />}

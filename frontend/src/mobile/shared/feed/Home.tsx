@@ -16,10 +16,22 @@ import VideoShare from './VideoShare'
 import VideoOptions from './VideoOptions'
 import { readSamplePostReactions, saveSamplePostReactions } from '../../../features/feed/samplePostReactions'
 import { readPreference } from '../../../features/settings/accountPreferences'
+import { accountProfile } from '../../../features/profile/user/profileData'
+import { useAuthorFriendState } from '../../../features/profile/useAuthorFriendState'
 import DesktopHome from '../../../desktop/user/DesktopHome'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
-import { fetchFeedPosts, MOCK_DESKTOP_POSTS } from '../../../features/feed/feedData'
+import {
+  fetchFeedPosts,
+  formatCreatedAt,
+  MOCK_DESKTOP_POSTS,
+  resolveUserEmail,
+  sharePostApi,
+  togglePostLikeApi,
+  togglePostSaveApi,
+} from '../../../features/feed/feedData'
 import type { DesktopFeedItem } from '../../../features/feed/feedData'
+
+const ACTIVE_POST_STORAGE_KEY = 'pawtner:active-post-id'
 
 function untilDeadline(deadline: string) {
   return Date.parse(deadline) - Date.now()
@@ -56,21 +68,37 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
   const unavailable = contentHidden(demoPost.id)
   const showComments = Boolean(useMatch('/home/comments'))
 
-  // State danh sách bài đăng (dùng chung Mock Data & cổng API với Desktop)
   const [posts, setPosts] = useState<DesktopFeedItem[]>(MOCK_DESKTOP_POSTS)
   const [activeIndex, setActiveIndex] = useState(0)
 
   useEffect(() => {
-    fetchFeedPosts().then((data) => {
-      if (data && data.length > 0) setPosts(data)
-    })
+    const reloadFeed = () => {
+      void fetchFeedPosts().then((data) => {
+        if (!data || data.length === 0) return
+        setPosts(data)
+        const savedPostId = sessionStorage.getItem(ACTIVE_POST_STORAGE_KEY)
+        if (savedPostId) {
+          const foundIdx = data.findIndex((item) => item.id === savedPostId)
+          if (foundIdx >= 0) setActiveIndex(foundIdx)
+        }
+      })
+    }
+    reloadFeed()
+    window.addEventListener('pawtner:feed-updated', reloadFeed)
+    return () => window.removeEventListener('pawtner:feed-updated', reloadFeed)
   }, [])
 
   const activePost = posts[activeIndex] ?? MOCK_DESKTOP_POSTS[0]
-  const isFirstPost = activeIndex === 0
+  const isDemoPost = activePost.id === demoPost.id
 
-  // State tương tác cho bài đầu tiên (kế thừa logic gốc) và các bài lướt thêm
+  useEffect(() => {
+    if (activePost?.id) {
+      sessionStorage.setItem(ACTIVE_POST_STORAGE_KEY, activePost.id)
+    }
+  }, [activePost?.id])
+
   const [following, setFollowing] = useState(false)
+  const { isOwnAuthor, isAuthorFriendOrSent, toggleAuthorFriend } = useAuthorFriendState()
   const [reactions, setReactions] = useState(readSamplePostReactions)
   const { liked, saved } = reactions
   const [captionExpanded, setCaptionExpanded] = useState(false)
@@ -106,23 +134,22 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
   const { unreadCount, retry: refreshNotifications } = useNotifications()
   const [blockedAuthors, setBlockedAuthors] = useState<string[]>([])
 
- const [paused, setPaused] = useState(false)
+  const [paused, setPaused] = useState(false)
   const hold = useRef<{ timer: number; x: number; y: number } | null>(null)
   const didLongPress = useRef(false)
   const streamRef = useRef<HTMLDivElement>(null)
   const slideRefs = useRef<(HTMLElement | null)[]>([])
 
- useEffect(() => {
+  useEffect(() => {
     setPaused(false)
   }, [activeIndex])
 
   const { progress: videoProgress, seek, videoProps } = useFeedPlayback(
     activePost.id,
     !desktop && !paused && !showComments && !shareOpen && !optionsOpen && !notificationsOpen
-      && !(isFirstPost && unavailable) && !blockedAuthors.includes(activePost.author),
+      && !(isDemoPost && unavailable) && !blockedAuthors.includes(activePost.author),
   )
 
-  // Theo dõi bài đăng đang hiển thị khi vuốt dọc trên Mobile
   useEffect(() => {
     if (desktop || showComments) return
     const container = streamRef.current
@@ -147,21 +174,72 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
     return () => observer.disconnect()
   }, [desktop, showComments, posts.length])
 
-  const commentCount = 36 + comments.length - sampleComments.length
+  const demoCommentCount = 36 + comments.length - sampleComments.length
 
   function toggleReaction(reaction: keyof typeof reactions) {
     const current = readSamplePostReactions()
-    const next = { ...current, [reaction]: !current[reaction] }
+    const nextValue = !current[reaction]
+    const next = { ...current, [reaction]: nextValue }
     saveSamplePostReactions(next)
     setReactions(next)
+    const userEmail = email || resolveUserEmail()
+    if (reaction === 'liked') {
+      setPosts((prev) => prev.map((p) => (p.id === activePost.id ? { ...p, likes: Math.max(0, p.likes + (nextValue ? 1 : -1)), liked: nextValue } : p)))
+      void togglePostLikeApi(activePost.id, userEmail).then((res) => {
+        if (res && typeof res.likes === 'number') {
+          setPosts((prev) => prev.map((p) => (p.id === activePost.id ? { ...p, likes: res.likes, liked: res.liked } : p)))
+        }
+      })
+    } else if (reaction === 'saved') {
+      setPosts((prev) => prev.map((p) => (p.id === activePost.id ? { ...p, saves: Math.max(0, p.saves + (nextValue ? 1 : -1)), saved: nextValue } : p)))
+      void togglePostSaveApi(activePost.id, userEmail).then((res) => {
+        if (res && typeof res.saves === 'number') {
+          setPosts((prev) => prev.map((p) => (p.id === activePost.id ? { ...p, saves: res.saves, saved: res.saved } : p)))
+        }
+      })
+    }
   }
 
   function toggleExtra(postId: string, field: 'liked' | 'saved' | 'following' | 'expanded') {
-    const current = extraStates[postId] ?? { liked: false, saved: false, following: false, expanded: false }
+    const target = posts.find((p) => p.id === postId)
+    const current = extraStates[postId] ?? {
+      liked: Boolean(target?.liked),
+      saved: Boolean(target?.saved),
+      following: false,
+      expanded: false,
+    }
+    const nextValue = !current[field]
     setExtraStates((prev) => ({
       ...prev,
-      [postId]: { ...current, [field]: !current[field] },
+      [postId]: { ...current, [field]: nextValue },
     }))
+    const userEmail = email || resolveUserEmail()
+    if (field === 'liked') {
+      setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, likes: Math.max(0, p.likes + (nextValue ? 1 : -1)), liked: nextValue } : p)))
+      void togglePostLikeApi(postId, userEmail).then((res) => {
+        if (res && typeof res.likes === 'number') {
+          setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, likes: res.likes, liked: res.liked } : p)))
+          setExtraStates((prev) => ({ ...prev, [postId]: { ...current, liked: res.liked } }))
+        }
+      })
+    } else if (field === 'saved') {
+      setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, saves: Math.max(0, p.saves + (nextValue ? 1 : -1)), saved: nextValue } : p)))
+      void togglePostSaveApi(postId, userEmail).then((res) => {
+        if (res && typeof res.saves === 'number') {
+          setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, saves: res.saves, saved: res.saved } : p)))
+          setExtraStates((prev) => ({ ...prev, [postId]: { ...current, saved: res.saved } }))
+        }
+      })
+    }
+  }
+
+  function triggerShare() {
+    void sharePostApi(activePost.id, email || resolveUserEmail()).then((res) => {
+      if (res && typeof res.shares === 'number') {
+        setPosts((prev) => prev.map((p) => (p.id === activePost.id ? { ...p, shares: res.shares } : p)))
+      }
+    })
+    setShareOpen(true)
   }
 
   function addComment(text: string, parent?: Comment) {
@@ -176,6 +254,7 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
         likes: 0,
         parentAuthor: parent?.author,
         threadId: activeThread ? parent?.threadId : parent?.id,
+        createdAt: new Date().toISOString(),
       }
       return parent ? [...current, comment] : [comment, ...current]
     })
@@ -192,11 +271,29 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
 
   const commentsPanel = showComments && (
     <PostComments
+      postId={activePost.id}
       desktop={desktop}
-      comments={comments.filter(({ id }) => !contentHidden(`home-comment:${id}`))}
-      onAdd={addComment}
-      onLike={(id) => setComments((current) => current.map((item) => item.id === id ? { ...item, liked: !item.liked } : item))}
-      onHide={(id) => setComments((current) => current.map((item) => item.id === id ? { ...item, hidden: true, threadId: undefined } : item.threadId === id ? { ...item, threadId: undefined } : item))}
+      comments={isDemoPost ? comments.filter(({ id }) => !contentHidden(`home-comment:${id}`)) : []}
+      onAdd={(text, parent) => {
+        if (isDemoPost) addComment(text, parent)
+        setPosts((prev) => prev.map((p) => (p.id === activePost.id ? { ...p, comments: p.comments + 1 } : p)))
+        window.dispatchEvent(new CustomEvent('pawtner:post-comment-added', { detail: { postId: activePost.id } }))
+      }}
+      onLike={(id) => {
+        if (isDemoPost) {
+          setComments((current) => current.map((item) => {
+            if (item.id !== id) return item
+            const nextLiked = !item.liked
+            return { ...item, liked: nextLiked, likes: Math.max(0, item.likes + (nextLiked ? 1 : -1)) }
+          }))
+        }
+      }}
+      onHide={(id) => {
+        if (isDemoPost) {
+          setComments((current) => current.map((item) => item.id === id ? { ...item, hidden: true, threadId: undefined } : item.threadId === id ? { ...item, threadId: undefined } : item))
+        }
+        setPosts((prev) => prev.map((p) => (p.id === activePost.id ? { ...p, comments: Math.max(0, p.comments - 1) } : p)))
+      }}
     />
   )
 
@@ -206,7 +303,7 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
     </button>
   )
 
-  const isCurrentUnavailableOrBlocked = (isFirstPost && unavailable) || blockedAuthors.includes(activePost.author)
+  const isCurrentUnavailableOrBlocked = (isDemoPost && unavailable) || blockedAuthors.includes(activePost.author)
 
   const mobileHome = !desktop && (showComments ? (
     <main className="flex h-dvh w-full flex-col">
@@ -214,101 +311,62 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
     </main>
   ) : (
     <AuthLayout lockViewport>
-        <div className="grid min-h-0 flex-1 overflow-hidden">
-          {/* Header cố định ở lớp trên cùng, không bị cuốn theo khi lướt bài */}
-          <header
-            className={`z-10 col-start-1 row-start-1 flex items-center justify-between self-start px-2.5 pt-4 ${
-              isCurrentUnavailableOrBlocked ? 'text-ink' : 'text-white'
-            }`}
-          >
-            <AuthBrand wordmarkOnly />
-            <div className="flex items-center gap-1.5 pr-1">
-              <Link to="/posts/new" aria-label="Tạo bài đăng" className="grid size-7 place-items-center"><Plus size={23} /></Link>
-              <Link to="/search" aria-label="Tìm kiếm" className="grid size-7 place-items-center"><Search size={21} /></Link>
-              <button
-                type="button"
-                aria-label={`Thông báo, ${unreadCount} chưa đọc`}
-                aria-haspopup="dialog"
-                onClick={() => {
-                  refreshNotifications()
-                  setNotificationsOpen(true)
-                }}
-                className="relative grid size-7 place-items-center"
-              >
-                <Bell size={19} fill="currentColor" />
-                {unreadCount > 0 && (
-                  <span aria-hidden="true" className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-pill bg-[#F5A623] px-1 text-[10px] font-bold leading-none text-white">
-                    {unreadCount}
-                  </span>
-                )}
-              </button>
-            </div>
-          </header>
+      <div className="grid min-h-0 flex-1 overflow-hidden">
+        <header
+          className={`z-10 col-start-1 row-start-1 flex items-center justify-between self-start px-2.5 pt-4 ${
+            isCurrentUnavailableOrBlocked ? 'text-ink' : 'text-white'
+          }`}
+        >
+          <AuthBrand wordmarkOnly />
+          <div className="flex items-center gap-1.5 pr-1">
+            <Link to="/posts/new" aria-label="Tạo bài đăng" className="grid size-7 place-items-center"><Plus size={23} /></Link>
+            <Link to="/search" aria-label="Tìm kiếm" className="grid size-7 place-items-center"><Search size={21} /></Link>
+            <button
+              type="button"
+              aria-label={`Thông báo, ${unreadCount} chưa đọc`}
+              aria-haspopup="dialog"
+              onClick={() => {
+                refreshNotifications()
+                setNotificationsOpen(true)
+              }}
+              className="relative grid size-7 place-items-center"
+            >
+              <Bell size={19} fill="currentColor" />
+              {unreadCount > 0 && (
+                <span aria-hidden="true" className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-pill bg-[#F5A623] px-1 text-[10px] font-bold leading-none text-white">
+                  {unreadCount}
+                </span>
+              )}
+            </button>
+          </div>
+        </header>
 
-          {/* Vùng lướt dọc các bài đăng */}
-          <div
-            ref={streamRef}
-            className="col-start-1 row-start-1 h-full min-h-0 w-full snap-y snap-mandatory overflow-y-auto bg-black [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          >
-            {posts.map((post, index) => {
-              const isFirst = index === 0
-              const isPostUnavailable = isFirst && unavailable
-              const isPostBlocked = blockedAuthors.includes(post.author)
-              const extra = extraStates[post.id] ?? { liked: false, saved: false, following: false, expanded: false }
-              const postLiked = isFirst ? liked : extra.liked
-              const postSaved = isFirst ? saved : extra.saved
-              const postFollowing = isFirst ? following : extra.following
-              const postExpanded = isFirst ? captionExpanded : extra.expanded
-              const postCaption = isFirst ? caption : post.caption
-              const postComments = isFirst ? commentCount : post.comments
-              const isCurrent = index === activeIndex
-              const progressPercent = isCurrent
-                ? videoProgress
-                : 0
+        <div
+          ref={streamRef}
+          className="col-start-1 row-start-1 h-full min-h-0 w-full snap-y snap-mandatory overflow-y-auto bg-black [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {posts.map((post, index) => {
+            const isDemo = post.id === demoPost.id
+            const isPostUnavailable = isDemo && unavailable
+            const isPostBlocked = blockedAuthors.includes(post.author)
+            const extra = extraStates[post.id] ?? {
+              liked: Boolean(post.liked),
+              saved: Boolean(post.saved),
+              following: false,
+              expanded: false,
+            }
+            const postLiked = extraStates[post.id] ? extra.liked : (post.liked ?? (isDemo ? liked : false))
+            const postSaved = extraStates[post.id] ? extra.saved : (post.saved ?? (isDemo ? saved : false))
+            const postFollowing = isAuthorFriendOrSent(post.author, post.authorId)
+            const postExpanded = isDemo ? captionExpanded : extra.expanded
+            const postCaption = isDemo ? caption : post.caption
+            const postComments = isDemo ? demoCommentCount : post.comments
+            const isCurrent = index === activeIndex
+            const progressPercent = isCurrent
+              ? videoProgress
+              : 0
 
-              if (isPostUnavailable) {
-                return (
-                  <section
-                    key={post.id}
-                    ref={(el) => {
-                      slideRefs.current[index] = el
-                    }}
-                    data-index={index}
-                    className="grid h-full w-full snap-start snap-always content-center justify-items-center gap-3 bg-white px-5 text-center"
-                  >
-                    <p>Bài đăng hiện không khả dụng.</p>
-                    <button type="button" className="font-bold text-caramel" onClick={() => {
-                  refreshNotifications()
-                  setNotificationsOpen(true)
-                }}>
-                      Thông báo
-                    </button>
-                  </section>
-                )
-              }
-
-              if (isPostBlocked) {
-                return (
-                  <section
-                    key={post.id}
-                    ref={(el) => {
-                      slideRefs.current[index] = el
-                    }}
-                    data-index={index}
-                    className="grid h-full w-full snap-start snap-always content-center justify-items-center gap-3 bg-white px-5 text-center"
-                  >
-                    <p>Đã chặn {post.author}.</p>
-                    <button
-                      type="button"
-                      className="text-sm font-bold text-caramel"
-                      onClick={() => setBlockedAuthors((prev) => prev.filter((a) => a !== post.author))}
-                    >
-                      Hoàn tác
-                    </button>
-                  </section>
-                )
-              }
-
+            if (isPostUnavailable) {
               return (
                 <section
                   key={post.id}
@@ -316,167 +374,237 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
                     slideRefs.current[index] = el
                   }}
                   data-index={index}
-                  aria-label={`Bài đăng của ${post.author}`}
-                  className="grid h-full w-full snap-start snap-always overflow-hidden bg-black text-white"
+                  className="grid h-full w-full snap-start snap-always content-center justify-items-center gap-3 bg-white px-5 text-center"
                 >
-                  {isCurrent ? (
-                    <video {...videoProps} src={post.videoSrc} poster={post.media} aria-label={post.mediaAlt} className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover" />
-                  ) : (
-                    <img src={post.media} alt={post.mediaAlt} className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover" />
-                  )}
-                  <div className="col-start-1 row-start-1 bg-gradient-to-b from-black/30 via-transparent to-black/45" />
+                  <p>Bài đăng hiện không khả dụng.</p>
                   <button
                     type="button"
-                    aria-label={paused ? 'Tiếp tục phát' : 'Tạm dừng'}
-                    aria-haspopup="dialog"
-                    onPointerDown={(event) => {
-                      if (!event.isPrimary || event.button !== 0) return
-                      didLongPress.current = false
-                      cancelHold()
-                      hold.current = {
-                        x: event.clientX,
-                        y: event.clientY,
-                        timer: window.setTimeout(() => {
-                          hold.current = null
-                          didLongPress.current = true
-                          setActiveIndex(index)
-                          setOptionsOpen(true)
-                        }, 500),
-                      }
+                    className="font-bold text-caramel"
+                    onClick={() => {
+                      refreshNotifications()
+                      setNotificationsOpen(true)
                     }}
-                    onPointerMove={(event) => {
-                      const start = hold.current
-                      if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 10) cancelHold()
-                    }}
-                    onPointerUp={cancelHold}
-                    onPointerCancel={cancelHold}
-                    onPointerLeave={cancelHold}
-                    onContextMenu={(event) => event.preventDefault()}
-                    onClick={(event) => {
-                      if (didLongPress.current) {
-                        didLongPress.current = false
-                        return
-                      }
-                      if (event.detail === 0) {
+                  >
+                    Thông báo
+                  </button>
+                </section>
+              )
+            }
+
+            if (isPostBlocked) {
+              return (
+                <section
+                  key={post.id}
+                  ref={(el) => {
+                    slideRefs.current[index] = el
+                  }}
+                  data-index={index}
+                  className="grid h-full w-full snap-start snap-always content-center justify-items-center gap-3 bg-white px-5 text-center"
+                >
+                  <p>Đã chặn {post.author}.</p>
+                  <button
+                    type="button"
+                    className="text-sm font-bold text-caramel"
+                    onClick={() => setBlockedAuthors((prev) => prev.filter((a) => a !== post.author))}
+                  >
+                    Hoàn tác
+                  </button>
+                </section>
+              )
+            }
+
+            return (
+              <section
+                key={post.id}
+                ref={(el) => {
+                  slideRefs.current[index] = el
+                }}
+                data-index={index}
+                aria-label={`Bài đăng của ${post.author}`}
+                className="grid h-full w-full snap-start snap-always overflow-hidden bg-black text-white"
+              >
+                {isCurrent ? (
+                  <video
+                    {...videoProps}
+                    crossOrigin="anonymous"
+                    src={post.videoSrc}
+                    poster={post.media}
+                    aria-label={post.mediaAlt}
+                    className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover"
+                  />
+                ) : (
+                  <img src={post.media} alt={post.mediaAlt} className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover" />
+                )}
+                <div className="col-start-1 row-start-1 bg-gradient-to-b from-black/30 via-transparent to-black/45" />
+                <button
+                  type="button"
+                  aria-label={paused ? 'Tiếp tục phát' : 'Tạm dừng'}
+                  aria-haspopup="dialog"
+                  onPointerDown={(event) => {
+                    if (!event.isPrimary || event.button !== 0) return
+                    didLongPress.current = false
+                    cancelHold()
+                    hold.current = {
+                      x: event.clientX,
+                      y: event.clientY,
+                      timer: window.setTimeout(() => {
+                        hold.current = null
+                        didLongPress.current = true
                         setActiveIndex(index)
                         setOptionsOpen(true)
-                        return
-                      }
-                      setPaused((p) => !p)
-                    }}
-                    className="col-start-1 row-start-1 grid touch-pan-y select-none place-items-center focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-amber"
-                  >
-                    {isCurrent && paused && (
-                      <Play aria-hidden="true" size={50} fill="currentColor" strokeWidth={0} className="-translate-y-[30px] text-white/85" />
-                    )}
-                  </button>
-                  <div className="col-start-1 row-start-1 flex min-w-0 items-end justify-between gap-2 self-end px-2.5 pb-3">
-                    <div className="min-w-0 flex-1">
-                      {!shopOwner && post.placeName && (
-                        <Link
-                          to={`/map?place=${post.placeId ?? 'petcare-pawpaw'}`}
-                          className="inline-flex max-w-full items-center gap-1.5 rounded-field bg-black/30 p-1 text-[11px] font-bold"
-                        >
-                          <span className="grid size-[18px] shrink-0 place-items-center rounded-md bg-amber">
-                            <MapPin size={13} />
-                          </span>
-                          <span className="truncate">{post.placeName}</span>
-                        </Link>
-                      )}
-                      <div className="mt-1 flex flex-wrap items-baseline gap-x-1">
-                        <h1 className="text-base font-bold">{post.author}</h1>
-                        <span className="text-xs font-semibold text-white/80">
-                          · <time dateTime="2025-11-07">{isFirst ? '07-11-2025' : '28-11-2026'}</time>
+                      }, 500),
+                    }
+                  }}
+                  onPointerMove={(event) => {
+                    const start = hold.current
+                    if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 10) cancelHold()
+                  }}
+                  onPointerUp={cancelHold}
+                  onPointerCancel={cancelHold}
+                  onPointerLeave={cancelHold}
+                  onContextMenu={(event) => event.preventDefault()}
+                  onClick={(event) => {
+                    if (didLongPress.current) {
+                      didLongPress.current = false
+                      return
+                    }
+                    if (event.detail === 0) {
+                      setActiveIndex(index)
+                      setOptionsOpen(true)
+                      return
+                    }
+                    setPaused((p) => !p)
+                  }}
+                  className="col-start-1 row-start-1 grid touch-pan-y select-none place-items-center focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-amber"
+                >
+                  {isCurrent && paused && (
+                    <Play aria-hidden="true" size={50} fill="currentColor" strokeWidth={0} className="-translate-y-[30px] text-white/85" />
+                  )}
+                </button>
+                <div className="col-start-1 row-start-1 flex min-w-0 items-end justify-between gap-2 self-end px-2.5 pb-3">
+                  <div className="min-w-0 flex-1">
+                    {!shopOwner && post.placeName && (
+                      <Link
+                        to={`/map?place=${post.placeId ?? 'petcare-pawpaw'}`}
+                        className="inline-flex max-w-full items-center gap-1.5 rounded-field bg-black/30 p-1 text-[11px] font-bold"
+                      >
+                        <span className="grid size-[18px] shrink-0 place-items-center rounded-md bg-amber">
+                          <MapPin size={13} />
                         </span>
-                      </div>
-                      <p className="mt-1 text-[13px] font-medium">{postCaption}</p>
-                      {isFirst && revision}
-                      <div className="mt-0.5 text-xs font-semibold text-white/80">
-                        <span>{post.hashtags}</span>{' '}
-                        {post.extraHashtags && (
-                          <>
-                            <div id={`caption-details-${post.id}`} hidden={!postExpanded}>{post.extraHashtags}</div>
-                            <button
-                              type="button"
-                              aria-controls={`caption-details-${post.id}`}
-                              aria-expanded={postExpanded}
-                              onClick={() => (isFirst ? setCaptionExpanded((e) => !e) : toggleExtra(post.id, 'expanded'))}
-                              className={postExpanded ? 'block w-full text-right' : 'font-bold text-white'}
-                            >
-                              {postExpanded ? 'ẩn bớt' : '… Xem thêm'}
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                    <aside aria-label="Tương tác với bài đăng" className="mr-0.5 flex shrink-0 flex-col items-center gap-2.5 pb-1.5">
-                      <div className="grid justify-items-center">
-                        <Link to="/profile" aria-label={`Xem hồ sơ ${post.author}`} className="rounded-full focus-visible:outline-amber">
-                          <img src={post.avatar} alt="" className="size-10 rounded-full object-cover" />
+                        <span className="truncate">{post.placeName}</span>
+                      </Link>
+                    )}
+                    <div className="mt-1 flex flex-wrap items-baseline gap-x-1">
+                      <h1 className="text-base font-bold">
+                        <Link to={accountProfile(post.author, post.authorUsername || post.authorId)} className="hover:underline">
+                          {post.author}
                         </Link>
+                      </h1>
+                      <span className="text-xs font-semibold text-white/85">
+                        ·{' '}
+                        <time dateTime={post.createdAt ?? '2025-11-07'}>
+                          {post.createdAt ? formatCreatedAt(post.createdAt) : isDemo ? '07-11-2025' : '28-11-2026'}
+                        </time>
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[13px] font-medium">{postCaption}</p>
+                    {post.tags && post.tags.length > 0 && (
+                      <p className="mt-0.5 text-xs font-semibold text-amber">
+                        {post.tags.map((tag: string) => `@${tag}`).join(' ')}
+                      </p>
+                    )}
+                    {isDemo && revision}
+                    <div className="mt-0.5 text-xs font-semibold text-white/80">
+                      <span>{post.hashtags}</span>{' '}
+                      {post.extraHashtags && (
+                        <>
+                          <div id={`caption-details-${post.id}`} hidden={!postExpanded}>{post.extraHashtags}</div>
+                          <button
+                            type="button"
+                            aria-controls={`caption-details-${post.id}`}
+                            aria-expanded={postExpanded}
+                            onClick={() => (isDemo ? setCaptionExpanded((e) => !e) : toggleExtra(post.id, 'expanded'))}
+                            className={postExpanded ? 'block w-full text-right' : 'font-bold text-white'}
+                          >
+                            {postExpanded ? 'ẩn bớt' : '… Xem thêm'}
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                  <aside aria-label="Tương tác với bài đăng" className="mr-0.5 flex shrink-0 flex-col items-center gap-2.5 pb-1.5">
+                    <div className="grid justify-items-center">
+                      <Link to={accountProfile(post.author, post.authorUsername || post.authorId)} aria-label={`Xem hồ sơ ${post.author}`} className="rounded-full focus-visible:outline-amber">
+                        <img src={post.avatar} alt="" className="size-10 rounded-full object-cover" />
+                      </Link>
+                      {!isOwnAuthor(post.authorId) && (
                         <button
                           type="button"
-                          aria-label={`Theo dõi ${post.author}`}
+                          aria-label={`Kết bạn với ${post.author}`}
                           aria-pressed={postFollowing}
-                          onClick={() => (isFirst ? setFollowing(!following) : toggleExtra(post.id, 'following'))}
+                          onClick={() => void toggleAuthorFriend(post.author, post.authorId)}
                           className={`z-10 -mt-2 grid size-[18px] place-items-center rounded-full ${postFollowing ? 'bg-white text-amber' : 'bg-amber text-white'}`}
                         >
                           {postFollowing ? <Check size={12} strokeWidth={3} /> : <Plus size={13} strokeWidth={3} />}
                         </button>
-                      </div>
-                      <PostAction
-                        label="Thích bài đăng"
-                        count={post.likes + (postLiked ? 1 : 0)}
-                        pressed={postLiked}
-                        onClick={() => (isFirst ? toggleReaction('liked') : toggleExtra(post.id, 'liked'))}
-                      >
-                        <Heart size={27} className={postLiked ? 'fill-amber text-amber' : 'fill-current'} />
-                      </PostAction>
-                      <Link
-                        to="/home/comments"
-                        onClick={() => setActiveIndex(index)}
-                        aria-label={`Xem ${postComments} bình luận`}
-                        className={actionClass}
-                      >
-                        <MessageSquare size={26} fill="currentColor" />
-                        {postComments}
-                      </Link>
-                      <PostAction
-                        label="Chia sẻ"
-                        count={post.shares}
-                        onClick={() => {
-                          setActiveIndex(index)
-                          setShareOpen(true)
-                        }}
-                      >
-                        <Send size={24} fill="currentColor" />
-                      </PostAction>
-                      <PostAction
-                        label="Lưu bài đăng"
-                        count={post.saves + (postSaved ? 1 : 0)}
-                        pressed={postSaved}
-                        onClick={() => (isFirst ? toggleReaction('saved') : toggleExtra(post.id, 'saved'))}
-                      >
-                        <Bookmark size={26} className={postSaved ? 'fill-amber text-amber' : 'fill-current'} />
-                      </PostAction>
-                    </aside>
-                  </div>
-                  <div
-                    aria-hidden="true"
-                    onClick={(event) => {
-                      const rect = event.currentTarget.getBoundingClientRect()
-                      const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
-                      seek(ratio)
-                    }}
-                    className="col-start-1 row-start-1 h-[3px] cursor-pointer self-end bg-white/35"
-                  >
-                    <div className="h-full bg-white transition-[width] duration-200 ease-linear" style={{ width: `${progressPercent}%` }} />
-                  </div>
-                </section>
-              )
-            })}
-          </div>
+                      )}
+                    </div>
+                    <PostAction
+                      label="Thích bài đăng"
+                      count={post.likes}
+                      pressed={postLiked}
+                      onClick={() => (isDemo ? toggleReaction('liked') : toggleExtra(post.id, 'liked'))}
+                    >
+                      <Heart size={27} className={postLiked ? 'fill-amber text-amber' : 'fill-current'} />
+                    </PostAction>
+                    <Link
+                      to="/home/comments"
+                      onClick={() => {
+                        sessionStorage.setItem(ACTIVE_POST_STORAGE_KEY, post.id)
+                        setActiveIndex(index)
+                      }}
+                      aria-label={`Xem ${postComments} bình luận`}
+                      className={actionClass}
+                    >
+                      <MessageSquare size={26} fill="currentColor" />
+                      {postComments}
+                    </Link>
+                    <PostAction
+                      label="Chia sẻ"
+                      count={post.shares}
+                      onClick={() => {
+                        setActiveIndex(index)
+                        triggerShare()
+                      }}
+                    >
+                      <Send size={24} fill="currentColor" />
+                    </PostAction>
+                    <PostAction
+                      label="Lưu bài đăng"
+                      count={isDemo ? post.saves + (postSaved ? 1 : 0) : post.saves}
+                      pressed={postSaved}
+                      onClick={() => (isDemo ? toggleReaction('saved') : toggleExtra(post.id, 'saved'))}
+                    >
+                      <Bookmark size={26} className={postSaved ? 'fill-amber text-amber' : 'fill-current'} />
+                    </PostAction>
+                  </aside>
+                </div>
+                <div
+                  aria-hidden="true"
+                  onClick={(event) => {
+                    const rect = event.currentTarget.getBoundingClientRect()
+                    const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
+                    seek(ratio)
+                  }}
+                  className="col-start-1 row-start-1 h-[3px] cursor-pointer self-end bg-white/35"
+                >
+                  <div className="h-full bg-white transition-[width] duration-200 ease-linear" style={{ width: `${progressPercent}%` }} />
+                </div>
+              </section>
+            )
+          })}
         </div>
+      </div>
       <HomeNavigation onHome />
     </AuthLayout>
   ))
@@ -494,13 +622,13 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
           liked={liked}
           saved={saved}
           expanded={captionExpanded}
-          commentCount={commentCount}
+          commentCount={demoCommentCount}
           comments={commentsPanel}
           onFollow={() => setFollowing(!following)}
           onLike={() => toggleReaction('liked')}
           onSave={() => toggleReaction('saved')}
           onExpand={() => setCaptionExpanded(!captionExpanded)}
-          onShare={() => setShareOpen(true)}
+          onShare={triggerShare}
           onOptions={setOptionsOpen}
           onUnblock={() => setBlockedAuthors((prev) => prev.filter((a) => a !== demoPost.author))}
         />
@@ -559,9 +687,9 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
           anchor={typeof optionsOpen === 'boolean' ? undefined : optionsOpen}
           target={{
             ...demoPost,
-            id: isFirstPost ? demoPost.id : activePost.id,
+            id: isDemoPost ? demoPost.id : activePost.id,
             author: activePost.author,
-            text: isFirstPost ? caption : activePost.caption,
+            text: isDemoPost ? caption : activePost.caption,
           }}
           onClose={() => setOptionsOpen(false)}
           onBlock={() => {

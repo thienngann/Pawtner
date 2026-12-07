@@ -55,7 +55,7 @@ export default function NotificationToastHost() {
 
   return createPortal(
     <div role="region" aria-label="Thông báo mới" aria-live="polite"
-      className="fixed inset-x-3 top-3 z-[100] mx-auto grid max-w-[378px] gap-2 empty:hidden md:left-auto md:right-5 md:top-5 md:mx-0 md:w-96">
+      className="fixed inset-x-3 top-3 z-[100] mx-auto grid max-w-[378px] gap-2 empty:hidden md:bottom-5 md:left-5 md:right-auto md:top-auto md:mx-0 md:w-96">
       {toasts.map((item) => <NotificationToast key={item.id} item={item} />)}
     </div>,
     modal ?? document.body,

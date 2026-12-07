@@ -8,6 +8,14 @@ import SendButton from '../../../shared/ui/SendButton'
 import DialogHeader from '../../../shared/ui/DialogHeader'
 import InitialAvatar from '../../../shared/ui/InitialAvatar'
 import VideoOptions from './VideoOptions'
+import {
+  addPostCommentApi,
+  fetchPostCommentsApi,
+  formatCreatedAt,
+  resolveUserEmail,
+  toggleCommentLikeApi,
+} from '../../../features/feed/feedData'
+import { initialsFromName } from '../../../features/profile/socialApi'
 import closeIcon from '../../../assets/desktop-home/comments-close.svg'
 import optionsIcon from '../../../assets/desktop-home/comments-options.svg'
 import likeIcon from '../../../assets/desktop-home/comments-like.svg'
@@ -15,14 +23,20 @@ import expandIcon from '../../../assets/desktop-home/comments-expand.svg'
 
 export type Comment = {
   id: string
+  authorId?: string
+  authorUsername?: string
   author: string
+  avatar?: string | null
   email?: string
   text: string
+  parentAuthorId?: string | null
+  parentAuthorUsername?: string | null
   parentAuthor?: string
   threadId?: string
   likes: number
   liked?: boolean
   hidden?: boolean
+  createdAt?: string
 }
 
 function CommentRow({ comment, desktop, onLike, onReply, onOptions }: {
@@ -41,16 +55,35 @@ function CommentRow({ comment, desktop, onLike, onReply, onOptions }: {
 
   useEffect(() => cancelHold, [])
 
+  const authorPath = comment.author === 'Bạn'
+    ? '/profile'
+    : accountProfile(comment.author, comment.authorUsername || comment.authorId)
+  const parentPath = comment.parentAuthor
+    ? accountProfile(comment.parentAuthor, comment.parentAuthorUsername || comment.parentAuthorId || undefined)
+    : undefined
+
   return (
     <article className="relative flex items-start gap-3">
-      <Link to={comment.author === 'Bạn' ? '/profile' : accountProfile(comment.author)} aria-label={`Xem hồ sơ ${comment.author}`} className="shrink-0 rounded-full focus-visible:outline-amber">
-        <InitialAvatar initials={comment.author[0]} className="size-[35px] bg-amber" />
+      <Link to={authorPath} aria-label={`Xem hồ sơ ${comment.author}`} className="shrink-0 rounded-full focus-visible:outline-amber">
+        {comment.avatar
+          ? <img src={comment.avatar} alt="" className="size-[35px] rounded-full object-cover" />
+          : <InitialAvatar initials={initialsFromName(comment.author)} className="size-[35px] bg-amber" />}
       </Link>
       <div className="min-w-0 flex-1">
+        <div className={`flex flex-wrap items-center gap-x-1 font-bold ${desktop ? 'pr-8 text-[13px]' : 'text-sm'}`}>
+          <Link to={authorPath} className="hover:underline focus-visible:outline-amber">{comment.author}</Link>
+          {comment.parentAuthor && parentPath && (
+            <>
+              <ChevronRight size={13} aria-label="trả lời" />
+              <Link to={parentPath} className="hover:underline focus-visible:outline-amber">{comment.parentAuthor}</Link>
+            </>
+          )}
+          <span className="text-xs font-normal text-neutral-500">· {formatCreatedAt(comment.createdAt)}</span>
+        </div>
         <button
           type="button"
           aria-haspopup="dialog"
-          className={`block w-full touch-pan-y select-none text-left ${desktop ? 'pr-8' : ''}`}
+          className={`mt-1 block w-full touch-pan-y select-none text-left text-sm ${desktop ? 'pr-8' : ''}`}
           onPointerDown={(event) => {
             if (!event.isPrimary || event.button !== 0) return
             cancelHold()
@@ -68,12 +101,7 @@ function CommentRow({ comment, desktop, onLike, onReply, onOptions }: {
             if (event.detail === 0) onOptions()
           }}
         >
-          <span className={`flex flex-wrap items-center gap-x-1 font-bold ${desktop ? 'text-[13px]' : 'text-sm'}`}>
-            {comment.author}
-            {comment.parentAuthor && <><ChevronRight size={13} aria-label="trả lời" /><span>{comment.parentAuthor}</span></>}
-            {comment.id === 'original' && <span className="text-xs font-normal">1 giờ</span>}
-          </span>
-          <span className="mt-1 block break-words text-sm">{comment.text}</span>
+          <span className="block break-words">{comment.text}</span>
         </button>
         {desktop && (
           <button
@@ -89,7 +117,7 @@ function CommentRow({ comment, desktop, onLike, onReply, onOptions }: {
         <div className="mt-1.5 flex items-center gap-3 text-[11px]">
           <button type="button" aria-label={`Thích bình luận của ${comment.author}`} aria-pressed={Boolean(comment.liked)} onClick={onLike} className="flex min-h-6 items-center gap-1 font-bold">
             {desktop && !comment.liked ? <img src={likeIcon} alt="" /> : <Heart size={13} className={comment.liked ? 'fill-amber text-amber' : undefined} />}
-            {comment.likes + Number(Boolean(comment.liked))}
+            {comment.likes}
           </button>
           <button type="button" onClick={onReply} className="min-h-6">Trả lời</button>
         </div>
@@ -98,7 +126,17 @@ function CommentRow({ comment, desktop, onLike, onReply, onOptions }: {
   )
 }
 
-export default function PostComments({ comments, onAdd, onLike, onHide, desktop = false, onClose, embedded = false }: {
+export default function PostComments({
+  postId,
+  comments,
+  onAdd,
+  onLike,
+  onHide,
+  desktop = false,
+  onClose,
+  embedded = false,
+}: {
+  postId?: string
   comments: Comment[]
   desktop?: boolean
   embedded?: boolean
@@ -108,22 +146,88 @@ export default function PostComments({ comments, onAdd, onLike, onHide, desktop 
   onHide: (id: string) => void
 }) {
   const navigate = useNavigate()
+  const targetPostId = postId ?? 'demo-post'
   const [draft, setDraft] = useState('')
   const [replying, setReplying] = useState<Comment>()
   const [expanded, setExpanded] = useState<string[]>([])
   const [optionsState, setOptionsState] = useState<{ id: string; anchor?: DOMRect }>()
+  const [apiComments, setApiComments] = useState<Comment[] | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
-  const visible = comments.filter((comment) => !comment.hidden)
+
+  useEffect(() => {
+    let cancelled = false
+    fetchPostCommentsApi(targetPostId, resolveUserEmail()).then((items) => {
+      if (cancelled || !items) return
+      setApiComments(
+        items.map((item) => ({
+          id: item.id,
+          authorId: item.authorId,
+          authorUsername: item.authorUsername,
+          author: item.author,
+          avatar: item.avatar ?? undefined,
+          email: item.email ?? undefined,
+          text: item.text,
+          parentAuthorId: item.parentAuthorId ?? undefined,
+          parentAuthorUsername: item.parentAuthorUsername ?? undefined,
+          parentAuthor: item.parentAuthor ?? undefined,
+          threadId: item.threadId ?? undefined,
+          likes: item.likes ?? 0,
+          liked: Boolean(item.liked),
+          createdAt: item.createdAt,
+        })),
+      )
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [targetPostId])
+
+  const activeList = apiComments ?? comments
+  const visible = activeList.filter((comment) => !comment.hidden)
   const visibleCount = String(visible.length).padStart(2, '0')
   const visibleIds = new Set(visible.map(({ id }) => id))
   const threads = visible.filter(({ threadId }) => !threadId || !visibleIds.has(threadId))
+
+  function handleLocalLike(id: string) {
+    setApiComments((prev) =>
+      prev
+        ? prev.map((item) => {
+            if (item.id !== id) return item
+            const nextLiked = !item.liked
+            return { ...item, liked: nextLiked, likes: Math.max(0, item.likes + (nextLiked ? 1 : -1)) }
+          })
+        : null,
+    )
+    void toggleCommentLikeApi(targetPostId, id, resolveUserEmail()).then((res) => {
+      if (!res) return
+      setApiComments((prev) =>
+        prev ? prev.map((item) => (item.id === id ? { ...item, liked: res.liked, likes: res.likes } : item)) : null,
+      )
+    })
+    onLike(id)
+  }
+
+  function handleLocalHide(id: string) {
+    setApiComments((prev) =>
+      prev
+        ? prev.map((item) =>
+            item.id === id
+              ? { ...item, hidden: true, threadId: undefined }
+              : item.threadId === id
+                ? { ...item, threadId: undefined }
+                : item,
+          )
+        : null,
+    )
+    onHide(id)
+  }
 
   function renderRow(comment: Comment) {
     return (
       <CommentRow
         comment={comment}
         desktop={desktop}
-        onLike={() => onLike(comment.id)}
+        onLike={() => handleLocalLike(comment.id)}
         onOptions={(anchor) => setOptionsState({ id: comment.id, anchor })}
         onReply={() => {
           setReplying(comment)
@@ -159,8 +263,7 @@ export default function PostComments({ comments, onAdd, onLike, onHide, desktop 
         <DialogHeader title="Bình luận" titleId="post-comments-title" onClose={onClose ?? (() => navigate('/home'))} />
       </div>}
 
-      {/* Thêm pt-4 khi embedded để avatar đầu tiên cách thoáng thanh kẻ ngang */}
-      <div className={`min-h-0 flex-1 space-y-3 overflow-y-auto pb-2 ${embedded ? 'pt-4' : ''}`}>
+      <div className={`min-h-0 flex-1 space-y-3 overflow-y-auto pb-2 ${embedded ? 'pt-4' : 'pt-2'}`}>
         {threads.map((comment) => {
           const replies = visible.filter(({ threadId }) => threadId === comment.id)
           const open = expanded.includes(comment.id)
@@ -185,14 +288,50 @@ export default function PostComments({ comments, onAdd, onLike, onHide, desktop 
         })}
       </div>
 
-      <form onSubmit={(event) => {
+      <form onSubmit={async (event) => {
         event.preventDefault()
         const message = draft.trim()
         if (!message) return
-        onAdd(message, replying)
-        if (replying) {
-          const threadId = replying.threadId && visibleIds.has(replying.threadId) ? replying.threadId : replying.id
-          setExpanded((current) => current.includes(threadId) ? current : [...current, threadId])
+        const currentParent = replying
+        const nextThreadId = currentParent
+          ? (currentParent.threadId && visibleIds.has(currentParent.threadId) ? currentParent.threadId : currentParent.id)
+          : null
+
+        const nowIso = new Date().toISOString()
+        onAdd(message, currentParent)
+        const created = await addPostCommentApi(
+          targetPostId,
+          {
+            text: message,
+            parentAuthorId: currentParent?.authorId ?? null,
+            parentAuthor: currentParent?.author ?? null,
+            threadId: nextThreadId,
+          },
+          resolveUserEmail(),
+        )
+        if (created) {
+          setApiComments((prev) => [
+            ...(prev ?? comments),
+            {
+              id: created.id,
+              authorId: created.authorId,
+              authorUsername: created.authorUsername,
+              author: created.author,
+              avatar: created.avatar ?? undefined,
+              email: created.email ?? undefined,
+              text: created.text,
+              parentAuthorId: created.parentAuthorId ?? undefined,
+              parentAuthorUsername: created.parentAuthorUsername ?? undefined,
+              parentAuthor: created.parentAuthor ?? undefined,
+              threadId: created.threadId ?? undefined,
+              likes: created.likes ?? 0,
+              liked: Boolean(created.liked),
+              createdAt: created.createdAt || nowIso,
+            },
+          ])
+        }
+        if (currentParent && nextThreadId) {
+          setExpanded((current) => (current.includes(nextThreadId) ? current : [...current, nextThreadId]))
           setReplying(undefined)
         }
         setDraft('')
@@ -216,17 +355,17 @@ export default function PostComments({ comments, onAdd, onLike, onHide, desktop 
         </div>
       </form>
 
-      {optionsState && comments.find((comment) => comment.id === optionsState.id) && (
+      {optionsState && activeList.find((comment) => comment.id === optionsState.id) && (
         <VideoOptions
           target={(() => {
-            const comment = comments.find((item) => item.id === optionsState.id)!
+            const comment = activeList.find((item) => item.id === optionsState.id)!
             return { ...comment, id: `home-comment:${comment.id}`, kind: 'comment' }
           })()}
           desktop={desktop}
           anchor={optionsState.anchor}
           onClose={() => setOptionsState(undefined)}
           onBlock={() => {
-            onHide(optionsState.id)
+            handleLocalHide(optionsState.id)
             if (replying?.id === optionsState.id) setReplying(undefined)
             setOptionsState(undefined)
           }}

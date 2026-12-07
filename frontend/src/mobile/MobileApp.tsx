@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { refreshAuthSession, useAuthSession } from '../features/auth/authSession'
 import { NotificationProvider } from '../features/notifications/NotificationProvider'
 import NotificationToastHost from '../shared/ui/NotificationToastHost'
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useMatch } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useMatch, useParams } from 'react-router-dom'
 import ForgotPassword from './shared/auth/ForgotPassword'
 import Register from './shared/auth/Register'
 import ResetPassword from './shared/auth/ResetPassword'
@@ -177,6 +177,7 @@ function AppRoutes() {
           <Route path=":petId/health/:recordId/edit" element={<HealthRecordFormPage />} />
         </Route>
         <Route path="/profile/saved-places" element={<SavedPlaces />} />
+        <Route path="/profile/:accountId/saved-places" element={<SavedPlaces />} />
         <Route path="/profile/:accountId" element={<Profile />} />
         <Route path="/profile/:accountId/pets" element={<PetProfiles />} />
         <Route path="/profile/friends" element={<Profile showFriends />} />
@@ -191,6 +192,7 @@ function AppRoutes() {
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/reset-success" element={<ResetSuccess />} />
         <Route path="/verify-otp" element={<VerifyOtp />} />
+        <Route path="/:handle" element={<HandleProfileRedirect />} />
         <Route path="*" element={<Login />} />
       </Routes>
       {showComposerModal && (
@@ -200,4 +202,12 @@ function AppRoutes() {
       )}
     </DesktopComposerContext.Provider>
   )
+}
+
+function HandleProfileRedirect() {
+  const { handle } = useParams()
+  if (handle?.startsWith('@') && handle.length > 1) {
+    return <Navigate to={`/profile/${encodeURIComponent(handle.slice(1))}`} replace />
+  }
+  return <Login />
 }

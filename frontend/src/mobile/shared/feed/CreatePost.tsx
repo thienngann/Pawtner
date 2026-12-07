@@ -1,4 +1,4 @@
-import { AtSign, ChevronLeft, MapPin, Square, SquareCheck, Video, X } from 'lucide-react'
+import { AtSign, ChevronDown, ChevronLeft, Globe, Lock, MapPin, Square, SquareCheck, Users, Video, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useMatch, useNavigate } from 'react-router-dom'
 import chowChow from '../../../assets/search/chow-chow.jpg'
@@ -7,11 +7,13 @@ import { AuthLayout } from '../layout/AuthLayout'
 import Button from '../../../shared/ui/Button'
 import DialogHeader from '../../../shared/ui/DialogHeader'
 import InitialAvatar from '../../../shared/ui/InitialAvatar'
-import { accountProfile } from '../../../features/profile/user/profileData'
+import { accountProfile, ownProfile } from '../../../features/profile/user/profileData'
+import { getDevSocialUser, socialApi, type ProfileDto, type Visibility } from '../../../features/profile/socialApi'
 import { readPublishedShop, shopProfile } from '../../../features/profile/shop/shopProfileData'
 import { readPreference } from '../../../features/settings/accountPreferences'
 import SearchBar from '../../../shared/ui/SearchBar'
 import { normalizeSearch } from '../../../shared/utils/normalizeSearch'
+import { createPostApi, resolveUserEmail, uploadPostVideoApi } from '../../../features/feed/feedData'
 
 const composerPath = '/posts/new'
 const locations = ['UIT', 'Quán ăn Bạn tôi']
@@ -123,18 +125,81 @@ function PostPicker({ desktop, tags, selectedTags, onToggleTag, onSelectLocation
   )
 }
 
+function authorInitials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (!parts.length) return ownProfile.initials
+  if (parts.length === 1) return parts[0][0].toLocaleUpperCase('vi-VN')
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toLocaleUpperCase('vi-VN')
+}
+
+const visibilityOptions = [
+  { value: 'public', label: 'Mọi người', icon: Globe },
+  { value: 'friends', label: 'Bạn bè', icon: Users },
+  { value: 'private', label: 'Chỉ mình tôi', icon: Lock },
+] as const
+
+type PostVisibilityOption = (typeof visibilityOptions)[number]['value']
+
+function apiVisibilityToOption(value?: Visibility): PostVisibilityOption {
+  if (value === 'PRIVATE') return 'private'
+  if (value === 'FRIENDS_ONLY') return 'friends'
+  return 'public'
+}
+
+function labelToOption(label?: string): PostVisibilityOption {
+  if (label === 'Chỉ mình tôi') return 'private'
+  if (label === 'Bạn bè') return 'friends'
+  return 'public'
+}
+
 export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
   const navigate = useNavigate()
   const { state } = useLocation()
-  const author = readPreference('shop-owner', false)
+  const shopOwner = readPreference('shop-owner', false)
+  const devUser = getDevSocialUser()
+  const [apiProfile, setApiProfile] = useState<ProfileDto | null>(null)
+  const [visibility, setVisibility] = useState<PostVisibilityOption>(() =>
+    labelToOption(readPreference<{ posts?: string } | null>('privacy', null)?.posts),
+  )
+  const visibilityChangedRef = useRef(false)
+
+  useEffect(() => {
+    if (!devUser) return
+    const controller = new AbortController()
+    if (!shopOwner) {
+      socialApi.getOwnProfile(devUser, controller.signal)
+        .then((profile) => {
+          if (!controller.signal.aborted) setApiProfile(profile)
+        })
+        .catch(() => {})
+    }
+    socialApi.getPrivacy(devUser, controller.signal)
+      .then((privacy) => {
+        if (!controller.signal.aborted && !visibilityChangedRef.current) {
+          setVisibility(apiVisibilityToOption(privacy.posts))
+        }
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [devUser, shopOwner])
+
+  const savedProfile = readPreference<{ name?: string; avatar?: string } | null>('profile', null)
+  const userName = apiProfile?.fullName?.trim() || savedProfile?.name?.trim() || ownProfile.name
+  const author = shopOwner
     ? { ...shopProfile, name: readPublishedShop().name }
-    : { name: 'Đỗ Mỹ Diệu', initials: 'U', image: undefined }
+    : {
+        name: userName,
+        initials: authorInitials(userName),
+        image: apiProfile ? (apiProfile.avatarUrl || ownProfile.image) : (savedProfile?.avatar ?? ownProfile.image),
+      }
   const pickingTags = Boolean(useMatch(`${composerPath}/tags`))
   const pickingLocation = Boolean(useMatch(`${composerPath}/location`))
   const [caption, setCaption] = useState('')
   const [selectedTags, setSelectedTags] = useState<string[]>([])
   const [location, setLocation] = useState('')
   const [video, setVideo] = useState<File>()
+  const [submitting, setSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState('')
   const videoInput = useRef<HTMLInputElement>(null)
   const dialogRef = useRef<HTMLDialogElement>(null)
 
@@ -180,16 +245,80 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
       ) : (
         <>
           <DialogHeader title="Bài đăng mới" as="h1" centered onClose={closeComposer} />
-          <form className="flex w-full min-w-0 flex-1 flex-col px-5 pb-[15px] pt-3" onSubmit={(event) => {
-            event.preventDefault()
-            if (caption.trim() || video) closeComposer()
-          }}>
-            <div className="flex items-center gap-3 pl-0.5">
+          <form
+            className="flex w-full min-w-0 flex-1 flex-col px-5 pb-[15px] pt-3"
+            onSubmit={async (event) => {
+              event.preventDefault()
+              if (submitting || (!caption.trim() && !video)) return
+              setSubmitting(true)
+              setSubmitError('')
+              try {
+                let uploadedVideoUrl: string | null = null
+                if (video) {
+                  const uploaded = await uploadPostVideoApi(video)
+                  if (!uploaded?.videoUrl) {
+                    setSubmitError('Tải video lên máy chủ thất bại. Kiểm tra console/network và thử lại.')
+                    setSubmitting(false)
+                    return
+                  }
+                  uploadedVideoUrl = uploaded.videoUrl
+                }
+
+                const created = await createPostApi(
+                  {
+                    author: author.name,
+                    caption: caption.trim(),
+                    placeName: location || null,
+                    tags: selectedTags,
+                    videoSrc: uploadedVideoUrl,
+                    visibility,
+                  },
+                  resolveUserEmail(),
+                )
+
+                if (!created) {
+                  setSubmitError('Tạo bài đăng trên máy chủ thất bại. Kiểm tra backend đang chạy ở 127.0.0.1:8080.')
+                  setSubmitting(false)
+                  return
+                }
+
+                setSubmitting(false)
+                closeComposer()
+              } catch (err) {
+                console.error('Submit post error:', err)
+                setSubmitError('Có lỗi xảy ra khi đăng bài.')
+                setSubmitting(false)
+              }
+            }}
+          >
+            <div className="flex items-start gap-3 pl-0.5">
               <PostAvatar initials={author.initials} image={author.image} size={desktop ? 'size-9' : 'size-10'} />
-              <div className="min-w-0">
-                <p className={`${desktop ? 'text-base' : 'text-sm'} font-medium`}>{author.name}</p>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className={`${desktop ? 'text-base' : 'text-sm'} font-medium`}>{author.name}</p>
+                  <label className="relative inline-flex items-center rounded-pill border border-auth-line bg-post-cream px-2 py-0.5 text-[11px] font-bold text-cocoa focus-within:outline focus-within:outline-amber">
+                    {(() => {
+                      const ActiveIcon = visibilityOptions.find((opt) => opt.value === visibility)?.icon ?? Globe
+                      return <ActiveIcon size={12} aria-hidden="true" className="mr-1 shrink-0" />
+                    })()}
+                    <select
+                      aria-label="Quyền riêng tư bài đăng"
+                      value={visibility}
+                      onChange={(event) => {
+                        visibilityChangedRef.current = true
+                        setVisibility(event.target.value as PostVisibilityOption)
+                      }}
+                      className="cursor-pointer appearance-none bg-transparent pr-4 font-bold text-cocoa focus:outline-none"
+                    >
+                      {visibilityOptions.map((opt) => (
+                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                      ))}
+                    </select>
+                    <ChevronDown size={12} aria-hidden="true" className="pointer-events-none absolute right-1.5" />
+                  </label>
+                </div>
                 {(location || selectedTags.length > 0) && (
-                  <p className={`break-words ${desktop ? 'text-base' : 'text-sm'} text-cocoa`}>{[location, ...selectedTags].filter(Boolean).join(' · ')}</p>
+                  <p className={`mt-0.5 break-words ${desktop ? 'text-sm' : 'text-xs'} text-cocoa`}>{[location, ...selectedTags].filter(Boolean).join(' · ')}</p>
                 )}
               </div>
             </div>
@@ -197,7 +326,10 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
               aria-label="Nội dung bài đăng"
               placeholder="Thú cưng của bạn hôm nay thế nào?"
               value={caption}
-              onChange={(event) => setCaption(event.target.value)}
+              onChange={(event) => {
+                setCaption(event.target.value)
+                if (submitError) setSubmitError('')
+              }}
               className={`mt-[15px] min-h-20 w-full min-w-0 flex-1 resize-none bg-transparent font-medium placeholder:text-search-icon focus-visible:outline-amber ${desktop ? 'text-lg' : 'text-[15px]'}`}
             />
             <input
@@ -207,7 +339,10 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
               hidden
               onChange={(event) => {
                 const file = event.target.files?.[0]
-                if (file) setVideo(file)
+                if (file) {
+                  setVideo(file)
+                  if (submitError) setSubmitError('')
+                }
                 event.target.value = ''
               }}
             />
@@ -217,13 +352,20 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
                 <button type="button" aria-label="Xóa video" className={actionClass} onClick={() => setVideo(undefined)}><X size={18} /></button>
               </div>
             )}
+            {submitError && (
+              <p role="alert" className="mt-1.5 text-xs font-semibold text-booking-danger">
+                {submitError}
+              </p>
+            )}
             <div className="mt-2 flex flex-col gap-2">
               <div role="group" aria-label="Tùy chọn bài đăng" className={`mx-auto flex h-9 items-center justify-center gap-0.5 rounded-pill border-2 border-auth-line text-cocoa ${desktop ? 'w-32' : 'w-36'}`}>
                 <button type="button" aria-label="Thêm video" className={toolbarActionClass} onClick={() => videoInput.current?.click()}><Video size={21} fill="currentColor" /></button>
                 <Link to={`${composerPath}/tags`} replace={desktop} state={pickerState} aria-label="Gắn thẻ" className={toolbarActionClass}><AtSign size={20} strokeWidth={3} /></Link>
                 <Link to={`${composerPath}/location`} replace={desktop} state={pickerState} aria-label="Thêm địa điểm" className={toolbarActionClass}><MapPin size={20} strokeWidth={2.75} /></Link>
               </div>
-              <Button type="submit" className={`w-full !h-9 ${desktop ? '!text-base' : '!text-[13px]'}`} disabled={!caption.trim() && !video}>Đăng bài</Button>
+              <Button type="submit" className={`w-full !h-9 ${desktop ? '!text-base' : '!text-[13px]'}`} disabled={submitting || (!caption.trim() && !video)}>
+                {submitting ? 'Đang đăng…' : 'Đăng bài'}
+              </Button>
             </div>
           </form>
         </>

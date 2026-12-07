@@ -4,13 +4,17 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.text.Normalizer;
 import java.time.OffsetDateTime;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -24,6 +28,7 @@ class AuthService {
     static final int SESSION_SECONDS = 7 * 24 * 60 * 60;
     private static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9_-]{43}");
     private static final Pattern PASSWORD = Pattern.compile("(?s)(?=.*\\p{L})(?=.*[0-9]).{8,}");
+    private static final Set<String> RESERVED_USERNAMES = Set.of("me", "settings", "friends", "saved-places", "pets", "admin");
     private static final SecureRandom RANDOM = new SecureRandom();
     private final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder();
     private final String dummyPasswordHash = passwords.encode(randomToken());
@@ -34,13 +39,64 @@ class AuthService {
     }
 
     void register(String email, String fullName, String password) {
-        int inserted = jdbc.sql("""
-                INSERT INTO users (email, full_name, password_hash, role)
-                VALUES (lower(btrim(:email)), :name, :hash, 'USER')
-                ON CONFLICT (email) DO NOTHING
-                """).param("email", email.strip()).param("name", fullName.strip())
-                .param("hash", encodePassword(password)).update();
-        if (inserted == 0) throw new ApiException(HttpStatus.CONFLICT, "EMAIL_ALREADY_EXISTS", "Email này đã được sử dụng.");
+        String cleanEmail = email.strip();
+        String cleanName = fullName.strip();
+        String hash = encodePassword(password);
+        String base = baseUsername(cleanName, cleanEmail);
+
+        for (int attempt = 0; attempt < 15; attempt++) {
+            String candidate = attempt == 0 && !isUsernameUnavailable(base)
+                    ? base
+                    : withNumericSuffix(base, attempt < 5 ? 3 : 5);
+            if (isUsernameUnavailable(candidate)) continue;
+            try {
+                int inserted = jdbc.sql("""
+                        INSERT INTO users (email, username, full_name, password_hash, role)
+                        VALUES (lower(btrim(:email)), :username, :name, :hash, 'USER')
+                        ON CONFLICT (email) DO NOTHING
+                        """).param("email", cleanEmail).param("username", candidate).param("name", cleanName)
+                        .param("hash", hash).update();
+                if (inserted == 0) {
+                    throw new ApiException(HttpStatus.CONFLICT, "EMAIL_ALREADY_EXISTS", "Email này đã được sử dụng.");
+                }
+                return;
+            } catch (DataIntegrityViolationException exception) {
+                if (attempt == 14) throw exception;
+            }
+        }
+        throw new ApiException(HttpStatus.CONFLICT, "USERNAME_UNAVAILABLE", "Không thể tạo username khả dụng, vui lòng thử lại.");
+    }
+
+    private boolean isUsernameUnavailable(String username) {
+        return RESERVED_USERNAMES.contains(username) || jdbc.sql("""
+                SELECT EXISTS(SELECT 1 FROM users WHERE lower(username) = lower(:username))
+                """).param("username", username).query(Boolean.class).single();
+    }
+
+    private static String baseUsername(String fullName, String email) {
+        String base = normalizeUsernamePart(fullName);
+        if (base.length() < 3) {
+            int at = email.indexOf('@');
+            base = normalizeUsernamePart(at > 0 ? email.substring(0, at) : email);
+        }
+        if (base.length() < 3) base = "user" + (100 + RANDOM.nextInt(900));
+        return base.length() > 30 ? base.substring(0, 30) : base;
+    }
+
+    private static String normalizeUsernamePart(String value) {
+        if (value == null) return "";
+        String lower = value.strip().toLowerCase(Locale.ROOT).replace('đ', 'd');
+        String ascii = Normalizer.normalize(lower, Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
+        return ascii.replaceAll("[^a-z0-9._]", "");
+    }
+
+    private static String withNumericSuffix(String base, int digits) {
+        int bound = (int) Math.pow(10, digits);
+        int min = bound / 10;
+        String suffix = Integer.toString(min + RANDOM.nextInt(bound - min));
+        int maxBase = 30 - suffix.length();
+        String prefix = base.length() > maxBase ? base.substring(0, maxBase) : base;
+        return prefix + suffix;
     }
 
     @Transactional
@@ -72,11 +128,11 @@ class AuthService {
     Optional<Session> findSession(String token) {
         if (!validToken(token)) return Optional.empty();
         return jdbc.sql("""
-                SELECT u.id, u.email, u.full_name, u.role, s.expires_at
+                SELECT u.id, u.email, u.full_name, u.username, u.role, s.expires_at
                 FROM auth_sessions s JOIN users u ON u.id = s.user_id
                 WHERE s.token_hash = :token AND s.expires_at > clock_timestamp() AND u.lock_reason IS NULL
                 """).param("token", hashToken(token)).query(SessionRow.class).optional()
-                .map(row -> new Session(new Identity(row.id(), row.email(), row.fullName(), row.role()), row.expiresAt()));
+                .map(row -> new Session(new Identity(row.id(), row.email(), row.fullName(), row.username(), row.role()), row.expiresAt()));
     }
 
     void logout(String token) {
@@ -99,7 +155,7 @@ class AuthService {
     List<AccountSummary> accounts(String token) {
         requireAdmin(token);
         return jdbc.sql("""
-                SELECT id, email, full_name, role, created_at, lock_reason
+                SELECT id, email, full_name, username, role, created_at, lock_reason
                 FROM users ORDER BY created_at DESC, id
                 """).query(AccountSummary.class).list();
     }
@@ -117,7 +173,7 @@ class AuthService {
 
     Optional<Account> lockAccount(String email) {
         return jdbc.sql("""
-                SELECT id, email, full_name, role, password_hash, lock_reason FROM users
+                SELECT id, email, full_name, username, role, password_hash, lock_reason FROM users
                 WHERE email = lower(btrim(:email)) FOR UPDATE
                 """).param("email", email.strip()).query(Account.class).optional();
     }
@@ -182,12 +238,12 @@ class AuthService {
         }
     }
 
-    record Account(UUID id, String email, String fullName, Role role, String passwordHash, String lockReason) {
-        Identity identity() { return new Identity(id, email, fullName, role); }
+    record Account(UUID id, String email, String fullName, String username, Role role, String passwordHash, String lockReason) {
+        Identity identity() { return new Identity(id, email, fullName, username, role); }
     }
-    record Identity(UUID id, String email, String fullName, Role role) {}
+    record Identity(UUID id, String email, String fullName, String username, Role role) {}
     record Session(Identity user, OffsetDateTime expiresAt) {}
     record Login(String token, Session session) {}
-    record SessionRow(UUID id, String email, String fullName, Role role, OffsetDateTime expiresAt) {}
-    record AccountSummary(UUID id, String email, String fullName, Role role, OffsetDateTime createdAt, String lockReason) {}
+    record SessionRow(UUID id, String email, String fullName, String username, Role role, OffsetDateTime expiresAt) {}
+    record AccountSummary(UUID id, String email, String fullName, String username, Role role, OffsetDateTime createdAt, String lockReason) {}
 }

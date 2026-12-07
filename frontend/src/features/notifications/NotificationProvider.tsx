@@ -29,6 +29,10 @@ function NotificationSession({ email, user, children }: { email: string; user?: 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [preferences, setPreferences] = useState<NotificationPreferences | null>(null)
+  const inAppEnabledRef = useRef(true)
+  useEffect(() => {
+    inAppEnabledRef.current = preferences?.inAppEnabled ?? true
+  }, [preferences])
   const [preferenceError, setPreferenceError] = useState('')
   const [savingPreferences, setSavingPreferences] = useState(false)
   const [toasts, setToasts] = useState<NotificationItem[]>([])
@@ -122,7 +126,26 @@ function NotificationSession({ email, user, children }: { email: string; user?: 
       void refreshPreferences()
     })
     const onStorage = (event: StorageEvent) => {
-      if (event.key === 'pawtner:settings:moderation') refreshNotices((version) => version + 1)
+      if (event.key === 'pawtner:settings:moderation') {
+        refreshNotices((version) => version + 1)
+        const latest = readModeration().notices.filter((item) => item.email === email && item.unread)
+        for (const notice of latest) {
+          if (seen.current.has(notice.id)) continue
+          seen.current.add(notice.id)
+          if (document.visibilityState === 'visible' && inAppEnabledRef.current) {
+            setToasts((current) => [...current.slice(-2), {
+              id: notice.id,
+              type: 'SYSTEM',
+              title: 'Thông báo hệ thống',
+              body: notice.message,
+              url: null,
+              data: null,
+              createdAt: new Date().toISOString(),
+              readAt: null,
+            }])
+          }
+        }
+      }
     }
     const onVisibility = () => {
       if (document.visibilityState === 'visible') void refreshCount()
@@ -137,7 +160,7 @@ function NotificationSession({ email, user, children }: { email: string; user?: 
       countRequest.current?.abort()
       preferenceRequest.current?.abort()
     }
-  }, [retry, refreshCount, refreshPreferences])
+  }, [email, retry, refreshCount, refreshPreferences])
 
   useNotificationStream(user, () => {
     retry()
@@ -149,7 +172,7 @@ function NotificationSession({ email, user, children }: { email: string; user?: 
       const oldest = seen.current.values().next()
       if (!oldest.done) seen.current.delete(oldest.value)
     }
-    if (document.visibilityState === 'visible' && preferences?.inAppEnabled) {
+    if (document.visibilityState === 'visible' && (preferences?.inAppEnabled ?? true)) {
       setToasts((current) => [...current.slice(-2), item])
     }
     if (inboxRequest.current) inboxUpdates.current.set(item.id, item)
