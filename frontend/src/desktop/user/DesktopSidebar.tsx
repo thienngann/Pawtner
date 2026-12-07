@@ -3,9 +3,9 @@ import { useCallback, useContext, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { DesktopComposerContext } from '../../shared/layout/desktopComposerContext'
 import { ownShopOverviewPath, ownShopProfilePath, setShopOwner } from '../../features/profile/shop/shopProfileData'
-import { setAccountEmail } from '../../features/profile/accountEmail'
+import { useLogout } from '../../features/auth/useLogout'
 import { readPreference, shopSettingsPath } from '../../features/settings/accountPreferences'
-import { setShopRegistrationEmail, switchToShopAccount } from '../../features/profile/shop/shopRegistration'
+import { switchToShopAccount } from '../../features/profile/shop/shopRegistration'
 import brandIcon from '../../assets/desktop-home/brand.svg'
 import { useNotifications } from '../../features/notifications/notificationContext'
 import DesktopNotifications from './DesktopNotifications'
@@ -33,6 +33,7 @@ export default function DesktopSidebar({ compact = false }: {
 }) {
   const location = useLocation()
   const navigate = useNavigate()
+  const { logout, error, pending } = useLogout(() => setShopOwner(false))
   const shopOwner = readPreference('shop-owner', false)
   const [searchParams] = useSearchParams()
   const searchLabel = location.pathname === '/search' ? searchParams.get('q')?.trim() || 'Tìm kiếm' : 'Tìm kiếm'
@@ -82,11 +83,8 @@ export default function DesktopSidebar({ compact = false }: {
         }}>
           <ArrowLeftRight size={24} color="black" aria-hidden="true" /><span>{shopOwner ? 'Tài khoản cá nhân' : 'Tài khoản cửa hàng'}</span>
         </button>
-        <Link to="/login" replace onClick={() => {
-          setShopOwner(false)
-          setAccountEmail()
-          setShopRegistrationEmail()
-        }}><LogOut size={24} aria-hidden="true" /><span>Đăng xuất</span></Link>
+        <button type="button" onClick={logout} disabled={pending}><LogOut size={24} aria-hidden="true" /><span>Đăng xuất</span></button>
+        {error && <p role="alert" className="text-xs text-booking-danger">{error}</p>}
       </div>
     </aside>
     {notificationsOpen && <DesktopNotifications trigger={trigger} onClose={closePanel} />}

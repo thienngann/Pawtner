@@ -1,6 +1,3 @@
-import { readModeration, trackAccount, demoPost } from '../../../features/moderation/moderation'
-import { setAdmin } from '../../../features/moderation/session'
-import { shopProfile } from '../../../features/profile/shop/shopProfileData'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import loginPets from '../../../assets/login-pets.png'
@@ -8,13 +5,14 @@ import { AuthBrand, AuthButton } from './AuthControls'
 import { AuthLayout } from '../layout/AuthLayout'
 import { FormField } from '../../../shared/forms/FormField'
 import { PasswordField } from './PasswordFields'
-import { setAccountEmail } from '../../../features/profile/accountEmail'
-import { setShopOwner } from '../../../features/profile/shop/shopProfileData'
-import { setShopRegistrationEmail } from '../../../features/profile/shop/shopRegistration'
+import { ownShopOverviewPath, setShopOwner } from '../../../features/profile/shop/shopProfileData'
+import { authApi, authMessage } from '../../../features/auth/authApi'
+import { setAuthSession } from '../../../features/auth/authSession'
 
 export default function Login() {
   const navigate = useNavigate()
   const [error, setError] = useState('')
+  const [pending, setPending] = useState(false)
 
   return (
     <AuthLayout screen="login">
@@ -35,23 +33,23 @@ export default function Login() {
       <form
         aria-labelledby="login-title"
         className="auth-form auth-login-form"
-        onSubmit={(event) => {
+        onSubmit={async (event) => {
           event.preventDefault()
+          if (pending) return
           const fields = new FormData(event.currentTarget)
-          const password = fields.get('password')
-          const email = String(fields.get('email')).trim().toLowerCase()
-          const locked = readModeration().accounts[email]?.lockReason
-          if (locked) {
-            setError(`Tài khoản đã bị khóa. Lý do: ${locked}`)
-            return
+          setError('')
+          setPending(true)
+          try {
+            const session = await authApi.login(String(fields.get('email')), String(fields.get('password')))
+            const role = session.user.role
+            setShopOwner(role === 'SHOP_OWNER')
+            setAuthSession(session)
+            navigate(role === 'ADMIN' ? '/admin' : role === 'SHOP_OWNER' ? ownShopOverviewPath : '/home', { replace: true })
+          } catch (cause) {
+            setError(authMessage(cause))
+          } finally {
+            setPending(false)
           }
-          const admin = password === '3'
-          setAdmin(admin)
-          if (!admin) trackAccount(email, password === '1' ? shopProfile.name : email === demoPost.email ? demoPost.author : email.split('@')[0], password === '1' ? 'Chủ cửa hàng' : 'Thành viên')
-          setAccountEmail(email)
-          setShopRegistrationEmail(password === '2' ? email : undefined)
-          setShopOwner(false)
-          navigate(admin ? '/admin' : '/home', { replace: true })
         }}
       >
         <FormField id="email" name="email" type="email" autoComplete="email" label="Email" placeholder="Nhập địa chỉ email của bạn" required />
@@ -62,7 +60,7 @@ export default function Login() {
           </div>
         </div>
         {error && <p role="alert" className="mt-3 text-sm text-booking-danger">{error}</p>}
-        <AuthButton>
+        <AuthButton disabled={pending}>
           Đăng nhập
         </AuthButton>
       </form>

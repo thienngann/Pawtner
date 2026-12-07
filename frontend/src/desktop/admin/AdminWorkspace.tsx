@@ -2,13 +2,15 @@ import { useEffect, useId, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Bell, Check, Clock3, Flag, LockKeyhole, LogOut, PawPrint, Pencil, Unlock, XCircle } from 'lucide-react'
 import SearchBar from '../../shared/ui/SearchBar'
-import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, NavLink, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import brand from '../../assets/desktop-home/brand.svg'
 import postImage from '../../assets/desktop-home/pets.png'
 import avatar from '../../assets/search/pets.jpg'
 import { readModeration, decisions, demoPost, notifyModeration } from '../../features/moderation/moderation'
-import { setAdmin, signedInEmail } from '../../features/moderation/session'
-import { setAccountEmail } from '../../features/profile/accountEmail'
+import { signedInEmail } from '../../features/moderation/session'
+import { authApi, authMessage, type AccountSummary, type Role } from '../../features/auth/authApi'
+import { refreshAuthSession } from '../../features/auth/authSession'
+import { useLogout } from '../../features/auth/useLogout'
 import { listShopChanges, readPublishedShop } from '../../features/profile/shop/shopProfileData'
 import { listShopRegistrations, reviewShopRegistration, shopStatuses } from '../../features/profile/shop/shopRegistration'
 import type { ShopRegistration } from '../../features/profile/shop/shopRegistration'
@@ -27,24 +29,22 @@ const links = [
   { to: 'accounts', label: 'Quản lý tài khoản' },
 ]
 const pageSize = 5
+const roleLabels: Record<Role, string> = { USER: 'Thành viên', SHOP_OWNER: 'Chủ cửa hàng', ADMIN: 'Quản trị viên' }
 
 const dateLabel = (date?: string) => date ? new Date(date).toLocaleDateString('vi-VN') : '—'
 const matches = (query: string, ...values: string[]) => normalizeSearch(values.join(' ')).includes(normalizeSearch(query.trim()))
 
 export default function AdminWorkspace({ desktop }: { desktop: boolean }) {
-  const navigate = useNavigate()
   const { search } = useLocation()
   const [activity, setActivity] = useState(false)
-  function signOut() {
-    setAdmin(false)
-    setAccountEmail()
-    navigate('/login', { replace: true })
-  }
+  const { logout, error, pending } = useLogout()
 
   if (!desktop) return (
     <main className="grid min-h-dvh place-content-center gap-4 p-6 text-center">
       <p className="font-bold">Mở Pawtner trên máy tính để sử dụng trang quản trị.</p>
-      <Button onClick={signOut}>Đăng xuất</Button>
+      <Link to="/settings/password">Đổi mật khẩu</Link>
+      <Button onClick={logout} disabled={pending}>Đăng xuất</Button>
+      {error && <p role="alert">{error}</p>}
     </main>
   )
 
@@ -55,10 +55,12 @@ export default function AdminWorkspace({ desktop }: { desktop: boolean }) {
         <div>
           <button type="button" aria-label="Thông báo quản trị" aria-haspopup="dialog" onClick={() => setActivity(true)}><Bell size={20} /></button>
           <span className="admin-identity"><img src={avatar} alt="" /><span>Quản trị viên<small>{signedInEmail()}</small></span></span>
-          <button type="button" aria-label="Đăng xuất" onClick={signOut}><LogOut size={22} /></button>
+          <Link to="/settings/password" aria-label="Đổi mật khẩu"><LockKeyhole size={20} /></Link>
+          <button type="button" aria-label="Đăng xuất" onClick={logout} disabled={pending}><LogOut size={22} /></button>
         </div>
       </header>
       <main className="admin-main">
+        {error && <p role="alert" className="admin-error">{error}</p>}
         <h1>Hệ thống quản trị Pawtner</h1>
         <nav aria-label="Quản trị">
           {links.map(({ to, label }) => <NavLink key={to} to={`/admin/${to}`}>{label}</NavLink>)}
@@ -353,9 +355,25 @@ function Accounts() {
   const [query, setQuery] = useState('')
   const [role, setRole] = useState('')
   const [status, setStatus] = useState('')
-  const [selected, select] = useState<{ email: string; name: string; lockReason?: string }>()
-  const rows = Object.values(readModeration().accounts).filter((account) => matches(query, account.name, account.email) &&
+  const [selected, select] = useState<AccountSummary>()
+  const [accounts, setAccounts] = useState<AccountSummary[]>()
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    let active = true
+    authApi.accounts().then((result) => {
+      if (active) setAccounts(result)
+    }).catch((cause) => {
+      if (active) setError(authMessage(cause))
+    })
+    return () => { active = false }
+  }, [attempt])
+
+  const rows = (accounts ?? []).filter((account) => matches(query, account.fullName, account.email) &&
     (!role || role === account.role) && (!status || status === (account.lockReason ? 'locked' : 'active')))
+  if (error) return <><p role="alert" className="admin-error">{error}</p><Button onClick={() => { setError(''); setAttempt(attempt + 1) }}>Thử lại</Button></>
+  if (!accounts) return <p role="status">Đang tải tài khoản…</p>
+
   return (
     <>
       <AdminTable filterKey={JSON.stringify([query, role, status])} title="Danh sách tài khoản" items={rows}
@@ -363,18 +381,23 @@ function Accounts() {
         columns={['Người dùng', 'Email', 'Vai trò', 'Ngày tham gia', 'Trạng thái', 'Thao tác']}
         filters={<>
           <SearchField value={query} onChange={setQuery} label="Tìm họ tên hoặc email…" />
-          <Filter value={role} onChange={setRole} label="Vai trò" options={ [['', 'Tất cả vai trò'], ['Chủ cửa hàng', 'Chủ cửa hàng'], ['Thành viên', 'Thành viên']] } />
+          <Filter value={role} onChange={setRole} label="Vai trò" options={ [['', 'Tất cả vai trò'], ...Object.entries(roleLabels)] } />
           <Filter value={status} onChange={setStatus} label="Trạng thái" options={ [['', 'Tất cả trạng thái'], ['active', 'Hoạt động'], ['locked', 'Đã khóa']] } />
         </>}
-        render={(row) => <tr key={row.email}>
-          <td><div className="admin-item"><span className="admin-symbol">{row.name.split(' ').slice(0, 2).map((part) => part[0]).join('').toUpperCase()}</span><strong>{row.name}</strong></div></td>
-          <td>{row.email}</td><td>{row.role}</td><td>{dateLabel(row.joined)}</td>
+        render={(row) => <tr key={row.id}>
+          <td><div className="admin-item"><span className="admin-symbol">{row.fullName.split(' ').slice(0, 2).map((part) => part[0]).join('').toUpperCase()}</span><strong>{row.fullName}</strong></div></td>
+          <td>{row.email}</td><td>{roleLabels[row.role]}</td><td>{dateLabel(row.createdAt)}</td>
           <td><span className="admin-chip" data-status={row.lockReason ? 'rejected' : 'approved'}>{row.lockReason ? 'Đã khóa' : 'Hoạt động'}</span></td>
           <td><Button className="gap-1.5 px-3" size="compact" variant={row.lockReason ? 'primary' : 'outline'} onClick={() => select(row)}>
             {row.lockReason ? <Unlock size={14} /> : <LockKeyhole size={14} />}{row.lockReason ? 'Mở khóa' : 'Khóa'}
           </Button></td>
         </tr>} />
-      {selected && <AccountDecision account={selected} onClose={() => select(undefined)} />}
+      {selected && <AccountDecision account={selected} onClose={() => select(undefined)}
+        onSaved={(lockReason) => {
+          setAccounts((current) => current?.map((row) => row.id === selected.id ? { ...row, lockReason } : row))
+          if (selected.email === signedInEmail()) void refreshAuthSession()
+          select(undefined)
+        }} />}
     </>
   )
 }

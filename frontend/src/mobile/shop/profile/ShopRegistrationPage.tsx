@@ -47,7 +47,7 @@ function ShopRegistrationForm({ email }: { email: string }) {
 
   return (
     <AuthLayout>
-      <ShopInformationHeader title="Đăng ký tài khoản chủ cửa hàng" backTo="/profile" />
+      <ShopInformationHeader title="Hồ sơ mở cửa hàng" backTo="/profile" />
       <div className="flex flex-1 flex-col gap-4 px-4 pb-6 pt-2">
         {failed && (
           <div className="space-y-3">

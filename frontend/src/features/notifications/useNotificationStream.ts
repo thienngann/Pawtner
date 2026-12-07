@@ -7,7 +7,7 @@ export function useNotificationStream(user: string | undefined, onConnect: () =>
 
   useEffect(() => {
     if (!user) return
-    const stream = new EventSource(notificationApi.streamUrl(user))
+    const stream = new EventSource(notificationApi.streamUrl)
     // Refresh on the initial connection too, covering events between the initial fetch and connection.
     stream.onopen = () => connected()
     stream.addEventListener('notification', (event: MessageEvent<string>) => {

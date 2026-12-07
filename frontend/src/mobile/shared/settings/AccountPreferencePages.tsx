@@ -1,7 +1,10 @@
 import { Eye, EyeOff } from 'lucide-react'
 import { useState } from 'react'
 import type { ChangeEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { authApi, authMessage } from '../../../features/auth/authApi'
+import { setAuthSession } from '../../../features/auth/authSession'
+import { validNewPassword } from '../auth/submitPasswordForm'
 import { readPreference, shopSettingsPath } from '../../../features/settings/accountPreferences'
 import Button from '../../../shared/ui/Button'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
@@ -91,14 +94,30 @@ function PasswordSettingField({ name, label, current = false }: { name: string; 
 
 export function PasswordSettings({ shop = false }: { shop?: boolean }) {
   const backTo = shop ? `${shopSettingsPath}/security` : undefined
+  const navigate = useNavigate()
+  const [pending, setPending] = useState(false)
   return (
     <SettingsLayout title="Đổi mật khẩu" backTo={backTo} description="Bảo vệ tài khoản bằng mật khẩu an toàn.">
-      <SettingsForm backTo={backTo} primaryOnly={shop} saveLabel="Cập nhật mật khẩu" note={shop ? 'Mật khẩu được kiểm tra trên thiết bị trong bản mô phỏng.' : 'Sau khi đổi mật khẩu, bạn cần đăng nhập lại trên các thiết bị khác.'}
+      <SettingsForm backTo={backTo} primaryOnly={shop} saveLabel="Cập nhật mật khẩu" saveDisabled={pending}
+        note="Sau khi đổi mật khẩu, bạn cần đăng nhập lại trên mọi thiết bị."
+        onSave={async (data) => {
+          setPending(true)
+          try {
+            await authApi.changePassword(String(data.get('current-password')), String(data.get('new-password')))
+            setAuthSession(null)
+            navigate('/login', { replace: true })
+            return false
+          } catch (cause) {
+            throw new Error(authMessage(cause), { cause })
+          } finally {
+            setPending(false)
+          }
+        }}
         onValidate={(data) => {
           const password = String(data.get('new-password'))
           if (!data.get('current-password')) return 'Nhập mật khẩu hiện tại.'
-          if (password.length < 8 || !/\p{Lu}/u.test(password) || !/\p{Ll}/u.test(password) || !/\d/.test(password)) {
-            return 'Mật khẩu mới cần ít nhất 8 ký tự, gồm chữ hoa, chữ thường và số.'
+          if (!validNewPassword(password)) {
+            return 'Mật khẩu mới cần ít nhất 8 ký tự, gồm chữ và số, và tối đa 72 byte UTF-8.'
           }
           if (password !== data.get('confirm-password')) return 'Mật khẩu xác nhận không khớp.'
           return ''
@@ -111,7 +130,7 @@ export function PasswordSettings({ shop = false }: { shop?: boolean }) {
             <p>Yêu cầu mật khẩu</p>
             <ul className="list-inside list-disc">
               <li>Ít nhất 8 ký tự</li>
-              <li>Bao gồm chữ hoa, chữ thường và số</li>
+              <li>Bao gồm chữ và số</li>
               <li>Không chứa họ tên hoặc thông tin dễ đoán</li>
             </ul>
           </div>

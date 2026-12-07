@@ -1,5 +1,3 @@
-import { signedInEmail } from '../moderation/session'
-
 export type NotificationType = 'BOOKING' | 'MESSAGE' | 'COMMUNITY' | 'SYSTEM'
 export type NotificationItem = {
   id: string
@@ -22,18 +20,8 @@ export type NotificationPreferences = {
 export type NotificationPage = { items: NotificationItem[]; nextCursor: string | null }
 
 const base = '/api/notifications'
-const demoUsers: ReadonlyMap<string, string> = new Map([
-  ['user@pawtner.demo', '00000000-0000-4000-8000-000000000101'],
-  ['owner@pawtner.demo', '00000000-0000-4000-8000-000000000102'],
-])
-
-export function getDevNotificationUser() {
-  return import.meta.env.DEV ? demoUsers.get(signedInEmail().trim().toLowerCase()) : undefined
-}
-
-async function request<T>(userId: string, path: string, options: RequestInit): Promise<T> {
+async function request<T>(path: string, options: RequestInit): Promise<T> {
   const headers = new Headers(options.headers)
-  if (import.meta.env.DEV) headers.set('X-Dev-User-Id', userId)
   if (options.body) headers.set('Content-Type', 'application/json')
   const response = await fetch(base + path, { ...options, headers })
   if (!response.ok) {
@@ -45,19 +33,19 @@ async function request<T>(userId: string, path: string, options: RequestInit): P
 }
 
 export const notificationApi = {
-  list: (user: string, signal: AbortSignal, cursor?: string) =>
-    request<NotificationPage>(user, cursor ? '?' + new URLSearchParams({ cursor }) : '', { signal }),
-  count: (user: string, signal: AbortSignal) =>
-    request<{ unreadCount: number }>(user, '/unread-count', { signal }),
-  read: (user: string, id: string, signal: AbortSignal) =>
-    request<NotificationItem>(user, '/' + encodeURIComponent(id) + '/read', { method: 'PATCH', signal }),
-  readAll: (user: string, signal: AbortSignal) =>
-    request<void>(user, '/read-all', { method: 'PATCH', signal }),
-  preferences: (user: string, signal: AbortSignal) =>
-    request<NotificationPreferences>(user, '/preferences', { signal }),
-  savePreferences: (user: string, preferences: NotificationPreferences, signal: AbortSignal) =>
-    request<NotificationPreferences>(user, '/preferences', { method: 'PUT', body: JSON.stringify(preferences), signal }),
-  streamUrl: (user: string) => base + '/stream' + (import.meta.env.DEV ? '?' + new URLSearchParams({ devUserId: user }) : ''),
+  list: (signal: AbortSignal, cursor?: string) =>
+    request<NotificationPage>(cursor ? '?' + new URLSearchParams({ cursor }) : '', { signal }),
+  count: (signal: AbortSignal) =>
+    request<{ unreadCount: number }>('/unread-count', { signal }),
+  read: (id: string, signal: AbortSignal) =>
+    request<NotificationItem>('/' + encodeURIComponent(id) + '/read', { method: 'PATCH', signal }),
+  readAll: (signal: AbortSignal) =>
+    request<void>('/read-all', { method: 'PATCH', signal }),
+  preferences: (signal: AbortSignal) =>
+    request<NotificationPreferences>('/preferences', { signal }),
+  savePreferences: (preferences: NotificationPreferences, signal: AbortSignal) =>
+    request<NotificationPreferences>('/preferences', { method: 'PUT', body: JSON.stringify(preferences), signal }),
+  streamUrl: base + '/stream',
 }
 
 export function notificationPath(url: string | null) {

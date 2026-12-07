@@ -1,13 +1,18 @@
+import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import authInfo from '../../../assets/auth-info.svg'
 import authMail from '../../../assets/auth-mail.svg'
 import { AuthButton } from './AuthControls'
 import { FormField } from '../../../shared/forms/FormField'
 import { RecoveryLayout } from './RecoveryLayout'
+import { authApi, authMessage } from '../../../features/auth/authApi'
+import { setResetGrant } from '../../../features/auth/authSession'
 
 export default function ForgotPassword() {
   const navigate = useNavigate()
   const { state } = useLocation()
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
 
   return (
     <RecoveryLayout
@@ -16,24 +21,26 @@ export default function ForgotPassword() {
       icon={authMail}
       description={
         <p className="mt-[15.5px] text-sm font-medium leading-[22px] text-auth-secondary">
-          Nhập email hoặc số điện thoại đã đăng ký. Chúng tôi sẽ gửi mã OTP để bạn lấy lại mật khẩu.
+          Nhập email đã đăng ký để nhận mã OTP đặt lại mật khẩu.
         </p>
       }
     >
       <form
         className="auth-form"
-        onSubmit={(event) => {
+        onSubmit={async (event) => {
           event.preventDefault()
-          const field = event.currentTarget.elements.namedItem('identifier')
-          if (field instanceof HTMLInputElement) {
-            const identifier = field.value.trim()
-            if (!identifier) {
-              field.setCustomValidity('Nhập email hoặc số điện thoại.')
-              field.reportValidity()
-              field.setCustomValidity('')
-              return
-            }
+          if (pending) return
+          const identifier = String(new FormData(event.currentTarget).get('identifier')).trim()
+          setPending(true)
+          setError('')
+          try {
+            await authApi.requestOtp(identifier)
+            setResetGrant()
             navigate('/verify-otp', { state: { identifier } })
+          } catch (cause) {
+            setError(authMessage(cause))
+          } finally {
+            setPending(false)
           }
         }}
       >
@@ -41,15 +48,17 @@ export default function ForgotPassword() {
           <FormField
             id="recovery-identifier"
             name="identifier"
-            autoComplete="username"
+            type="email"
+            autoComplete="email"
             defaultValue={state?.identifier}
-            label="Email hoặc số điện thoại"
-            placeholder="Nhập email hoặc số điện thoại"
+            label="Email"
+            placeholder="Nhập địa chỉ email"
             hint="Sử dụng thông tin bạn đã đăng ký với Pawtner."
             required
           />
         </div>
-        <AuthButton>Gửi mã OTP</AuthButton>
+        {error && <p role="alert" className="text-sm text-booking-danger">{error}</p>}
+        <AuthButton disabled={pending}>Gửi mã OTP</AuthButton>
       </form>
       <aside className="auth-recovery-note">
         <img className="mt-0.5 shrink-0" src={authInfo} width={20} height={20} alt="" />

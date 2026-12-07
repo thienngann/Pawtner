@@ -77,13 +77,18 @@ public class NotificationController {
 
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter stream(HttpServletRequest request) {
-        return streams.open(user(request, true));
+        var resolver = resolver();
+        return streams.open(resolver.resolve(request, true), resolver.validity(request));
     }
 
     private UUID user(HttpServletRequest request, boolean stream) {
+        return resolver().resolve(request, stream);
+    }
+
+    private CurrentUserResolver resolver() {
         var resolver = resolvers.getIfAvailable();
         if (resolver == null) throw new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Vui lòng đăng nhập.");
-        return resolver.resolve(request, stream);
+        return resolver;
     }
 
     private NotificationRepository.Cursor decode(String cursor) {
