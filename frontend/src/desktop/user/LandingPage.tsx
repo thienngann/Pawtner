@@ -170,7 +170,7 @@ export default function LandingPage() {
             <ul className="landing-checklist">
               {['Đăng ký với vai trò Chủ cửa hàng', 'Bổ sung thông tin và hồ sơ cơ sở', 'Gửi hồ sơ để Pawtner xét duyệt'].map((item) => <li key={item}><CircleCheck size={20} />{item}</li>)}
             </ul>
-            <Link className="landing-button" to="/register?role=shop-owner">Bắt đầu khám phá</Link>
+            <Link className="landing-button" to="/register">Bắt đầu khám phá</Link>
           </div>
         </section>
         <section className="landing-container landing-section landing-faq" id="faq">

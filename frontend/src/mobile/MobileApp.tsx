@@ -1,7 +1,6 @@
 import AdminWorkspace from '../desktop/admin/AdminWorkspace'
-import { isAdmin, signedInEmail } from '../features/moderation/session'
-import { readModeration } from '../features/moderation/moderation'
 import { useEffect, useState } from 'react'
+import { refreshAuthSession, useAuthSession } from '../features/auth/authSession'
 import { NotificationProvider } from '../features/notifications/NotificationProvider'
 import NotificationToastHost from '../shared/ui/NotificationToastHost'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useMatch } from 'react-router-dom'
@@ -49,7 +48,20 @@ import OwnerShopProfile, { ownShopPhotosPath, publicShopPhotosPath } from '../de
 import useDesktopViewport from '../shared/layout/useDesktopViewport'
 import { DesktopComposerContext } from '../shared/layout/desktopComposerContext'
 
+const publicPaths = new Set(['/', '/login', '/register', '/forgot-password', '/verify-otp', '/reset-password', '/reset-success'])
+
 export default function MobileApp() {
+  useEffect(() => {
+    const refresh = () => { void refreshAuthSession() }
+    refresh()
+    const timer = window.setInterval(refresh, 30_000)
+    window.addEventListener('focus', refresh)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [])
+
   return (
     <BrowserRouter>
       <NotificationProvider>
@@ -69,22 +81,31 @@ function AppRoutes() {
     window.addEventListener('storage', update)
     return () => window.removeEventListener('storage', update)
   }, [])
+  const session = useAuthSession()
   const desktop = useDesktopViewport()
-  const desktopOwner = desktop && !isAdmin() && readPreference('shop-owner', false)
+  const admin = session?.user.role === 'ADMIN'
+  const owner = session?.user.role === 'SHOP_OWNER'
+  const desktopOwner = desktop && owner && readPreference('shop-owner', false)
   const location = useLocation()
   const composer = useMatch('/posts/new/:picker?')
   const showComposerModal = desktop && Boolean(composer)
   const composerBackground = showComposerModal ? location.state?.composerBackground ?? '/home' : undefined
 
-  const locked = !isAdmin() && readModeration().accounts[signedInEmail()]?.lockReason
-  if (locked && location.pathname !== '/login') return <Navigate to="/login" replace />
-  if (isAdmin() && ['/home', '/home/comments', '/'].includes(location.pathname)) return <Navigate to="/admin" replace />
+  const path = location.pathname.replace(/\/+$/, '') || '/'
+  if (!publicPaths.has(path)) {
+    if (session === undefined) return <p role="status" className="p-6">Đang kiểm tra phiên đăng nhập…</p>
+    if (!session) return <Navigate to="/login" replace />
+  }
+  if (admin && ['/home', '/home/comments', '/'].includes(path)) return <Navigate to="/admin" replace />
+  if (session && (path === '/login' || path === '/register')) {
+    return <Navigate to={admin ? '/admin' : owner ? ownShopOverviewPath : '/home'} replace />
+  }
 
   return (
     <DesktopComposerContext.Provider value={showComposerModal}>
       <Routes location={composerBackground}>
         <Route path="/" element={desktop ? <LandingPage /> : <Login />} />
-        <Route path="/admin/*" element={isAdmin() ? <AdminWorkspace desktop={desktop} /> : <Navigate to="/login" replace />} />
+        <Route path="/admin/*" element={admin ? <AdminWorkspace desktop={desktop} /> : <Navigate to="/home" replace />} />
         <Route path="/login" element={<Login />} />
         <Route element={desktopOwner ? <DesktopOwnerLayout /> : undefined}>
           <Route path="/home/comments?" element={<Home insideOwnerLayout={desktopOwner} />} />
@@ -112,7 +133,7 @@ function AppRoutes() {
         <Route element={desktop ? <DesktopOwnerLayout registration /> : undefined}>
           <Route path={shopRegistrationPath} element={<ShopRegistrationPage />} />
         </Route>
-        <Route element={desktop ? desktopOwner ? <DesktopOwnerLayout /> : <Navigate to="/profile" replace /> : undefined}>
+        <Route element={!owner ? <Navigate to="/profile" replace /> : desktop && desktopOwner ? <DesktopOwnerLayout /> : undefined}>
           <Route path={ownShopProfilePath} element={desktop ? <OwnerShopProfile /> : <ShopProfile />} />
           <Route path={`${ownShopProfilePath}/friends`} element={desktop ? <OwnerShopProfile showFriends /> : <ShopProfile showFriends />} />
           <Route path={`${ownShopProfilePath}/friends/requests`} element={desktop ? <OwnerShopProfile showFriends /> : <ShopProfile showFriends />} />

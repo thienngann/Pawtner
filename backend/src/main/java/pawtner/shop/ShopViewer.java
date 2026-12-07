@@ -5,6 +5,7 @@ import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
+import pawtner.auth.SessionCurrentUserResolver;
 import pawtner.common.ApiException;
 import pawtner.notification.CurrentUserResolver;
 
@@ -26,7 +27,7 @@ class ShopViewer {
         try {
             return required(request);
         } catch (ApiException e) {
-            if (e.status() == HttpStatus.UNAUTHORIZED && request.getHeader("X-Dev-User-Id") == null
+            if (e.status() == HttpStatus.UNAUTHORIZED && SessionCurrentUserResolver.token(request) == null
                     && request.getHeader("Authorization") == null) return null;
             throw e;
         }

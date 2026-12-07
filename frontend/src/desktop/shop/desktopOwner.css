@@ -30,7 +30,7 @@
 .owner-account summary::-webkit-details-marker { display: none; }
 .owner-account small { display: block; color: var(--owner-muted); font-size: 11px; }
 .owner-account-menu { position: absolute; top: calc(100% + 12px); right: 0; width: max-content; max-width: 280px; padding: 5px; background: white; border: 1px solid var(--owner-line); border-radius: 12px; box-shadow: 0 8px 24px #302b231a; }
-.owner-account-menu a { display: block; padding: 8px 12px; border-radius: 8px; }
+.owner-account-menu :is(a, button) { display: block; padding: 8px 12px; border-radius: 8px; }
 .owner-monogram { display: grid; place-items: center; flex: 0 0 auto; width: 38px; height: 38px; border-radius: 50%; background: var(--owner-soft); color: #805006; font-weight: 750; }
 .owner-content { min-width: 0; padding: 16px 20px; }
 .owner-content > :not(dialog) { max-width: 1320px; margin-inline: auto; }

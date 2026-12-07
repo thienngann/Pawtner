@@ -75,7 +75,7 @@ export function SettingsForm({ children, saveLabel = 'Lưu thay đổi', storage
   children: ReactNode
   saveLabel?: string
   storageKey?: string
-  onSave?: () => void | boolean | Promise<boolean>
+  onSave?: (data: FormData) => void | boolean | Promise<boolean>
   saveDisabled?: boolean
   value?: unknown
   onValidate?: (data: FormData) => string
@@ -98,16 +98,17 @@ export function SettingsForm({ children, saveLabel = 'Lưu thay đổi', storage
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (saveDisabled) return
-    const message = onValidate?.(new FormData(event.currentTarget))
+    const data = new FormData(event.currentTarget)
+    const message = onValidate?.(data)
     if (message) {
       setError(message)
       return
     }
     try {
-      if (onSave && await onSave() === false) return
+      if (onSave && await onSave(data) === false) return
       if (storageKey) localStorage.setItem(`pawtner:settings:${storageKey}`, JSON.stringify(value))
-    } catch {
-      setError('Không thể lưu thay đổi trên thiết bị này.')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Không thể lưu thay đổi trên thiết bị này.')
       return
     }
     close(true)

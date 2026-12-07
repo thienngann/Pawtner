@@ -17,7 +17,7 @@ import OwnerShopProfile from '../../../desktop/shop/OwnerShopProfile'
 import '../../../desktop/user/desktopProfile.css'
 import { ProfileHeader, ProfileIdentity, ProfileShortcut, ProfileShortcuts, VideoGrid } from '../../shared/profile/ProfileSections'
 import { ownShopProfilePath, publicShopProfilePath, shopAccountId } from '../../../features/profile/shop/shopProfileData'
-import { setShopRegistrationEmail, switchToShopAccount } from '../../../features/profile/shop/shopRegistration'
+import { switchToShopAccount } from '../../../features/profile/shop/shopRegistration'
 import ProfileAccountActions from '../../shared/profile/ProfileAccountActions'
 import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
 import { petsPath } from '../../../features/pets/petProfileStore'
@@ -193,7 +193,7 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
     <>
       {showFriends && <Friends desktopAccount={{ name: profile.name, email }} onFriendshipChange={setFriendship} />}
       {accountId && accountActionsAnchor && <ProfileAccountActions anchor={accountActionsAnchor} key={accountId} accountId={accountId} {...profile} email={email} onClose={() => setAccountActionsAnchor(undefined)} />}
-      {!accountId && showSettings && <AccountSettings desktop={desktop} onClose={closeSettings} onSwitchRole={desktop ? undefined : switchRole} onLogout={() => setShopRegistrationEmail()} shopOwner={false} />}
+      {!accountId && showSettings && <AccountSettings desktop={desktop} onClose={closeSettings} onSwitchRole={desktop ? undefined : switchRole} shopOwner={false} />}
       {accountId && friendDialog === 'invite' && (
         <FriendInviteDialog onClose={() => setFriendDialog(undefined)} onSend={(note) => {
           updateFriendship(withFriendInvite(friendship, accountId, note))
