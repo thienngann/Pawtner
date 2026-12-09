@@ -257,6 +257,7 @@ export function formatCreatedAt(isoOrMs?: string | number | null): string {
 
 function mapApiPost(raw: Record<string, unknown>, index: number): DesktopFeedItem {
   const fallback = MOCK_DESKTOP_POSTS[index % MOCK_DESKTOP_POSTS.length]
+  const isUserCreatedPost = typeof raw.id === 'string' && raw.id.startsWith('post-')
   return {
     id: typeof raw.id === 'string' && raw.id ? raw.id : `${fallback.id}-${index}`,
     author: typeof raw.author === 'string' && raw.author ? raw.author : fallback.author,
@@ -265,16 +266,16 @@ function mapApiPost(raw: Record<string, unknown>, index: number): DesktopFeedIte
     mediaAlt: typeof raw.mediaAlt === 'string' && raw.mediaAlt ? raw.mediaAlt : fallback.mediaAlt,
     placeId: typeof raw.placeId === 'string' && raw.placeId ? (raw.placeId as MapPlace['id']) : undefined,
     placeName: typeof raw.placeName === 'string' && raw.placeName ? raw.placeName : undefined,
-    caption: typeof raw.caption === 'string' ? raw.caption : fallback.caption,
-    hashtags: typeof raw.hashtags === 'string' ? raw.hashtags : fallback.hashtags,
+    caption: typeof raw.caption === 'string' ? raw.caption : (isUserCreatedPost ? '' : fallback.caption),
+    hashtags: typeof raw.hashtags === 'string' ? raw.hashtags : (isUserCreatedPost ? '' : fallback.hashtags),
     extraHashtags:
-      typeof raw.extraHashtags === 'string' && raw.extraHashtags ? raw.extraHashtags : fallback.extraHashtags,
-    likes: typeof raw.likes === 'number' ? raw.likes : fallback.likes,
-    comments: typeof raw.comments === 'number' ? raw.comments : fallback.comments,
-    shares: typeof raw.shares === 'number' ? raw.shares : fallback.shares,
-    saves: typeof raw.saves === 'number' ? raw.saves : fallback.saves,
+      typeof raw.extraHashtags === 'string' && raw.extraHashtags ? raw.extraHashtags : undefined,
+    likes: typeof raw.likes === 'number' ? raw.likes : 0,
+    comments: typeof raw.comments === 'number' ? raw.comments : 0,
+    shares: typeof raw.shares === 'number' ? raw.shares : 0,
+    saves: typeof raw.saves === 'number' ? raw.saves : 0,
     videoSrc: resolveAssetUrl(typeof raw.videoSrc === 'string' ? raw.videoSrc : undefined, fallback.videoSrc),
-    tags: Array.isArray(raw.tags) ? raw.tags.filter((t): t is string => typeof t === 'string') : fallback.tags,
+    tags: Array.isArray(raw.tags) ? raw.tags.filter((t): t is string => typeof t === 'string') : [],
     createdAt: typeof raw.createdAt === 'string' && raw.createdAt ? raw.createdAt : undefined,
   }
 }
@@ -282,8 +283,9 @@ function mapApiPost(raw: Record<string, unknown>, index: number): DesktopFeedIte
 export async function fetchFeedPosts(page = 1, size = 20, userEmail?: string): Promise<DesktopFeedItem[]> {
   try {
     const headers: Record<string, string> = {}
-    if (userEmail && userEmail.trim()) {
-      headers['X-User-Email'] = userEmail.trim()
+    const resolved = resolveUserEmail(userEmail)
+    if (resolved) {
+      headers['X-User-Email'] = resolved
     }
 
     const res = await fetch(`${API_BASE_URL}/api/posts?page=${page}&size=${size}`, { headers })

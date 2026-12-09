@@ -127,9 +127,11 @@ function PostPicker({ desktop, tags, selectedTags, onToggleTag, onSelectLocation
 export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
   const navigate = useNavigate()
   const { state } = useLocation()
+  const userEmail = resolveUserEmail()
+  const fallbackName = userEmail.split('@')[0] || 'Người dùng'
   const author = readPreference('shop-owner', false)
     ? { ...shopProfile, name: readPublishedShop().name }
-    : { name: 'Đỗ Mỹ Diệu', initials: 'U', image: undefined }
+    : { name: fallbackName, initials: fallbackName[0]?.toUpperCase() || 'U', image: undefined }
   const pickingTags = Boolean(useMatch(`${composerPath}/tags`))
   const pickingLocation = Boolean(useMatch(`${composerPath}/location`))
   const [caption, setCaption] = useState('')
@@ -202,16 +204,18 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
                   uploadedVideoUrl = uploaded.videoUrl
                 }
 
+                const trimmedCaption = caption.trim()
                 const created = await createPostApi(
                   {
                     author: author.name,
-                    caption: caption.trim(),
+                    caption: trimmedCaption,
+                    hashtags: '',
                     placeName: location || null,
                     tags: selectedTags,
                     videoSrc: uploadedVideoUrl,
                     visibility: 'public',
                   },
-                  resolveUserEmail(),
+                  userEmail,
                 )
 
                 if (!created) {

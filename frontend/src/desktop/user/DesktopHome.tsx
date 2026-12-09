@@ -54,20 +54,19 @@ type DesktopHomeProps = {
 export default function DesktopHome({
   insideOwnerLayout,
   blocked, unavailable, caption, revision, following, liked, saved, expanded, commentCount, comments,
-  onFollow, onLike, onSave, onExpand, onShare, onOptions, onUnblock,
+  onFollow, onExpand, onShare, onOptions, onUnblock,
 }: DesktopHomeProps) {
   const [posts, setPosts] = useState<DesktopFeedItem[]>(MOCK_DESKTOP_POSTS)
   const [currentIndex, setCurrentIndex] = useState(0)
   const [transition, setTransition] = useState<{ from: DesktopFeedItem; dir: 'next' | 'prev' } | null>(null)
 
-  const [extraStates, setExtraStates] = useState<
+  const [reactionStates, setReactionStates] = useState<
     Record<string, { liked: boolean; saved: boolean; following: boolean; expanded: boolean }>
   >({})
 
   const [paused, setPaused] = useState(false)
   const wheelLock = useRef(0)
 
-  // [VỊ TRÍ 1] Tải danh sách bài đăng + tự tải lại khi có bài đăng mới
   useEffect(() => {
     const reloadFeed = () => {
       void fetchFeedPosts().then((data) => {
@@ -134,43 +133,73 @@ export default function DesktopHome({
     return () => window.removeEventListener('keydown', onKeyDown)
   })
 
-  const extra = extraStates[currentPost.id] ?? { liked: false, saved: false, following: false, expanded: false }
-  const activeLiked = isFirstPost ? liked : extra.liked
-  const activeSaved = isFirstPost ? saved : extra.saved
-  const activeFollowing = isFirstPost ? following : extra.following
-  const activeExpanded = isFirstPost ? expanded : extra.expanded
+  const state = reactionStates[currentPost.id] ?? {
+    liked: isFirstPost ? liked : false,
+    saved: isFirstPost ? saved : false,
+    following: isFirstPost ? following : false,
+    expanded: isFirstPost ? expanded : false,
+  }
   const activeCaption = isFirstPost ? caption : currentPost.caption
   const activeCommentCount = isFirstPost ? commentCount : currentPost.comments
 
-  function toggleExtra(field: 'liked' | 'saved' | 'following' | 'expanded') {
-    setExtraStates((prev) => ({
-      ...prev,
-      [currentPost.id]: { ...extra, [field]: !extra[field] },
-    }))
+  function toggleLocalFlag(field: 'liked' | 'saved' | 'following' | 'expanded') {
+    setReactionStates((prev) => {
+      const prevPostState = prev[currentPost.id] ?? state
+      return {
+        ...prev,
+        [currentPost.id]: { ...prevPostState, [field]: !prevPostState[field] },
+      }
+    })
   }
 
-  // [VỊ TRÍ 2] Các hàm gọi API Thích / Lưu / Chia sẻ
   function handleLikeClick() {
+    const nextLiked = !state.liked
+    setReactionStates((prev) => ({
+      ...prev,
+      [currentPost.id]: { ...(prev[currentPost.id] ?? state), liked: nextLiked },
+    }))
+    setPosts((prev) =>
+      prev.map((p) =>
+        p.id === currentPost.id ? { ...p, likes: Math.max(0, p.likes + (nextLiked ? 1 : -1)) } : p,
+      ),
+    )
     void togglePostLikeApi(currentPost.id, resolveUserEmail()).then((res) => {
       if (res && typeof res.likes === 'number') {
+        setReactionStates((prev) => ({
+          ...prev,
+          [currentPost.id]: { ...(prev[currentPost.id] ?? state), liked: Boolean(res.liked) },
+        }))
         setPosts((prev) => prev.map((p) => (p.id === currentPost.id ? { ...p, likes: res.likes } : p)))
       }
     })
-    if (isFirstPost) onLike()
-    else toggleExtra('liked')
   }
 
   function handleSaveClick() {
+    const nextSaved = !state.saved
+    setReactionStates((prev) => ({
+      ...prev,
+      [currentPost.id]: { ...(prev[currentPost.id] ?? state), saved: nextSaved },
+    }))
+    setPosts((prev) =>
+      prev.map((p) =>
+        p.id === currentPost.id ? { ...p, saves: Math.max(0, p.saves + (nextSaved ? 1 : -1)) } : p,
+      ),
+    )
     void togglePostSaveApi(currentPost.id, resolveUserEmail()).then((res) => {
       if (res && typeof res.saves === 'number') {
+        setReactionStates((prev) => ({
+          ...prev,
+          [currentPost.id]: { ...(prev[currentPost.id] ?? state), saved: Boolean(res.saved) },
+        }))
         setPosts((prev) => prev.map((p) => (p.id === currentPost.id ? { ...p, saves: res.saves } : p)))
       }
     })
-    if (isFirstPost) onSave()
-    else toggleExtra('saved')
   }
 
   function handleShareClick() {
+    setPosts((prev) =>
+      prev.map((p) => (p.id === currentPost.id ? { ...p, shares: p.shares + 1 } : p)),
+    )
     void sharePostApi(currentPost.id, resolveUserEmail()).then((res) => {
       if (res && typeof res.shares === 'number') {
         setPosts((prev) => prev.map((p) => (p.id === currentPost.id ? { ...p, shares: res.shares } : p)))
@@ -245,35 +274,37 @@ export default function DesktopHome({
                   <button
                     type="button"
                     aria-label={`Kết bạn với ${currentPost.author}`}
-                    aria-pressed={activeFollowing}
-                    onClick={isFirstPost ? onFollow : () => toggleExtra('following')}
-                    className={`desktop-home-friend ${activeFollowing ? 'bg-white text-amber' : 'bg-amber text-white'}`}
+                    aria-pressed={state.following}
+                    onClick={isFirstPost ? onFollow : () => toggleLocalFlag('following')}
+                    className={`desktop-home-friend ${state.following ? 'bg-white text-amber' : 'bg-amber text-white'}`}
                   >
-                    {activeFollowing ? <Check size={12} strokeWidth={3} /> : <Plus size={13} strokeWidth={3} />}
+                    {state.following ? <Check size={12} strokeWidth={3} /> : <Plus size={13} strokeWidth={3} />}
                   </button>
                 </div>
                 <Link to={accountProfile(currentPost.author)}>{currentPost.author}</Link>
               </div>
-              <p>{activeCaption}</p>
+              {activeCaption && <p>{activeCaption}</p>}
               {currentPost.tags && currentPost.tags.length > 0 && (
                 <p className="mt-0.5 text-xs font-semibold text-amber">
                   {currentPost.tags.map((tag) => `@${tag}`).join(' ')}
                 </p>
               )}
               {isFirstPost && revision}
-              <div className="desktop-home-caption">
-                {currentPost.hashtags}
-                {activeExpanded && currentPost.extraHashtags && ` ${currentPost.extraHashtags}`}{' '}
-                {currentPost.extraHashtags && (
-                  <button
-                    type="button"
-                    aria-expanded={activeExpanded}
-                    onClick={isFirstPost ? onExpand : () => toggleExtra('expanded')}
-                  >
-                    {activeExpanded ? 'Ẩn bớt' : '… thêm'}
-                  </button>
-                )}
-              </div>
+              {currentPost.hashtags && (
+                <div className="desktop-home-caption">
+                  {currentPost.hashtags}
+                  {state.expanded && currentPost.extraHashtags && ` ${currentPost.extraHashtags}`}{' '}
+                  {currentPost.extraHashtags && (
+                    <button
+                      type="button"
+                      aria-expanded={state.expanded}
+                      onClick={() => toggleLocalFlag('expanded')}
+                    >
+                      {state.expanded ? 'Ẩn bớt' : '… thêm'}
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
             <div className="desktop-home-controls">
               <div className="desktop-home-arrows">
@@ -284,15 +315,14 @@ export default function DesktopHome({
                   <img src={downIcon} alt="" />
                 </button>
               </div>
-              {/* [VỊ TRÍ 3] Gắn hàm handleLikeClick, handleShareClick, handleSaveClick vào nút */}
               <div className="desktop-home-actions" aria-label="Tương tác với bài đăng">
                 <button
                   type="button"
                   aria-label="Thích bài đăng"
-                  aria-pressed={activeLiked}
+                  aria-pressed={state.liked}
                   onClick={handleLikeClick}
                 >
-                  <img src={heartIcon} alt="" />{isFirstPost ? currentPost.likes + (activeLiked ? 1 : 0) : currentPost.likes}
+                  <img src={heartIcon} alt="" />{currentPost.likes}
                 </button>
                 <Link to="/home/comments" aria-label={`Xem ${activeCommentCount} bình luận`}>
                   <img src={commentIcon} alt="" />{activeCommentCount}
@@ -303,10 +333,10 @@ export default function DesktopHome({
                 <button
                   type="button"
                   aria-label="Lưu bài đăng"
-                  aria-pressed={activeSaved}
+                  aria-pressed={state.saved}
                   onClick={handleSaveClick}
                 >
-                  <img src={bookmarkIcon} alt="" />{isFirstPost ? currentPost.saves + (activeSaved ? 1 : 0) : currentPost.saves}
+                  <img src={bookmarkIcon} alt="" />{currentPost.saves}
                 </button>
               </div>
             </div>

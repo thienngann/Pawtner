@@ -169,20 +169,39 @@ export default function PostFeedViewer({
 
   function toggleField(postId: string, field: 'liked' | 'saved' | 'following' | 'expanded') {
     const current = getPostState(postId)
+    const nextValue = !current[field]
     setStates((prev) => ({
       ...prev,
-      [postId]: { ...current, [field]: !current[field] },
+      [postId]: { ...current, [field]: nextValue },
     }))
     const userEmail = email || resolveUserEmail()
     if (field === 'liked') {
+      setPosts((prev) =>
+        prev.map((p) =>
+          p.id === postId ? { ...p, likes: Math.max(0, p.likes + (nextValue ? 1 : -1)) } : p,
+        ),
+      )
       void togglePostLikeApi(postId, userEmail).then((res) => {
         if (res && typeof res.likes === 'number') {
+          setStates((prev) => ({
+            ...prev,
+            [postId]: { ...(prev[postId] ?? current), liked: Boolean(res.liked) },
+          }))
           setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, likes: res.likes } : p)))
         }
       })
     } else if (field === 'saved') {
+      setPosts((prev) =>
+        prev.map((p) =>
+          p.id === postId ? { ...p, saves: Math.max(0, p.saves + (nextValue ? 1 : -1)) } : p,
+        ),
+      )
       void togglePostSaveApi(postId, userEmail).then((res) => {
         if (res && typeof res.saves === 'number') {
+          setStates((prev) => ({
+            ...prev,
+            [postId]: { ...(prev[postId] ?? current), saved: Boolean(res.saved) },
+          }))
           setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, saves: res.saves } : p)))
         }
       })
@@ -190,9 +209,13 @@ export default function PostFeedViewer({
   }
 
   function triggerShare() {
-    void sharePostApi(activePost.id, email || resolveUserEmail()).then((res) => {
+    const targetId = activePost.id
+    setPosts((prev) =>
+      prev.map((p) => (p.id === targetId ? { ...p, shares: p.shares + 1 } : p)),
+    )
+    void sharePostApi(targetId, email || resolveUserEmail()).then((res) => {
       if (res && typeof res.shares === 'number') {
-        setPosts((prev) => prev.map((p) => (p.id === activePost.id ? { ...p, shares: res.shares } : p)))
+        setPosts((prev) => prev.map((p) => (p.id === targetId ? { ...p, shares: res.shares } : p)))
       }
     })
     setShareOpen(true)
@@ -388,21 +411,23 @@ export default function PostFeedViewer({
               </div>
 
               <div className="mt-3 text-[15px] font-medium text-black">
-                <p>{activePost.caption}</p>
-                <p className="mt-1 text-[14px] font-semibold text-black/55">
-                  {activePost.hashtags}
-                  {activeState.expanded && activePost.extraHashtags && ` ${activePost.extraHashtags}`}{' '}
-                  {activePost.extraHashtags && (
-                    <button
-                      type="button"
-                      aria-expanded={activeState.expanded}
-                      onClick={() => toggleField(activePost.id, 'expanded')}
-                      className="font-bold text-black/80"
-                    >
-                      {activeState.expanded ? 'ẩn bớt' : '… thêm'}
-                    </button>
-                  )}
-                </p>
+                {activePost.caption && <p>{activePost.caption}</p>}
+                {activePost.hashtags && (
+                  <p className="mt-1 text-[14px] font-semibold text-black/55">
+                    {activePost.hashtags}
+                    {activeState.expanded && activePost.extraHashtags && ` ${activePost.extraHashtags}`}{' '}
+                    {activePost.extraHashtags && (
+                      <button
+                        type="button"
+                        aria-expanded={activeState.expanded}
+                        onClick={() => toggleField(activePost.id, 'expanded')}
+                        className="font-bold text-black/80"
+                      >
+                        {activeState.expanded ? 'ẩn bớt' : '… thêm'}
+                      </button>
+                    )}
+                  </p>
+                )}
               </div>
 
               {!shopOwner && activePost.placeName && activePost.placeId !== petCarePawPawId && (
@@ -609,9 +634,9 @@ export default function PostFeedViewer({
                     className="grid h-full w-full snap-start snap-always overflow-hidden bg-black text-white"
                   >
                     {isCurrent ? (
-                      <video {...videoProps} src={post.videoSrc} poster={post.media} aria-label={post.mediaAlt} className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover" />
+                      <video {...videoProps} src={post.videoSrc} poster={post.media} aria-label={post.mediaAlt} className="col-start-1 row-start-1 h-0 min-h-full w-full bg-black object-contain" />
                     ) : (
-                      <img src={post.media} alt={post.mediaAlt} className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover" />
+                      <img src={post.media} alt={post.mediaAlt} className="col-start-1 row-start-1 h-0 min-h-full w-full bg-black object-contain" />
                     )}
                     <div className="col-start-1 row-start-1 bg-gradient-to-b from-black/30 via-transparent to-black/45" />
 
@@ -681,24 +706,26 @@ export default function PostFeedViewer({
                             · <time dateTime="2026-11-28">28-11-2026</time>
                           </span>
                         </div>
-                        <p className="mt-1 text-[13px] font-medium">{post.caption}</p>
-                        <div className="mt-0.5 text-xs font-semibold text-white/80">
-                          <span>{post.hashtags}</span>{' '}
-                          {post.extraHashtags && (
-                            <>
-                              <div id={`viewer-caption-${post.id}`} hidden={!state.expanded}>{post.extraHashtags}</div>
-                              <button
-                                type="button"
-                                aria-controls={`viewer-caption-${post.id}`}
-                                aria-expanded={state.expanded}
-                                onClick={() => toggleField(post.id, 'expanded')}
-                                className={state.expanded ? 'block w-full text-right' : 'font-bold text-white'}
-                              >
-                                {state.expanded ? 'ẩn bớt' : '… Xem thêm'}
-                              </button>
-                            </>
-                          )}
-                        </div>
+                        {post.caption && <p className="mt-1 text-[13px] font-medium">{post.caption}</p>}
+                        {post.hashtags && (
+                          <div className="mt-0.5 text-xs font-semibold text-white/80">
+                            <span>{post.hashtags}</span>{' '}
+                            {post.extraHashtags && (
+                              <>
+                                <div id={`viewer-caption-${post.id}`} hidden={!state.expanded}>{post.extraHashtags}</div>
+                                <button
+                                  type="button"
+                                  aria-controls={`viewer-caption-${post.id}`}
+                                  aria-expanded={state.expanded}
+                                  onClick={() => toggleField(post.id, 'expanded')}
+                                  className={state.expanded ? 'block w-full text-right' : 'font-bold text-white'}
+                                >
+                                  {state.expanded ? 'ẩn bớt' : '… Xem thêm'}
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        )}
                       </div>
 
                       <aside aria-label="Tương tác với bài đăng" className="mr-0.5 flex shrink-0 flex-col items-center gap-2.5 pb-1.5">
