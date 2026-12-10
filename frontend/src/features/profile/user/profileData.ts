@@ -24,7 +24,7 @@ export function accountProfile(name: string) {
   return id === ownAccountId ? '/profile' : `/profile/${id}`
 }
 
-type ProfileAccount = { name: string; initials: string; image?: string; isShop?: boolean }
+export type ProfileAccount = { name: string; initials: string; image?: string; isShop?: boolean }
 
 export const ownProfile: ProfileAccount = { name: 'Vitamin Mèo', initials: 'VM', image: pets }
 export const ownAccountId = accountId(ownProfile.name)
@@ -35,9 +35,19 @@ const publicListAccounts: ProfileAccount[] = [
   { ...bookingShops['petcare-pawpaw'], isShop: true },
 ]
 
+const customerChatAccounts: ProfileAccount[] = [
+  { name: 'Nguyễn Thu Hà', initials: 'NH' },
+  { name: 'Trần Đức Nam', initials: 'TN' },
+  { name: 'Lê Mai Chi', initials: 'LM' },
+  { name: 'Phạm Ngọc Hân', initials: 'PH' },
+  { name: 'Đỗ Thiên Ngân', initials: 'ĐN' },
+  { name: 'Vũ Minh Tuấn', initials: 'VT' },
+]
+
 const otherAccounts: ProfileAccount[] = [
   ...friends,
   ...publicListAccounts,
+  ...customerChatAccounts,
   { name: 'Vitamin Chó Mèo', initials: 'VC', image: pawPrint },
   ...Object.values(bookingShops),
 ]

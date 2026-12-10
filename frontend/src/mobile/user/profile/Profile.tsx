@@ -1,10 +1,12 @@
 import PostFeedViewer from '../../shared/feed/PostFeedViewer'
 import { Bookmark, Grid2X2, Heart, MapPin, Menu, PawPrint, Settings, UserRoundMinus, UserRoundPlus } from 'lucide-react'
 import { useState, type MouseEvent, type ReactNode } from 'react'
-import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { readPreference, settingsPath, shopSettingsPath } from '../../../features/settings/accountPreferences'
 import { readAccountEmail } from '../../../features/profile/accountEmail'
-import { petCarePawPawId, places } from '../../../features/places/mapPlaces'
+import { places } from '../../../features/places/mapPlaces'
+import { readShopAppointments } from '../../../features/booking/shopBookingStore'
+import { shopCustomerConversationId } from '../../../features/booking/shopBookingChat'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import { AuthLayout } from '../../shared/layout/AuthLayout'
 import AccountSettings from '../../shared/settings/AccountSettings'
@@ -29,6 +31,22 @@ const tabs = [videosTab, 'Đã lưu', 'Đã thích'] as const
 const desktopTabs = ['Bài đăng', 'Đã lưu', 'Đã thích'] as const
 const desktopTabIcons = { 'Bài đăng': Grid2X2, 'Đã lưu': Bookmark, 'Đã thích': Heart }
 
+function formatSlugName(slug: string) {
+  return slug
+    .split('-')
+    .filter(Boolean)
+    .map((word) => word[0].toUpperCase() + word.slice(1))
+    .join(' ')
+}
+
+function initialsFromName(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (!parts.length) return 'U'
+  return parts.length === 1
+    ? parts[0].slice(0, 2).toUpperCase()
+    : `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+}
+
 export default function Profile({ showSettings = false, showFriends = false }: { showSettings?: boolean; showFriends?: boolean }) {
   const { accountId } = useParams()
   const desktop = useDesktopViewport()
@@ -40,7 +58,6 @@ export default function Profile({ showSettings = false, showFriends = false }: {
     : <Navigate to={shopOwner ? ownShopProfilePath : publicShopProfilePath} replace />
   if (accountId) {
     const shop = places.find(({ name }) => getAccountId(name) === accountId)
-    if (desktop && shop?.id === petCarePawPawId) return <Navigate to="/map" replace />
     if (shop) return showFriends
       ? <OwnerShopProfile visitor showFriends place={shop} />
       : <Navigate to={`/shops/${shop.id}/profile`} replace />
@@ -53,7 +70,9 @@ export default function Profile({ showSettings = false, showFriends = false }: {
 
 function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boolean; showFriends: boolean; desktop: boolean }) {
   const { accountId } = useParams()
+  const location = useLocation()
   const navigate = useNavigate()
+  const shopOwner = readPreference('shop-owner', false)
   const [tab, setTab] = useState<(typeof tabs)[number]>(videosTab)
   const [friendship, setFriendship] = useState(readFriendshipChanges)
   const [accountActionsAnchor, setAccountActionsAnchor] = useState<DOMRect>()
@@ -62,14 +81,25 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
   const [savedProfile] = useState(() => readPreference<{ name: string; avatar?: string; bio?: string } | null>('profile', null))
   const [friendDialog, setFriendDialog] = useState<'invite' | 'remove'>()
   const [viewerIndex, setViewerIndex] = useState<number | null>(null)
-  if (accountId === ownAccountId) return <Navigate to="/profile" replace />
+  if (accountId === ownAccountId && !shopOwner) return <Navigate to="/profile" replace />
 
-  const profile = accountId ? findProfile(accountId) : {
-    ...ownProfile,
-    name: savedProfile?.name ?? ownProfile.name,
-    image: savedProfile?.avatar ?? ownProfile.image,
-  }
-  if (!profile) return <Navigate to="/profile" replace />
+  const stateCustomerName = typeof location.state?.customerName === 'string' ? location.state.customerName.trim() : ''
+  const matchedCustomerBooking = accountId
+    ? readShopAppointments().find((item) => getAccountId(item.customer) === accountId)
+    : undefined
+
+  const resolvedFallbackName = stateCustomerName || matchedCustomerBooking?.customer || (accountId ? formatSlugName(accountId) : 'Người dùng')
+  const profile = accountId
+    ? findProfile(accountId) ?? {
+        name: resolvedFallbackName,
+        initials: initialsFromName(resolvedFallbackName),
+        image: undefined,
+      }
+    : {
+        ...ownProfile,
+        name: savedProfile?.name ?? ownProfile.name,
+        image: savedProfile?.avatar ?? ownProfile.image,
+      }
 
   const email = accountId
     ? accountId.replaceAll('-', '') + '@gmail.com'
@@ -85,6 +115,15 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
   const videos = tab === videosTab
     ? accountId ? publicProfileVideos : profileVideos
     : accountId ? [] : ownReactionVideos
+
+  const customerBookings = accountId && shopOwner
+    ? readShopAppointments().filter((item) => getAccountId(item.customer) === accountId)
+    : []
+  const customerChatId = typeof location.state?.conversationId === 'string'
+    ? location.state.conversationId
+    : matchedCustomerBooking
+      ? shopCustomerConversationId(matchedCustomerBooking)
+      : undefined
 
   function updateFriendship(next: typeof friendship) {
     saveFriendshipChanges(next)
@@ -179,6 +218,35 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
           </ProfileShortcuts>
         )}
       </div>
+
+      {shopOwner && accountId && (customerBookings.length > 0 || customerChatId) && (
+        <section aria-label="Thông tin khách hàng tại cửa hàng" className="mx-4 mt-3 rounded-hero border border-auth-line bg-auth-cream/40 p-3.5 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-cocoa">Lịch hẹn của khách tại cửa hàng</h2>
+            {customerChatId && (
+              <Link to={`/chat/${encodeURIComponent(customerChatId)}`} className="font-bold text-cocoa hover:underline">
+                Quay lại đoạn chat
+              </Link>
+            )}
+          </div>
+          {customerBookings.length > 0 ? (
+            <ul className="mt-2 space-y-1.5">
+              {customerBookings.map((booking) => (
+                <li key={booking.id} className="flex flex-wrap items-center justify-between gap-2 rounded-field bg-white px-3 py-2">
+                  <div>
+                    <p className="font-bold text-ink">{booking.pet} · {booking.service}</p>
+                    <p className="text-muted">#{booking.reference ?? booking.id} · {booking.date}</p>
+                  </div>
+                  <span className="rounded-pill bg-auth-cream px-2.5 py-0.5 font-bold text-cocoa">{booking.status}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-1.5 text-muted">Khách hàng đang trao đổi qua tin nhắn với cửa hàng.</p>
+          )}
+        </section>
+      )}
+
       <FriendshipNotice notice={notice} onDismiss={() => setNotice(undefined)} />
       {desktop ? (
         <UnderlineTabs label="Nội dung hồ sơ" items={desktopTabs} selected={tab === videosTab ? 'Bài đăng' : tab}
