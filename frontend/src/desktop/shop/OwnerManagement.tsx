@@ -1,10 +1,12 @@
-import { ArrowLeft, BadgeCheck, Pencil, Plus } from 'lucide-react'
+import { ArrowLeft, BadgeCheck, Clock, Pencil, Plus } from 'lucide-react'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { formatServicePrice } from '../../features/places/mapPlaces'
 import { ownShopInformationPath, readShopServices, saveShopServices } from '../../features/profile/shop/shopProfileData'
 import type { ShopService } from '../../features/profile/shop/shopProfileData'
+import type { OwnedShop } from '../../features/profile/shop/shopRegistration'
+import { findPendingShopUpdate, refreshOwnedShops, saveOwnedShopPhotos, shopPhotosFor, useOwnedShop } from '../../features/profile/shop/ownedShop'
 import ShopInformationForm from '../../mobile/shop/profile/ShopInformationForm'
 import ShopPhotoGallery from '../../mobile/shop/profile/ShopPhotoGallery'
 import ShopServiceDialog from '../../mobile/shop/profile/ShopServiceDialog'
@@ -17,6 +19,14 @@ const managementTabs = ['Hồ sơ & Địa điểm', 'Bảng dịch vụ'] as co
 const filters = ['Tất cả', 'Đang hoạt động', 'Tạm ngưng'] as const
 
 export default function OwnerManagement() {
+  const state = useOwnedShop()
+  if (state?.error) return <div className="p-4"><p role="alert">{state.error}</p><button type="button" onClick={() => void refreshOwnedShops(state.user)}>Thử lại</button></div>
+  if (!state?.profiles) return <p role="status" className="p-4">Đang tải cửa hàng…</p>
+  const profile = state.profiles[0]
+  return profile ? <OwnerManagementWorkspace key={profile.shop.id} profile={profile} /> : <p className="p-4">Chưa có cửa hàng.</p>
+}
+
+function OwnerManagementWorkspace({ profile }: { profile: OwnedShop }) {
   const [params, setParams] = useSearchParams()
   const servicesTab = params.get('tab') === 'services'
   const [services, setServices] = useState(readShopServices)
@@ -24,6 +34,7 @@ export default function OwnerManagement() {
   const [query, setQuery] = useState('')
   const [dialog, setDialog] = useState<{ type: 'edit' | 'price'; service?: ShopService }>()
   const [error, setError] = useState('')
+  const pending = findPendingShopUpdate(profile)
   const activeCount = services.filter(({ active }) => active).length
   const counts = { 'Tất cả': services.length, 'Đang hoạt động': activeCount, 'Tạm ngưng': services.length - activeCount }
   const matches = services.filter(({ name, active }) => (filter === 'Tất cả' || active === (filter === 'Đang hoạt động')) && normalizeSearch(name).includes(normalizeSearch(query.trim())))
@@ -73,10 +84,15 @@ export default function OwnerManagement() {
 
   return <main className="owner-stack">
     {!servicesTab ? <>
-      <ShopInformationForm desktop renderDesktopHeader={(submit) => <>
+      <ShopInformationForm profile={profile} desktop renderDesktopHeader={(submit) => <>
         {renderHeader(submit)}
-        <p className="owner-callout owner-person"><BadgeCheck size={18} />Hồ sơ đã được duyệt · Cửa hàng đang hiển thị trên bản đồ Pawtner.</p>
-      </>}><ShopPhotoGallery /></ShopInformationForm>
+        {(pending || profile.shop.approvedAt) && <p role="status" className="owner-callout owner-person">
+          {pending ? <><Clock size={18} aria-hidden="true" />Đang chờ duyệt thông tin thay đổi.</>
+            : <><BadgeCheck size={18} aria-hidden="true" />Hồ sơ đã được duyệt.</>}
+        </p>}
+      </>}><ShopPhotoGallery items={shopPhotosFor(profile)} onChange={async (items) => {
+        await saveOwnedShopPhotos(profile, items)
+      }} /></ShopInformationForm>
     </> : <>
       {renderHeader()}
       <dl className="owner-service-stats">

@@ -20,7 +20,8 @@ import pawtner.common.ApiException;
 public class ShopController {
     private static final String SHOP_SUMMARIES = """
             SELECT shop.id, shop.name, shop.address, shop.phone, shop.opening_hours,
-                   shop.image_url, shop.category, shop.description,
+                   shop.image_url, shop.category, shop.description, shop.latitude, shop.longitude,
+                   (SELECT contact_email FROM shops WHERE id=shop.id) AS contact_email,
                    shop.average_rating, shop.review_count, shop.open_now, shop.accepting_bookings,
                    EXISTS(SELECT FROM saved_places sp WHERE sp.shop_id=shop.id AND sp.user_id=CAST(:viewer AS uuid)) AS is_saved
             FROM public_shops shop
@@ -29,10 +30,12 @@ public class ShopController {
     private final JdbcClient jdbc;
 
     private final ShopViewer viewer;
+    private final ShopMedia media;
 
-    public ShopController(JdbcClient jdbc, ShopViewer viewer) {
+    public ShopController(JdbcClient jdbc, ShopViewer viewer, ShopMedia media) {
         this.viewer = viewer;
         this.jdbc = jdbc;
+        this.media = media;
     }
 
     @GetMapping
@@ -65,7 +68,8 @@ public class ShopController {
                 .query(ShopReview.class).list();
         return new ShopDetails(shop.id(), shop.name(), shop.address(), shop.phone(), shop.openingHours(),
                 shop.imageUrl(), shop.category(), shop.description(), shop.averageRating(), shop.reviewCount(),
-                shop.openNow(), shop.acceptingBookings(), shop.isSaved(), services, reviews);
+                shop.openNow(), shop.acceptingBookings(), shop.isSaved(), shop.latitude(), shop.longitude(), shop.contactEmail(),
+                media.shop(shopId).stream().map(ShopMedia.Reference::url).toList(), OwnedShopService.weeklyHours(jdbc, shopId), services, reviews);
     }
 
     private static UUID parseId(String id) {
@@ -86,11 +90,13 @@ public class ShopController {
     }
 
     public record ShopSummary(UUID id, String name, String address, String phone, String openingHours,
-            String imageUrl, String category, String description, BigDecimal averageRating, long reviewCount, boolean openNow, boolean acceptingBookings, boolean isSaved) {}
+            String imageUrl, String category, String description, BigDecimal averageRating, long reviewCount, boolean openNow,
+            boolean acceptingBookings, boolean isSaved, Double latitude, Double longitude, String contactEmail) {}
 
     public record ShopDetails(UUID id, String name, String address, String phone, String openingHours,
             String imageUrl, String category, String description, BigDecimal averageRating, long reviewCount,
-            boolean openNow, boolean acceptingBookings, boolean isSaved, List<ShopService> services, List<ShopReview> reviews) {}
+            boolean openNow, boolean acceptingBookings, boolean isSaved, Double latitude, Double longitude, String contactEmail,
+            List<String> photos, List<OwnedShopService.DayHours> weeklyHours, List<ShopService> services, List<ShopReview> reviews) {}
 
     public record ShopService(UUID id, String name, BigDecimal price, String description, Integer durationMinutes) {}
 

@@ -1,9 +1,10 @@
-import { AtSign, ChevronDown, ChevronLeft, Globe, Lock, MapPin, Square, SquareCheck, Users, Video, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { AtSign, Check, ChevronDown, ChevronLeft, Globe, Lock, MapPin, Square, SquareCheck, Users, Video, X } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useLocation, useMatch, useNavigate } from 'react-router-dom'
 import chowChow from '../../../assets/search/chow-chow.jpg'
 import shorthair from '../../../assets/search/shorthair.jpg'
 import { AuthLayout } from '../layout/AuthLayout'
+import FieldPopover from '../../../shared/forms/FieldPopover'
 import Button from '../../../shared/ui/Button'
 import DialogHeader from '../../../shared/ui/DialogHeader'
 import InitialAvatar from '../../../shared/ui/InitialAvatar'
@@ -139,6 +140,57 @@ const visibilityOptions = [
 ] as const
 
 type PostVisibilityOption = (typeof visibilityOptions)[number]['value']
+
+function PostVisibilityPicker({ value, onChange }: {
+  value: PostVisibilityOption
+  onChange: (value: PostVisibilityOption) => void
+}) {
+  const id = useId()
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const [open, setOpen] = useState(false)
+  const { icon: ActiveIcon, label } = visibilityOptions.find((option) => option.value === value) ?? visibilityOptions[0]
+  const optionsId = `${id}-options`
+
+  return (
+    <>
+      <button
+        id={id}
+        ref={triggerRef}
+        type="button"
+        aria-label={`Quyền riêng tư bài đăng, ${label}`}
+        aria-expanded={open}
+        aria-controls={optionsId}
+        onClick={() => setOpen((current) => !current)}
+        className="inline-flex items-center gap-1 rounded-pill border border-auth-line bg-post-cream px-2 py-0.5 text-[11px] font-bold text-cocoa focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber"
+      >
+        <ActiveIcon size={12} aria-hidden="true" />
+        {label}
+        <ChevronDown size={12} aria-hidden="true" className={open ? 'rotate-180' : undefined} />
+      </button>
+      <FieldPopover id={optionsId} triggerId={id} open={open} onClose={() => setOpen(false)} minWidth={168}>
+        <div role="group" aria-label="Quyền riêng tư bài đăng" className="space-y-1 rounded-hero border border-auth-line bg-white p-1.5">
+          {visibilityOptions.map(({ value: option, label, icon: Icon }) => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={value === option}
+              onClick={() => {
+                onChange(option)
+                setOpen(false)
+                triggerRef.current?.focus()
+              }}
+              className="flex min-h-10 w-full items-center gap-2 rounded-field px-3 py-2 text-left text-sm font-semibold hover:bg-post-cream focus-visible:outline-amber aria-pressed:bg-amber/20 aria-pressed:text-cocoa"
+            >
+              <Icon size={16} aria-hidden="true" className="shrink-0" />
+              <span className="flex-1">{label}</span>
+              {value === option && <Check size={16} aria-hidden="true" className="shrink-0" />}
+            </button>
+          ))}
+        </div>
+      </FieldPopover>
+    </>
+  )
+}
 
 function apiVisibilityToOption(value?: Visibility): PostVisibilityOption {
   if (value === 'PRIVATE') return 'private'
@@ -296,26 +348,10 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className={`${desktop ? 'text-base' : 'text-sm'} font-medium`}>{author.name}</p>
-                  <label className="relative inline-flex items-center rounded-pill border border-auth-line bg-post-cream px-2 py-0.5 text-[11px] font-bold text-cocoa focus-within:outline focus-within:outline-amber">
-                    {(() => {
-                      const ActiveIcon = visibilityOptions.find((opt) => opt.value === visibility)?.icon ?? Globe
-                      return <ActiveIcon size={12} aria-hidden="true" className="mr-1 shrink-0" />
-                    })()}
-                    <select
-                      aria-label="Quyền riêng tư bài đăng"
-                      value={visibility}
-                      onChange={(event) => {
-                        visibilityChangedRef.current = true
-                        setVisibility(event.target.value as PostVisibilityOption)
-                      }}
-                      className="cursor-pointer appearance-none bg-transparent pr-4 font-bold text-cocoa focus:outline-none"
-                    >
-                      {visibilityOptions.map((opt) => (
-                        <option key={opt.value} value={opt.value}>{opt.label}</option>
-                      ))}
-                    </select>
-                    <ChevronDown size={12} aria-hidden="true" className="pointer-events-none absolute right-1.5" />
-                  </label>
+                  <PostVisibilityPicker value={visibility} onChange={(value) => {
+                    visibilityChangedRef.current = true
+                    setVisibility(value)
+                  }} />
                 </div>
                 {(location || selectedTags.length > 0) && (
                   <p className={`mt-0.5 break-words ${desktop ? 'text-sm' : 'text-xs'} text-cocoa`}>{[location, ...selectedTags].filter(Boolean).join(' · ')}</p>

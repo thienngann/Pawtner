@@ -78,7 +78,7 @@ export default function DesktopSidebar({ compact = false }: {
             setShopOwner(false)
             navigate('/profile', { replace: true })
           } else {
-            navigate(switchToShopAccount())
+            void switchToShopAccount().then((path) => navigate(path))
           }
         }}>
           <ArrowLeftRight size={24} color="black" aria-hidden="true" /><span>{shopOwner ? 'Tài khoản cá nhân' : 'Tài khoản cửa hàng'}</span>

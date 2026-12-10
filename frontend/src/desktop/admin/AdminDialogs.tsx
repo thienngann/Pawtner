@@ -1,26 +1,19 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { CalendarDays, Check, Download, PawPrint, Pencil, X } from 'lucide-react'
+import { CalendarDays, Check, Download, PawPrint, X } from 'lucide-react'
 import postImage from '../../assets/desktop-home/pets.png'
 import FormSelect from '../../shared/forms/FormSelect'
 import CalendarMonth from '../../shared/forms/CalendarMonth'
 import FieldPopover from '../../shared/forms/FieldPopover'
 import { formControlClass } from '../../shared/forms/formControlClass'
 import Button from '../../shared/ui/Button'
-import { LocationPreview } from '../../mobile/shop/profile/ShopInformationSections'
-import { reviewShopChange, shopReviewFields, shopWeekdays } from '../../features/profile/shop/shopProfileData'
-import type { ShopInformationDraft } from '../../features/profile/shop/shopProfileData'
-import { reviewShopRegistration, shopStatuses } from '../../features/profile/shop/shopRegistration'
-import type { ShopRegistration } from '../../features/profile/shop/shopRegistration'
-import { decisions, demoPost, notifyModeration, readModeration, resolveReports } from '../../features/moderation/moderation'
+import VietmapCanvas from '../../features/places/VietmapCanvas'
+import { reviewShopRequest, shopStatuses } from '../../features/profile/shop/shopRegistration'
+import type { ShopRegistration, ShopReview } from '../../features/profile/shop/shopRegistration'
+import { decisions, demoPost, readModeration, resolveReports } from '../../features/moderation/moderation'
 import { authApi, AuthError, authMessage, type AccountSummary } from '../../features/auth/authApi'
 import type { Decision, Report, ReportTarget } from '../../features/moderation/moderation'
 
-type ShopStatus = keyof typeof shopStatuses
-export type ShopReview = { id: string; name: string; email: string; date?: string; status: ShopStatus; note?: string } & (
-  { type: 'new'; application: ShopRegistration } |
-  { type: 'update'; published: ShopInformationDraft; change: { patch: Partial<ShopInformationDraft>; previous?: Partial<ShopInformationDraft> } }
-)
 export type ReportGroup = { target: ReportTarget; reports: Report[]; resolution?: ReturnType<typeof readModeration>['resolutions'][string] }
 
 export function AdminDialog({ title, children, onClose, wide = false, busy = false, className = '' }: {
@@ -73,104 +66,75 @@ function FilePreview({ source, label, photo = false }: { source: File | string; 
 }
 
 function NewShopDetails({ application }: { application: ShopRegistration }) {
-  const { details, photos, services, license } = application
+  const { details, photos, license } = application
   const fields = [
     ['Email chủ cửa hàng', application.email], ['Số điện thoại', details.phone],
-    ['Loại hình', details.category], ['Giờ hoạt động', `${details.opensAt} – ${details.closesAt}`],
-    ['Địa chỉ', details.address],
+    ['Loại hình', details.category], ['Giờ hoạt động', `${details.opensAt.slice(0, 5)} – ${details.closesAt.slice(0, 5)}`],
+    ['Email liên hệ', details.email], ['Mô tả', details.description],
   ]
   return <div className="admin-shop-details">
-    <section><h4>Thông tin đăng ký</h4><dl>{fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+    <section><h4>Thông tin đăng ký</h4><dl>{fields.filter(([, value]) => value).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       <h4>Hình ảnh cơ sở</h4>
-      {photos?.length ? <div className="admin-shop-photos">{photos.map(({ id, source }, index) => <FilePreview key={id} source={source} label={`Ảnh cửa hàng ${index + 1}`} photo />)}</div> : <p>Chưa có ảnh.</p>}
-      <h4>Dịch vụ</h4>
-      {services?.length ? <ul>{services.map(({ id, name, price }) => <li key={id}>{name} · {price === null ? 'Chưa có giá' : `${price.toLocaleString('vi-VN')} ₫`}</li>)}</ul> : <p>Chưa có dịch vụ.</p>}
+      {photos.length ? <div className="admin-shop-photos">{photos.map(({ id, url }, index) => <FilePreview key={id} source={url} label={`Ảnh cửa hàng ${index + 1}`} photo />)}</div> : <p>Chưa có ảnh.</p>}
     </section>
-    <section><h4>Vị trí cửa hàng</h4><LocationPreview shopName={details.name} pin={details.pin} />
-      <div className="admin-license"><h4>Giấy phép kinh doanh</h4><FilePreview source={license} label={license.name} /></div>
+    <section><h4>Vị trí cửa hàng</h4>
+      <p className="mb-2 break-words">{details.address}</p>
+      <VietmapCanvas className="h-48" center={details} zoom={16} hideBasePlaces
+        points={[{ lat: details.lat, lng: details.lng, id: application.id }]} />
+      <div className="admin-license"><h4>Giấy phép kinh doanh</h4><FilePreview source={license.url} label={license.filename} /></div>
     </section>
   </div>
 }
 
-function fieldValue(value: ShopInformationDraft[keyof ShopInformationDraft]) {
-  if (value === undefined || value === null || value === '') return '—'
-  if (typeof value === 'boolean') return value ? 'Có' : 'Không'
-  if (Array.isArray(value)) return value.map(({ opensAt, closesAt }, i) => `${shopWeekdays[i]} ${opensAt}–${closesAt}`).join('\n')
-  if (typeof value === 'object') return `Ngang ${value.x}% · Dọc ${value.y}px`
-  return value
-}
+const reviewedFields = { name: 'Tên cửa hàng', category: 'Loại hình', address: 'Địa chỉ', lat: 'Vĩ độ', lng: 'Kinh độ' } as const
 
 export function ShopReviewDialog({ item, action, onClose, onSaved }: { item: ShopReview; action?: 'approve'; onClose: () => void; onSaved: () => void }) {
-  const [view, setView] = useState<'details' | 'approve' | 'reject' | 'revise'>(action ?? 'details')
+  const [view, setView] = useState<'details' | 'approve' | 'reject'>(action ?? 'details')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const fieldsToReview = item.type === 'new'
-    ? ['Tên cửa hàng', 'Số điện thoại', 'Loại hình', 'Giờ hoạt động', 'Địa chỉ', 'Vị trí trên bản đồ', 'Hình ảnh cơ sở', 'Dịch vụ', 'Giấy phép kinh doanh']
-    : (Object.keys(shopReviewFields) as (keyof typeof shopReviewFields)[])
-      .filter((key) => Object.hasOwn(item.change.patch, key))
-      .map((key) => shopReviewFields[key])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
-    const form = new FormData(event.currentTarget)
-    const instructions = String(form.get('note') ?? '').trim()
-    const selectedFields = form.getAll('revision-field')
-    if (view === 'revise' && (!selectedFields.length || !instructions)) {
-      setError('Chọn ít nhất một mục và nhập hướng dẫn chỉnh sửa.')
-      return
-    }
-    const note = view === 'revise' ? `Mục cần sửa: ${selectedFields.join(', ')}.\n${instructions}` : instructions
+    const note = String(new FormData(event.currentTarget).get('note') ?? '').trim()
     if (view === 'reject' && !note) { setError('Nhập lý do từ chối.'); return }
     setBusy(true)
-    const status = view === 'approve' ? 'approved' : view === 'revise' ? 'revision' : 'rejected'
     try {
-      if (item.type === 'new') await reviewShopRegistration(item.email, status, note)
-      else reviewShopChange(item.id, status, note)
-    } catch {
-      setError('Không thể lưu quyết định. Hãy tải lại danh sách và thử lại.')
+      await reviewShopRequest(item.type, item.id, view === 'approve' ? 'approved' : 'rejected', note)
+      onSaved()
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Không thể lưu quyết định.')
       setBusy(false)
-      return
     }
-    try {
-      notifyModeration(item.email, `${shopStatuses[status]} hồ sơ “${item.name}”. ${note}`.trim())
-    } catch {
-      setError('Đã lưu quyết định. Không thể tạo thông báo trên thiết bị.')
-      setBusy(false)
-      return
-    }
-    onSaved()
   }
-  return <AdminDialog title={view === 'details' ? item.type === 'new' ? 'Chi tiết cửa hàng' : 'Chi tiết thay đổi' : view === 'approve' ? 'Xác nhận phê duyệt' : view === 'revise' ? 'Yêu cầu sửa hồ sơ' : 'Lý do từ chối'} onClose={onClose} wide={view === 'details'} busy={busy}>
+
+  const title = view === 'details' ? 'Chi tiết yêu cầu' : view === 'approve' ? 'Xác nhận phê duyệt' : 'Lý do từ chối'
+  return <AdminDialog title={title} onClose={onClose} wide={view === 'details'} busy={busy}>
     {view === 'details' ? <>
       <div className="admin-dialog-body">
         <ShopIdentity item={item} />
-        {item.type === 'new' ? <NewShopDetails application={item.application} /> :
+        {item.type === 'REGISTRATION' ? <NewShopDetails application={item.application} /> :
           <table className="admin-diff"><thead><tr><th>Thông tin thay đổi</th><th>Trước khi gửi</th><th>Đề xuất</th></tr></thead>
-            <tbody>{(Object.keys(shopReviewFields) as (keyof typeof shopReviewFields)[]).filter((key) => Object.hasOwn(item.change.patch, key)).map((key) =>
-              <tr key={key}><th scope="row">{shopReviewFields[key]}</th><td>{fieldValue(item.change.previous ? item.change.previous[key] : item.published[key])}</td><td>{fieldValue(item.change.patch[key])}</td></tr>
-            )}</tbody>
+            <tbody>{(Object.keys(reviewedFields) as (keyof typeof reviewedFields)[])
+              .filter((key) => item.change.previous[key] !== item.change.proposed[key])
+              .map((key) => <tr key={key}><th scope="row">{reviewedFields[key]}</th><td>{item.change.previous[key] ?? '—'}</td><td>{item.change.proposed[key] ?? '—'}</td></tr>)}
+              {item.change.license && <tr><th scope="row">Giấy phép kinh doanh</th><td>—</td><td><FilePreview source={item.change.license.url} label={item.change.license.filename} /></td></tr>}
+            </tbody>
           </table>}
         {item.note && <p className="admin-note whitespace-pre-line">{item.note}</p>}
       </div>
       {item.status === 'pending' && <footer className="admin-dialog-actions">
         <Button variant="outline" className="gap-2 px-5 !text-booking-danger" onClick={() => setView('reject')}><X size={16} />Từ chối</Button>
-        <Button variant="soft" className="gap-2 px-5" onClick={() => setView('revise')}><Pencil size={16} />Yêu cầu sửa</Button>
         <Button className="gap-2 px-5" onClick={() => setView('approve')}><Check size={17} />Phê duyệt</Button>
       </footer>}
     </> : <form onSubmit={submit} key={view}>
       <div className="admin-dialog-body space-y-4">
         <ShopIdentity item={item} />
-        {view === 'revise' ? <>
-          <fieldset className="admin-revision-fields">
-              <legend>Thông tin cần sửa *</legend>
-            {fieldsToReview.map((field) => <label key={field}><input type="checkbox" name="revision-field" value={field} className="accent-amber" />{field}</label>)}
-          </fieldset>
-            <Notes label="Hướng dẫn chỉnh sửa *" />
-          </> : view === 'reject' ? <Notes label="Lý do từ chối *" /> : <p>{item.type === 'new' ? 'Phê duyệt toàn bộ hồ sơ đăng ký này?' : 'Phê duyệt các trường thay đổi trong yêu cầu này?'}</p>}
+        {view === 'reject' ? <Notes label="Lý do từ chối *" /> :
+          <p>{item.type === 'REGISTRATION' ? 'Phê duyệt toàn bộ hồ sơ đăng ký này?' : 'Phê duyệt các trường thay đổi trong yêu cầu này?'}</p>}
         {error && <p role="alert" className="admin-error">{error}</p>}
       </div>
-      <Actions busy={busy} label={view === 'approve' ? 'Phê duyệt' : view === 'revise' ? 'Gửi yêu cầu sửa' : 'Xác nhận từ chối'} onClose={() => { setError(''); setView('details') }} />
+      <Actions busy={busy} label={view === 'approve' ? 'Phê duyệt' : 'Xác nhận từ chối'} onClose={() => { setError(''); setView('details') }} />
     </form>}
   </AdminDialog>
 }

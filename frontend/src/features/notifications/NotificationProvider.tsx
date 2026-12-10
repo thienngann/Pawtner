@@ -25,6 +25,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 function NotificationSession({ email, user, children }: { email: string; user?: string; children: ReactNode }) {
   const [items, setItems] = useState<NotificationItem[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
+  const [shopReviewQueueVersion, setShopReviewQueueVersion] = useState(0)
   const [cursor, setCursor] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -162,8 +163,10 @@ function NotificationSession({ email, user, children }: { email: string; user?: 
     }
   }, [email, retry, refreshCount, refreshPreferences])
 
+  const refreshShopReviewQueue = () => setShopReviewQueueVersion((version) => version + 1)
   useNotificationStream(user, () => {
     retry()
+    refreshShopReviewQueue()
     if (!savingPreferences) void refreshPreferences()
   }, (item) => {
     if (seen.current.has(item.id)) return
@@ -178,7 +181,7 @@ function NotificationSession({ email, user, children }: { email: string; user?: 
     if (inboxRequest.current) inboxUpdates.current.set(item.id, item)
     setItems((current) => merge([item], current))
     void refreshCount()
-  })
+  }, refreshShopReviewQueue)
 
   function markLocal(ids: string[]) {
     setLocalRead((current) => [...new Set([...current, ...ids])])
@@ -253,6 +256,7 @@ function NotificationSession({ email, user, children }: { email: string; user?: 
         })),
       ],
       unreadCount: unreadCount + localUnread.length,
+      shopReviewQueueVersion,
       loading,
       error,
       inboxUnavailable: !user ? 'Đăng nhập để xem thông báo.' : '',

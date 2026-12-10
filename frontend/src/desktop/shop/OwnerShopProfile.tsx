@@ -1,21 +1,27 @@
-import { ArrowLeft, Bookmark, Calendar, ExternalLink, Grid2X2, Heart, Menu, MessageCircle, Pencil, Settings, Star, Store, UserRoundPlus } from 'lucide-react'
+import { ArrowLeft, Bookmark, Grid2X2, Heart, Menu, MessageCircle, Pencil, Settings, Star, Store, UserRoundCheck, UserRoundPlus } from 'lucide-react'
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { getShopHours, ownShopInformationPath, ownShopManagementPath, ownShopProfilePath, ownShopReviewsPath, publicShopInformationPath, publicShopLocationPath, publicShopProfilePath, publicShopReviewsPath, publicShopServicesPath, readPublishedShop, readShopServices, shopPlace, shopWeekdays } from '../../features/profile/shop/shopProfileData'
 import { likedShopVideos, savedShopVideos, shopAccountId, shopProfile } from '../../features/profile/shop/shopProfileData'
 import { readAccountEmail } from '../../features/profile/accountEmail'
+import { ownerIdentity, saveOwnedShopPhotos, shopPhotosFor, useOwnedShop } from '../../features/profile/shop/ownedShop'
+import type { OwnedShop } from '../../features/profile/shop/shopRegistration'
 import { shopSettingsPath } from '../../features/settings/accountPreferences'
 import type { MapPlace } from '../../features/places/mapPlaces'
 import { bookingShops } from '../../features/booking/bookingShops'
 import { accountId, otherAccountFriends } from '../../features/profile/user/profileData'
-import ScheduleBookingDialog from '../../mobile/user/booking/ScheduleBookingDialog'
+import { initialsFromName } from '../../features/profile/socialApi'
+import type { ShopDetails } from '../../features/shops/shopApi'
+import { shopDetailsPath, shopProfilePath } from '../../features/shops/shopApi'
+import { isFollowingShop, toggleShopFollowing } from '../../features/shops/shopFollowing'
 import UnderlineTabs from '../../shared/layout/UnderlineTabs'
 import Button from '../../shared/ui/Button'
 import PostFeedViewer from '../../mobile/shared/feed/PostFeedViewer'
 import { ProfileIdentity, ProfileShortcut, VideoGrid } from '../../mobile/shared/profile/ProfileSections'
 import ProfileAccountActions from '../../mobile/shared/profile/ProfileAccountActions'
 import ShopPhotoGallery from '../../mobile/shop/profile/ShopPhotoGallery'
-import { ShopLocationCard } from '../../mobile/shop/profile/ShopInformationSections'
+import ShopProfileBookingAction from '../../mobile/shop/profile/ShopProfileBookingAction'
+import { ShopLocationCard, WeeklyShopHours } from '../../mobile/shop/profile/ShopInformationSections'
 import ShopServicesPage from '../../mobile/shop/profile/ShopServicesPage'
 import ShopServiceList from '../../mobile/shop/profile/ShopServiceList'
 import ShopReviews from '../../mobile/shop/profile/ShopReviews'
@@ -26,22 +32,19 @@ import '../user/desktopProfile.css'
 
 export const ownShopPhotosPath = `${ownShopProfilePath}/photos`
 export const publicShopPhotosPath = `${publicShopProfilePath}/photos`
-const followKey = 'pawtner:following:petlovers'
 type ProfileTab = 'videos' | 'about' | 'photos' | 'services' | 'reviews'
 const profileTabs = ['Bài đăng', 'Đã lưu', 'Đã thích'] as const
 const profileTabIcons = { 'Bài đăng': Grid2X2, 'Đã lưu': Bookmark, 'Đã thích': Heart }
 
-function ShopAbout({ visitor }: { visitor: boolean }) {
-  const shop = readPublishedShop()
+function ShopAbout({ visitor, profile }: { visitor: boolean; profile?: OwnedShop }) {
+  const demo = readPublishedShop()
+  const shop = profile ? { ...profile.shop, headline: 'Giới thiệu', pets: '' } : demo
   return <div className="owner-stack">
     <header className="space-y-3">
       {!visitor && (
         <div className="flex items-center justify-between gap-4">
           <h2 className="text-xl font-bold">Giới thiệu</h2>
-          <div className="owner-actions justify-end">
-            <Link className="owner-button" to={publicShopProfilePath}><ExternalLink size={17} aria-hidden="true" />Xem trang cửa hàng</Link>
-            <Link className="owner-button owner-button-primary" to={ownShopManagementPath}><Pencil size={17} aria-hidden="true" />Chỉnh sửa thông tin</Link>
-          </div>
+          <Link className="owner-button owner-button-primary" to={ownShopManagementPath}><Pencil size={17} aria-hidden="true" />Chỉnh sửa thông tin</Link>
         </div>
       )}
       <p className="owner-muted">{visitor ? `Thông tin, vị trí và giờ hoạt động của ${shop.name}.` : 'Thông tin công khai trên hồ sơ cửa hàng của bạn.'}</p>
@@ -53,15 +56,15 @@ function ShopAbout({ visitor }: { visitor: boolean }) {
     <div className="owner-grid">
       <div className="owner-stack">
         <section className="owner-card"><h2>Thông tin cửa hàng</h2><dl className="owner-about-details">
-          {Object.entries({ 'Tên cửa hàng': shop.name, 'Loại hình': shop.category, 'Điện thoại': shop.phone, 'Nhận chăm sóc': shop.pets, 'Địa chỉ': shop.address }).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+          {Object.entries({ 'Tên cửa hàng': shop.name, 'Loại hình': shop.category, 'Điện thoại': shop.phone, 'Email liên hệ': shop.email, 'Nhận chăm sóc': shop.pets, 'Địa chỉ': shop.address }).filter(([, value]) => value).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
         </dl></section>
-        {visitor ? <Link to={publicShopLocationPath}><ShopLocationCard /></Link> : <ShopLocationCard />}
+        {visitor ? <Link to={publicShopLocationPath}><ShopLocationCard /></Link> : <ShopLocationCard profile={profile} />}
       </div>
       <div className="owner-stack">
-        <section className="owner-card"><h2>Giờ mở cửa</h2><dl className="owner-about-details">{shopWeekdays.map((day, index) => {
-          const { opensAt, closesAt } = getShopHours(shop, index)
+        <section className="owner-card"><h2>Giờ mở cửa</h2>{profile ? <WeeklyShopHours schedule={profile.weeklyHours} summary={profile.shop.openingHours} /> : <dl className="owner-about-details">{shopWeekdays.map((day, index) => {
+          const { opensAt, closesAt } = getShopHours(demo, index)
           return <div key={day}><dt>{day}</dt><dd>{opensAt} – {closesAt}</dd></div>
-        })}</dl></section>
+        })}</dl>}</section>
         <section className="owner-card owner-stack"><h2>Cửa hàng đã xác minh</h2><p>Hồ sơ đã được duyệt và đang hiển thị trên bản đồ Pawtner.</p></section>
       </div>
     </div>
@@ -77,7 +80,7 @@ function ShopAbout({ visitor }: { visitor: boolean }) {
   </div>
 }
 
-function ShopProfilePosts() {
+function ShopProfilePosts({ empty = false }: { empty?: boolean }) {
   const [tab, setTab] = useState<(typeof profileTabs)[number]>('Bài đăng')
   const [viewerIndex, setViewerIndex] = useState<number | null>(null)
   const videos = tab === 'Đã lưu' ? savedShopVideos : likedShopVideos
@@ -85,20 +88,25 @@ function ShopProfilePosts() {
     <div>
       <UnderlineTabs label="Nội dung hồ sơ" items={profileTabs} selected={tab} onChange={setTab}
         icons={profileTabIcons} variant="profile" className="desktop-profile-tabs" />
-      {tab === 'Bài đăng' ? <OwnerProfileVideos /> : <VideoGrid desktop videos={videos} onSelectVideo={setViewerIndex} />}
+      {empty ? (
+        <p role="status" className="px-4 py-6 text-sm text-muted">
+          {tab === 'Đã lưu' ? 'Chưa có video đã lưu.' : tab === 'Đã thích' ? 'Chưa có video đã thích.' : 'Cửa hàng chưa có video nào.'}
+        </p>
+      ) : tab === 'Bài đăng' ? <OwnerProfileVideos /> : <VideoGrid desktop videos={videos} onSelectVideo={setViewerIndex} />}
       {viewerIndex !== null && <PostFeedViewer desktop initialIndex={viewerIndex} posts={videos.map(({ post }) => post)}
         onClose={() => setViewerIndex(null)} />}
     </div>
   )
 }
 
-function OwnProfile({ showFriends }: { showFriends: boolean }) {
+function OwnProfile({ showFriends, owned }: { showFriends: boolean; owned: OwnedShop }) {
   const navigate = useNavigate()
-  const profile = { ...shopProfile, name: readPublishedShop().name }
+  const profile = ownerIdentity(owned)
+  const email = owned.shop.email || readAccountEmail()
   return (
     <main className="desktop-profile-main" aria-label="Hồ sơ cửa hàng">
       <div className="desktop-profile-summary">
-        <ProfileIdentity desktop profile={profile} subtitle={readAccountEmail() || shopProfile.email}
+        <ProfileIdentity desktop profile={profile} subtitle={email}
           friendsPath={`${ownShopProfilePath}/friends`} friendCount={56} views="1,2M" likes="8,6K" />
         <div className="desktop-profile-actions">
           <ProfileShortcut icon={Store} title="Thông tin cửa hàng" to={ownShopInformationPath} />
@@ -110,12 +118,12 @@ function OwnProfile({ showFriends }: { showFriends: boolean }) {
       </div>
       <ShopProfilePosts />
       {showFriends && <Friends currentAccountId={shopAccountId} ownFriendsPath={`${ownShopProfilePath}/friends`}
-        desktopAccount={{ name: profile.name, email: readAccountEmail() || shopProfile.email }} backTo={ownShopProfilePath} />}
+        desktopAccount={{ name: profile.name, email }} backTo={ownShopProfilePath} />}
     </main>
   )
 }
 
-function OwnProfilePage({ tab }: { tab: 'about' | 'reviews' }) {
+function OwnProfilePage({ tab, profile }: { tab: 'about' | 'reviews'; profile: OwnedShop }) {
   return (
     <main className="desktop-profile-main owner-stack">
       <header className="flex items-center gap-3">
@@ -123,7 +131,7 @@ function OwnProfilePage({ tab }: { tab: 'about' | 'reviews' }) {
         <h1 className="text-[25px] font-bold text-black">{tab === 'about' ? 'Thông tin cửa hàng' : 'Đánh giá'}</h1>
       </header>
       {tab === 'about' && <>
-        <ShopAbout visitor={false} />
+        <ShopAbout visitor={false} profile={profile} />
         <section className="owner-card owner-stack owner-information-services">
           <header className="owner-actions justify-between">
             <h2>Dịch vụ cửa hàng</h2>
@@ -131,39 +139,49 @@ function OwnProfilePage({ tab }: { tab: 'about' | 'reviews' }) {
           </header>
           <ShopServiceList services={readShopServices()} />
         </section>
-        <ShopPhotoGallery grid />
+        <ShopPhotoGallery grid items={shopPhotosFor(profile)} onChange={async (items) => {
+          await saveOwnedShopPhotos(profile, items)
+        }} />
       </>}
       {tab === 'reviews' && <ShopReviews key="owner-desktop" embedded />}
     </main>
   )
 }
 
-export default function OwnerShopProfile({ visitor = false, tab = 'videos', showFriends = false, place }: { visitor?: boolean; tab?: ProfileTab; showFriends?: boolean; place?: MapPlace }) {
-  if (visitor) return <PublicShopProfile key={place?.id} tab={tab} showFriends={showFriends} place={place} />
-  if (tab === 'videos') return <OwnProfile showFriends={showFriends} />
+export default function OwnerShopProfile({ visitor = false, tab = 'videos', showFriends = false, place, apiShop }: {
+  visitor?: boolean; tab?: ProfileTab; showFriends?: boolean; place?: MapPlace; apiShop?: ShopDetails
+}) {
+  const state = useOwnedShop()
+  if (visitor) return <PublicShopProfile key={apiShop?.id ?? place?.id} tab={tab} showFriends={showFriends} place={place} apiShop={apiShop} />
+  const profile = state?.profiles?.[0]
+  if (!profile) return <p role={state?.error ? 'alert' : 'status'} className="p-4">{state?.error ?? (state?.profiles ? 'Chưa có cửa hàng.' : 'Đang tải cửa hàng…')}</p>
+  if (tab === 'videos') return <OwnProfile showFriends={showFriends} owned={profile} />
   if (tab === 'photos' || tab === 'services') return <Navigate to={ownShopInformationPath} replace />
-  return <OwnProfilePage tab={tab} />
+  return <OwnProfilePage tab={tab} profile={profile} />
 }
 
-function PublicShopProfile({ tab, showFriends, place }: { tab: ProfileTab; showFriends: boolean; place?: MapPlace }) {
-  const navigate = useNavigate()
+function PublicShopProfile({ tab, showFriends, place, apiShop }: {
+  tab: ProfileTab; showFriends: boolean; place?: MapPlace; apiShop?: ShopDetails
+}) {
   const { state } = useLocation()
   const shop = readPublishedShop()
-  const profile = place ? { ...bookingShops[place.id], image: place.photos[0], isShop: true } : { ...shopProfile, name: shop.name }
-  const subtitle = place?.description ?? (shop.email || shopProfile.email)
-  const profileId = place ? accountId(place.name) : shopAccountId
+  const profile = apiShop
+    ? { name: apiShop.name, initials: initialsFromName(apiShop.name), image: apiShop.imageUrl || apiShop.photos[0], isShop: true }
+    : place ? { ...bookingShops[place.id], image: place.photos[0], isShop: true } : { ...shopProfile, name: shop.name }
+  const subtitle = apiShop ? apiShop.address ?? apiShop.category ?? '' : place?.description ?? (shop.email || shopProfile.email)
+  const profileId = apiShop || place ? accountId(profile.name) : shopAccountId
+  const placeId = apiShop?.id ?? place?.id
+  const shopId = placeId ?? shopPlace.id
   const friendsPath = `/profile/${profileId}/friends`
-  const profilePath = place ? `/shops/${place.id}/profile` : publicShopProfilePath
-  const followStorageKey = place ? `pawtner:following:${place.id}` : followKey
-  const [following, setFollowing] = useState(() => localStorage.getItem(followStorageKey) === 'true')
-  const [bookingOpen, setBookingOpen] = useState(false)
+  const profilePath = placeId ? shopProfilePath(placeId) : publicShopProfilePath
+  const [following, setFollowing] = useState(() => isFollowingShop(shopId))
   const [accountActionsAnchor, setAccountActionsAnchor] = useState<DOMRect>()
   const [notice, setNotice] = useState('')
+  const FollowIcon = following ? UserRoundCheck : UserRoundPlus
 
   function toggleFollow() {
     try {
-      localStorage.setItem(followStorageKey, String(!following))
-      setFollowing(!following)
+      setFollowing(toggleShopFollowing(shopId))
       setNotice('')
     } catch {
       setNotice('Không thể lưu trạng thái theo dõi.')
@@ -180,21 +198,17 @@ function PublicShopProfile({ tab, showFriends, place }: { tab: ProfileTab; showF
           {tab === 'videos' ? (
             <>
               <div className="desktop-profile-summary">
-                <ProfileIdentity desktop profile={profile} subtitle={subtitle}
-                  friendsPath={friendsPath} friendCount={place ? otherAccountFriends(profileId, true).length : 56}
+                <ProfileIdentity desktop profile={profile} subtitle={subtitle} bio={apiShop?.description ?? undefined}
+                  friendsPath={apiShop ? undefined : friendsPath} friendCount={place ? otherAccountFriends(profileId, true).length : 56}
                   views={place ? '0' : '1,2M'} likes={place ? '0' : '8,6K'} />
                 <div className="owner-actions shop-profile-visitor-actions">
                   <button className="owner-button" type="button" aria-pressed={following} onClick={toggleFollow}>
-                    <UserRoundPlus size={17} aria-hidden="true" />{following ? 'Đang theo dõi' : 'Theo dõi'}
+                    <FollowIcon size={17} aria-hidden="true" />{following ? 'Đang theo dõi' : 'Theo dõi'}
                   </button>
-                  <Link className="owner-button" to={`/chat/${place?.id ?? shopPlace.id}`}><MessageCircle size={17} aria-hidden="true" />Nhắn tin</Link>
-                  {place ? (
-                    <button className="owner-button" type="button" aria-haspopup="dialog" onClick={() => setBookingOpen(true)}><Calendar size={17} aria-hidden="true" />Đặt lịch</button>
-                  ) : (
-                    <Link className="owner-button" to={publicShopServicesPath}><Calendar size={17} aria-hidden="true" />Đặt lịch</Link>
-                  )}
-                  <ProfileShortcut icon={Store} title="Thông tin cửa hàng" to={place ? `/shops/${place.id}/information` : publicShopInformationPath} />
-                  <ProfileShortcut icon={Star} title="Đánh giá" to={place ? `/shops/${place.id}/reviews` : publicShopReviewsPath} filled />
+                  <Link className="owner-button" to={`/chat/${encodeURIComponent(shopId)}`}><MessageCircle size={17} aria-hidden="true" />Nhắn tin</Link>
+                  <ShopProfileBookingAction apiShop={apiShop} place={place} desktop />
+                  <ProfileShortcut icon={Store} title="Thông tin cửa hàng" to={placeId ? shopDetailsPath(placeId) : publicShopInformationPath} state={{ fromProfile: true }} />
+                  <ProfileShortcut icon={Star} title="Đánh giá" to={placeId ? `/shops/${encodeURIComponent(placeId)}/reviews` : publicShopReviewsPath} state={{ fromProfile: true }} filled />
                   <button type="button" className="shop-profile-account-menu" aria-label="Tùy chọn tài khoản cửa hàng" aria-haspopup="dialog"
                     aria-expanded={Boolean(accountActionsAnchor)} onClick={(event) => setAccountActionsAnchor(event.currentTarget.getBoundingClientRect())}>
                     <Menu size={20} aria-hidden="true" />
@@ -202,11 +216,10 @@ function PublicShopProfile({ tab, showFriends, place }: { tab: ProfileTab; showF
                 </div>
                 {notice && <p role="status" className="mt-3">{notice}</p>}
               </div>
-              {place ? <p className="px-4 py-6 text-sm text-settings-copy">Cửa hàng chưa có video.</p> : <ShopProfilePosts />}
+              <ShopProfilePosts empty={Boolean(placeId)} />
               {showFriends && <Friends desktopAccount={{ name: profile.name, email: subtitle }} backTo={profilePath} />}
-              {accountActionsAnchor && <ProfileAccountActions anchor={accountActionsAnchor} accountId={profileId} {...profile}
-                email={place ? '' : subtitle} onClose={() => setAccountActionsAnchor(undefined)} />}
-              {place && bookingOpen && <ScheduleBookingDialog place={place} onClose={() => setBookingOpen(false)} onBooked={() => navigate('/booking')} />}
+              {accountActionsAnchor && <ProfileAccountActions anchor={accountActionsAnchor} accountId={apiShop?.id ?? profileId} localOnly={Boolean(apiShop)} {...profile}
+                email={apiShop?.contactEmail ?? (placeId ? '' : subtitle)} onClose={() => setAccountActionsAnchor(undefined)} />}
             </>
           ) : (
             <>

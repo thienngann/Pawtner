@@ -34,7 +34,6 @@ import { HealthRecordFormPage, PetProfileFormPage } from './user/pets/PetProfile
 import { petsPath } from '../features/pets/petProfileStore'
 import { readPreference, settingsPath, shopSettingsPath } from '../features/settings/accountPreferences'
 import { ShopSettingsGuard, ShopNotificationSettings, ShopLanguageSettings, ShopSecuritySettings, ShopTwoStepSettings } from './shop/settings/ShopSettings'
-import ShopInformationSettings from './shop/settings/ShopInformationSettings'
 import { EditProfileSettings, PasswordSettings } from './shared/settings/AccountPreferencePages'
 import { BlockedAccountsSettings, LanguageSettings, NotificationSettings, PrivacySettings } from './shared/settings/SystemPreferencePages'
 import HelpCenter from './shared/settings/HelpCenter'
@@ -92,7 +91,8 @@ function AppRoutes() {
   const composerBackground = showComposerModal ? location.state?.composerBackground ?? '/home' : undefined
 
   const path = location.pathname.replace(/\/+$/, '') || '/'
-  if (!publicPaths.has(path)) {
+  const publicShop = /^\/shops\/[0-9a-f-]{36}\/(profile|information|reviews)$/i.test(path)
+  if (!publicPaths.has(path) && !publicShop && path !== '/map') {
     if (session === undefined) return <p role="status" className="p-6">Đang kiểm tra phiên đăng nhập…</p>
     if (!session) return <Navigate to="/login" replace />
   }
@@ -146,7 +146,7 @@ function AppRoutes() {
           <Route path={shopSettingsPath} element={<ShopSettingsGuard />}>
             <Route index element={desktop ? <OwnerSettings /> : <ShopProfile showSettings />} />
             <Route path="personal" element={<EditProfileSettings shop />} />
-            <Route path="information" element={<ShopInformationSettings />} />
+            <Route path="information" element={<Navigate to={ownShopManagementPath} replace />} />
             <Route path="notifications" element={<ShopNotificationSettings />} />
             <Route path="security" element={<ShopSecuritySettings />} />
             <Route path="security/password" element={<PasswordSettings shop />} />

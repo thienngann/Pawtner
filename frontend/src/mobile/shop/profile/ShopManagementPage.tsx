@@ -1,4 +1,4 @@
-import { BadgeCheck, ListFilter, MoreHorizontal, Plus } from 'lucide-react'
+import { BadgeCheck, Clock, ListFilter, MoreHorizontal, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { AuthLayout } from '../../shared/layout/AuthLayout'
@@ -7,32 +7,35 @@ import BottomSheet from '../../shared/ui/BottomSheet'
 import Button from '../../../shared/ui/Button'
 import SearchBar from '../../../shared/ui/SearchBar'
 import { normalizeSearch } from '../../../shared/utils/normalizeSearch'
-import { readPreference } from '../../../features/settings/accountPreferences'
 import ShopInformationForm from './ShopInformationForm'
 import { ShopInformationHeader } from './ShopInformationSections'
 import ShopPhotoGallery from './ShopPhotoGallery'
-import { loadShopPhotos } from '../../../features/profile/shop/shopPhotos'
+import type { ShopPhoto } from '../../../features/profile/shop/shopPhotos'
+import { findPendingShopUpdate, refreshOwnedShops, saveOwnedShopPhotos, shopPhotosFor, useOwnedShop } from '../../../features/profile/shop/ownedShop'
 import ShopServiceDialog from './ShopServiceDialog'
 import ShopServiceList from './ShopServiceList'
 import ShopServicePriceDialog from './ShopServicePriceDialog'
-import { ownShopInformationPath, publicShopInformationPath, readShopServices, saveShopServices } from '../../../features/profile/shop/shopProfileData'
+import { ownShopInformationPath, readShopServices, saveShopServices } from '../../../features/profile/shop/shopProfileData'
 import type { ShopService } from '../../../features/profile/shop/shopProfileData'
-import type { ShopRegistration } from '../../../features/profile/shop/shopRegistration'
+import type { OwnedShop, ShopRegistration, ShopRegistrationDetails } from '../../../features/profile/shop/shopRegistration'
 
 const tabs = ['Hồ sơ & Địa điểm', 'Bảng dịch vụ'] as const
 const filters = ['Tất cả', 'Đang hoạt động', 'Tạm ngưng'] as const
 
 export default function ShopManagementPage() {
-  if (!readPreference('shop-owner', false)) return <Navigate to={publicShopInformationPath} replace />
-  return <ShopManagementWorkspace />
+  const state = useOwnedShop()
+  if (state?.error) return <div className="p-4"><p role="alert">{state.error}</p><Button onClick={() => void refreshOwnedShops(state.user)}>Thử lại</Button></div>
+  if (!state?.profiles) return <p role="status" className="p-4">Đang tải cửa hàng…</p>
+  const profile = state.profiles[0]
+  return profile ? <ShopManagementWorkspace key={profile.shop.id} profile={profile} /> : <Navigate to="/profile" replace />
 }
 
-export function ShopManagementWorkspace({ registration }: {
-  registration?: { email: string; previous?: ShopRegistration; onSubmit: (application: ShopRegistration) => Promise<void> }
+export function ShopManagementWorkspace({ registration, profile }: {
+  registration?: { previous?: ShopRegistration; onSubmit: (details: ShopRegistrationDetails, license: File, photos: File[]) => Promise<void> }
+  profile?: OwnedShop
 }) {
-  const registrationKey = registration && `shop-registration:${registration.email}`
-  const servicesKey = registrationKey && `${registrationKey}:services`
-  const loadServices = () => servicesKey ? readPreference<ShopService[]>(servicesKey, []) : readShopServices()
+  const [photos, setPhotos] = useState<ShopPhoto[]>([])
+  const loadServices = () => registration ? [] : readShopServices()
   const [tab, setTab] = useState<(typeof tabs)[number]>(tabs[0])
   const [filter, setFilter] = useState<(typeof filters)[number]>(filters[0])
   const [query, setQuery] = useState('')
@@ -42,6 +45,8 @@ export function ShopManagementWorkspace({ registration }: {
   const [priceNotice, setPriceNotice] = useState('')
   useEffect(() => { window.scrollTo(0, 0) }, [])
 
+  const pending = findPendingShopUpdate(profile)
+  const approvedAt = profile?.shop.approvedAt
   const activeCount = services.filter(({ active }) => active).length
   const filterCounts = { 'Tất cả': services.length, 'Đang hoạt động': activeCount, 'Tạm ngưng': services.length - activeCount }
   const filteredServices = services.filter(({ name, active }) =>
@@ -49,8 +54,7 @@ export function ShopManagementWorkspace({ registration }: {
   )
 
   function persistServices(next: ShopService[]) {
-    if (servicesKey) localStorage.setItem(`pawtner:settings:${servicesKey}`, JSON.stringify(next))
-    else saveShopServices(next)
+    saveShopServices(next)
     setServices(next)
     setDialog(undefined)
   }
@@ -78,20 +82,27 @@ export function ShopManagementWorkspace({ registration }: {
     <AuthLayout>
       <ShopInformationHeader title={registration ? 'Đăng ký tài khoản chủ cửa hàng' : 'Quản lý cửa hàng'} backTo={registration ? '/profile' : ownShopInformationPath} />
       <div className="flex flex-1 flex-col gap-4 px-4 pb-6 pt-2">
-        <UnderlineTabs label={registration ? 'Các bước đăng ký' : 'Quản lý cửa hàng'} items={tabs} selected={tab} onChange={setTab} variant="profile"
-          className={`border-b border-auth-line [&_button>span]:w-full ${registration ? 'owner-registration-tabs' : ''}`} />
+        {!registration && <UnderlineTabs label="Quản lý cửa hàng" items={tabs} selected={tab} onChange={setTab} variant="profile"
+          className="border-b border-auth-line [&_button>span]:w-full" />}
         <div hidden={tab !== tabs[0]}>
           <div className="flex flex-col gap-4">
-            {!registration && <section aria-label="Trạng thái hồ sơ" className="flex items-center gap-3 rounded-xl bg-[#e8f3ed] p-4 text-xs leading-[17px] text-[#347e66]">
-              <BadgeCheck size={20} className="shrink-0" aria-hidden="true" />
-              <p className="flex-1 font-semibold">Hồ sơ đã được duyệt · Cửa hàng đang hiển thị trên bản đồ Pawtner.</p>
-              <p className="shrink-0">Cập nhật<br /><time dateTime="2026-11-05">05/11/2026</time></p>
+            {(pending || approvedAt) && <section role="status" aria-label="Trạng thái hồ sơ"
+              className={`flex items-center gap-3 rounded-xl p-4 text-xs leading-[17px] ${pending ? 'bg-auth-cream text-cocoa' : 'bg-[#e8f3ed] text-[#347e66]'}`}>
+              {pending ? <>
+                <Clock size={20} className="shrink-0" aria-hidden="true" />
+                <p className="font-semibold">Đang chờ duyệt thông tin thay đổi.</p>
+              </> : approvedAt && <>
+                <BadgeCheck size={20} className="shrink-0" aria-hidden="true" />
+                <p className="flex-1 font-semibold">Hồ sơ đã được duyệt · Cửa hàng đang hiển thị trên bản đồ Pawtner.</p>
+                <p className="shrink-0">Phê duyệt<br /><time dateTime={approvedAt}>{new Date(approvedAt).toLocaleDateString('vi-VN')}</time></p>
+              </>}
             </section>}
-            <ShopInformationForm previousRegistration={registration?.previous} onRegister={registration && (async (details, license) => {
-              const photos = await loadShopPhotos(registrationKey)
-              await registration.onSubmit({ email: registration.email, details, license, photos, services: loadServices() })
+            <ShopInformationForm profile={profile} previousRegistration={registration?.previous} onRegister={registration && (async (details, license) => {
+              await registration.onSubmit(details, license, photos.flatMap(({ source }) => source instanceof File ? [source] : []))
             })}>
-              <ShopPhotoGallery galleryKey={registrationKey} />
+              {profile ? <ShopPhotoGallery items={shopPhotosFor(profile)} onChange={async (items) => {
+                await saveOwnedShopPhotos(profile, items)
+              }} /> : <ShopPhotoGallery items={photos} onChange={setPhotos} />}
             </ShopInformationForm>
           </div>
         </div>

@@ -341,7 +341,7 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
   }
 
   function switchRole() {
-    navigate(switchToShopAccount(), { replace: showSettings })
+    void switchToShopAccount().then((path) => navigate(path, { replace: showSettings }))
   }
 
   function openMenu(event: MouseEvent<HTMLButtonElement>) {

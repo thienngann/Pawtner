@@ -1,6 +1,9 @@
 import { readPreference } from '../settings/accountPreferences'
 import { sampleAccounts, sampleHighVolumeReports, samplePendingCommentReport, sampleReports, sampleResolutions } from './sampleModeration'
 
+export const moderationStorageKey = 'pawtner:settings:moderation'
+export const moderationChangedEvent = 'pawtner:moderation-changed'
+
 export const demoPost = { id: 'home-post', author: 'Vitamin Mèo', email: 'vitaminmeo@pawtner.demo', text: 'Gia đình đông vui', kind: 'post' } as const
 export type ReportTarget = { id: string; author: string; email?: string; text: string; kind: 'post' | 'comment' }
 export const decisions = { keep: 'Giữ lại', remove: 'Gỡ bỏ', revise: 'Yêu cầu chỉnh sửa' } as const
@@ -29,7 +32,8 @@ export function readModeration() {
 }
 
 function save(state: State) {
-  localStorage.setItem('pawtner:settings:moderation', JSON.stringify(state))
+  localStorage.setItem(moderationStorageKey, JSON.stringify(state))
+  window.dispatchEvent(new Event(moderationChangedEvent))
 }
 
 function addNotice(state: State, email: string | undefined, message: string) {
