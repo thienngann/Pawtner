@@ -1,4 +1,4 @@
-import { ExternalLink, Pencil, Star } from 'lucide-react'
+import { Pencil, Star } from 'lucide-react'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
@@ -8,6 +8,7 @@ import { readPreference } from '../../../features/settings/accountPreferences'
 import { InformationCard, ShopHoursCard, ShopInformationHeader, ShopLocationCard } from './ShopInformationSections'
 import ShopPhotoGallery from './ShopPhotoGallery'
 import ShopServiceList from './ShopServiceList'
+import { shopPhotosFor, useOwnedShop } from '../../../features/profile/shop/ownedShop'
 import { ownShopManagementPath, ownShopProfilePath, ownShopReviewsPath, publicShopLocationPath, publicShopProfilePath, publicShopReviewsPath, publicShopServicesPath, readShopServices, readPublishedShop, shopRating } from '../../../features/profile/shop/shopProfileData'
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {
@@ -21,10 +22,13 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
 
 export default function ShopInformationPage({ visitor = false }: { visitor?: boolean }) {
   const navigate = useNavigate()
-  const shopInformation = readPublishedShop()
+  const state = useOwnedShop()
+  const owner = visitor ? undefined : state?.profiles?.[0]
+  const shopInformation = owner ? { ...owner.shop, headline: 'Giới thiệu', pets: '' } : readPublishedShop()
   const [services] = useState(() => readShopServices().filter(({ active }) => active))
   const profilePath = visitor ? publicShopProfilePath : ownShopProfilePath
   if (!visitor && !readPreference('shop-owner', false)) return <Navigate to={publicShopProfilePath} replace />
+  if (!visitor && !owner) return <p role={state?.error ? 'alert' : 'status'} className="p-4">{state?.error ?? (state?.profiles ? 'Chưa có cửa hàng.' : 'Đang tải cửa hàng…')}</p>
 
   return (
     <AuthLayout>
@@ -34,11 +38,6 @@ export default function ShopInformationPage({ visitor = false }: { visitor?: boo
         <section className="space-y-3">
           <h2 className="text-lg font-bold lg:text-2xl lg:leading-8">Giới thiệu</h2>
           <p className="text-[13px] text-settings-copy lg:text-sm">{visitor ? `Giờ mở cửa, vị trí và thông tin ${shopInformation.name}.` : 'Thông tin công khai trên hồ sơ cửa hàng của bạn.'}</p>
-          {!visitor && (
-            <Link to={publicShopProfilePath} className="flex min-h-11 items-center gap-2.5 rounded-field border border-auth-line px-4 text-sm font-bold text-[#302b23] focus-visible:outline-amber">
-              <ExternalLink size={17} className="text-settings-copy" aria-hidden="true" />Xem trang cửa hàng
-            </Link>
-          )}
         </section>
 
         <InformationCard>
@@ -53,14 +52,15 @@ export default function ShopInformationPage({ visitor = false }: { visitor?: boo
               <Detail label="Loại hình">{shopInformation.category}</Detail>
             </div>
             <div className="space-y-4 pt-4">
-              <Detail label="Điện thoại"><a href={`tel:${shopInformation.phone.replaceAll(' ', '')}`}>{shopInformation.phone}</a></Detail>
-              <Detail label="Nhận chăm sóc">{shopInformation.pets}</Detail>
+              {shopInformation.phone && <Detail label="Điện thoại"><a href={`tel:${shopInformation.phone.replaceAll(' ', '')}`}>{shopInformation.phone}</a></Detail>}
+              {shopInformation.email && <Detail label="Email liên hệ">{shopInformation.email}</Detail>}
+              {shopInformation.pets && <Detail label="Nhận chăm sóc">{shopInformation.pets}</Detail>}
             </div>
             <div className="pt-4"><Detail label="Địa chỉ">{shopInformation.address}</Detail></div>
           </dl>
         </InformationCard>
 
-        <ShopPhotoGallery readOnly />
+        <ShopPhotoGallery readOnly items={owner ? shopPhotosFor(owner) : undefined} />
 
         <section className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -77,8 +77,8 @@ export default function ShopInformationPage({ visitor = false }: { visitor?: boo
           </>
         ) : (
           <>
-            <ShopLocationCard />
-            <ShopHoursCard />
+            <ShopLocationCard profile={owner} />
+            <ShopHoursCard profile={owner} />
           </>
         )}
 
@@ -100,7 +100,7 @@ export default function ShopInformationPage({ visitor = false }: { visitor?: boo
         {!visitor && (
           <aside className="space-y-4 rounded-hero bg-auth-cream p-4 text-[13px] leading-5 lg:text-sm">
             <h3 className="text-[15px] font-bold lg:text-base">Khi cần thay đổi thông tin</h3>
-            <p className="text-caramel">Thay đổi thông tin sẽ được Pawtner xét duyệt trước khi hiển thị. Hồ sơ hiện tại vẫn hoạt động bình thường.</p>
+            <p className="text-caramel">Thay đổi tên, loại hình, địa chỉ, tọa độ và giấy phép cần Pawtner xét duyệt.</p>
           </aside>
         )}
         {!visitor && (

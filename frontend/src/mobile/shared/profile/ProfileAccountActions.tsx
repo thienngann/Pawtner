@@ -70,9 +70,10 @@ function AccountReport({ name, initials, email, image, onClose }: {
   )
 }
 
-export default function ProfileAccountActions({ accountId, backendUserId, name, initials, image, email, initialBlocked, onBlockChange, onClose, anchor }: {
+export default function ProfileAccountActions({ accountId, backendUserId, localOnly = false, name, initials, image, email, initialBlocked, onBlockChange, onClose, anchor }: {
   accountId: string
   backendUserId?: string
+  localOnly?: boolean
   name: string
   initials: string
   image?: string
@@ -83,7 +84,7 @@ export default function ProfileAccountActions({ accountId, backendUserId, name, 
   onClose: () => void
 }) {
   const devUser = getDevSocialUser()
-  const targetUuid = backendUserId ?? resolveBackendUserId(accountId)
+  const targetUuid = localOnly ? undefined : backendUserId ?? resolveBackendUserId(accountId)
   const useApi = Boolean(devUser && targetUuid)
   const [view, setView] = useState<'menu' | 'confirm' | 'report'>('menu')
   const [blockedIds, setBlockedIds] = useState(readBlockedAccounts)

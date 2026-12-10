@@ -1,5 +1,5 @@
 import PostFeedViewer from '../feed/PostFeedViewer'
-import { BookmarkPlus, Check, ChevronLeft, Heart, Play, Search as SearchIcon, SlidersHorizontal, Star, UserRoundCheck, UserRoundPlus, X } from 'lucide-react'
+import { BookmarkPlus, Check, ChevronLeft, Funnel, Heart, Play, Search as SearchIcon, Star, UserRoundCheck, UserRoundPlus, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
@@ -14,7 +14,8 @@ import SearchFilter from './SearchFilter'
 import SearchBar from '../../../shared/ui/SearchBar'
 import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
 import { normalizeSearch } from '../../../shared/utils/normalizeSearch'
-import { shopDetailsPath } from '../../../features/shops/shopApi'
+import { shopProfilePath } from '../../../features/shops/shopApi'
+import { isFollowingShop, toggleShopFollowing } from '../../../features/shops/shopFollowing'
 import { searchPostsApi, searchShopsApi, searchUsersApi, sendFriendRequestApi, toFeedItem, type PostSearchItem, type ShopSearchItem, type UserSearchItem } from '../../../features/search/searchApi'
 import { readRecentSearches, rememberSearch, saveRecentSearches } from './searchHistory'
 
@@ -26,24 +27,35 @@ function formatDaysAgo(isoDate: string) {
   return Number.isNaN(diffDays) || diffDays === 0 ? 'Hôm nay' : `${diffDays} ngày trước`
 }
 
-function ResultProfile({ name, image, initials, isShop = false, desktop, to, usePlaceholder = false, initialActive = false, friendLabel, onAction, children }: {
+function ResultProfile({ name, image, initials, shopId, desktop, to, searchBackTo, usePlaceholder = false, initialActive = false, friendLabel, onAction, children }: {
   name: string
   image?: string
   initials?: string
-  isShop?: boolean
+  shopId?: string
   desktop: boolean
   to?: string
+  searchBackTo?: string
   usePlaceholder?: boolean
   initialActive?: boolean
   friendLabel?: string
   onAction?: () => Promise<boolean> | void
   children?: ReactNode
 }) {
-  const [active, setActive] = useState(initialActive)
+  const isShop = Boolean(shopId)
+  const linkState = searchBackTo ? { searchBackTo } : undefined
+  const [active, setActive] = useState(() => shopId ? isFollowingShop(shopId) : initialActive)
   const alreadyFriend = !isShop && friendLabel === 'Bạn bè'
 
   async function handleAction() {
     if (alreadyFriend) return
+    if (shopId) {
+      try {
+        setActive(toggleShopFollowing(shopId))
+      } catch {
+        // Keep the current state if the browser cannot save the change.
+      }
+      return
+    }
     if (onAction) {
       const ok = await onAction()
       if (ok === false) return
@@ -62,7 +74,7 @@ function ResultProfile({ name, image, initials, isShop = false, desktop, to, use
   return (
     <section className={desktop ? 'search-profile-card' : 'px-3.5'}>
       <div className={`${desktop ? '' : 'mt-2 '}flex items-center gap-2.5 pr-1.5`}>
-        <Link to={to ?? accountProfile(name)} aria-label={`Xem hồ sơ ${name}`} className="shrink-0 rounded-full focus-visible:outline-amber">
+        <Link to={to ?? accountProfile(name)} state={linkState} aria-label={`Xem hồ sơ ${name}`} className="shrink-0 rounded-full focus-visible:outline-amber">
           {image ? (
             <img src={image} alt="" className={`${desktop ? 'size-14' : 'size-[45px]'} rounded-full ${usePlaceholder && !desktop ? 'bg-auth-tab object-contain p-2' : 'object-cover'}`} />
           ) : (
@@ -71,7 +83,7 @@ function ResultProfile({ name, image, initials, isShop = false, desktop, to, use
         </Link>
         <div className="min-w-0 flex-1">
           <h3 className="text-sm font-semibold">
-            {to ? <Link to={to}>{name}</Link> : name}
+            {to ? <Link to={to} state={linkState}>{name}</Link> : name}
           </h3>
           <div className={`text-xs font-medium ${isShop ? 'mt-0.5' : 'mt-1'}`}>{children}</div>
         </div>
@@ -201,13 +213,10 @@ export default function SearchContent({ desktop, autoFocus = false, panel = fals
       aria-haspopup="dialog"
       aria-expanded={filterOpen}
       onClick={() => setFilterOpen((open) => !open)}
-      className={desktop
-        ? `relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-pill border px-3 text-xs font-bold transition-colors focus-visible:outline-amber ${filterOpen || hasFilters ? 'border-amber bg-auth-cream/60 text-cocoa' : 'border-auth-line bg-white text-ink hover:border-amber/60 hover:bg-auth-cream/30'}`
-        : `relative grid size-8 shrink-0 place-items-center rounded-full transition-colors focus-visible:outline-amber ${filterOpen || hasFilters ? 'bg-auth-cream/70 text-cocoa' : 'text-ink'}`}
+      className={`relative grid shrink-0 place-items-center rounded-full transition-colors focus-visible:outline-amber ${desktop ? 'size-10 border' : 'size-8'} ${filterOpen || hasFilters ? 'border-amber bg-auth-cream/70 text-cocoa' : 'border-auth-line text-ink hover:bg-auth-cream/30'}`}
     >
-      <SlidersHorizontal size={desktop ? 15 : 18} strokeWidth={2.1} aria-hidden="true" />
-      {desktop && <span>Bộ lọc</span>}
-      {hasFilters && <span aria-hidden="true" className={desktop ? 'size-1.5 rounded-full bg-amber' : 'absolute right-1 top-1 size-1.5 rounded-full bg-amber'} />}
+      <Funnel size={18} aria-hidden="true" />
+      {hasFilters && <span aria-hidden="true" className="absolute right-1 top-1 size-1.5 rounded-full bg-amber" />}
     </button>
   )
   const mobileHeader = !desktop && (
@@ -261,7 +270,8 @@ export default function SearchContent({ desktop, autoFocus = false, panel = fals
                 <div className={desktop && !panel ? 'search-profile-list' : 'flex flex-col gap-2'}>
                   {matchingShops.map((shop) => (
                     <ResultProfile key={shop.id} desktop={desktop} name={shop.name} image={shop.imageUrl ?? (desktop ? searchShop : pawPrint)}
-                      usePlaceholder={!shop.imageUrl} to={shopDetailsPath(shop.id)} isShop>
+                      usePlaceholder={!shop.imageUrl} to={shopProfilePath(shop.id)} shopId={shop.id}
+                      searchBackTo={`/search?${new URLSearchParams({ q: query })}`}>
                       {typeof shop.averageRating === 'number' && (
                         <span className="flex items-center gap-1">
                           <Star size={12} className="fill-cocoa text-cocoa" aria-hidden="true" />

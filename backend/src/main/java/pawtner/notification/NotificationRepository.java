@@ -59,6 +59,10 @@ public class NotificationRepository {
                 .param("userId", userId).query(Long.class).single();
     }
 
+    List<UUID> adminIds() {
+        return jdbc.sql("SELECT id FROM users WHERE role = 'ADMIN'").query(UUID.class).list();
+    }
+
     Item markRead(UUID userId, UUID id) {
         return jdbc.sql("""
                 UPDATE notifications SET read_at = COALESCE(read_at, clock_timestamp())

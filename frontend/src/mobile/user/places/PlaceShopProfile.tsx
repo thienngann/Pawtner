@@ -3,15 +3,18 @@ import { Star } from 'lucide-react'
 import { useCallback } from 'react'
 import type { ReactNode } from 'react'
 import type { ShopDetails } from '../../../features/shops/shopApi'
-import { getShop, shopDetailsPath } from '../../../features/shops/shopApi'
+import { getShop, shopDetailsPath, shopProfilePath } from '../../../features/shops/shopApi'
 import { useShopRequest } from '../../../features/shops/useShopRequest'
+import VietmapCanvas from '../../../features/places/VietmapCanvas'
+import { getShopMapPin } from '../../../features/places/shopMapPins'
 import OwnerShopProfile from '../../../desktop/shop/OwnerShopProfile'
+import DesktopSidebar from '../../../desktop/user/DesktopSidebar'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import { formatServicePrice, placesForViewport } from '../../../features/places/mapPlaces'
 import { AuthLayout } from '../../shared/layout/AuthLayout'
 import ShopProfile from '../../shop/profile/ShopProfile'
 import { RatingBreakdown, RatingSummary, ShopReviewCard } from '../../shop/profile/ShopReviews'
-import { InformationCard, LocationPreview, ShopInformationHeader } from '../../shop/profile/ShopInformationSections'
+import { InformationCard, LocationPreview, ShopInformationHeader, WeeklyShopHours } from '../../shop/profile/ShopInformationSections'
 
 const petCareRatings = [25, 13, 6, 3, 1]
 const petCareReviews = [
@@ -30,7 +33,7 @@ export default function PlaceShopProfile({ showProfile = false, showReviews = fa
   const { state } = useLocation()
   const informationPath = useMatch('/shops/:placeId/information')
   const place = placesForViewport(desktop).find(({ id }) => id === placeId)
-  if (!place) return placeId ? <ApiShopProfile id={placeId} desktop={desktop} showReviews={showReviews} /> : <Navigate to="/map" replace />
+  if (!place) return placeId ? <ApiShopPage id={placeId} desktop={desktop} showProfile={showProfile} showReviews={showReviews} /> : <Navigate to="/map" replace />
   const hasPetCareReviews = place.id === 'petcare-pawpaw'
 
   if (showProfile) return desktop
@@ -103,7 +106,7 @@ export default function PlaceShopProfile({ showProfile = false, showReviews = fa
         {place.address && (
           <Link to={`/map?place=${place.id}`} className="block rounded-hero focus-visible:outline-amber">
             <InformationCard title="Vị trí cửa hàng">
-              <LocationPreview shopName={place.name} />
+              <LocationPreview shopName={place.name} category={place.serviceCategory ?? place.type} />
               <p className="text-settings-copy">{place.address}</p>
             </InformationCard>
           </Link>
@@ -167,6 +170,8 @@ function ApiShopReviews({ shop }: { shop: ShopDetails }) {
 }
 
 function ApiShopInformation({ shop }: { shop: ShopDetails }) {
+  const photos = shop.photos.length ? shop.photos : shop.imageUrl ? [shop.imageUrl] : []
+  const point = shop.latitude === null || shop.longitude === null ? undefined : { lat: shop.latitude, lng: shop.longitude }
   return (
     <>
       {shop.description && (
@@ -180,16 +185,19 @@ function ApiShopInformation({ shop }: { shop: ShopDetails }) {
           <div><dt>Tên cửa hàng</dt><dd>{shop.name}</dd></div>
           {shop.category && <div><dt>Loại hình</dt><dd>{shop.category}</dd></div>}
           {shop.phone && <div><dt>Điện thoại</dt><dd><a href={`tel:${shop.phone.replaceAll(' ', '')}`}>{shop.phone}</a></dd></div>}
+          {shop.contactEmail && <div><dt>Email liên hệ</dt><dd><a href={`mailto:${shop.contactEmail}`}>{shop.contactEmail}</a></dd></div>}
           {shop.address && <div><dt>Địa chỉ</dt><dd>{shop.address}</dd></div>}
         </dl>
       </InformationCard>
-      {shop.imageUrl && (
+      {photos.length > 0 && (
         <InformationCard title="Hình ảnh cửa hàng">
           <div className="grid gap-3 sm:grid-cols-2">
-            <img src={shop.imageUrl} alt={shop.name} className="aspect-video w-full rounded-field object-cover" />
+            {photos.map((photo) => <img key={photo} src={photo} alt={shop.name} className="aspect-video w-full rounded-field object-cover" />)}
           </div>
         </InformationCard>
       )}
+      {point && <InformationCard title="Vị trí cửa hàng"><VietmapCanvas className="h-48" center={point} hideBasePlaces
+        points={[{ ...point, id: shop.id, name: shop.name, image: getShopMapPin(shop.category) }]} /></InformationCard>}
       <section className="space-y-3">
         <h2 className="text-lg font-bold leading-7 lg:text-xl">Dịch vụ cửa hàng</h2>
         {shop.services.length === 0 ? <p>Chưa có dịch vụ.</p> : (
@@ -209,7 +217,9 @@ function ApiShopInformation({ shop }: { shop: ShopDetails }) {
           </ul>
         )}
       </section>
-      {shop.openingHours && <InformationCard title="Giờ mở cửa"><p className="text-settings-copy">{shop.openingHours}</p></InformationCard>}
+      {(shop.openingHours || shop.weeklyHours.length > 0) && <InformationCard title="Giờ mở cửa">
+        <WeeklyShopHours schedule={shop.weeklyHours} summary={shop.openingHours} />
+      </InformationCard>}
       <Link to={`/shops/${shop.id}/reviews`} className="block rounded-hero focus-visible:outline-amber">
         <InformationCard title="Đánh giá">
           {typeof shop.averageRating !== 'number' ? <p>Chưa có đánh giá.</p> : (
@@ -224,14 +234,40 @@ function ApiShopInformation({ shop }: { shop: ShopDetails }) {
   )
 }
 
-function ApiShopProfile({ id, desktop, showReviews }: { id: string; desktop: boolean; showReviews: boolean }) {
+function ApiShopPage({ id, desktop, showProfile, showReviews }: { id: string; desktop: boolean; showProfile: boolean; showReviews: boolean }) {
   const load = useCallback((signal: AbortSignal) => getShop(id, signal), [id])
   const shop = useShopRequest(load)
+  const { state } = useLocation()
+
+  if (showProfile) {
+    const backTo = state?.searchBackTo ?? '/map'
+    if (shop.status === 'ready') return desktop
+      ? <OwnerShopProfile visitor apiShop={shop.data} />
+      : <ShopProfile key={shop.data.id} visitor apiShop={shop.data} backTo={backTo} />
+
+    const content = shop.status === 'loading'
+      ? <p role="status" className="p-5">Đang tải hồ sơ cửa hàng…</p>
+      : <p role="alert" className="p-5">{shop.message}</p>
+
+    return desktop ? (
+      <div className="desktop-home desktop-profile">
+        <DesktopSidebar />
+        <main className="desktop-profile-main">{content}</main>
+      </div>
+    ) : (
+      <AuthLayout>
+        <ShopInformationHeader title="Hồ sơ cửa hàng" backTo={backTo} />
+        {content}
+      </AuthLayout>
+    )
+  }
+
+  const backTo = state?.fromProfile ? shopProfilePath(id) : showReviews ? shopDetailsPath(id) : `/map?place=${encodeURIComponent(id)}`
 
   return (
     <PlaceShopPageLayout desktop={desktop}>
-      <ShopInformationHeader title={showReviews ? 'Đánh giá cửa hàng' : 'Thông tin cửa hàng'}
-        backTo={showReviews ? shopDetailsPath(id) : desktop ? '/' : '/search'} />
+      <ShopInformationHeader title={showReviews ? 'Đánh giá cửa hàng' : shop.status === 'ready' ? shop.data.name : 'Thông tin cửa hàng'}
+        backTo={backTo} />
       <div className="flex flex-1 flex-col gap-4 px-4 pb-6 pt-5 text-sm font-medium leading-5 text-[#302b23] lg:text-[15px]">
         {shop.status === 'loading' && <p role="status">Đang tải thông tin cửa hàng…</p>}
         {shop.status === 'error' && <p role="alert">{shop.message}</p>}

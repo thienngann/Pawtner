@@ -1,9 +1,9 @@
 import shopPhoto from '../../../assets/search/window-pets.jpg'
 import { bookingShops } from '../../booking/bookingShops'
-import { readPreference } from '../../settings/accountPreferences'
+import { readPreference, shopOwnerPreferenceKey } from '../../settings/accountPreferences'
 import { places } from '../../places/mapPlaces'
 import { accountId, profileVideos, publicProfileVideos } from '../user/profileData'
-import { signedInEmail } from '../../moderation/session'
+
 
 export const ownShopProfilePath = '/shop/profile'
 export const ownShopOverviewPath = '/shop/overview'
@@ -48,75 +48,12 @@ export type ShopInformationDraft = typeof shopInformation & {
   submitted?: boolean
 }
 
-export const shopReviewFields = {
-  name: 'Tên cửa hàng', category: 'Loại hình', phone: 'Số điện thoại', address: 'Địa chỉ', description: 'Mô tả',
-  email: 'Email liên hệ', opensAt: 'Giờ mở cửa', closesAt: 'Giờ đóng cửa',
-  weeklyHours: 'Giờ theo ngày', paused: 'Tạm ngưng nhận lịch', pin: 'Ghim bản đồ',
-} as const
-type ShopReviewField = keyof typeof shopReviewFields
-type ShopReviewDecision = import('./shopRegistration').ShopReviewDecision
-type ShopChange = { id: string; email: string; date: string; patch: Partial<ShopInformationDraft>; previous?: Partial<ShopInformationDraft>; status?: ShopReviewDecision; note?: string }
-
-function readShopReview() {
+export function readPublishedShop(): ShopInformationDraft {
   const legacy = readPreference<Partial<ShopInformationDraft>>(shopInformationDraftKey, {})
-  return readPreference<{ published: ShopInformationDraft; requests: ShopChange[] }>('shop-review', {
+  return readPreference<{ published: ShopInformationDraft }>('shop-review', {
     published: { ...shopInformation, ...(!legacy.submitted ? legacy : {}), submitted: false },
-    requests: legacy.submitted ? [{
-      id: 'legacy', email: shopProfile.email, date: '', patch: diffShop(shopInformation, legacy), previous: shopInformation,
-    }] : [],
-  })
+  }).published
 }
-
-function diffShop(base: ShopInformationDraft, next: Partial<ShopInformationDraft>) {
-  const patch: Partial<ShopInformationDraft> = {}
-  for (const key of Object.keys(shopReviewFields) as ShopReviewField[]) {
-    const fallback = key === 'pin' ? { x: 39, y: 28 } : key === 'paused' ? false : key === 'email' ? '' : null
-    if (Object.hasOwn(next, key) && JSON.stringify(base[key] ?? fallback) !== JSON.stringify(next[key] ?? fallback)) {
-      Object.assign(patch, { [key]: next[key] ?? null })
-    }
-  }
-  return patch
-}
-
-export function readPublishedShop() {
-  return readShopReview().published
-}
-
-export function listShopChanges() {
-  return readShopReview().requests.filter(({ patch }) => Object.keys(patch).length)
-}
-
-export function readShopInformationDraft(): ShopInformationDraft {
-  const { published, requests } = readShopReview()
-  const latest = requests.find(({ email, id }) => email === signedInEmail() || id === 'legacy')
-  const pending = latest && !latest.status ? latest : undefined
-  const draft = latest?.status === 'revision' ? latest : pending
-  return { ...published, ...draft?.patch, submitted: Boolean(pending && Object.keys(pending.patch).length) }
-}
-
-export function submitShopChange(next: ShopInformationDraft) {
-  const state = readShopReview()
-  const email = signedInEmail() || shopProfile.email
-  const patch = diffShop(state.published, next)
-  const existing = state.requests.find((item) => !item.status && (item.email === email || item.id === 'legacy'))
-  if (!Object.keys(patch).length) return false
-  if (existing && JSON.stringify(existing.patch) === JSON.stringify(patch)) return false
-  state.requests = state.requests.filter((item) => item !== existing)
-  state.requests.unshift({ id: crypto.randomUUID(), email, date: new Date().toISOString(), patch, previous: state.published })
-  localStorage.setItem('pawtner:settings:shop-review', JSON.stringify(state))
-  return true
-}
-
-export function reviewShopChange(id: string, status: ShopReviewDecision, note: string) {
-  const state = readShopReview()
-  const request = state.requests.find((item) => item.id === id && !item.status)
-  if (!request) throw new Error('Yêu cầu đã được cập nhật. Vui lòng tải lại danh sách.')
-  request.status = status
-  request.note = note
-  if (status === 'approved') state.published = { ...state.published, ...request.patch }
-  localStorage.setItem('pawtner:settings:shop-review', JSON.stringify(state))
-}
-
 export function getShopHours(draft: ShopInformationDraft, day: number): ShopHours {
   return draft.weeklyHours?.[day] ?? { opensAt: draft.opensAt, closesAt: draft.closesAt }
 }
@@ -150,5 +87,6 @@ export function saveShopServices(services: ShopService[]) {
 }
 
 export function setShopOwner(value: boolean) {
-  localStorage.setItem('pawtner:settings:shop-owner', JSON.stringify(value))
+  const key = shopOwnerPreferenceKey()
+  if (key) localStorage.setItem(key, JSON.stringify(value))
 }

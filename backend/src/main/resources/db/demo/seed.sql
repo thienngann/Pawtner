@@ -28,6 +28,24 @@ INSERT INTO shops (id, owner_id, name, address, phone, opening_hours, image_url,
     ('00000000-0000-4000-8000-000000000307', '00000000-0000-4000-8000-000000000102', 'Happy Paws Hotel', '15, Xuân Thủy, TP. Thủ Đức', '0000000005', '07:00 - 22:00', '/demo/shops/pets.jpg', 'Khách sạn thú cưng', 'Khách sạn thú cưng')
 ON CONFLICT (id) DO NOTHING;
 
+-- Publish five demo shops and fill missing map coordinates on existing demo databases.
+-- The coordinates are sample positions near the listed neighborhoods.
+UPDATE shops AS shop
+SET approved_at = COALESCE(shop.approved_at, now()),
+    activated_at = COALESCE(shop.activated_at, GREATEST(shop.approved_at, now())),
+    latitude = COALESCE(shop.latitude, demo.latitude),
+    longitude = COALESCE(shop.longitude, demo.longitude)
+FROM (VALUES
+    ('00000000-0000-4000-8000-000000000301'::uuid, 10.7830, 106.6915),
+    ('00000000-0000-4000-8000-000000000303'::uuid, 10.7756, 106.7210),
+    ('00000000-0000-4000-8000-000000000304'::uuid, 10.7410, 106.7216),
+    ('00000000-0000-4000-8000-000000000306'::uuid, 10.8023, 106.7142),
+    ('00000000-0000-4000-8000-000000000307'::uuid, 10.8051, 106.7327)
+) AS demo(id, latitude, longitude)
+WHERE shop.id = demo.id
+  AND shop.owner_id = '00000000-0000-4000-8000-000000000102'
+  AND (shop.approved_at IS NULL OR shop.activated_at IS NULL OR shop.latitude IS NULL);
+
 INSERT INTO services (id, shop_id, name, price, description, duration_minutes) VALUES
     ('00000000-0000-4000-8000-000000000401', '00000000-0000-4000-8000-000000000301', 'Tắm và sấy lông', 150000, 'Tắm bằng dầu gội dịu nhẹ, sấy khô và chải lông.', 60),
     ('00000000-0000-4000-8000-000000000402', '00000000-0000-4000-8000-000000000301', 'Cắt tỉa lông', 250000, 'Cắt tỉa lông theo giống và vệ sinh vùng bàn chân.', 45),
