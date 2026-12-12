@@ -31,7 +31,7 @@ export function accountProfile(name: string, authorId?: string) {
   return id === ownAccountId ? '/profile' : `/profile/${id}`
 }
 
-type ProfileAccount = { name: string; initials: string; image?: string; isShop?: boolean }
+export type ProfileAccount = { name: string; initials: string; image?: string; isShop?: boolean }
 
 export const ownProfile: ProfileAccount = { name: 'Vitamin Mèo', initials: 'VM', image: pets }
 export const ownAccountId = accountId(ownProfile.name)
@@ -40,6 +40,15 @@ const publicListAccounts: ProfileAccount[] = [
   { name: 'Việt Việt', initials: 'VV', image: chowChow },
   { name: 'Milu', initials: 'M', image: shorthair },
   { ...bookingShops['petcare-pawpaw'], isShop: true },
+]
+
+const customerChatAccounts: ProfileAccount[] = [
+  { name: 'Nguyễn Thu Hà', initials: 'NH' },
+  { name: 'Trần Đức Nam', initials: 'TN' },
+  { name: 'Lê Mai Chi', initials: 'LM' },
+  { name: 'Phạm Ngọc Hân', initials: 'PH' },
+  { name: 'Đỗ Thiên Ngân', initials: 'ĐN' },
+  { name: 'Vũ Minh Tuấn', initials: 'VT' },
 ]
 
 const feedAuthorAccounts: ProfileAccount[] = MOCK_DESKTOP_POSTS
@@ -56,6 +65,7 @@ const otherAccounts: ProfileAccount[] = [
   ...friends,
   ...incomingFriendRequests,
   ...publicListAccounts,
+  ...customerChatAccounts,
   ...feedAuthorAccounts,
   { name: 'Vitamin Chó Mèo', initials: 'VC', image: pawPrint },
   ...Object.values(bookingShops),
