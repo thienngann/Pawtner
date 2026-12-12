@@ -1,13 +1,15 @@
-import { AtSign, ChevronLeft, MapPin, Square, SquareCheck, Video, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { AtSign, Check, ChevronDown, ChevronLeft, Globe, Lock, MapPin, Square, SquareCheck, Users, Video, X } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useLocation, useMatch, useNavigate } from 'react-router-dom'
 import chowChow from '../../../assets/search/chow-chow.jpg'
 import shorthair from '../../../assets/search/shorthair.jpg'
 import { AuthLayout } from '../layout/AuthLayout'
+import FieldPopover from '../../../shared/forms/FieldPopover'
 import Button from '../../../shared/ui/Button'
 import DialogHeader from '../../../shared/ui/DialogHeader'
 import InitialAvatar from '../../../shared/ui/InitialAvatar'
-import { accountProfile } from '../../../features/profile/user/profileData'
+import { accountProfile, ownProfile } from '../../../features/profile/user/profileData'
+import { getDevSocialUser, socialApi, type ProfileDto, type Visibility } from '../../../features/profile/socialApi'
 import { readPublishedShop, shopProfile } from '../../../features/profile/shop/shopProfileData'
 import { readPreference } from '../../../features/settings/accountPreferences'
 import SearchBar from '../../../shared/ui/SearchBar'
@@ -124,14 +126,125 @@ function PostPicker({ desktop, tags, selectedTags, onToggleTag, onSelectLocation
   )
 }
 
+function authorInitials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (!parts.length) return ownProfile.initials
+  if (parts.length === 1) return parts[0][0].toLocaleUpperCase('vi-VN')
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toLocaleUpperCase('vi-VN')
+}
+
+const visibilityOptions = [
+  { value: 'public', label: 'Mọi người', icon: Globe },
+  { value: 'friends', label: 'Bạn bè', icon: Users },
+  { value: 'private', label: 'Chỉ mình tôi', icon: Lock },
+] as const
+
+type PostVisibilityOption = (typeof visibilityOptions)[number]['value']
+
+function PostVisibilityPicker({ value, onChange }: {
+  value: PostVisibilityOption
+  onChange: (value: PostVisibilityOption) => void
+}) {
+  const id = useId()
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const [open, setOpen] = useState(false)
+  const { icon: ActiveIcon, label } = visibilityOptions.find((option) => option.value === value) ?? visibilityOptions[0]
+  const optionsId = `${id}-options`
+
+  return (
+    <>
+      <button
+        id={id}
+        ref={triggerRef}
+        type="button"
+        aria-label={`Quyền riêng tư bài đăng, ${label}`}
+        aria-expanded={open}
+        aria-controls={optionsId}
+        onClick={() => setOpen((current) => !current)}
+        className="inline-flex items-center gap-1 rounded-pill border border-auth-line bg-post-cream px-2 py-0.5 text-[11px] font-bold text-cocoa focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber"
+      >
+        <ActiveIcon size={12} aria-hidden="true" />
+        {label}
+        <ChevronDown size={12} aria-hidden="true" className={open ? 'rotate-180' : undefined} />
+      </button>
+      <FieldPopover id={optionsId} triggerId={id} open={open} onClose={() => setOpen(false)} minWidth={168}>
+        <div role="group" aria-label="Quyền riêng tư bài đăng" className="space-y-1 rounded-hero border border-auth-line bg-white p-1.5">
+          {visibilityOptions.map(({ value: option, label, icon: Icon }) => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={value === option}
+              onClick={() => {
+                onChange(option)
+                setOpen(false)
+                triggerRef.current?.focus()
+              }}
+              className="flex min-h-10 w-full items-center gap-2 rounded-field px-3 py-2 text-left text-sm font-semibold hover:bg-post-cream focus-visible:outline-amber aria-pressed:bg-amber/20 aria-pressed:text-cocoa"
+            >
+              <Icon size={16} aria-hidden="true" className="shrink-0" />
+              <span className="flex-1">{label}</span>
+              {value === option && <Check size={16} aria-hidden="true" className="shrink-0" />}
+            </button>
+          ))}
+        </div>
+      </FieldPopover>
+    </>
+  )
+}
+
+function apiVisibilityToOption(value?: Visibility): PostVisibilityOption {
+  if (value === 'PRIVATE') return 'private'
+  if (value === 'FRIENDS_ONLY') return 'friends'
+  return 'public'
+}
+
+function labelToOption(label?: string): PostVisibilityOption {
+  if (label === 'Chỉ mình tôi') return 'private'
+  if (label === 'Bạn bè') return 'friends'
+  return 'public'
+}
+
 export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
   const navigate = useNavigate()
   const { state } = useLocation()
   const userEmail = resolveUserEmail()
-  const fallbackName = userEmail.split('@')[0] || 'Người dùng'
-  const author = readPreference('shop-owner', false)
+  const shopOwner = readPreference('shop-owner', false)
+  const devUser = getDevSocialUser()
+  const [apiProfile, setApiProfile] = useState<ProfileDto | null>(null)
+  const [visibility, setVisibility] = useState<PostVisibilityOption>(() =>
+    labelToOption(readPreference<{ posts?: string } | null>('privacy', null)?.posts),
+  )
+  const visibilityChangedRef = useRef(false)
+
+  useEffect(() => {
+    if (!devUser) return
+    const controller = new AbortController()
+    if (!shopOwner) {
+      socialApi.getOwnProfile(devUser, controller.signal)
+        .then((profile) => {
+          if (!controller.signal.aborted) setApiProfile(profile)
+        })
+        .catch(() => {})
+    }
+    socialApi.getPrivacy(devUser, controller.signal)
+      .then((privacy) => {
+        if (!controller.signal.aborted && !visibilityChangedRef.current) {
+          setVisibility(apiVisibilityToOption(privacy.posts))
+        }
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [devUser, shopOwner])
+
+  const savedProfile = readPreference<{ name?: string; avatar?: string } | null>('profile', null)
+  const userName = apiProfile?.fullName?.trim() || savedProfile?.name?.trim() || ownProfile.name
+  const author = shopOwner
     ? { ...shopProfile, name: readPublishedShop().name }
-    : { name: fallbackName, initials: fallbackName[0]?.toUpperCase() || 'U', image: undefined }
+    : {
+        name: userName,
+        initials: authorInitials(userName),
+        image: apiProfile ? (apiProfile.avatarUrl || ownProfile.image) : (savedProfile?.avatar ?? ownProfile.image),
+      }
   const pickingTags = Boolean(useMatch(`${composerPath}/tags`))
   const pickingLocation = Boolean(useMatch(`${composerPath}/location`))
   const [caption, setCaption] = useState('')
@@ -213,7 +326,7 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
                     placeName: location || null,
                     tags: selectedTags,
                     videoSrc: uploadedVideoUrl,
-                    visibility: 'public',
+                    visibility,
                   },
                   userEmail,
                 )
@@ -233,12 +346,18 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
               }
             }}
           >
-            <div className="flex items-center gap-3 pl-0.5">
+            <div className="flex items-start gap-3 pl-0.5">
               <PostAvatar initials={author.initials} image={author.image} size={desktop ? 'size-9' : 'size-10'} />
-              <div className="min-w-0">
-                <p className={`${desktop ? 'text-base' : 'text-sm'} font-medium`}>{author.name}</p>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className={`${desktop ? 'text-base' : 'text-sm'} font-medium`}>{author.name}</p>
+                  <PostVisibilityPicker value={visibility} onChange={(value) => {
+                    visibilityChangedRef.current = true
+                    setVisibility(value)
+                  }} />
+                </div>
                 {(location || selectedTags.length > 0) && (
-                  <p className={`break-words ${desktop ? 'text-base' : 'text-sm'} text-cocoa`}>{[location, ...selectedTags].filter(Boolean).join(' · ')}</p>
+                  <p className={`mt-0.5 break-words ${desktop ? 'text-sm' : 'text-xs'} text-cocoa`}>{[location, ...selectedTags].filter(Boolean).join(' · ')}</p>
                 )}
               </div>
             </div>

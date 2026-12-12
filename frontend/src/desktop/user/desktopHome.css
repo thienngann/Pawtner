@@ -144,7 +144,7 @@
   font-size: 14px;
   font-weight: 650;
 }
-.desktop-notifications-list button[aria-disabled="false"] { background: #fff8eb; }
+.desktop-notifications-list button[data-unread="true"] { background: #fff8eb; }
 .desktop-notifications-list button[aria-disabled="true"] { cursor: default; }
 .desktop-notifications-list img { flex: none; width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
 .desktop-notifications-list small { display: block; margin-top: 3px; color: #625a50; font-size: 12px; }

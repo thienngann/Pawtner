@@ -13,6 +13,7 @@ import { formControlClass } from '../../../shared/forms/formControlClass'
 import GestureBar from '../../shared/layout/GestureBar'
 import { formatServicePrice } from '../../../features/places/mapPlaces'
 import type { MapPlace, PlaceService } from '../../../features/places/mapPlaces'
+import type { DayHours } from '../../../features/profile/shop/shopRegistration'
 import { getShopHours, readPublishedShop, shopPlace } from '../../../features/profile/shop/shopProfileData'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import { normalizeSearch } from '../../../shared/utils/normalizeSearch'
@@ -26,6 +27,12 @@ const hours = [
   { title: 'Buổi chiều', slots: ['14:00', '15:00', '16:00', '17:00'] },
 ]
 const pets = ['Việt Việt • Corgi', 'Miu']
+type BookingPlace = Pick<MapPlace, 'name' | 'photos' | 'address' | 'hours'> & {
+  id: string
+  services: PlaceService[]
+  weeklyHours?: DayHours[]
+  storesLocally?: boolean
+}
 const shopToday = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())
 const weekdayIndex = (date: string) => (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7
 const toMinutes = (time: string) => {
@@ -33,19 +40,16 @@ const toMinutes = (time: string) => {
   return hour * 60 + minute
 }
 
-function shopSlots(opensAt: string, closesAt: string) {
-  const slots = []
-  for (let minute = toMinutes(opensAt); minute < toMinutes(closesAt); minute += 60) {
+function shopSlots(opensAt: string, closesAt: string, duration: number) {
+  const slots: string[] = []
+  for (let minute = toMinutes(opensAt); minute < toMinutes(closesAt) && minute + duration <= toMinutes(closesAt); minute += 60) {
     slots.push(`${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`)
   }
-  return [
-    { title: 'Buổi sáng', slots: slots.filter((slot) => slot < '12:00') },
-    { title: 'Buổi chiều', slots: slots.filter((slot) => slot >= '12:00') },
-  ].filter(({ slots }) => slots.length > 0)
+  return slots
 }
 
 export default function ScheduleBookingDialog({ place: initialPlace, initialService, initialServiceNames, bookingPlaces, onClose, onBooked }: (
-  { place: MapPlace; initialService?: PlaceService; initialServiceNames?: string[]; bookingPlaces?: never }
+  { place: BookingPlace; initialService?: PlaceService; initialServiceNames?: string[]; bookingPlaces?: never }
   | { place?: never; initialService?: never; initialServiceNames?: never; bookingPlaces: MapPlace[] }
 ) & {
   onClose: () => void
@@ -58,7 +62,9 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
   const [shopQuery, setShopQuery] = useState('')
   const [serviceNames, setServiceNames] = useState(initialServiceNames ?? (initialService ? [initialService.name] : undefined))
   const [bookingDate, setBookingDate] = useState(shopToday)
-  const place = initialPlace ?? selectedPlace
+  const place: BookingPlace | undefined = initialPlace ?? selectedPlace
+  const storesLocally = place?.storesLocally
+  const submitLabel = storesLocally ? 'Lưu lịch hẹn' : 'Xác nhận đặt lịch'
   const query = normalizeSearch(shopQuery.trim())
   const matchingShops = bookingPlaces?.filter(({ name, address }) => normalizeSearch(`${name} ${address ?? ''}`).includes(query))
   const desktop = useDesktopViewport() && Boolean(onBooked)
@@ -67,9 +73,11 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
   const navigate = useNavigate()
   const shopDraft = place?.id === shopPlace.id ? readPublishedShop() : undefined
   const operatingHours = shopDraft && getShopHours(shopDraft, weekdayIndex(bookingDate))
-  const mapHours = place?.hours?.match(/^(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})$/)
+  const mapHours = place?.hours?.match(/^(\d{1,2}:\d{2})\s*[-–]\s*(\d{1,2}:\d{2})$/)
   const selectedHours = operatingHours ?? (mapHours ? { opensAt: mapHours[1], closesAt: mapHours[2] } : undefined)
-  const hourOptions = selectedHours ? shopSlots(selectedHours.opensAt, selectedHours.closesAt) : hours
+  const openingWindows = place?.weeklyHours?.length
+    ? place.weeklyHours.filter(({ isoDay }) => isoDay === weekdayIndex(bookingDate) + 1)
+    : selectedHours ? [selectedHours] : undefined
   const bookedServices = selectedServices.map(({ name, price, duration }) => ({
     name, price,
     duration: /^\d+\s*giờ$/i.test(duration) ? parseInt(duration, 10) * 60
@@ -77,23 +85,30 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
   }))
   const duration = bookedServices.reduce((total, service) => total + service.duration, 0)
   const shopBookings = shopDraft ? readOwnerAppointments() : []
+  const dailySlots = openingWindows && [...new Set(openingWindows.flatMap(
+    ({ opensAt, closesAt }) => shopSlots(opensAt, closesAt, duration),
+  ))].sort()
+  const hourOptions = dailySlots ? [
+    { title: 'Buổi sáng', slots: dailySlots.filter((slot) => slot < '12:00') },
+    { title: 'Buổi chiều', slots: dailySlots.filter((slot) => slot >= '12:00') },
+  ] : hours
   const availableHours = duration ? hourOptions.map(({ title, slots }) => ({
     title,
     slots: slots.filter((time) => shopDraft
       ? slotAvailable({ day: bookingDate, time }, duration, shopBookings)
-      : !selectedHours || toMinutes(time) + duration <= toMinutes(selectedHours.closesAt)),
+      : !storesLocally || Date.parse(`${bookingDate}T${time}:00+07:00`) > Date.now()),
   })).filter(({ slots }) => slots.length) : []
   const totalPrice = bookedServices.some(({ price }) => price === null)
     ? null : bookedServices.reduce((total, { price }) => total + (price ?? 0), 0)
   const price = firstService && formatServicePrice(totalPrice)
-  const openingHours = operatingHours ? `${operatingHours.opensAt} – ${operatingHours.closesAt}` : place?.hours
+  const openingHours = openingWindows?.map(({ opensAt, closesAt }) => `${opensAt} – ${closesAt}`).join(', ') ?? place?.hours
   const servicePets = firstService && 'pets' in firstService && typeof firstService.pets === 'string' ? firstService.pets : undefined
   const serviceField = place && (
     <FormSelect key={place.id} id="booking-service" name="service" label="Dịch vụ" multiple={{
       values: selectedServices.map(({ name }) => name),
       onChange: (names) => { setServiceNames(names); setError('') },
     }}
-      options={place.services.map(({ name, duration }) => ({ value: name, label: desktop ? name : `${name} · ${duration}` }))}
+      options={place.services.map(({ name, duration }) => ({ value: name, label: desktop || !duration ? name : `${name} · ${duration}` }))}
       chevron={desktop ? scheduleChevron : undefined}
       labelClassName={desktop ? 'sr-only' : undefined}
       className={desktop ? '!h-9 !rounded-none !border-0 !px-0 !text-base !font-bold' : undefined}
@@ -139,7 +154,7 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
       addScheduledAppointment({
         id: `PWT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
         customer, phone, notes: String(fields.get('notes')).trim(),
-        shopId: place.id, shop: place.name, photo: place.photos[0], address: place.address,
+        shopId: place.id, shop: place.name, photo: place.photos[0] ?? '', address: place.address,
         pet: String(fields.get('pet')), service: bookedServices.map(({ name }) => name).join(' · '),
         services: bookedServices.length > 1 ? bookedServices : undefined, servicePrice: totalPrice,
         duration,
@@ -231,7 +246,7 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
                     <p className="pl-1 text-xs text-muted">{title}</p>
                     <div className={`grid grid-cols-4 gap-2 p-0.5 ${desktop ? '[&_label>span]:h-11' : ''}`}>
                       {slots.map((slot) => (
-                        <FilterChip key={slot} compact name="hour" value={slot} defaultChecked={slot === availableHours[0]?.slots[0]} disabled={!selectedHours && slot === '14:00'} required>
+                        <FilterChip key={slot} compact name="hour" value={slot} defaultChecked={slot === availableHours[0]?.slots[0]} disabled={!storesLocally && !selectedHours && slot === '14:00'} required>
                           {slot}
                         </FilterChip>
                       ))}
@@ -277,10 +292,10 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
                 <div className="flex items-center justify-between gap-2"><dt>Tạm tính</dt><dd className="text-right text-xl font-bold text-cocoa">{price ?? '—'}</dd></div>
               </dl>
               <p className="text-xs text-muted">Thanh toán tại cửa hàng. Giá có thể thay đổi theo cân nặng và tình trạng của bé.</p>
-              <div className="space-y-1 rounded-field bg-auth-cream p-3 text-xs text-cocoa">
+              {!storesLocally && <div className="space-y-1 rounded-field bg-auth-cream p-3 text-xs text-cocoa">
                 <p className="font-bold">Cửa hàng sẽ xác nhận lịch hẹn</p>
                 <p>Bạn có thể theo dõi tại Lịch hẹn của tôi.</p>
-              </div>
+              </div>}
             </aside>
           ) : <p className="rounded-hero bg-booking-surface p-[18px] text-sm text-muted">Chọn cửa hàng để xem dịch vụ và giá.</p>)}
         </section>
@@ -288,9 +303,9 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
           {error && <p role="alert" className="text-xs font-semibold text-booking-danger">{error}</p>}
           {desktop ? (
             <div className="flex items-center gap-4">
-              <p className="mr-auto text-xs text-muted">Lịch hẹn sẽ được gửi đến cửa hàng để xác nhận.</p>
+              <p className="mr-auto text-xs text-muted">{storesLocally ? 'Lịch hẹn được lưu trên thiết bị. Vui lòng liên hệ cửa hàng để xác nhận.' : 'Lịch hẹn sẽ được gửi đến cửa hàng để xác nhận.'}</p>
               <Button variant="outline" className="px-4" onClick={onClose}>Hủy</Button>
-              <Button type="submit" size="large" disabled={!place || shopDraft?.paused || !availableHours.length} className="px-8 disabled:opacity-60">Xác nhận đặt lịch</Button>
+              <Button type="submit" size="large" disabled={!place || shopDraft?.paused || !availableHours.length} className="px-8 disabled:opacity-60">{submitLabel}</Button>
             </div>
           ) : <>
             <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
@@ -298,9 +313,9 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
                 <p className="text-xs text-muted">Tạm tính{selectedServices.length > 1 && ` · ${duration} phút`}</p>
                 <p className="whitespace-nowrap text-xl font-bold text-caramel">{price ?? '—'}</p>
               </div>
-              <Button type="submit" size="large" disabled={!place || shopDraft?.paused || !availableHours.length} className="w-full disabled:opacity-60">Xác nhận đặt lịch</Button>
+              <Button type="submit" size="large" disabled={!place || shopDraft?.paused || !availableHours.length} className="w-full disabled:opacity-60">{submitLabel}</Button>
             </div>
-            <p className="text-xs text-muted">Thanh toán tại cửa hàng • Chờ cửa hàng xác nhận</p>
+            <p className="text-xs text-muted">{storesLocally ? 'Lịch hẹn được lưu trên thiết bị. Vui lòng liên hệ cửa hàng để xác nhận.' : 'Thanh toán tại cửa hàng • Chờ cửa hàng xác nhận'}</p>
           </>}
         </footer>
         {!desktop && <GestureBar />}

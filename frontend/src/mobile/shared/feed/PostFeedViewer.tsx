@@ -4,6 +4,7 @@ import type { ReactNode, WheelEvent } from 'react'
 import { Bookmark, Check, ChevronLeft, Heart, MapPin, MessageSquare, Play, Plus, Send, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { accountProfile } from '../../../features/profile/user/profileData'
+import { useAuthorFriendState } from '../../../features/profile/useAuthorFriendState'
 import { petCarePawPawId } from '../../../features/places/mapPlaces'
 import { readPreference } from '../../../features/settings/accountPreferences'
 import { signedInEmail } from '../../../features/moderation/session'
@@ -75,6 +76,7 @@ export default function PostFeedViewer({
   const [states, setStates] = useState<
     Record<string, { liked: boolean; saved: boolean; following: boolean; expanded: boolean }>
   >({})
+  const { isOwnAuthor, isAuthorFriendOrSent, toggleAuthorFriend } = useAuthorFriendState()
   const [commentsByPost, setCommentsByPost] = useState<Record<string, Comment[]>>({})
   const [commentsOpen, setCommentsOpen] = useState(false)
   const [shareOpen, setShareOpen] = useState(false)
@@ -382,27 +384,29 @@ export default function PostFeedViewer({
               <div className="flex items-center gap-3">
                 <div className="relative mb-2 shrink-0">
                   <Link
-                    to={accountProfile(activePost.author)}
+                    to={accountProfile(activePost.author, activePost.authorUsername || activePost.authorId)}
                     onClick={onClose}
                     aria-label={`Trang cá nhân của ${activePost.author}`}
                     className="block rounded-full focus-visible:outline-amber"
                   >
                     <img src={activePost.avatar} alt="" className="size-[50px] rounded-full object-cover" />
                   </Link>
-                  <button
-                    type="button"
-                    aria-label={`Kết bạn với ${activePost.author}`}
-                    aria-pressed={activeState.following}
-                    onClick={() => toggleField(activePost.id, 'following')}
-                    className={`absolute -bottom-2 left-1/2 grid size-6 -translate-x-1/2 place-items-center rounded-full focus-visible:outline-amber ${
-                      activeState.following ? 'bg-auth-cream text-cocoa' : 'bg-amber text-white'
-                    }`}
-                  >
-                    {activeState.following ? <Check size={13} strokeWidth={3} aria-hidden="true" /> : <Plus size={14} strokeWidth={3} aria-hidden="true" />}
-                  </button>
+                  {!isOwnAuthor(activePost.authorId) && (
+                    <button
+                      type="button"
+                      aria-label={`Kết bạn với ${activePost.author}`}
+                      aria-pressed={isAuthorFriendOrSent(activePost.author, activePost.authorId)}
+                      onClick={() => void toggleAuthorFriend(activePost.author, activePost.authorId)}
+                      className={`absolute -bottom-2 left-1/2 grid size-6 -translate-x-1/2 place-items-center rounded-full focus-visible:outline-amber ${
+                        isAuthorFriendOrSent(activePost.author, activePost.authorId) ? 'bg-auth-cream text-cocoa' : 'bg-amber text-white'
+                      }`}
+                    >
+                      {isAuthorFriendOrSent(activePost.author, activePost.authorId) ? <Check size={13} strokeWidth={3} aria-hidden="true" /> : <Plus size={14} strokeWidth={3} aria-hidden="true" />}
+                    </button>
+                  )}
                 </div>
                 <Link
-                  to={accountProfile(activePost.author)}
+                  to={accountProfile(activePost.author, activePost.authorUsername || activePost.authorId)}
                   onClick={onClose}
                   className="truncate text-[18px] font-bold text-black hover:text-[#703800]"
                 >
@@ -493,9 +497,11 @@ export default function PostFeedViewer({
                 onLike={(id) =>
                   setCommentsByPost((prev) => ({
                     ...prev,
-                    [activePost.id]: getComments(activePost.id).map((item) =>
-                      item.id === id ? { ...item, liked: !item.liked } : item,
-                    ),
+                    [activePost.id]: getComments(activePost.id).map((item) => {
+                      if (item.id !== id) return item
+                      const nextLiked = !item.liked
+                      return { ...item, liked: nextLiked, likes: Math.max(0, item.likes + (nextLiked ? 1 : -1)) }
+                    }),
                   }))
                 }
                 onHide={(id) =>
@@ -547,9 +553,11 @@ export default function PostFeedViewer({
       onLike={(id) =>
         setCommentsByPost((prev) => ({
           ...prev,
-          [activePost.id]: getComments(activePost.id).map((item) =>
-            item.id === id ? { ...item, liked: !item.liked } : item,
-          ),
+          [activePost.id]: getComments(activePost.id).map((item) => {
+            if (item.id !== id) return item
+            const nextLiked = !item.liked
+            return { ...item, liked: nextLiked, likes: Math.max(0, item.likes + (nextLiked ? 1 : -1)) }
+          }),
         }))
       }
       onHide={(id) =>
@@ -731,24 +739,26 @@ export default function PostFeedViewer({
                       <aside aria-label="Tương tác với bài đăng" className="mr-0.5 flex shrink-0 flex-col items-center gap-2.5 pb-1.5">
                         <div className="grid justify-items-center">
                           <Link
-                            to={accountProfile(post.author)}
+                            to={accountProfile(post.author, post.authorUsername || post.authorId)}
                             onClick={onClose}
                             aria-label={`Xem hồ sơ ${post.author}`}
                             className="rounded-full focus-visible:outline-amber"
                           >
                             <img src={post.avatar} alt="" className="size-10 rounded-full object-cover" />
                           </Link>
-                          <button
-                            type="button"
-                            aria-label={`Theo dõi ${post.author}`}
-                            aria-pressed={state.following}
-                            onClick={() => toggleField(post.id, 'following')}
-                            className={`z-10 -mt-2 grid size-[18px] place-items-center rounded-full ${
-                              state.following ? 'bg-white text-amber' : 'bg-amber text-white'
-                            }`}
-                          >
-                            {state.following ? <Check size={12} strokeWidth={3} /> : <Plus size={13} strokeWidth={3} />}
-                          </button>
+                          {!isOwnAuthor(post.authorId) && (
+                            <button
+                              type="button"
+                              aria-label={`Kết bạn với ${post.author}`}
+                              aria-pressed={isAuthorFriendOrSent(post.author, post.authorId)}
+                              onClick={() => void toggleAuthorFriend(post.author, post.authorId)}
+                              className={`z-10 -mt-2 grid size-[18px] place-items-center rounded-full ${
+                                isAuthorFriendOrSent(post.author, post.authorId) ? 'bg-white text-amber' : 'bg-amber text-white'
+                              }`}
+                            >
+                              {isAuthorFriendOrSent(post.author, post.authorId) ? <Check size={12} strokeWidth={3} /> : <Plus size={13} strokeWidth={3} />}
+                            </button>
+                          )}
                         </div>
                         <PostAction
                           label="Thích bài đăng"

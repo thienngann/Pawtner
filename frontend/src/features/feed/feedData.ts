@@ -19,9 +19,12 @@ import corgiImg from '../../assets/pets/corgi.jpg'
 import pugImg from '../../assets/pets/pug.jpg'
 import shorthairImg from '../../assets/search/shorthair.jpg'
 import type { MapPlace } from '../places/mapPlaces'
+import { getDevSocialUser } from '../profile/socialApi'
 
 export interface DesktopFeedItem {
   id: string
+  authorId?: string
+  authorUsername?: string
   author: string
   avatar: string
   media: string
@@ -38,17 +41,25 @@ export interface DesktopFeedItem {
   saves: number
   videoSrc: string
   createdAt?: string
+  liked?: boolean
+  saved?: boolean
 }
 
 export interface FeedCommentItem {
   id: string
   postId: string
+  authorId?: string
+  authorUsername?: string
   author: string
+  avatar?: string | null
   email?: string
   text: string
+  parentAuthorId?: string | null
+  parentAuthorUsername?: string | null
   parentAuthor?: string | null
   threadId?: string | null
   likes: number
+  liked?: boolean
   createdAt?: string
 }
 
@@ -66,7 +77,7 @@ export interface CreatePostPayload {
   videoSrc?: string | null
 }
 
-const API_BASE_URL = 'http://127.0.0.1:8080'
+const API_BASE_URL = ''
 
 const ASSET_FALLBACKS: Record<string, string> = {
   '/assets/desktop-home/pets.png': petsIcon,
@@ -112,14 +123,16 @@ export function resolveUserEmail(explicitEmail?: string): string {
 export const MOCK_DESKTOP_POSTS: DesktopFeedItem[] = [
   {
     id: 'demo-post',
-    author: 'Vitamin Mèo',
+    authorId: '00000000-0000-4000-8000-000000000104',
+    authorUsername: 'phambaotram',
+    author: 'Phạm Bảo Trâm',
     avatar: petsIcon,
     media: catPoster,
     mediaAlt: 'Mèo lông đen trắng đang chơi',
     placeId: 'petcare-pawpaw',
     placeName: 'PetCare Store · Thủ Đức',
     caption: 'Chơi cùng bé mèo đen trắng hôm nay.',
-    hashtags: '#VitaminMeo #Meo #Cho #xh #xuhuong',
+    hashtags: '#Meo #Cho #xh #xuhuong',
     extraHashtags: '#MeoMienTay',
     likes: 711,
     comments: 36,
@@ -129,7 +142,9 @@ export const MOCK_DESKTOP_POSTS: DesktopFeedItem[] = [
   },
   {
     id: 'feed-2',
-    author: 'Corgi Chân Ngắn',
+    authorId: '00000000-0000-4000-8000-000000000105',
+    authorUsername: 'nguyenminhkhang',
+    author: 'Nguyễn Minh Khang',
     avatar: corgiImg,
     media: corgiPoster,
     mediaAlt: 'Chó Pembroke Welsh Corgi',
@@ -146,7 +161,9 @@ export const MOCK_DESKTOP_POSTS: DesktopFeedItem[] = [
   },
   {
     id: 'feed-3',
-    author: 'Tiệm Mèo Béo',
+    authorId: '00000000-0000-4000-8000-000000000106',
+    authorUsername: 'tranngochan',
+    author: 'Trần Ngọc Hân',
     avatar: shorthairImg,
     media: clawsPoster,
     mediaAlt: 'Mèo đưa chân ra chơi',
@@ -163,7 +180,9 @@ export const MOCK_DESKTOP_POSTS: DesktopFeedItem[] = [
   },
   {
     id: 'feed-4',
-    author: 'Hội Sen Cứu Trợ',
+    authorId: '00000000-0000-4000-8000-000000000107',
+    authorUsername: 'dothienngan',
+    author: 'Đỗ Thiên Ngân',
     avatar: pugImg,
     media: pugsPoster,
     mediaAlt: 'Những chú chó Pug',
@@ -178,7 +197,9 @@ export const MOCK_DESKTOP_POSTS: DesktopFeedItem[] = [
   },
   {
     id: 'feed-5',
-    author: 'Lan Anh & Miu',
+    authorId: '00000000-0000-4000-8000-000000000108',
+    authorUsername: 'lemaichi',
+    author: 'Lê Mai Chi',
     avatar: kittenPoster,
     media: kittenPoster,
     mediaAlt: 'Mèo con đang chơi',
@@ -192,7 +213,9 @@ export const MOCK_DESKTOP_POSTS: DesktopFeedItem[] = [
   },
   {
     id: 'feed-6',
-    author: 'Hội Sen Cứu Trợ',
+    authorId: '00000000-0000-4000-8000-000000000109',
+    authorUsername: 'vuminhtuan',
+    author: 'Vũ Minh Tuấn',
     avatar: rainPoster,
     media: rainPoster,
     mediaAlt: 'Chó chạy chơi dưới mưa',
@@ -206,7 +229,9 @@ export const MOCK_DESKTOP_POSTS: DesktopFeedItem[] = [
   },
   {
     id: 'feed-7',
-    author: 'Tiệm Mèo Béo',
+    authorId: '00000000-0000-4000-8000-000000000101',
+    authorUsername: 'nguyenminhanh',
+    author: 'Nguyễn Minh Anh',
     avatar: catBodyPoster,
     media: catBodyPoster,
     mediaAlt: 'Mèo thể hiện ngôn ngữ cơ thể',
@@ -220,7 +245,9 @@ export const MOCK_DESKTOP_POSTS: DesktopFeedItem[] = [
   },
   {
     id: 'feed-8',
-    author: 'Nhà Cún Nhỏ',
+    authorId: '00000000-0000-4000-8000-000000000102',
+    authorUsername: 'tranhoangnam',
+    author: 'Trần Hoàng Nam',
     avatar: puppiesPoster,
     media: puppiesPoster,
     mediaAlt: 'Hai chú cún con chơi với nhau',
@@ -260,6 +287,8 @@ function mapApiPost(raw: Record<string, unknown>, index: number): DesktopFeedIte
   const isUserCreatedPost = typeof raw.id === 'string' && raw.id.startsWith('post-')
   return {
     id: typeof raw.id === 'string' && raw.id ? raw.id : `${fallback.id}-${index}`,
+    authorId: typeof raw.authorId === 'string' && raw.authorId ? raw.authorId : undefined,
+    authorUsername: typeof raw.authorUsername === 'string' && raw.authorUsername ? raw.authorUsername : undefined,
     author: typeof raw.author === 'string' && raw.author ? raw.author : fallback.author,
     avatar: resolveAssetUrl(typeof raw.avatar === 'string' ? raw.avatar : undefined, fallback.avatar),
     media: resolveAssetUrl(typeof raw.media === 'string' ? raw.media : undefined, fallback.media),
@@ -277,6 +306,8 @@ function mapApiPost(raw: Record<string, unknown>, index: number): DesktopFeedIte
     videoSrc: resolveAssetUrl(typeof raw.videoSrc === 'string' ? raw.videoSrc : undefined, fallback.videoSrc),
     tags: Array.isArray(raw.tags) ? raw.tags.filter((t): t is string => typeof t === 'string') : [],
     createdAt: typeof raw.createdAt === 'string' && raw.createdAt ? raw.createdAt : undefined,
+    liked: typeof raw.liked === 'boolean' ? raw.liked : false,
+    saved: typeof raw.saved === 'boolean' ? raw.saved : false,
   }
 }
 
@@ -293,12 +324,13 @@ export async function fetchFeedPosts(page = 1, size = 20, userEmail?: string): P
       return MOCK_DESKTOP_POSTS
     }
 
-    const data = (await res.json()) as { items?: unknown }
-    if (!Array.isArray(data.items) || data.items.length === 0) {
+    const data = (await res.json()) as unknown
+    const rawItems = Array.isArray(data) ? data : (data as { items?: unknown }).items
+    if (!Array.isArray(rawItems) || rawItems.length === 0) {
       return MOCK_DESKTOP_POSTS
     }
 
-    return data.items.map((item, idx) =>
+    return rawItems.map((item, idx) =>
       mapApiPost(item && typeof item === 'object' ? (item as Record<string, unknown>) : {}, idx),
     )
   } catch {
@@ -312,12 +344,15 @@ export async function uploadPostVideoApi(
   try {
     const buffer = await file.arrayBuffer()
     const safeHeaderName = encodeURIComponent(file.name || 'video.mp4')
+    const headers: Record<string, string> = {
+      'Content-Type': file.type || 'application/octet-stream',
+      'X-File-Name': safeHeaderName,
+    }
+    const devUserId = getDevSocialUser()
+    if (devUserId) headers['X-Dev-User-Id'] = devUserId
     const res = await fetch(`${API_BASE_URL}/api/posts/upload`, {
       method: 'POST',
-      headers: {
-        'Content-Type': file.type || 'application/octet-stream',
-        'X-File-Name': safeHeaderName,
-      },
+      headers,
       body: buffer,
     })
     if (!res.ok) {
@@ -331,19 +366,42 @@ export async function uploadPostVideoApi(
   }
 }
 
+function mapVisibility(value?: CreatePostPayload['visibility']) {
+  if (value === 'public') return 'PUBLIC'
+  if (value === 'friends') return 'FRIENDS_ONLY'
+  if (value === 'private') return 'PRIVATE'
+  return null
+}
+
 export async function createPostApi(
   payload: CreatePostPayload,
   userEmail?: string,
 ): Promise<DesktopFeedItem | null> {
   try {
     const email = resolveUserEmail(userEmail)
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'X-User-Email': email,
+    }
+    const devUserId = getDevSocialUser()
+    if (devUserId) headers['X-Dev-User-Id'] = devUserId
+    const hashtags = payload.hashtags
+      ?? (payload.tags?.length ? payload.tags.map((tag) => `#${tag.replace(/\s+/g, '')}`).join(' ') : '')
+    const body = {
+      caption: payload.caption,
+      mediaUrl: payload.media || '/assets/feed-videos/cat-plays.jpg',
+      mediaAlt: payload.mediaAlt || payload.caption || '',
+      videoUrl: payload.videoSrc ?? null,
+      placeId: payload.placeId ?? null,
+      placeName: payload.placeName ?? null,
+      hashtags,
+      extraHashtags: payload.extraHashtags ?? null,
+      visibility: mapVisibility(payload.visibility),
+    }
     const res = await fetch(`${API_BASE_URL}/api/posts`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-User-Email': email,
-      },
-      body: JSON.stringify(payload),
+      headers,
+      body: JSON.stringify(body),
     })
     if (!res.ok) {
       console.error('Create post failed with status:', res.status, await res.text())
@@ -425,7 +483,7 @@ export async function fetchPostCommentsApi(postId: string, userEmail?: string): 
 
 export async function addPostCommentApi(
   postId: string,
-  payload: { author?: string; text: string; parentAuthor?: string | null; threadId?: string | null },
+  payload: { author?: string; text: string; parentAuthorId?: string | null; parentAuthor?: string | null; threadId?: string | null },
   userEmail?: string,
 ): Promise<FeedCommentItem | null> {
   try {
@@ -439,6 +497,23 @@ export async function addPostCommentApi(
     })
     if (!res.ok) return null
     return (await res.json()) as FeedCommentItem
+  } catch {
+    return null
+  }
+}
+
+export async function toggleCommentLikeApi(
+  postId: string,
+  commentId: string,
+  userEmail?: string,
+): Promise<{ commentId: string; liked: boolean; likes: number } | null> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(commentId)}/like`, {
+      method: 'POST',
+      headers: { 'X-User-Email': resolveUserEmail(userEmail) },
+    })
+    if (!res.ok) return null
+    return (await res.json()) as { commentId: string; liked: boolean; likes: number }
   } catch {
     return null
   }

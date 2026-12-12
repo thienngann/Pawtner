@@ -1,6 +1,9 @@
 import { readPreference } from '../settings/accountPreferences'
 import { sampleAccounts, sampleHighVolumeReports, samplePendingCommentReport, sampleReports, sampleResolutions } from './sampleModeration'
 
+export const moderationStorageKey = 'pawtner:settings:moderation'
+export const moderationChangedEvent = 'pawtner:moderation-changed'
+
 export const demoPost = { id: 'home-post', author: 'Vitamin Mèo', email: 'vitaminmeo@pawtner.demo', text: 'Gia đình đông vui', kind: 'post' } as const
 export type ReportTarget = { id: string; author: string; email?: string; text: string; kind: 'post' | 'comment' }
 export const decisions = { keep: 'Giữ lại', remove: 'Gỡ bỏ', revise: 'Yêu cầu chỉnh sửa' } as const
@@ -29,7 +32,8 @@ export function readModeration() {
 }
 
 function save(state: State) {
-  localStorage.setItem('pawtner:settings:moderation', JSON.stringify(state))
+  localStorage.setItem(moderationStorageKey, JSON.stringify(state))
+  window.dispatchEvent(new Event(moderationChangedEvent))
 }
 
 function addNotice(state: State, email: string | undefined, message: string) {
@@ -39,13 +43,6 @@ function addNotice(state: State, email: string | undefined, message: string) {
 export function notifyModeration(email: string, message: string) {
   const state = readModeration()
   addNotice(state, email, message)
-  save(state)
-}
-
-export function trackAccount(email: string, name: string, role: Account['role']) {
-  const state = readModeration()
-  const existing = state.accounts[email]
-  state.accounts[email] = { ...existing, email, name, role, joined: existing?.joined ?? new Date().toISOString() }
   save(state)
 }
 
@@ -69,12 +66,6 @@ function updateLock(state: State, email: string, reason?: string) {
   if (!account) return
   account.lockReason = reason
   addNotice(state, email, reason ? `Tài khoản đã bị khóa. Lý do: ${reason}` : 'Tài khoản đã được mở khóa.')
-}
-
-export function setAccountLock(email: string, reason?: string) {
-  const state = readModeration()
-  updateLock(state, email, reason)
-  save(state)
 }
 
 export function resolveReports(target: ReportTarget, decision: Decision, note: string, deadline?: string, lock?: boolean) {

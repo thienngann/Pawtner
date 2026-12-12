@@ -7,19 +7,26 @@ import { bookingShops } from '../../booking/bookingShops'
 import { normalizeSearch } from '../../../shared/utils/normalizeSearch'
 
 export const friends = [
-  { name: 'Thiên Ngân', initials: 'N', request: 'Xin chào, mình là Thiên Ngân. Kết bạn với mình nhé!' },
-  { name: 'Mai Chi', initials: 'MC', request: 'Chào bạn, mình là Mai Chi. Rất vui được làm quen!' },
-  { name: 'PetLovers Store', initials: 'PL', request: 'PetLovers Store muốn kết nối và chia sẻ cùng bạn!', isShop: true },
-  { name: 'Lan Anh', initials: 'LA', request: 'Mình là Lan Anh. Cùng chia sẻ chuyện chăm bé nhé!' },
-  { name: 'Quốc Việt', initials: 'QV', request: 'Chào bạn, mình là Quốc Việt. Kết bạn với mình nhé!' },
-  { name: 'Trí Viên', initials: 'TV', request: 'Mình là Trí Viên. Rất vui được kết nối với bạn!' },
+  { name: 'Thiên Ngân', initials: 'N' },
+  { name: 'Mai Chi', initials: 'MC' },
+  { name: 'PetLovers Store', initials: 'PL', isShop: true },
+  { name: 'Lan Anh', initials: 'LA' },
+  { name: 'Quốc Việt', initials: 'QV' },
+  { name: 'Trí Viên', initials: 'TV' },
+]
+
+export const incomingFriendRequests = [
+  { name: 'Phạm Bảo Trâm', initials: 'BT', request: 'Xin chào, mình là Bảo Trâm. Kết bạn với mình nhé!' },
+  { name: 'Nguyễn Minh Khang', initials: 'MK', request: 'Chào bạn, mình là Minh Khang. Rất vui được làm quen!' },
+  { name: 'Trần Ngọc Hân', initials: 'NH', request: 'Mình là Ngọc Hân. Cùng chia sẻ chuyện chăm bé nhé!' },
 ]
 
 export function accountId(name: string) {
   return normalizeSearch(name.trim()).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 }
 
-export function accountProfile(name: string) {
+export function accountProfile(name: string, authorId?: string) {
+  if (authorId) return `/profile/${encodeURIComponent(authorId)}`
   const id = accountId(name)
   return id === ownAccountId ? '/profile' : `/profile/${id}`
 }
@@ -35,9 +42,21 @@ const publicListAccounts: ProfileAccount[] = [
   { ...bookingShops['petcare-pawpaw'], isShop: true },
 ]
 
+const feedAuthorAccounts: ProfileAccount[] = MOCK_DESKTOP_POSTS
+  .filter(({ author }) => accountId(author) !== ownAccountId)
+  .map(({ author, avatar }) => {
+    const parts = author.trim().split(/\s+/).filter(Boolean)
+    const initials = parts.length <= 1
+      ? (parts[0]?.slice(0, 2) ?? 'P').toUpperCase()
+      : `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+    return { name: author, initials, image: avatar }
+  })
+
 const otherAccounts: ProfileAccount[] = [
   ...friends,
+  ...incomingFriendRequests,
   ...publicListAccounts,
+  ...feedAuthorAccounts,
   { name: 'Vitamin Chó Mèo', initials: 'VC', image: pawPrint },
   ...Object.values(bookingShops),
 ]
@@ -66,7 +85,7 @@ export const savedProfileVideos = profileVideos.slice(1, 4)
 export const likedProfileVideos = profileVideos.slice(4, 7)
 
 const friendshipStorageKey = 'pawtner:demo-friends'
-type FriendshipChanges = { removed: string[]; resolved: string[]; sent: string[]; inviteNotes?: Record<string, string> }
+type FriendshipChanges = { removed: string[]; resolved: string[]; accepted?: string[]; sent: string[]; inviteNotes?: Record<string, string> }
 
 function friendshipKey(currentAccountId: string) {
   return currentAccountId === ownAccountId ? friendshipStorageKey : `${friendshipStorageKey}:${currentAccountId}`
@@ -74,7 +93,7 @@ function friendshipKey(currentAccountId: string) {
 
 export function readFriendshipChanges(currentAccountId = ownAccountId): FriendshipChanges {
   const saved = sessionStorage.getItem(friendshipKey(currentAccountId))
-  return saved ? JSON.parse(saved) : { removed: [], resolved: [], sent: [] }
+  return saved ? JSON.parse(saved) : { removed: [], resolved: [], accepted: [], sent: [] }
 }
 
 export function saveFriendshipChanges(changes: FriendshipChanges, currentAccountId = ownAccountId) {
@@ -82,7 +101,9 @@ export function saveFriendshipChanges(changes: FriendshipChanges, currentAccount
 }
 
 export function isFriend(id: string, changes: FriendshipChanges) {
-  return friends.some(({ name }) => accountId(name) === id) && !changes.removed.includes(id)
+  const initiallyFriend = friends.some(({ name }) => accountId(name) === id)
+  const accepted = (changes.accepted ?? []).includes(id)
+  return (initiallyFriend || accepted) && !changes.removed.includes(id)
 }
 
 export function withFriendInvite(changes: FriendshipChanges, id: string, note: string): FriendshipChanges {
@@ -93,12 +114,23 @@ export function withFriendInvite(changes: FriendshipChanges, id: string, note: s
   }
 }
 
+export function withoutFriendInvite(changes: FriendshipChanges, id: string): FriendshipChanges {
+  const inviteNotes = { ...changes.inviteNotes }
+  delete inviteNotes[id]
+  return {
+    ...changes,
+    sent: changes.sent.filter((item) => item !== id),
+    inviteNotes,
+  }
+}
+
 export function withoutFriend(changes: FriendshipChanges, id: string): FriendshipChanges {
   const inviteNotes = { ...changes.inviteNotes }
   delete inviteNotes[id]
   return {
     ...changes,
     removed: [...new Set([...changes.removed, id])],
+    accepted: (changes.accepted ?? []).filter((item) => item !== id),
     sent: changes.sent.filter((item) => item !== id),
     inviteNotes,
   }

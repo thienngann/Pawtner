@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import authOtp from '../../../assets/auth-otp.svg'
 import { AuthButton } from './AuthControls'
 import { RecoveryLayout } from './RecoveryLayout'
+import { authApi, authMessage } from '../../../features/auth/authApi'
+import { setResetGrant } from '../../../features/auth/authSession'
 
 const digitCount = 6
 
@@ -10,7 +12,12 @@ export default function VerifyOtp() {
   const navigate = useNavigate()
   const { state } = useLocation()
   const [digits, setDigits] = useState<string[]>(() => Array(digitCount).fill(''))
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [resendAfter, setResendAfter] = useState(() => Date.now() + 60_000)
   const inputs = useRef<(HTMLInputElement | null)[]>([])
+  const identifier = typeof state?.identifier === 'string' ? state.identifier : ''
 
   function enterDigits(start: number, value: string) {
     const numbers = value.replace(/\D/g, '').slice(0, digitCount)
@@ -28,10 +35,29 @@ export default function VerifyOtp() {
     if (numbers) inputs.current[Math.min(offset + numbers.length, digitCount - 1)]?.focus()
   }
 
-  function clearCode() {
-    setDigits(Array(digitCount).fill(''))
-    inputs.current[0]?.focus()
+  async function resend() {
+    if (pending) return
+    setError('')
+    setNotice('')
+    if (Date.now() < resendAfter) {
+      setNotice('Vui lòng đợi 60 giây giữa hai lần gửi mã.')
+      return
+    }
+    setPending(true)
+    try {
+      await authApi.requestOtp(identifier)
+      setResendAfter(Date.now() + 60_000)
+      setDigits(Array(digitCount).fill(''))
+      inputs.current[0]?.focus()
+      setNotice('Nếu email đã đăng ký, bạn sẽ nhận được mã OTP.')
+    } catch (cause) {
+      setError(authMessage(cause))
+    } finally {
+      setPending(false)
+    }
   }
+
+  if (!identifier) return <Navigate to="/forgot-password" replace />
 
   return (
     <RecoveryLayout
@@ -41,14 +67,26 @@ export default function VerifyOtp() {
       icon={authOtp}
       description={
         <p className="mt-[15.5px] break-words text-sm leading-5 text-muted">
-          Mã OTP gồm 6 chữ số đã được gửi đến
-          <strong className="block font-semibold text-ink">{state?.identifier ?? 'minhan@gmail.com'}</strong>
+          Nếu email đã đăng ký, bạn sẽ nhận được mã OTP gồm 6 chữ số tại
+          <strong className="block font-semibold text-ink">{identifier}</strong>
         </p>
       }
     >
-      <form className="mt-7" onSubmit={(event) => {
+      <form className="mt-7" onSubmit={async (event) => {
         event.preventDefault()
-        navigate('/reset-password', { state })
+        if (pending) return
+        setPending(true)
+        setError('')
+        setNotice('')
+        try {
+          const { resetToken } = await authApi.verifyOtp(identifier, digits.join(''))
+          setResetGrant({ email: identifier, token: resetToken })
+          navigate('/reset-password', { state: { identifier }, replace: true })
+        } catch (cause) {
+          setError(authMessage(cause))
+        } finally {
+          setPending(false)
+        }
       }}>
         <fieldset className="mx-4 max-w-[358px]" aria-describedby="otp-hint">
           <legend className="text-sm font-bold leading-[normal]">Mã OTP *</legend>
@@ -82,10 +120,12 @@ export default function VerifyOtp() {
           </p>
         </fieldset>
         <div className="mx-6 mt-[25px] max-w-[342px]">
-          <AuthButton>Xác nhận</AuthButton>
+          {error && <p role="alert" className="mb-3 text-sm text-booking-danger">{error}</p>}
+          {notice && <p role="status" className="mb-3 text-sm text-cocoa">{notice}</p>}
+          <AuthButton disabled={pending}>Xác nhận</AuthButton>
           <p className="mr-2 mt-[15px] text-center text-sm font-medium leading-[normal] text-auth-secondary">
             Chưa nhận được mã?{' '}
-            <button type="button" className="font-bold text-caramel" onClick={clearCode}>Gửi lại mã OTP</button>
+            <button type="button" className="font-bold text-caramel" disabled={pending} onClick={resend}>Gửi lại mã OTP</button>
           </p>
         </div>
       </form>

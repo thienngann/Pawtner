@@ -9,7 +9,7 @@ import type { ShopAppointment } from './shopBookingData'
 import { readPreference } from '../settings/accountPreferences'
 
 export type BookingItem = Appointment & {
-  shopId: keyof typeof bookingShops
+  shopId: string
   photo: string
   address?: string
   servicePrice?: number | null

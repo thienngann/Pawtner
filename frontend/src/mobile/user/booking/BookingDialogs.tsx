@@ -57,12 +57,26 @@ function BookingDialog({ labelId, onClose, className, children }: {
       aria-labelledby={labelId}
       onCancel={(event) => {
         event.preventDefault()
+        event.stopPropagation()
         onClose()
       }}
       className={`max-h-[90dvh] w-[calc(100%-16px)] max-w-[402px] overflow-hidden rounded-hero bg-white text-ink shadow-xl backdrop:bg-black/55 open:flex open:flex-col ${className}`}
     >
       {children}
     </dialog>
+  )
+}
+
+export function NoBookingServicesDialog({ onClose }: { onClose: () => void }) {
+  const titleId = useId()
+
+  return (
+    <BookingDialog labelId={titleId} onClose={onClose} className="gap-5 border border-auth-line p-5 lg:p-6">
+      <h2 id={titleId} className="text-base font-bold lg:text-lg">Cửa hàng chưa có dịch vụ để đặt lịch.</h2>
+      <footer className="flex justify-end">
+        <Button size="compact" className="px-5 lg:text-sm" autoFocus onClick={onClose}>Đã hiểu</Button>
+      </footer>
+    </BookingDialog>
   )
 }
 

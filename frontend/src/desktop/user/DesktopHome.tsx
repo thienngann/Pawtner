@@ -4,6 +4,7 @@ import type { ReactNode, WheelEvent } from 'react'
 import { Check, Play, Plus } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { accountProfile } from '../../features/profile/user/profileData'
+import { useAuthorFriendState } from '../../features/profile/useAuthorFriendState'
 import { petCarePawPawId } from '../../features/places/mapPlaces'
 import {
   fetchFeedPosts,
@@ -53,8 +54,8 @@ type DesktopHomeProps = {
 
 export default function DesktopHome({
   insideOwnerLayout,
-  blocked, unavailable, caption, revision, following, liked, saved, expanded, commentCount, comments,
-  onFollow, onExpand, onShare, onOptions, onUnblock,
+  blocked, unavailable, caption, revision, liked, saved, expanded, commentCount, comments,
+  onLike, onSave, onExpand, onShare, onOptions, onUnblock,
 }: DesktopHomeProps) {
   const [posts, setPosts] = useState<DesktopFeedItem[]>(MOCK_DESKTOP_POSTS)
   const [currentIndex, setCurrentIndex] = useState(0)
@@ -63,6 +64,7 @@ export default function DesktopHome({
   const [reactionStates, setReactionStates] = useState<
     Record<string, { liked: boolean; saved: boolean; following: boolean; expanded: boolean }>
   >({})
+  const { isOwnAuthor, isAuthorFriendOrSent, toggleAuthorFriend } = useAuthorFriendState()
 
   const [paused, setPaused] = useState(false)
   const wheelLock = useRef(0)
@@ -74,8 +76,17 @@ export default function DesktopHome({
       })
     }
     reloadFeed()
+    const onCommentAdded = (event: Event) => {
+      const postId = (event as CustomEvent<{ postId?: string }>).detail?.postId
+      if (!postId) return
+      setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, comments: p.comments + 1 } : p)))
+    }
     window.addEventListener('pawtner:feed-updated', reloadFeed)
-    return () => window.removeEventListener('pawtner:feed-updated', reloadFeed)
+    window.addEventListener('pawtner:post-comment-added', onCommentAdded)
+    return () => {
+      window.removeEventListener('pawtner:feed-updated', reloadFeed)
+      window.removeEventListener('pawtner:post-comment-added', onCommentAdded)
+    }
   }, [])
 
   const currentPost = posts[currentIndex] ?? MOCK_DESKTOP_POSTS[0]
@@ -134,13 +145,14 @@ export default function DesktopHome({
   })
 
   const state = reactionStates[currentPost.id] ?? {
-    liked: isFirstPost ? liked : false,
-    saved: isFirstPost ? saved : false,
-    following: isFirstPost ? following : false,
+    liked: Boolean(currentPost.liked ?? (isFirstPost ? liked : false)),
+    saved: Boolean(currentPost.saved ?? (isFirstPost ? saved : false)),
+    following: false,
     expanded: isFirstPost ? expanded : false,
   }
+  const activeFollowing = isAuthorFriendOrSent(currentPost.author, currentPost.authorId)
   const activeCaption = isFirstPost ? caption : currentPost.caption
-  const activeCommentCount = isFirstPost ? commentCount : currentPost.comments
+  const activeCommentCount = isFirstPost ? Math.max(currentPost.comments, commentCount) : currentPost.comments
 
   function toggleLocalFlag(field: 'liked' | 'saved' | 'following' | 'expanded') {
     setReactionStates((prev) => {
@@ -160,18 +172,24 @@ export default function DesktopHome({
     }))
     setPosts((prev) =>
       prev.map((p) =>
-        p.id === currentPost.id ? { ...p, likes: Math.max(0, p.likes + (nextLiked ? 1 : -1)) } : p,
+        p.id === currentPost.id
+          ? { ...p, likes: Math.max(0, p.likes + (nextLiked ? 1 : -1)), liked: nextLiked }
+          : p,
       ),
     )
     void togglePostLikeApi(currentPost.id, resolveUserEmail()).then((res) => {
       if (res && typeof res.likes === 'number') {
+        const syncedLiked = Boolean(res.liked)
         setReactionStates((prev) => ({
           ...prev,
-          [currentPost.id]: { ...(prev[currentPost.id] ?? state), liked: Boolean(res.liked) },
+          [currentPost.id]: { ...(prev[currentPost.id] ?? state), liked: syncedLiked },
         }))
-        setPosts((prev) => prev.map((p) => (p.id === currentPost.id ? { ...p, likes: res.likes } : p)))
+        setPosts((prev) =>
+          prev.map((p) => (p.id === currentPost.id ? { ...p, likes: res.likes, liked: syncedLiked } : p)),
+        )
       }
     })
+    if (isFirstPost) onLike()
   }
 
   function handleSaveClick() {
@@ -182,18 +200,24 @@ export default function DesktopHome({
     }))
     setPosts((prev) =>
       prev.map((p) =>
-        p.id === currentPost.id ? { ...p, saves: Math.max(0, p.saves + (nextSaved ? 1 : -1)) } : p,
+        p.id === currentPost.id
+          ? { ...p, saves: Math.max(0, p.saves + (nextSaved ? 1 : -1)), saved: nextSaved }
+          : p,
       ),
     )
     void togglePostSaveApi(currentPost.id, resolveUserEmail()).then((res) => {
       if (res && typeof res.saves === 'number') {
+        const syncedSaved = Boolean(res.saved)
         setReactionStates((prev) => ({
           ...prev,
-          [currentPost.id]: { ...(prev[currentPost.id] ?? state), saved: Boolean(res.saved) },
+          [currentPost.id]: { ...(prev[currentPost.id] ?? state), saved: syncedSaved },
         }))
-        setPosts((prev) => prev.map((p) => (p.id === currentPost.id ? { ...p, saves: res.saves } : p)))
+        setPosts((prev) =>
+          prev.map((p) => (p.id === currentPost.id ? { ...p, saves: res.saves, saved: syncedSaved } : p)),
+        )
       }
     })
+    if (isFirstPost) onSave()
   }
 
   function handleShareClick() {
@@ -268,20 +292,22 @@ export default function DesktopHome({
               )}
               <div className="desktop-home-author">
                 <div className="desktop-home-author-avatar">
-                  <Link to={accountProfile(currentPost.author)} aria-label={`Trang cá nhân của ${currentPost.author}`}>
+                  <Link to={accountProfile(currentPost.author, currentPost.authorUsername || currentPost.authorId)} aria-label={`Trang cá nhân của ${currentPost.author}`}>
                     <img src={currentPost.avatar} alt="" />
                   </Link>
-                  <button
-                    type="button"
-                    aria-label={`Kết bạn với ${currentPost.author}`}
-                    aria-pressed={state.following}
-                    onClick={isFirstPost ? onFollow : () => toggleLocalFlag('following')}
-                    className={`desktop-home-friend ${state.following ? 'bg-white text-amber' : 'bg-amber text-white'}`}
-                  >
-                    {state.following ? <Check size={12} strokeWidth={3} /> : <Plus size={13} strokeWidth={3} />}
-                  </button>
+                  {!isOwnAuthor(currentPost.authorId) && (
+                    <button
+                      type="button"
+                      aria-label={`Kết bạn với ${currentPost.author}`}
+                      aria-pressed={activeFollowing}
+                      onClick={() => void toggleAuthorFriend(currentPost.author, currentPost.authorId)}
+                      className={`desktop-home-friend ${activeFollowing ? 'bg-white text-amber' : 'bg-amber text-white'}`}
+                    >
+                      {activeFollowing ? <Check size={12} strokeWidth={3} /> : <Plus size={13} strokeWidth={3} />}
+                    </button>
+                  )}
                 </div>
-                <Link to={accountProfile(currentPost.author)}>{currentPost.author}</Link>
+                <Link to={accountProfile(currentPost.author, currentPost.authorUsername || currentPost.authorId)}>{currentPost.author}</Link>
               </div>
               {activeCaption && <p>{activeCaption}</p>}
               {currentPost.tags && currentPost.tags.length > 0 && (
@@ -298,7 +324,10 @@ export default function DesktopHome({
                     <button
                       type="button"
                       aria-expanded={state.expanded}
-                      onClick={() => toggleLocalFlag('expanded')}
+                      onClick={() => {
+                        toggleLocalFlag('expanded')
+                        if (isFirstPost) onExpand()
+                      }}
                     >
                       {state.expanded ? 'Ẩn bớt' : '… thêm'}
                     </button>

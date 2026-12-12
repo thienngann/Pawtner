@@ -12,6 +12,14 @@ dist
 dist-ssr
 *.local
 
+# Local environment files. Track only the templates.
+.env
+.env.*
+!.env.example
+
+/backend/target/
+/backend/uploads/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

@@ -19,7 +19,10 @@ import SearchBar from '../../../shared/ui/SearchBar'
 import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
 import { normalizeSearch } from '../../../shared/utils/normalizeSearch'
 import { accountId, accountProfile, friends } from '../../../features/profile/user/profileData'
+import { initialsFromName } from '../../../features/profile/socialApi'
 import { formatServicePrice } from '../../../features/places/mapPlaces'
+import { shopProfilePath } from '../../../features/shops/shopApi'
+import { useShops } from '../../../features/shops/useShopRequest'
 import { blockedAccountsKey, readBlockedAccounts, readPreference, setAccountBlocked } from '../../../features/settings/accountPreferences'
 import { signedInEmail } from '../../../features/moderation/session'
 import { deleteChatConversation, findChatMessageMatch, formatChatMessageTime, readChatHistory, removeChatMessage, saveSentChatMessage } from '../../../features/chat/chatMessages'
@@ -48,6 +51,7 @@ type Conversation = {
   unread: number
   messages: Message[]
   isShop?: boolean
+  profilePath?: string
   showWhenActive?: boolean
   appointment?: { id: string; reference?: string; pet: string; service: string; date: string; status: string; price?: string }
 }
@@ -156,9 +160,9 @@ function ChatBack({ to }: { to: string }) {
   )
 }
 
-function ChatProfileLink({ name, initials, size }: { name: string; initials: string; size?: AvatarSize }) {
+function ChatProfileLink({ name, initials, profilePath = accountProfile(name), size }: Pick<Conversation, 'name' | 'initials' | 'profilePath'> & { size?: AvatarSize }) {
   return (
-    <Link to={accountProfile(name)} aria-label={`Xem hồ sơ ${name}`} className="shrink-0 rounded-full focus-visible:outline-amber">
+    <Link to={profilePath} aria-label={`Xem hồ sơ ${name}`} className="shrink-0 rounded-full focus-visible:outline-amber">
       <ChatAvatar initials={initials} size={size} />
     </Link>
   )
@@ -276,7 +280,7 @@ function ChatThread({ conversation, shopOwner, desktop, optionsOpen, ready, busy
   const messageTime = useRef<HTMLTimeElement>(null)
   const [selectedMessageId, setSelectedMessageId] = useState<ChatMessageId>()
   const [expandedMessageId, setExpandedMessageId] = useState<ChatMessageId>()
-  const { id, name, initials, messages, unread, appointment } = conversation
+  const { id, name, initials, profilePath, messages, unread, appointment } = conversation
   const selectedMessage = messages.find((message) => message.id === selectedMessageId)
   const Bubble = desktop ? 'p' : 'button'
 
@@ -306,7 +310,7 @@ function ChatThread({ conversation, shopOwner, desktop, optionsOpen, ready, busy
     <div className={`${viewportClass} min-w-0 ${desktop ? 'rounded-[25px] bg-white px-2.5' : ''}`}>
       <header className={`flex shrink-0 items-center border-auth-line py-2.5 ${desktop ? 'gap-4 rounded-t-[25px] border px-5' : 'gap-2 border-b px-3'}`}>
         {!desktop && <ChatBack to="/chat" />}
-        <ChatProfileLink name={name} initials={initials} size={desktop ? 'default' : 'small'} />
+        <ChatProfileLink name={name} initials={initials} profilePath={profilePath} size={desktop ? 'default' : 'small'} />
         <h1 className={`min-w-0 flex-1 truncate font-bold ${desktop ? 'text-base' : 'text-lg'}`}>{name}</h1>
         <Link to={`/chat/${id}${optionsOpen ? '' : '/options'}${search}`} aria-label={optionsOpen ? 'Đóng tùy chọn đoạn chat' : 'Tùy chọn đoạn chat'} aria-expanded={optionsOpen} className={`${backClass} ${desktop ? '' : optionsOpen ? 'bg-search-surface max-lg:hover:bg-search-surface' : 'max-lg:hover:bg-search-surface'}`}>
           <EllipsisVertical size={desktop ? 18 : 22} />
@@ -340,7 +344,7 @@ function ChatThread({ conversation, shopOwner, desktop, optionsOpen, ready, busy
               <li key={messageId} ref={highlighted ? searchResult : undefined} tabIndex={highlighted ? -1 : undefined} className={highlighted ? 'focus:outline-none' : undefined}>
                 {before && <p className="mb-2 text-center text-xs font-semibold text-muted">{before}</p>}
                 <div className={`group flex items-end ${desktop ? 'gap-3' : 'gap-2'} ${outgoing ? 'justify-end' : ''}`}>
-                  {showAvatar && <ChatProfileLink name={name} initials={initials} size={desktop ? 'conversation' : 'small'} />}
+                  {showAvatar && <ChatProfileLink name={name} initials={initials} profilePath={profilePath} size={desktop ? 'conversation' : 'small'} />}
                   <div className={`flex min-w-0 max-w-[80%] flex-col gap-1.5 ${outgoing ? 'items-end' : ''} ${!outgoing && !showAvatar ? desktop ? 'ml-[52px]' : 'ml-11' : ''}`}>
                     {bubbleText && (
                       <Bubble type={desktop ? undefined : 'button'} aria-expanded={desktop ? undefined : expanded} onClick={desktop ? undefined : toggleDetails} data-search-match={highlightedText || undefined} className={`max-w-full break-words rounded-hero text-left focus-visible:outline-amber ${highlightedText ? 'w-fit ring-1 ring-inset ring-amber' : ''} ${removedForEveryone
@@ -411,7 +415,7 @@ function ChatOptions({ conversation, desktop = false, blocked, ready, onAction }
   ready: boolean
   onAction: (action: ChatDialog) => void
 }) {
-  const { id, name, initials, messages } = conversation
+  const { id, name, initials, profilePath = accountProfile(name), messages } = conversation
   const { search } = useLocation()
   const attachments = messages.toReversed().flatMap((message) => message.attachments ?? [])
   const management = (
@@ -427,11 +431,11 @@ function ChatOptions({ conversation, desktop = false, blocked, ready, onAction }
     return (
       <aside data-chat-options aria-label="Tùy chọn đoạn chat" className="min-h-0 overflow-y-auto rounded-[25px] border border-auth-line bg-white px-4 pb-5 pt-9 [&_button]:text-[13px]">
         <header className="flex flex-col items-center gap-3.5">
-          <ChatProfileLink name={name} initials={initials} size="large" />
+          <ChatProfileLink name={name} initials={initials} profilePath={profilePath} size="large" />
           <h2 className="break-words text-center text-base font-bold">{name}</h2>
         </header>
         <div className="mt-10 border-t border-gray-200 pt-2">
-          <Link to={accountProfile(name)} className="flex min-h-11 items-center gap-5 rounded-field px-1 text-[13px] font-semibold focus-visible:outline-amber">
+          <Link to={profilePath} className="flex min-h-11 items-center gap-5 rounded-field px-1 text-[13px] font-semibold focus-visible:outline-amber">
             <CircleUserRound size={24} className="shrink-0 text-cocoa" />
             Trang cá nhân
           </Link>
@@ -451,11 +455,11 @@ function ChatOptions({ conversation, desktop = false, blocked, ready, onAction }
     <section className="px-3.5 pb-8 pt-2.5">
       <ChatBack to={`/chat/${id}${search}`} />
       <header className="mt-3 flex flex-col items-center gap-3.5">
-        <ChatProfileLink name={name} initials={initials} size="large" />
+        <ChatProfileLink name={name} initials={initials} profilePath={profilePath} size="large" />
         <h1 className="text-lg font-bold">{name}</h1>
       </header>
       <div className="my-6 grid grid-cols-4 gap-1">
-        <Link to={accountProfile(name)} className="flex min-w-0 flex-col items-center gap-1 text-center text-[11px] font-semibold">
+        <Link to={profilePath} className="flex min-w-0 flex-col items-center gap-1 text-center text-[11px] font-semibold">
           <CircleUserRound size={22} className="text-cocoa" />
           Trang cá nhân
         </Link>
@@ -508,6 +512,7 @@ export default function Chat() {
   const navigate = useNavigate()
   const { search } = useLocation()
   const { conversationId } = useParams()
+  const shops = useShops()
   const [searchParams] = useSearchParams()
   const requestedAppointmentId = searchParams.get('appointment')
   const showOptions = useMatch('/chat/:conversationId/options')
@@ -524,7 +529,12 @@ export default function Chat() {
     })
   }
   const deleted = new Set(chatHistory?.deletedConversations.map(({ conversationId }) => conversationId))
-  const items = (shopOwner ? [...ownerConversations.values()] : conversations).map((item) => {
+  const shopConversations: Conversation[] = shops.status === 'ready' ? shops.data.map(({ id, name }) => ({
+    id, name, initials: initialsFromName(name), profilePath: shopProfilePath(id),
+    time: '', unread: 0, messages: [], isShop: true, showWhenActive: true,
+  })) : []
+  const baseConversations = shopOwner ? [...ownerConversations.values()] : conversations
+  const items = [...baseConversations, ...shopConversations].map((item) => {
     const replies = chatHistory?.messages.filter((message) => message.conversationId === item.id) ?? []
     const removals = chatHistory?.removals.filter((removal) => removal.conversationId === item.id) ?? []
     const sample = chatHistory && !deleted.has(item.id) ? item.messages : []
@@ -544,7 +554,7 @@ export default function Chat() {
     ? items.find(({ id }) => id === conversationId)
     : desktop ? visibleItems[0] : undefined
   const activeId = conversation?.id
-  const peerId = conversation ? accountId(conversation.name) : undefined
+  const peerId = conversation && (conversation.profilePath ? conversation.id : accountId(conversation.name))
   const blocked = peerId !== undefined && blockedIds.includes(peerId)
   const activeDialog = dialog?.conversationId === activeId ? dialog?.kind : undefined
   const shopAppointments = !shopOwner && conversation?.isShop
@@ -659,7 +669,13 @@ export default function Chat() {
     }
   }
 
-  if (conversationId && !conversation) return <Navigate to="/chat" replace />
+  const missingConversation = conversationId && !conversation
+  if (missingConversation && shops.status === 'ready') return <Navigate to="/chat" replace />
+  const conversationStatus = missingConversation && (
+    shops.status === 'error'
+      ? <p role="alert" className="p-5 text-sm">{shops.message}</p>
+      : <p role="status" className="p-5 text-sm">Đang tải cuộc trò chuyện…</p>
+  )
 
   const thread = conversation && (
     <ChatThread
@@ -691,7 +707,7 @@ export default function Chat() {
         {!shopOwner && <DesktopSidebar compact />}
         <ChatList desktop shopOwner={shopOwner} items={visibleItems} active={conversation} historyStatus={historyStatus} />
         <main aria-label="Nội dung đoạn chat" className={`grid min-h-0 min-w-0 pl-2.5 ${showOptions ? 'grid-cols-[minmax(0,1fr)_clamp(225px,22vw,330px)] gap-2.5' : ''}`}>
-          {thread}
+          {thread || conversationStatus}
           {showOptions && conversation && <ChatOptions desktop conversation={conversation} blocked={blocked} ready={chatHistory !== undefined} onAction={openDialog} />}
         </main>
         {confirmation}
@@ -705,7 +721,7 @@ export default function Chat() {
         ? showOptions
           ? <ChatOptions conversation={conversation} blocked={blocked} ready={chatHistory !== undefined} onAction={openDialog} />
           : thread
-        : <ChatList shopOwner={shopOwner} items={visibleItems} historyStatus={historyStatus} />}
+        : conversationStatus || <ChatList shopOwner={shopOwner} items={visibleItems} historyStatus={historyStatus} />}
       {confirmation}
     </AuthLayout>
   )

@@ -3,10 +3,11 @@ import { useCallback, useContext, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { DesktopComposerContext } from '../../shared/layout/desktopComposerContext'
 import { ownShopOverviewPath, ownShopProfilePath, setShopOwner } from '../../features/profile/shop/shopProfileData'
-import { setAccountEmail } from '../../features/profile/accountEmail'
+import { useLogout } from '../../features/auth/useLogout'
 import { readPreference, shopSettingsPath } from '../../features/settings/accountPreferences'
-import { setShopRegistrationEmail, switchToShopAccount } from '../../features/profile/shop/shopRegistration'
+import { switchToShopAccount } from '../../features/profile/shop/shopRegistration'
 import brandIcon from '../../assets/desktop-home/brand.svg'
+import { useNotifications } from '../../features/notifications/notificationContext'
 import DesktopNotifications from './DesktopNotifications'
 import DesktopSearch from './DesktopSearch'
 import './desktopHome.css'
@@ -32,6 +33,7 @@ export default function DesktopSidebar({ compact = false }: {
 }) {
   const location = useLocation()
   const navigate = useNavigate()
+  const { logout, error, pending } = useLogout(() => setShopOwner(false))
   const shopOwner = readPreference('shop-owner', false)
   const [searchParams] = useSearchParams()
   const searchLabel = location.pathname === '/search' ? searchParams.get('q')?.trim() || 'Tìm kiếm' : 'Tìm kiếm'
@@ -41,6 +43,7 @@ export default function DesktopSidebar({ compact = false }: {
   const [activePanel, setActivePanel] = useState<{ kind: 'search' | 'notifications'; locationKey: string } | null>(null)
   const closePanel = useCallback(() => setActivePanel(null), [])
   if (activePanel !== null && activePanel.locationKey !== location.key) setActivePanel(null)
+  const { unreadCount, retry } = useNotifications()
   const notificationsOpen = activePanel?.kind === 'notifications' && activePanel.locationKey === location.key && !composerOpen
   const searchOpen = activePanel?.kind === 'search' && activePanel.locationKey === location.key && !composerOpen
 
@@ -62,7 +65,10 @@ export default function DesktopSidebar({ compact = false }: {
           return to ? (
             <Link key={label} to={to} state={uploads ? { composerBackground: location } : undefined} aria-haspopup={uploads ? 'dialog' : undefined} aria-current={active ? 'page' : undefined}>{content}</Link>
           ) : (
-            <button key={label} ref={trigger} type="button" onClick={() => setActivePanel(notificationsOpen ? null : { kind: 'notifications', locationKey: location.key })} aria-haspopup="dialog" aria-expanded={notificationsOpen} aria-controls={notificationsOpen ? 'desktop-notifications' : undefined}>{content}</button>
+            <button key={label} ref={trigger} type="button" className="relative" onClick={() => {
+              if (!notificationsOpen) retry()
+              setActivePanel(notificationsOpen ? null : { kind: 'notifications', locationKey: location.key })
+            }} aria-haspopup="dialog" aria-expanded={notificationsOpen} aria-controls={notificationsOpen ? 'desktop-notifications' : undefined} aria-label={`Thông báo, ${unreadCount} chưa đọc`}>{content}{unreadCount > 0 && <small aria-hidden="true" className="absolute right-0 top-1/2 -translate-y-1/2 rounded-full bg-amber px-1.5 text-xs text-white">{unreadCount}</small>}</button>
           )
         })}
       </nav>
@@ -72,19 +78,16 @@ export default function DesktopSidebar({ compact = false }: {
             setShopOwner(false)
             navigate('/profile', { replace: true })
           } else {
-            navigate(switchToShopAccount())
+            void switchToShopAccount().then((path) => navigate(path))
           }
         }}>
           <ArrowLeftRight size={24} color="black" aria-hidden="true" /><span>{shopOwner ? 'Tài khoản cá nhân' : 'Tài khoản cửa hàng'}</span>
         </button>
-        <Link to="/login" replace onClick={() => {
-          setShopOwner(false)
-          setAccountEmail()
-          setShopRegistrationEmail()
-        }}><LogOut size={24} aria-hidden="true" /><span>Đăng xuất</span></Link>
+        <button type="button" onClick={logout} disabled={pending}><LogOut size={24} aria-hidden="true" /><span>Đăng xuất</span></button>
+        {error && <p role="alert" className="text-xs text-booking-danger">{error}</p>}
       </div>
     </aside>
-    {notificationsOpen && <DesktopNotifications trigger={trigger} onClose={closePanel} shopOwner={shopOwner} />}
+    {notificationsOpen && <DesktopNotifications trigger={trigger} onClose={closePanel} />}
     {searchOpen && <DesktopSearch trigger={searchTrigger} onClose={closePanel} />}
     </>
   )

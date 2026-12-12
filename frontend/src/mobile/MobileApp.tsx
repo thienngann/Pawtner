@@ -1,9 +1,9 @@
 import AdminWorkspace from '../desktop/admin/AdminWorkspace'
-import { isAdmin, signedInEmail } from '../features/moderation/session'
-import { readModeration } from '../features/moderation/moderation'
 import { useEffect, useState } from 'react'
-import { NotificationReadContext } from '../features/feed/notificationReadContext'
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useMatch } from 'react-router-dom'
+import { refreshAuthSession, useAuthSession } from '../features/auth/authSession'
+import { NotificationProvider } from '../features/notifications/NotificationProvider'
+import NotificationToastHost from '../shared/ui/NotificationToastHost'
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useMatch, useParams } from 'react-router-dom'
 import ForgotPassword from './shared/auth/ForgotPassword'
 import Register from './shared/auth/Register'
 import ResetPassword from './shared/auth/ResetPassword'
@@ -34,7 +34,6 @@ import { HealthRecordFormPage, PetProfileFormPage } from './user/pets/PetProfile
 import { petsPath } from '../features/pets/petProfileStore'
 import { readPreference, settingsPath, shopSettingsPath } from '../features/settings/accountPreferences'
 import { ShopSettingsGuard, ShopNotificationSettings, ShopLanguageSettings, ShopSecuritySettings, ShopTwoStepSettings } from './shop/settings/ShopSettings'
-import ShopInformationSettings from './shop/settings/ShopInformationSettings'
 import { EditProfileSettings, PasswordSettings } from './shared/settings/AccountPreferencePages'
 import { BlockedAccountsSettings, LanguageSettings, NotificationSettings, PrivacySettings } from './shared/settings/SystemPreferencePages'
 import HelpCenter from './shared/settings/HelpCenter'
@@ -48,14 +47,26 @@ import OwnerShopProfile, { ownShopPhotosPath, publicShopPhotosPath } from '../de
 import useDesktopViewport from '../shared/layout/useDesktopViewport'
 import { DesktopComposerContext } from '../shared/layout/desktopComposerContext'
 
+const publicPaths = new Set(['/', '/login', '/register', '/forgot-password', '/verify-otp', '/reset-password', '/reset-success'])
+
 export default function MobileApp() {
-  const notificationReadState = useState<string[]>([])
+  useEffect(() => {
+    const refresh = () => { void refreshAuthSession() }
+    refresh()
+    const timer = window.setInterval(refresh, 30_000)
+    window.addEventListener('focus', refresh)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [])
 
   return (
     <BrowserRouter>
-      <NotificationReadContext.Provider value={notificationReadState}>
+      <NotificationProvider>
         <AppRoutes />
-      </NotificationReadContext.Provider>
+        <NotificationToastHost />
+      </NotificationProvider>
     </BrowserRouter>
   )
 }
@@ -69,22 +80,32 @@ function AppRoutes() {
     window.addEventListener('storage', update)
     return () => window.removeEventListener('storage', update)
   }, [])
+  const session = useAuthSession()
   const desktop = useDesktopViewport()
-  const desktopOwner = desktop && !isAdmin() && readPreference('shop-owner', false)
+  const admin = session?.user.role === 'ADMIN'
+  const owner = session?.user.role === 'SHOP_OWNER'
+  const desktopOwner = desktop && owner && readPreference('shop-owner', false)
   const location = useLocation()
   const composer = useMatch('/posts/new/:picker?')
   const showComposerModal = desktop && Boolean(composer)
   const composerBackground = showComposerModal ? location.state?.composerBackground ?? '/home' : undefined
 
-  const locked = !isAdmin() && readModeration().accounts[signedInEmail()]?.lockReason
-  if (locked && location.pathname !== '/login') return <Navigate to="/login" replace />
-  if (isAdmin() && ['/home', '/home/comments', '/'].includes(location.pathname)) return <Navigate to="/admin" replace />
+  const path = location.pathname.replace(/\/+$/, '') || '/'
+  const publicShop = /^\/shops\/[0-9a-f-]{36}\/(profile|information|reviews)$/i.test(path)
+  if (!publicPaths.has(path) && !publicShop && path !== '/map') {
+    if (session === undefined) return <p role="status" className="p-6">Đang kiểm tra phiên đăng nhập…</p>
+    if (!session) return <Navigate to="/login" replace />
+  }
+  if (admin && ['/home', '/home/comments', '/'].includes(path)) return <Navigate to="/admin" replace />
+  if (session && (path === '/login' || path === '/register')) {
+    return <Navigate to={admin ? '/admin' : owner ? ownShopOverviewPath : '/home'} replace />
+  }
 
   return (
     <DesktopComposerContext.Provider value={showComposerModal}>
       <Routes location={composerBackground}>
         <Route path="/" element={desktop ? <LandingPage /> : <Login />} />
-        <Route path="/admin/*" element={isAdmin() ? <AdminWorkspace desktop={desktop} /> : <Navigate to="/login" replace />} />
+        <Route path="/admin/*" element={admin ? <AdminWorkspace desktop={desktop} /> : <Navigate to="/home" replace />} />
         <Route path="/login" element={<Login />} />
         <Route element={desktopOwner ? <DesktopOwnerLayout /> : undefined}>
           <Route path="/home/comments?" element={<Home insideOwnerLayout={desktopOwner} />} />
@@ -112,7 +133,7 @@ function AppRoutes() {
         <Route element={desktop ? <DesktopOwnerLayout registration /> : undefined}>
           <Route path={shopRegistrationPath} element={<ShopRegistrationPage />} />
         </Route>
-        <Route element={desktop ? desktopOwner ? <DesktopOwnerLayout /> : <Navigate to="/profile" replace /> : undefined}>
+        <Route element={!owner ? <Navigate to="/profile" replace /> : desktop && desktopOwner ? <DesktopOwnerLayout /> : undefined}>
           <Route path={ownShopProfilePath} element={desktop ? <OwnerShopProfile /> : <ShopProfile />} />
           <Route path={`${ownShopProfilePath}/friends`} element={desktop ? <OwnerShopProfile showFriends /> : <ShopProfile showFriends />} />
           <Route path={`${ownShopProfilePath}/friends/requests`} element={desktop ? <OwnerShopProfile showFriends /> : <ShopProfile showFriends />} />
@@ -125,7 +146,7 @@ function AppRoutes() {
           <Route path={shopSettingsPath} element={<ShopSettingsGuard />}>
             <Route index element={desktop ? <OwnerSettings /> : <ShopProfile showSettings />} />
             <Route path="personal" element={<EditProfileSettings shop />} />
-            <Route path="information" element={<ShopInformationSettings />} />
+            <Route path="information" element={<Navigate to={ownShopManagementPath} replace />} />
             <Route path="notifications" element={<ShopNotificationSettings />} />
             <Route path="security" element={<ShopSecuritySettings />} />
             <Route path="security/password" element={<PasswordSettings shop />} />
@@ -156,6 +177,7 @@ function AppRoutes() {
           <Route path=":petId/health/:recordId/edit" element={<HealthRecordFormPage />} />
         </Route>
         <Route path="/profile/saved-places" element={<SavedPlaces />} />
+        <Route path="/profile/:accountId/saved-places" element={<SavedPlaces />} />
         <Route path="/profile/:accountId" element={<Profile />} />
         <Route path="/profile/:accountId/pets" element={<PetProfiles />} />
         <Route path="/profile/friends" element={<Profile showFriends />} />
@@ -170,6 +192,7 @@ function AppRoutes() {
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/reset-success" element={<ResetSuccess />} />
         <Route path="/verify-otp" element={<VerifyOtp />} />
+        <Route path="/:handle" element={<HandleProfileRedirect />} />
         <Route path="*" element={<Login />} />
       </Routes>
       {showComposerModal && (
@@ -179,4 +202,12 @@ function AppRoutes() {
       )}
     </DesktopComposerContext.Provider>
   )
+}
+
+function HandleProfileRedirect() {
+  const { handle } = useParams()
+  if (handle?.startsWith('@') && handle.length > 1) {
+    return <Navigate to={`/profile/${encodeURIComponent(handle.slice(1))}`} replace />
+  }
+  return <Login />
 }
