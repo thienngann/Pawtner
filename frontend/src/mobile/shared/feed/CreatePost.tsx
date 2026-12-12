@@ -207,6 +207,7 @@ function labelToOption(label?: string): PostVisibilityOption {
 export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
   const navigate = useNavigate()
   const { state } = useLocation()
+  const userEmail = resolveUserEmail()
   const shopOwner = readPreference('shop-owner', false)
   const devUser = getDevSocialUser()
   const [apiProfile, setApiProfile] = useState<ProfileDto | null>(null)
@@ -316,16 +317,18 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
                   uploadedVideoUrl = uploaded.videoUrl
                 }
 
+                const trimmedCaption = caption.trim()
                 const created = await createPostApi(
                   {
                     author: author.name,
-                    caption: caption.trim(),
+                    caption: trimmedCaption,
+                    hashtags: '',
                     placeName: location || null,
                     tags: selectedTags,
                     videoSrc: uploadedVideoUrl,
                     visibility,
                   },
-                  resolveUserEmail(),
+                  userEmail,
                 )
 
                 if (!created) {
