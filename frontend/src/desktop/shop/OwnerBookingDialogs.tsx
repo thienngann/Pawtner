@@ -1,3 +1,4 @@
+import type { DayHours } from '../../features/profile/shop/shopRegistration'
 import { ChevronLeft, ChevronRight, PawPrint } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
@@ -47,7 +48,7 @@ function relativeMonth(day: string, offset: number) {
   return date.toISOString().slice(0, 10)
 }
 
-function FreeSlotPicker({ item, items, close, apply, error }: { item: ShopAppointment; items: ShopAppointment[]; close: () => void; apply: (action: AppointmentAction) => void; error: string }) {
+function FreeSlotPicker({ item, items, close, apply, error, busy, weeklyHours }: { item: ShopAppointment; items: ShopAppointment[]; close: () => void; apply: (action: AppointmentAction) => void; error: string; busy: boolean; weeklyHours?: DayHours[] }) {
   const [mode, setMode] = useState<'near' | 'calendar'>('near')
   const [view, setView] = useState<'week' | 'month'>('week')
   const [anchor, setAnchor] = useState(currentDay)
@@ -58,7 +59,7 @@ function FreeSlotPicker({ item, items, close, apply, error }: { item: ShopAppoin
   const monthStart = relativeMonth(anchor, 0)
   const monthGrid = addDays(monthStart, -weekday(monthStart))
   const days = Array.from({ length: view === 'week' ? 7 : 42 }, (_, index) => addDays(view === 'week' ? weekStart : monthGrid, index))
-  const nearestDays = Array.from({ length: 21 }, (_, index) => addDays(currentDay(), index)).filter((day) => availableSlots(day, item, items).length).slice(0, 7)
+  const nearestDays = Array.from({ length: 21 }, (_, index) => addDays(currentDay(), index)).filter((day) => availableSlots(day, item, items, weeklyHours).length).slice(0, 7)
   const nearestDay = nearestDays.includes(selectedDay) ? selectedDay : nearestDays[0]
   const activeDay = mode === 'near' ? nearestDay : selectedDay
 
@@ -77,7 +78,7 @@ function FreeSlotPicker({ item, items, close, apply, error }: { item: ShopAppoin
     <AppointmentSummary item={item} />
     {review && slot ? <>
       <div className="owner-card owner-stack"><h2>Thời gian hẹn</h2><p>Khung hiện tại <strong>{item.date}</strong></p><p>Khung mới <strong>{formatSlot(slot)}</strong></p></div>
-      <div className="owner-actions justify-end"><button className="owner-button" type="button" onClick={() => setReview(false)}>Quay lại</button><button className="owner-button owner-button-primary" type="button" onClick={() => apply({ type: 'move', slot })}>Xác nhận đổi lịch</button></div>
+      <div className="owner-actions justify-end"><button className="owner-button" type="button" onClick={() => setReview(false)}>Quay lại</button><button className="owner-button owner-button-primary" type="button" disabled={busy} onClick={() => apply({ type: 'move', slot })}>Xác nhận đổi lịch</button></div>
     </> : <>
       <div className="owner-actions"><button className="owner-button" type="button" aria-pressed={mode === 'near'} onClick={() => { setMode('near'); setSlot(undefined) }}>Khung trống gần nhất</button><button className="owner-button" type="button" aria-pressed={mode === 'calendar'} onClick={() => { setMode('calendar'); setSlot(undefined) }}>Tự chọn trên lịch</button></div>
       {mode === 'near' ? <div className="owner-actions">
@@ -95,7 +96,7 @@ function FreeSlotPicker({ item, items, close, apply, error }: { item: ShopAppoin
         <div className="owner-calendar" data-view={view}>
           {weekDays.map((label) => <strong className="owner-calendar-label" key={label}>{label}</strong>)}
           {days.map((day) => {
-            const slots = availableSlots(day, item, items)
+            const slots = availableSlots(day, item, items, weeklyHours)
             return <div className="owner-calendar-day" key={day} data-outside={view === 'month' && !day.startsWith(anchor.slice(0, 7)) || undefined}>
               <button type="button" aria-pressed={day === selectedDay} title={displayDay(day)} onClick={() => dayChanged(day)}><strong>{view === 'month' ? Number(day.slice(8)) : displayDay(day).slice(0, 5)}</strong><small>{slots.length ? `${slots.length} khung trống` : 'Hết khung'}</small></button>
               {view === 'week' && slots.slice(0, 4).map((option) => <button type="button" className="owner-slot" key={option.time} aria-pressed={slot?.day === day && slot.time === option.time} onClick={() => { setSelectedDay(day); setSlot(option) }}>{option.time}</button>)}
@@ -104,8 +105,8 @@ function FreeSlotPicker({ item, items, close, apply, error }: { item: ShopAppoin
         </div>
       </>}
       {activeDay && <section className="owner-stack"><h2>Khung giờ trống · {displayDay(activeDay)}</h2><div className="owner-actions">
-        {availableSlots(activeDay, item, items).map((option) => <button type="button" className="owner-button" key={option.time} aria-pressed={slot?.day === option.day && slot.time === option.time} onClick={() => setSlot(option)}>{option.time}</button>)}
-        {!availableSlots(activeDay, item, items).length && <p role="status">Ngày này không còn khung giờ phù hợp.</p>}
+        {availableSlots(activeDay, item, items, weeklyHours).map((option) => <button type="button" className="owner-button" key={option.time} aria-pressed={slot?.day === option.day && slot.time === option.time} onClick={() => setSlot(option)}>{option.time}</button>)}
+        {!availableSlots(activeDay, item, items, weeklyHours).length && <p role="status">Ngày này không còn khung giờ phù hợp.</p>}
       </div></section>}
       <div className="owner-actions justify-between"><p>{slot ? `Đã chọn ${formatSlot(slot)}` : 'Chọn ngày và giờ để tiếp tục.'}</p><button type="button" className="owner-button owner-button-primary" disabled={!slot} onClick={() => setReview(true)}>Kiểm tra thay đổi</button></div>
     </>}
@@ -115,15 +116,15 @@ function FreeSlotPicker({ item, items, close, apply, error }: { item: ShopAppoin
 
 const cancelReasons = ['Ca bị trùng / kín lịch', 'Đột xuất đóng cửa / nhân sự bận', 'Khách yêu cầu hủy', 'Lý do khác']
 
-export function AppointmentDialog({ mode, item, items, close, apply, error, editRecord }: {
+export function AppointmentDialog({ mode, item, items, close, apply, error, editRecord, busy, weeklyHours }: {
   mode: BookingMode; item: ShopAppointment; items: ShopAppointment[]; close: () => void
-  apply: (action: AppointmentAction) => void; error: string; editRecord: () => void
+  apply: (action: AppointmentAction) => void; error: string; editRecord: () => void; busy: boolean; weeklyHours?: DayHours[]
 }) {
-  if (mode === 'move') return <FreeSlotPicker item={item} items={items} close={close} apply={apply} error={error} />
+  if (mode === 'move') return <FreeSlotPicker item={item} items={items} close={close} apply={apply} error={error} busy={busy} weeklyHours={weeklyHours} />
   const canFinish = hasFinalRecord(item)
   const rejecting = mode === 'cancel' && item.status === 'Chờ xác nhận'
   const title = rejecting ? 'Từ chối lịch hẹn' : mode === 'cancel' && isHealthAppointment(item) ? 'Hủy lượt khám' : mode === 'finish' && isHealthAppointment(item) ? 'Hoàn tất lượt khám' : labels[mode]
-  const suggested = Array.from({ length: 7 }, (_, index) => addDays(currentDay(), index)).flatMap((day) => availableSlots(day, item, items)).slice(0, 8)
+  const suggested = Array.from({ length: 7 }, (_, index) => addDays(currentDay(), index)).flatMap((day) => availableSlots(day, item, items, weeklyHours)).slice(0, 8)
   return <BookingDialog title={title} close={close}>
     <AppointmentSummary item={item} />
     <form className="owner-stack" onSubmit={(event) => {
@@ -145,7 +146,7 @@ export function AppointmentDialog({ mode, item, items, close, apply, error, edit
       </> : mode === 'finish' ? <section className="owner-card owner-stack"><h2>Kiểm tra hồ sơ trước khi hoàn tất</h2><p>{canFinish ? 'Hồ sơ đã có kết quả và sẵn sàng hoàn tất.' : 'Cần lưu kết quả chăm sóc hoặc khám trước khi hoàn tất.'}</p>{!canFinish && <button type="button" className="owner-button" onClick={editRecord}>Cập nhật hồ sơ</button>}</section> :
         <p>{mode === 'confirm' ? 'Xác nhận yêu cầu và đưa lịch hẹn vào danh sách đã xác nhận.' : 'Chuyển lịch hẹn sang đang thực hiện để có thể cập nhật hồ sơ.'}</p>}
       {error && <p role="alert" className="owner-error">{error}</p>}
-      <div className="owner-actions justify-end"><button type="button" className="owner-button" onClick={close}>Quay lại</button><button type="submit" className={mode === 'cancel' ? 'owner-button owner-button-danger' : 'owner-button owner-button-primary'} disabled={mode === 'finish' && !canFinish}>{mode === 'cancel' ? `Xác nhận ${rejecting ? 'từ chối' : 'hủy'}` : title}</button></div>
+      <div className="owner-actions justify-end"><button type="button" className="owner-button" onClick={close}>Quay lại</button><button type="submit" className={mode === 'cancel' ? 'owner-button owner-button-danger' : 'owner-button owner-button-primary'} disabled={busy || (mode === 'finish' && !canFinish)}>{mode === 'cancel' ? `Xác nhận ${rejecting ? 'từ chối' : 'hủy'}` : title}</button></div>
     </form>
   </BookingDialog>
 }

@@ -1,3 +1,4 @@
+import type { DayHours } from '../../../features/profile/shop/shopRegistration'
 import { useState } from 'react'
 import type { ShopAppointment } from '../../../features/booking/shopBookingData'
 import { readShopAppointments } from '../../../features/booking/shopBookingStore'
@@ -7,8 +8,8 @@ import FormSelect from '../../../shared/forms/FormSelect'
 import { AppointmentSummary, BookingButton, BookingIcon, BookingModal, Notice } from './ShopBookingUi'
 import styles from './ShopBookingDetails.module.css'
 
-export default function ShopBookingReschedule({ item, appointments, onClose, onSave }: {
-  item: ShopAppointment; appointments: ShopAppointment[]; onClose: () => void; onSave: (patch: Partial<ShopAppointment>) => boolean
+export default function ShopBookingReschedule({ item, appointments, real, weeklyHours, onClose, onSave }: {
+  item: ShopAppointment; appointments: ShopAppointment[]; real?: boolean; weeklyHours?: DayHours[]; onClose: () => void; onSave: (patch: Partial<ShopAppointment>) => Promise<boolean>
 }) {
   const [mode, setMode] = useState<'nearest' | 'calendar'>('nearest')
   const [view, setView] = useState<'week' | 'month'>('week')
@@ -16,17 +17,18 @@ export default function ShopBookingReschedule({ item, appointments, onClose, onS
   const [serviceName, setServiceName] = useState(item.service)
   const [reason, setReason] = useState('')
   const [selected, setSelected] = useState<{ day: string; time: string }>()
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const initialDay = isoDate(dateParts(item).date)
   const [cursor, setCursor] = useState(initialDay)
   const [selectedDay, setSelectedDay] = useState(initialDay)
   const publishedShop = readPublishedShop()
-  const services = [{ name: item.service, duration: `${item.duration ?? 60} phút`, price: item.price }, ...readShopServices().filter(service => !item.medical && !item.services?.length && service.active && service.name !== item.service).map(service => ({ ...service, price: service.price ?? undefined }))]
+  const services = [{ name: item.service, duration: `${item.duration ?? 60} phút`, price: item.price }, ...(real ? [] : readShopServices()).filter(service => !item.medical && !item.services?.length && service.active && service.name !== item.service).map(service => ({ ...service, price: service.price ?? undefined }))]
   const service = services.find(service => service.name === serviceName) ?? services[0]
   const duration = Number.parseInt(service.duration) || 60
   function hours(day: string) {
     const index = (fromDate(day).getDay() + 6) % 7
-    return publishedShop.weeklyHours?.[index] ?? publishedShop
+    return real ? (weeklyHours?.find(({ isoDay }) => isoDay === index + 1) ?? { opensAt: '08:00', closesAt: '18:00' }) : (publishedShop.weeklyHours?.[index] ?? publishedShop)
   }
   function slots(day: string, items = appointments) {
     const { opensAt, closesAt } = hours(day)
@@ -59,12 +61,15 @@ export default function ShopBookingReschedule({ item, appointments, onClose, onS
   }
   function validate() {
     if (!choice || !reason.trim()) { setError('Vui lòng chọn khung giờ và nhập lý do thay đổi.'); return false }
-    if (!slots(choice.day, readShopAppointments()).includes(choice.time)) { setError('Khung giờ này không còn trống. Vui lòng chọn khung giờ khác.'); setReview(false); return false }
+    if (!slots(choice.day, real ? appointments : readShopAppointments()).includes(choice.time)) { setError('Khung giờ này không còn trống. Vui lòng chọn khung giờ khác.'); setReview(false); return false }
     setError(''); return true
   }
-  function save() {
-    if (!validate() || !choice) return
-    if (!onSave({ date: `${displayDate(choice.day)} - ${choice.time}`, service: serviceName, duration, price: service.price, rescheduleReason: reason.trim() })) setError('Chưa lưu được thay đổi. Vui lòng thử lại.')
+  async function save() {
+    if (busy || !validate() || !choice) return
+    setBusy(true)
+    const saved = await onSave({ date: `${displayDate(choice.day)} - ${choice.time}`, service: serviceName, duration, price: service.price, rescheduleReason: reason.trim() })
+    setBusy(false)
+    if (!saved) setError('Chưa lưu được thay đổi. Vui lòng thử lại.')
   }
   // A limited number of separated suggestions keeps the week calendar legible.
   function suggestions(day: string) {
@@ -73,7 +78,7 @@ export default function ShopBookingReschedule({ item, appointments, onClose, onS
     if (selected?.day === day && !suggested.includes(selected.time)) suggested.push(selected.time)
     return suggested
   }
-  const footer = <div className={styles.rescheduleFooter}><p>{review ? `Trạng thái sau khi lưu: ${item.status}` : mode === 'nearest' ? 'Trạng thái hiện tại được giữ nguyên sau khi đổi lịch.' : `Chỉ hiển thị khung trống đủ ${duration} phút.`}</p><BookingButton variant="outline" onClick={review ? () => setReview(false) : onClose}>{review ? 'Quay lại' : 'Hủy'}</BookingButton><BookingButton disabled={!choice || !reason.trim()} onClick={review ? save : () => { if (validate()) setReview(true) }}>{review ? 'Lưu thay đổi' : 'Tiếp tục'}</BookingButton></div>
+  const footer = <div className={styles.rescheduleFooter}><p>{review ? `Trạng thái sau khi lưu: ${item.status}` : mode === 'nearest' ? 'Trạng thái hiện tại được giữ nguyên sau khi đổi lịch.' : `Chỉ hiển thị khung trống đủ ${duration} phút.`}</p><BookingButton variant="outline" onClick={review ? () => setReview(false) : onClose}>{review ? 'Quay lại' : 'Hủy'}</BookingButton><BookingButton disabled={busy || !choice || !reason.trim()} onClick={review ? save : () => { if (validate()) setReview(true) }}>{review ? 'Lưu thay đổi' : 'Tiếp tục'}</BookingButton></div>
   return <BookingModal title={review ? 'Lưu thay đổi lịch hẹn' : mode === 'calendar' ? 'Chọn lịch trống' : 'Chỉnh sửa lịch hẹn'} subtitle={review ? 'Xác nhận thông tin trước khi áp dụng lịch mới.' : mode === 'calendar' ? 'Xem khung giờ trống theo tuần hoặc tháng để đổi lịch hẹn.' : 'Chọn dịch vụ và một khung giờ còn trống của cửa hàng.'} onClose={onClose} wide footer={footer}>
     <AppointmentSummary item={item} compact />
     {error && <p role="alert" className={styles.error}>{error}</p>}

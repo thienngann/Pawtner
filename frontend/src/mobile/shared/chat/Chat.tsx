@@ -28,10 +28,10 @@ import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
 import Button from '../../../shared/ui/Button'
 import DialogHeader from '../../../shared/ui/DialogHeader'
 import { normalizeSearch } from '../../../shared/utils/normalizeSearch'
-import { accountId, accountProfile, friends } from '../../../features/profile/user/profileData'
+import { accountId } from '../../../features/profile/user/profileData'
 import { initialsFromName } from '../../../features/profile/socialApi'
 import { formatServicePrice, places } from '../../../features/places/mapPlaces'
-import { shopProfilePath } from '../../../features/shops/shopApi'
+import { shopDetailsPath, shopProfilePath } from '../../../features/shops/shopApi'
 import { useShops } from '../../../features/shops/useShopRequest'
 import { blockedAccountsKey, readBlockedAccounts, readPreference, setAccountBlocked } from '../../../features/settings/accountPreferences'
 import { signedInEmail } from '../../../features/moderation/session'
@@ -1461,7 +1461,13 @@ export default function Chat() {
   function openDialog(kind: ChatDialog) {
     if (!activeId) return
     if (kind === 'search') setSearchTarget(undefined)
-    if (kind === 'quick-booking') setQuickBookPet(undefined)
+    if (kind === 'quick-booking') {
+      if (conversation?.isShop && /^[0-9a-f-]{36}$/i.test(conversation.id)) {
+        navigate(shopDetailsPath(conversation.id))
+        return
+      }
+      setQuickBookPet(undefined)
+    }
     setDialog({ conversationId: activeId, kind })
   }
 
@@ -1592,6 +1598,10 @@ export default function Chat() {
         onClose={() => setDialog(undefined)}
         onQuickBook={(petLabel) => {
           setQuickBookPet(petLabel)
+          if (conversation?.isShop && /^[0-9a-f-]{36}$/i.test(conversation.id)) {
+            navigate(shopDetailsPath(conversation.id))
+            return
+          }
           setDialog({ conversationId: conversation.id, kind: 'quick-booking' })
         }}
       />

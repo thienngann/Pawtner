@@ -2,7 +2,6 @@ package pawtner.shop;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.math.BigDecimal;
-import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -11,7 +10,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 
 import pawtner.common.ApiException;
 
@@ -45,7 +47,10 @@ public class ShopController {
     }
 
     @GetMapping("/{id}")
-    public ShopDetails detail(@PathVariable("id") String id, HttpServletRequest request) {
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ, noRollbackFor = ApiException.class)
+    public ShopDetails detail(@PathVariable("id") String id, HttpServletRequest request,
+            @RequestParam(defaultValue="0") int page, @RequestParam(defaultValue="20") int size) {
+        CustomerReviewController.validatePage(page, size);
         UUID shopId = parseId(id);
         var shop = jdbc.sql(SHOP_SUMMARIES + "WHERE shop.id = :id")
                 .param("id", shopId)
@@ -57,19 +62,12 @@ public class ShopController {
                 """)
                 .param("id", shopId)
                 .query(ShopService.class).list();
-        var reviews = jdbc.sql("""
-                SELECT review.id, reviewer.full_name AS reviewer_name,
-                       review.rating, review.comment, review.created_at
-                FROM verified_shop_reviews review JOIN users reviewer ON reviewer.id = review.user_id
-                WHERE review.shop_id = :id
-                ORDER BY review.created_at DESC, review.id
-                """)
-                .param("id", shopId)
-                .query(ShopReview.class).list();
+        var reviews = CustomerReviewController.page(jdbc, shopId, page, size);
         return new ShopDetails(shop.id(), shop.name(), shop.address(), shop.phone(), shop.openingHours(),
                 shop.imageUrl(), shop.category(), shop.description(), shop.averageRating(), shop.reviewCount(),
                 shop.openNow(), shop.acceptingBookings(), shop.isSaved(), shop.latitude(), shop.longitude(), shop.contactEmail(),
-                media.shop(shopId).stream().map(ShopMedia.Reference::url).toList(), OwnedShopService.weeklyHours(jdbc, shopId), services, reviews);
+                media.shop(shopId).stream().map(ShopMedia.Reference::url).toList(), OwnedShopService.weeklyHours(jdbc, shopId),
+                services, reviews.subList(0, Math.min(size, reviews.size())), page, reviews.size() > size);
     }
 
     private static UUID parseId(String id) {
@@ -96,9 +94,9 @@ public class ShopController {
     public record ShopDetails(UUID id, String name, String address, String phone, String openingHours,
             String imageUrl, String category, String description, BigDecimal averageRating, long reviewCount,
             boolean openNow, boolean acceptingBookings, boolean isSaved, Double latitude, Double longitude, String contactEmail,
-            List<String> photos, List<OwnedShopService.DayHours> weeklyHours, List<ShopService> services, List<ShopReview> reviews) {}
+            List<String> photos, List<OwnedShopService.DayHours> weeklyHours, List<ShopService> services,
+            List<CustomerReviewController.DisplayReview> reviews, int reviewPage, boolean hasMoreReviews) {}
 
     public record ShopService(UUID id, String name, BigDecimal price, String description, Integer durationMinutes) {}
 
-    public record ShopReview(UUID id, String reviewerName, int rating, String comment, OffsetDateTime createdAt) {}
 }

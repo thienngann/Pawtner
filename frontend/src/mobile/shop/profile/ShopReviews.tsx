@@ -1,3 +1,7 @@
+import { useOwnerReviewSummary } from '../../../features/shops/useShopRequest'
+import OwnerReviewDashboard from './OwnerReviewDashboard'
+import type { ShopReview } from '../../../features/shops/shopApi'
+import { refreshOwnedShops, useOwnedShop } from '../../../features/profile/shop/ownedShop'
 import { ChevronLeft, MessageCircle, Send, Star, Store, ThumbsUp } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
@@ -125,7 +129,7 @@ function ReplyForm({ initialValue, onCancel, onSave }: { initialValue: string; o
   )
 }
 
-export default function ShopReviews({ visitor = false, embedded = false }: { visitor?: boolean; embedded?: boolean }) {
+function LegacyShopReviews({ visitor = false, embedded = false }: { visitor?: boolean; embedded?: boolean }) {
   const { state } = useLocation()
   const desktop = useDesktopViewport()
   const scoreId = useId()
@@ -246,4 +250,40 @@ export default function ShopReviews({ visitor = false, embedded = false }: { vis
     </>
   )
   return embedded ? <section className="owner-card">{content}</section> : <AuthLayout>{content}</AuthLayout>
+}
+
+const reviewDate = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' })
+
+export function ReviewWithReply({ review, children }: { review: ShopReview; children?: ReactNode }) {
+  const initials = review.reviewerName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
+  return <ShopReviewCard review={{ name: review.reviewerName, initials, date: reviewDate.format(new Date(review.createdAt)), score: review.rating, text: review.comment }}>
+    {review.replyContent && review.replyCreatedAt && <aside className="rounded-field bg-booking-surface p-3 text-sm">
+      <p className="font-bold">Phản hồi của cửa hàng</p>
+      <time dateTime={review.replyUpdatedAt ?? review.replyCreatedAt} className="text-xs text-settings-copy">{reviewDate.format(new Date(review.replyUpdatedAt ?? review.replyCreatedAt))}</time>
+      <p className="whitespace-pre-wrap break-words">{review.replyContent}</p>
+    </aside>}
+    {children}
+  </ShopReviewCard>
+}
+
+function OwnerReviews({ embedded }: { embedded: boolean }) {
+  const state = useOwnedShop()
+  const shop = state?.profiles?.[0]?.shop
+  const content = state?.error ? <p role="alert">{state.error} <button type="button" onClick={() => void refreshOwnedShops(state.user)}>Thử lại</button></p>
+    : shop ? <OwnerReviewDashboard key={shop.id} shopId={shop.id} shopName={shop.name} />
+      : <p role="status">{state?.profiles ? 'Chưa có cửa hàng.' : 'Đang tải cửa hàng…'}</p>
+  return embedded ? content : <AuthLayout>{content}</AuthLayout>
+}
+
+export default function ShopReviews({ visitor = false, embedded = false }: { visitor?: boolean; embedded?: boolean }) {
+  return visitor ? <LegacyShopReviews visitor embedded={embedded} /> : <OwnerReviews embedded={embedded} />
+}
+
+export function OwnerRatingPreview({ shopId }: { shopId: string }) {
+  const result = useOwnerReviewSummary(shopId)
+  if (result.status === 'loading') return <p role="status">Đang tải đánh giá…</p>
+  if (result.status === 'error') return <p role="alert">{result.message}</p>
+  return result.data?.averageRating == null ? <p>Chưa có đánh giá.</p> : (
+    <p><strong>{result.data.averageRating.toLocaleString('vi-VN')}</strong> / 5 · {result.data.reviewCount} lượt</p>
+  )
 }

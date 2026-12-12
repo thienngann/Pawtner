@@ -1,3 +1,5 @@
+import { OwnerServicePreview } from './OwnerServices'
+import { OwnerRatingPreview } from './ShopReviews'
 import { Pencil, Star } from 'lucide-react'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
@@ -67,7 +69,7 @@ export default function ShopInformationPage({ visitor = false }: { visitor?: boo
             <h2 className="text-xl font-bold leading-7 max-lg:text-lg">Dịch vụ cửa hàng</h2>
             {visitor && <Link to={publicShopServicesPath} state={{ fromInformation: true }} className="text-xs font-bold text-caramel focus-visible:outline-amber">Xem dịch vụ</Link>}
           </div>
-          <ShopServiceList services={services} />
+          {owner ? <OwnerServicePreview shopId={owner.shop.id} /> : <ShopServiceList services={services} />}
         </section>
 
         {visitor ? (
@@ -91,9 +93,9 @@ export default function ShopInformationPage({ visitor = false }: { visitor?: boo
                 <h3 className="text-xl font-bold leading-7 max-lg:text-lg">Đánh giá</h3>
                 <span className="text-xs font-bold text-caramel">Xem tất cả</span>
               </div>
-              <p className="flex items-center gap-1.5"><Star size={20} className="text-settings-copy" aria-hidden="true" /><span><strong>{shopRating.score}</strong> / 5 · {shopRating.reviews} lượt</span></p>
+              {owner ? <OwnerRatingPreview shopId={owner.shop.id} /> : <p className="flex items-center gap-1.5"><Star size={20} className="text-settings-copy" aria-hidden="true" /><span><strong>{shopRating.score}</strong> / 5 · {shopRating.reviews} lượt</span></p>}
             </Link>
-            <dl><Detail label="Người theo dõi">{shopRating.followers}</Detail></dl>
+            {visitor && <dl><Detail label="Người theo dõi">{shopRating.followers}</Detail></dl>}
           </div>
         </InformationCard>
 

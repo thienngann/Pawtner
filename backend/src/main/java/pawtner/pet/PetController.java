@@ -41,7 +41,8 @@ public class PetController {
     public record Entry(@NotNull Kind kind, @NotBlank String title, @NotNull @PastOrPresent LocalDate occurredOn,
             LocalDate reminderOn, String dose, @Positive BigDecimal weightKg, String clinic, String clinician,
             String notes, String medication, String instructions, Boolean active) {}
-    public record Result(@NotBlank String performed, String findings, String notes, String medication, String instructions) {}
+    public record Result(@NotBlank String performed, String findings, String notes, String medication, String instructions,
+            String weight, JsonNode health) {}
 
     private UUID user(HttpServletRequest request) {
         var resolver = resolvers.getIfAvailable();
@@ -178,7 +179,9 @@ public class PetController {
                 UNION ALL
                 SELECT (a.scheduled_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date,a.id,
                     a.care_result || jsonb_build_object('source','APPOINTMENT','appointmentId',a.id,
-                        'shopId',s.shop_id,'occurredOn',(a.scheduled_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date,'service',s.name)
+                        'shopId',s.shop_id,'occurredOn',(a.scheduled_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date,
+                        'service',coalesce((SELECT string_agg(i.name, ' · ' ORDER BY i.position)
+                            FROM appointment_services i WHERE i.appointment_id=a.id), s.name))
                 FROM appointments a JOIN services s ON s.id=a.service_id
                 WHERE a.pet_id=? AND a.status='COMPLETED' AND a.care_result IS NOT NULL
             ) timeline ORDER BY day DESC,id

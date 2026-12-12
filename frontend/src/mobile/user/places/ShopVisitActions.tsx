@@ -46,7 +46,7 @@ export default function ShopVisitActions({ shop, details: loadedDetails, desktop
       }
     }
     if (!bookingDetails?.acceptingBookings) return
-    if (!bookingDetails.services.length) {
+    if (!bookingDetails.services.some(({ durationMinutes }) => durationMinutes !== null)) {
       setShowNoServices(true)
       return
     }
@@ -62,7 +62,7 @@ export default function ShopVisitActions({ shop, details: loadedDetails, desktop
     onClearService?.()
   }
 
-  const services = shopBookingServices(details)
+  const services = shopBookingServices(details).filter(({ duration }) => duration)
   const bookingButtonProps: BookingButtonProps = {
     disabled: loading || !currentShop.acceptingBookings || (!details && !loadOnBook),
     'aria-haspopup': currentShop.acceptingBookings && (loadOnBook || details?.services.length === 0 || (session && services.length > 0))
@@ -91,7 +91,7 @@ export default function ShopVisitActions({ shop, details: loadedDetails, desktop
           place={{
             id: details.id, name: details.name, address: details.address ?? undefined, hours: details.openingHours ?? undefined,
             photos: details.photos.length ? details.photos : details.imageUrl ? [details.imageUrl] : [],
-            services, weeklyHours: details.weeklyHours, storesLocally: true,
+            services, weeklyHours: details.weeklyHours, serverBooking: true,
           }}
           initialService={initialService}
           onClose={closeBooking}

@@ -5,7 +5,7 @@ import { AppointmentCustomer, AppointmentHeader, BookingButton, BookingModal, No
 import ShopBookingHealth from './ShopBookingHealth'
 import styles from './ShopBookingDetails.module.css'
 
-export type ProfileProps = { item: ShopAppointment; onClose: () => void; onSave: (patch: Partial<ShopAppointment>, message: string) => boolean; actions?: ReactNode; notice?: string }
+export type ProfileProps = { item: ShopAppointment; onClose: () => void; onSave: (patch: Partial<ShopAppointment>, message: string) => boolean | Promise<boolean>; actions?: ReactNode; notice?: string }
 export default function ShopBookingProfile({ editCareOnOpen = false, showReadOnlyClose = false, ...props }: ProfileProps & { editCareOnOpen?: boolean; showReadOnlyClose?: boolean }) {
   const key = `${props.item.id}-${props.item.status}`
   if (isHealthAppointment(props.item)) return <ShopBookingHealth key={key} {...props} showReadOnlyClose={showReadOnlyClose} />
@@ -14,6 +14,7 @@ export default function ShopBookingProfile({ editCareOnOpen = false, showReadOnl
 function CareProfile({ item, onClose, onSave, actions, notice, editOnOpen }: ProfileProps & { editOnOpen: boolean }) {
   const [tab, setTab] = useState('current')
   const [editing, setEditing] = useState(false)
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [care, setCare] = useState<CareRecord>(item.care ?? { weight: item.weight ?? '', condition: '', performed: '', notes: '' })
   const formId = useId()
@@ -21,19 +22,22 @@ function CareProfile({ item, onClose, onSave, actions, notice, editOnOpen }: Pro
   const showForm = editable && (editOnOpen || editing)
   const currentCare = item.care ?? care
   const field = (key: keyof CareRecord, value: string) => setCare(current => ({ ...current, [key]: value }))
-  function save(event: FormEvent) {
+  async function save(event: FormEvent) {
     event.preventDefault()
-    if (!editable) return
+    if (!editable || busy) return
     if (!care.performed.trim() || !care.condition.trim()) { setError('Vui lòng nhập tình trạng và việc đã thực hiện.'); return }
-    if (onSave({ care: { ...care, performed: care.performed.trim() }, weight: care.weight }, `Đã lưu cập nhật hồ sơ ${item.pet}.`)) {
+    setBusy(true)
+    const saved = await onSave({ care: { ...care, performed: care.performed.trim() }, weight: care.weight }, `Đã lưu cập nhật hồ sơ ${item.pet}.`)
+    setBusy(false)
+    if (saved) {
       setEditing(false); setError('')
     } else setError('Chưa lưu được hồ sơ. Vui lòng thử lại.')
   }
   function cancelEdit() { setCare(item.care ?? care); setEditing(false); setError('') }
   return <BookingModal title="Hồ sơ thú cưng" subtitle={`Lịch #${item.reference ?? item.id}`} drawer onClose={onClose}
     footer={<><p>Chỉ cập nhật lần chăm sóc này. Lịch sử được giữ nguyên.</p>
-      {tab === 'current' && editable && (editOnOpen ? <BookingButton type="submit" form={formId}>Lưu hồ sơ chăm sóc</BookingButton>
-        : editing ? <div className={styles.footerActions}><BookingButton variant="outline" onClick={cancelEdit}>Hủy</BookingButton><BookingButton type="submit" form={formId}>Lưu cập nhật</BookingButton></div>
+      {tab === 'current' && editable && (editOnOpen ? <BookingButton type="submit" disabled={busy} form={formId}>Lưu hồ sơ chăm sóc</BookingButton>
+        : editing ? <div className={styles.footerActions}><BookingButton variant="outline" onClick={cancelEdit}>Hủy</BookingButton><BookingButton type="submit" disabled={busy} form={formId}>Lưu cập nhật</BookingButton></div>
         : <BookingButton onClick={() => { setCare(item.care ?? care); setEditing(true) }}>Cập nhật hồ sơ</BookingButton>)}
       {item.audit?.[0] && <small>Cập nhật: {new Date(item.audit[0].date).toLocaleString('vi-VN')} · {item.audit[0].by}</small>}
     </>}>
