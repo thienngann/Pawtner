@@ -71,11 +71,12 @@ export function SettingsCard({ title, description, children }: {
   )
 }
 
-export function SettingsForm({ children, saveLabel = 'Lưu thay đổi', storageKey, value, onValidate, note, backTo = settingsPath, primaryOnly = false, onSave }: {
+export function SettingsForm({ children, saveLabel = 'Lưu thay đổi', storageKey, value, onValidate, note, backTo = settingsPath, primaryOnly = false, onSave, saveDisabled = false }: {
   children: ReactNode
   saveLabel?: string
   storageKey?: string
-  onSave?: () => void
+  onSave?: (data: FormData) => void | boolean | Promise<boolean>
+  saveDisabled?: boolean
   value?: unknown
   onValidate?: (data: FormData) => string
   note?: string
@@ -94,18 +95,20 @@ export function SettingsForm({ children, saveLabel = 'Lưu thay đổi', storage
     }
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const message = onValidate?.(new FormData(event.currentTarget))
+    if (saveDisabled) return
+    const data = new FormData(event.currentTarget)
+    const message = onValidate?.(data)
     if (message) {
       setError(message)
       return
     }
     try {
-      onSave?.()
+      if (onSave && await onSave(data) === false) return
       if (storageKey) localStorage.setItem(`pawtner:settings:${storageKey}`, JSON.stringify(value))
-    } catch {
-      setError('Không thể lưu thay đổi trên thiết bị này.')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Không thể lưu thay đổi trên thiết bị này.')
       return
     }
     close(true)
@@ -117,7 +120,7 @@ export function SettingsForm({ children, saveLabel = 'Lưu thay đổi', storage
       {error && <p role="alert" className="text-sm font-semibold text-booking-danger">{error}</p>}
       <div className={desktop ? 'desktop-settings-actions' : primaryOnly ? 'flex justify-end' : 'grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2.5'}>
         {!primaryOnly && <Button variant="cancel" className="px-2 text-center !text-sm" onClick={() => close()}>Hủy thay đổi</Button>}
-        <Button type="submit" className={`min-h-11 !h-auto py-1 text-center ${primaryOnly ? 'min-w-[140px] max-w-full px-5' : 'px-3'}`}>{saveLabel}</Button>
+        <Button type="submit" disabled={saveDisabled} className={`min-h-11 !h-auto py-1 text-center ${primaryOnly ? 'min-w-[140px] max-w-full px-5' : 'px-3'}`}>{saveLabel}</Button>
       </div>
       {note && <p className={settingsCopyClass}>{note}</p>}
     </form>

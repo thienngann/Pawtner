@@ -1,8 +1,8 @@
 import PostFeedViewer from '../../shared/feed/PostFeedViewer'
-import { Bookmark, Grid2X2, Heart, MapPin, Menu, PawPrint, Settings, UserRoundMinus, UserRoundPlus } from 'lucide-react'
-import { useState, type MouseEvent, type ReactNode } from 'react'
+import { Bookmark, Check, Grid2X2, Heart, MapPin, Menu, PawPrint, Settings, UserRoundMinus, UserRoundPlus, X } from 'lucide-react'
+import { useCallback, useEffect, useState, type MouseEvent, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { readPreference, settingsPath, shopSettingsPath } from '../../../features/settings/accountPreferences'
+import { readBlockedAccounts, readPreference, setAccountBlocked, settingsPath, shopSettingsPath } from '../../../features/settings/accountPreferences'
 import { readAccountEmail } from '../../../features/profile/accountEmail'
 import { places } from '../../../features/places/mapPlaces'
 import { readShopAppointments } from '../../../features/booking/shopBookingStore'
@@ -19,12 +19,13 @@ import OwnerShopProfile from '../../../desktop/shop/OwnerShopProfile'
 import '../../../desktop/user/desktopProfile.css'
 import { ProfileHeader, ProfileIdentity, ProfileShortcut, ProfileShortcuts, VideoGrid } from '../../shared/profile/ProfileSections'
 import { ownShopProfilePath, publicShopProfilePath, shopAccountId } from '../../../features/profile/shop/shopProfileData'
-import { setShopRegistrationEmail, switchToShopAccount } from '../../../features/profile/shop/shopRegistration'
+import { switchToShopAccount } from '../../../features/profile/shop/shopRegistration'
 import ProfileAccountActions from '../../shared/profile/ProfileAccountActions'
 import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
 import { petsPath } from '../../../features/pets/petProfileStore'
 import { readSamplePostReactions, samplePostPreview } from '../../../features/feed/samplePostReactions'
-import { accountId as getAccountId, findProfile, friends, isFriend, likedProfileVideos, otherAccountFriends, ownAccountId, ownProfile, profileVideos, publicProfileVideos, readFriendshipChanges, savedProfileVideos, saveFriendshipChanges, withFriendInvite, withoutFriend } from '../../../features/profile/user/profileData'
+import { accountId as getAccountId, findProfile, friends, incomingFriendRequests, isFriend, likedProfileVideos, otherAccountFriends, ownAccountId, ownProfile, profileVideos, publicProfileVideos, readFriendshipChanges, savedProfileVideos, saveFriendshipChanges, withFriendInvite, withoutFriend, withoutFriendInvite } from '../../../features/profile/user/profileData'
+import { getDevSocialUser, initialsFromName, isUuid, resolveBackendUserId, socialApi, SocialApiError, type FriendRequestDto, type ProfileDto, type PublicProfileDto } from '../../../features/profile/socialApi'
 
 const videosTab = `Video: ${profileVideos.length}` as const
 const tabs = [videosTab, 'Đã lưu', 'Đã thích'] as const
@@ -39,18 +40,12 @@ function formatSlugName(slug: string) {
     .join(' ')
 }
 
-function initialsFromName(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean)
-  if (!parts.length) return 'U'
-  return parts.length === 1
-    ? parts[0].slice(0, 2).toUpperCase()
-    : `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
-}
-
 export default function Profile({ showSettings = false, showFriends = false }: { showSettings?: boolean; showFriends?: boolean }) {
   const { accountId } = useParams()
   const desktop = useDesktopViewport()
   const shopOwner = readPreference('shop-owner', false)
+  const devUser = getDevSocialUser()
+  if (devUser && accountId === devUser) return <Navigate to={showFriends ? '/profile/friends' : '/profile'} replace />
   if (showFriends && accountId === ownAccountId) return <Navigate to="/profile/friends" replace />
   if (showFriends && !desktop) return <Friends />
   if (accountId === shopAccountId) return showFriends
@@ -73,23 +68,119 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
   const location = useLocation()
   const navigate = useNavigate()
   const shopOwner = readPreference('shop-owner', false)
+  const devUser = getDevSocialUser()
+  const mappedUuid = resolveBackendUserId(accountId)
+  const useOwnApi = Boolean(devUser && !accountId)
+  const useOtherApi = Boolean(devUser && accountId && (Boolean(mappedUuid) || !findProfile(accountId)))
+
   const [tab, setTab] = useState<(typeof tabs)[number]>(videosTab)
   const [friendship, setFriendship] = useState(readFriendshipChanges)
+  const [blockedIds, setBlockedIds] = useState(readBlockedAccounts)
   const [accountActionsAnchor, setAccountActionsAnchor] = useState<DOMRect>()
   const accountActionsOpen = Boolean(accountActionsAnchor)
-  const [notice, setNotice] = useState<{ message: string }>()
+  const [notice, setNotice] = useState<{ message: string; variant?: 'success' | 'info' }>()
   const [savedProfile] = useState(() => readPreference<{ name: string; avatar?: string; bio?: string } | null>('profile', null))
   const [friendDialog, setFriendDialog] = useState<'invite' | 'remove'>()
   const [viewerIndex, setViewerIndex] = useState<number | null>(null)
-  if (accountId === ownAccountId && !shopOwner) return <Navigate to="/profile" replace />
 
-  const stateCustomerName = typeof location.state?.customerName === 'string' ? location.state.customerName.trim() : ''
+  const [ownApiProfile, setOwnApiProfile] = useState<ProfileDto | null>(null)
+  const [ownApiFriendCount, setOwnApiFriendCount] = useState<number | null>(null)
+  const [publicApiProfile, setPublicApiProfile] = useState<PublicProfileDto | null>(null)
+  const [apiProfileUnavailable, setApiProfileUnavailable] = useState(false)
+  const [apiConnected, setApiConnected] = useState(false)
+  const [apiOutgoing, setApiOutgoing] = useState<FriendRequestDto | null>(null)
+  const [apiIncoming, setApiIncoming] = useState<FriendRequestDto | null>(null)
+  const [apiBlockedByMe, setApiBlockedByMe] = useState(false)
+  const [loadingApi, setLoadingApi] = useState(useOwnApi || useOtherApi)
+  const [busyAction, setBusyAction] = useState(false)
+  const [apiError, setApiError] = useState('')
+
+  const loadOwnApi = useCallback(async (signal?: AbortSignal) => {
+    if (!useOwnApi || !devUser) return
+    setLoadingApi(true)
+    setApiError('')
+    try {
+      const [me, myFriends] = await Promise.all([
+        socialApi.getOwnProfile(devUser, signal),
+        socialApi.listFriends(devUser, signal),
+      ])
+      if (signal?.aborted) return
+      setOwnApiProfile(me)
+      setOwnApiFriendCount(myFriends.length)
+    } catch (cause) {
+      if (!signal?.aborted) setApiError(cause instanceof Error ? cause.message : 'Không thể tải hồ sơ.')
+    } finally {
+      if (!signal?.aborted) setLoadingApi(false)
+    }
+  }, [useOwnApi, devUser])
+
+  const loadOtherApi = useCallback(async (signal?: AbortSignal) => {
+    if (!useOtherApi || !devUser || !accountId) return
+    setLoadingApi(true)
+    setApiError('')
+    setApiProfileUnavailable(false)
+    try {
+      const [profileResult, friendsList, outgoingList, incomingList, blocksList] = await Promise.all([
+        socialApi.getPublicProfile(devUser, accountId, signal).then(
+          (value) => ({ ok: true as const, value }),
+          (cause) => ({ ok: false as const, cause }),
+        ),
+        socialApi.listFriends(devUser, signal),
+        socialApi.listFriendRequests(devUser, 'outgoing', signal),
+        socialApi.listFriendRequests(devUser, 'incoming', signal),
+        socialApi.listBlocks(devUser, signal),
+      ])
+      if (signal?.aborted) return
+      const resolvedId = profileResult.ok ? profileResult.value.id : mappedUuid
+      const normalizedParam = accountId.replace(/^@/, '').toLowerCase()
+      const matchesTarget = (account: { id: string; username?: string }) =>
+        (resolvedId ? account.id === resolvedId : false)
+        || account.id === accountId
+        || account.username?.toLowerCase() === normalizedParam
+      const blocked = blocksList.some(({ account }) => matchesTarget(account))
+      setApiBlockedByMe(blocked)
+      setApiConnected(friendsList.some((entry) => matchesTarget(entry)))
+      setApiOutgoing(outgoingList.find((entry) => matchesTarget(entry.recipient)) ?? null)
+      setApiIncoming(incomingList.find((entry) => matchesTarget(entry.requester)) ?? null)
+      if (profileResult.ok) {
+        setPublicApiProfile(profileResult.value)
+      } else if (profileResult.cause instanceof SocialApiError && profileResult.cause.status === 404) {
+        setPublicApiProfile(null)
+        setApiProfileUnavailable(true)
+      } else {
+        throw profileResult.cause
+      }
+    } catch (cause) {
+      if (!signal?.aborted) setApiError(cause instanceof Error ? cause.message : 'Không thể tải hồ sơ.')
+    } finally {
+      if (!signal?.aborted) setLoadingApi(false)
+    }
+  }, [useOtherApi, devUser, accountId, mappedUuid])
+
+  useEffect(() => {
+    if (!useOwnApi && !useOtherApi) return
+    const controller = new AbortController()
+    queueMicrotask(() => {
+      if (controller.signal.aborted) return
+      if (useOwnApi) void loadOwnApi(controller.signal)
+      else if (useOtherApi) void loadOtherApi(controller.signal)
+    })
+    return () => controller.abort()
+  }, [useOwnApi, useOtherApi, loadOwnApi, loadOtherApi])
+
+  const targetUuid = publicApiProfile?.id ?? mappedUuid
+
+  if (accountId === ownAccountId || (devUser && targetUuid === devUser)) return <Navigate to="/profile" replace />
+
+  const stateCustomerName = typeof (location.state as { customerName?: unknown } | null)?.customerName === 'string'
+    ? String((location.state as { customerName: string }).customerName).trim()
+    : ''
   const matchedCustomerBooking = accountId
     ? readShopAppointments().find((item) => getAccountId(item.customer) === accountId)
     : undefined
-
   const resolvedFallbackName = stateCustomerName || matchedCustomerBooking?.customer || (accountId ? formatSlugName(accountId) : 'Người dùng')
-  const profile = accountId
+
+  const mockProfile = accountId
     ? findProfile(accountId) ?? {
         name: resolvedFallbackName,
         initials: initialsFromName(resolvedFallbackName),
@@ -100,30 +191,70 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
         name: savedProfile?.name ?? ownProfile.name,
         image: savedProfile?.avatar ?? ownProfile.image,
       }
+  if (!useOwnApi && !useOtherApi && !mockProfile) return <Navigate to="/profile" replace />
+  if (useOtherApi && !loadingApi && !publicApiProfile && !apiProfileUnavailable && !apiError && !mockProfile && !isUuid(accountId ?? '')) {
+    return <Navigate to="/profile" replace />
+  }
 
-  const email = accountId
-    ? accountId.replaceAll('-', '') + '@gmail.com'
-    : readAccountEmail() || 'abc@gmail.com'
-  const friendsPath = accountId ? `/profile/${accountId}/friends` : '/profile/friends'
-  const connected = Boolean(accountId && isFriend(accountId, friendship))
-  const sent = Boolean(accountId && !connected && friendship.sent.includes(accountId))
+  const profile = useOwnApi && ownApiProfile
+    ? { name: ownApiProfile.fullName, initials: initialsFromName(ownApiProfile.fullName), image: ownApiProfile.avatarUrl || ownProfile.image }
+    : useOtherApi && publicApiProfile
+      ? { name: publicApiProfile.fullName, initials: initialsFromName(publicApiProfile.fullName), image: publicApiProfile.avatarUrl || undefined }
+      : useOtherApi && loadingApi
+        ? { name: '', initials: '', image: undefined }
+        : mockProfile ?? { name: 'Người dùng Pawtner', initials: 'P' }
+
+  const email = useOwnApi && ownApiProfile
+    ? `@${ownApiProfile.username}`
+    : useOtherApi && publicApiProfile
+      ? `@${publicApiProfile.username}`
+      : accountId
+        ? isUuid(accountId) ? '' : accountId.replaceAll('-', '') + '@gmail.com'
+        : readAccountEmail() || 'abc@gmail.com'
+  const bio = useOwnApi && ownApiProfile
+    ? ownApiProfile.bio || undefined
+    : useOtherApi && publicApiProfile
+      ? publicApiProfile.bio || undefined
+      : accountId ? undefined : savedProfile?.bio
+  const friendsPath = accountId ? `/profile/${publicApiProfile?.username || accountId}/friends` : '/profile/friends'
+  const connected = useOtherApi ? apiConnected : Boolean(accountId && isFriend(accountId, friendship))
+  const sent = useOtherApi ? Boolean(apiOutgoing) : Boolean(accountId && !connected && friendship.sent.includes(accountId))
+  const isBlockedLocal = Boolean(!useOtherApi && accountId && blockedIds.includes(accountId))
   const reactions = readSamplePostReactions()
-  const isSavedTab = tab === 'Đã lưu'
+  const canViewPets = !accountId || (useOtherApi ? Boolean(publicApiProfile?.canViewPets) : true)
+  const canViewSavedVideos = !accountId || Boolean(useOtherApi && publicApiProfile?.canViewSavedVideos)
+  const canViewLikedVideos = !accountId || Boolean(useOtherApi && publicApiProfile?.canViewLikedVideos)
+  const canViewSavedPlaces = !accountId || Boolean(useOtherApi && publicApiProfile?.canViewSavedPlaces)
+  const visibleTabs = tabs.filter((item) => (item !== 'Đã lưu' || canViewSavedVideos) && (item !== 'Đã thích' || canViewLikedVideos))
+  const visibleDesktopTabs = desktopTabs.filter((item) => (item !== 'Đã lưu' || canViewSavedVideos) && (item !== 'Đã thích' || canViewLikedVideos))
+  const activeTab = visibleTabs.includes(tab) ? tab : videosTab
+  const isSavedTab = activeTab === 'Đã lưu'
   const reactionVideos = isSavedTab ? savedProfileVideos : likedProfileVideos
   const hasSamplePost = reactions[isSavedTab ? 'saved' : 'liked']
   const ownReactionVideos = hasSamplePost ? [samplePostPreview, ...reactionVideos] : reactionVideos
-  const videos = tab === videosTab
+  const videos = activeTab === videosTab
     ? accountId ? publicProfileVideos : profileVideos
     : accountId ? [] : ownReactionVideos
 
   const customerBookings = accountId && shopOwner
     ? readShopAppointments().filter((item) => getAccountId(item.customer) === accountId)
     : []
-  const customerChatId = typeof location.state?.conversationId === 'string'
-    ? location.state.conversationId
-    : matchedCustomerBooking
-      ? shopCustomerConversationId(matchedCustomerBooking)
-      : undefined
+  const stateConversationId = typeof (location.state as { conversationId?: unknown } | null)?.conversationId === 'string'
+    ? String((location.state as { conversationId: string }).conversationId)
+    : undefined
+  const customerChatId = stateConversationId
+    ?? (matchedCustomerBooking ? shopCustomerConversationId(matchedCustomerBooking) : undefined)
+
+  const ownMockFriendCount = [...friends, ...incomingFriendRequests.filter(({ name }) => (friendship.accepted ?? []).includes(getAccountId(name)))]
+    .filter(({ name }) => {
+      const id = getAccountId(name)
+      return isFriend(id, friendship) && !blockedIds.includes(id)
+    }).length
+  const friendCount = useOwnApi && ownApiFriendCount !== null
+    ? ownApiFriendCount
+    : accountId
+      ? isUuid(accountId) ? 0 : otherAccountFriends(accountId, desktop).filter(({ name }) => !blockedIds.includes(getAccountId(name))).length
+      : ownMockFriendCount
 
   function updateFriendship(next: typeof friendship) {
     saveFriendshipChanges(next)
@@ -131,12 +262,120 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
     setFriendDialog(undefined)
   }
 
+  async function sendApiInvite(note: string) {
+    if (!devUser || !targetUuid || busyAction) return
+    setBusyAction(true)
+    setApiError('')
+    try {
+      const created = await socialApi.sendFriendRequest(devUser, targetUuid, note)
+      setApiOutgoing(created)
+      setFriendDialog(undefined)
+      setNotice({ message: `Đã gửi lời mời kết bạn cho ${profile.name}.` })
+    } catch (cause) {
+      setApiError(cause instanceof Error ? cause.message : 'Không thể gửi lời mời kết bạn.')
+    } finally {
+      setBusyAction(false)
+    }
+  }
+
+  async function cancelApiInvite() {
+    if (!devUser || !apiOutgoing || busyAction) return
+    setBusyAction(true)
+    setApiError('')
+    try {
+      await socialApi.cancelFriendRequest(devUser, apiOutgoing.id)
+      setApiOutgoing(null)
+      setNotice({ message: `Đã hủy lời mời gửi tới ${profile.name}.` })
+    } catch (cause) {
+      setApiError(cause instanceof Error ? cause.message : 'Không thể hủy lời mời kết bạn.')
+    } finally {
+      setBusyAction(false)
+    }
+  }
+
+  async function resolveApiIncoming(accept: boolean) {
+    if (!devUser || !apiIncoming || busyAction) return
+    setBusyAction(true)
+    setApiError('')
+    try {
+      await socialApi.resolveFriendRequest(devUser, apiIncoming.id, accept ? 'ACCEPTED' : 'DECLINED')
+      setApiIncoming(null)
+      if (accept) {
+        setApiConnected(true)
+        setNotice({ message: `Kết bạn thành công với ${profile.name}.` })
+      } else {
+        setNotice({ message: `Đã từ chối lời mời kết bạn của ${profile.name}.` })
+      }
+    } catch (cause) {
+      setApiError(cause instanceof Error ? cause.message : 'Không thể xử lý lời mời kết bạn.')
+    } finally {
+      setBusyAction(false)
+    }
+  }
+
+  async function confirmApiUnfriend() {
+    if (!devUser || !targetUuid || busyAction) return
+    setBusyAction(true)
+    setApiError('')
+    try {
+      await socialApi.unfriend(devUser, targetUuid)
+      setApiConnected(false)
+      setFriendDialog(undefined)
+      setNotice({ message: `Đã hủy kết bạn với ${profile.name}.` })
+    } catch (cause) {
+      setApiError(cause instanceof Error ? cause.message : 'Không thể hủy kết bạn.')
+    } finally {
+      setBusyAction(false)
+    }
+  }
+
+  async function unblockThisAccount() {
+    if (useOtherApi && devUser && targetUuid) {
+      setBusyAction(true)
+      setApiError('')
+      try {
+        await socialApi.unblockUser(devUser, targetUuid)
+        if (accountId) setAccountBlocked(accountId, false)
+        setAccountBlocked(targetUuid, false)
+        setApiBlockedByMe(false)
+        await loadOtherApi()
+        setNotice({ message: 'Đã bỏ chặn tài khoản.' })
+      } catch (cause) {
+        setApiError(cause instanceof Error ? cause.message : 'Không thể bỏ chặn tài khoản.')
+      } finally {
+        setBusyAction(false)
+      }
+      return
+    }
+    if (accountId) {
+      setBlockedIds(setAccountBlocked(accountId, false))
+      setNotice({ message: 'Đã bỏ chặn tài khoản.' })
+    }
+  }
+
+  function handleFriendActionClick() {
+    if (connected) {
+      setFriendDialog('remove')
+      return
+    }
+    if (sent) {
+      if (useOtherApi) {
+        void cancelApiInvite()
+      } else if (accountId) {
+        updateFriendship(withoutFriendInvite(friendship, accountId))
+        setNotice({ message: `Đã hủy lời mời gửi tới ${profile.name}.` })
+      }
+      return
+    }
+    setFriendDialog('invite')
+  }
+
   function closeSettings() {
     navigate('/profile', { replace: true })
   }
 
   function switchRole() {
-    navigate(switchToShopAccount(), { replace: showSettings })
+    void switchToShopAccount().then((path) => navigate(path, { replace: showSettings }))
   }
 
   function openMenu(event: MouseEvent<HTMLButtonElement>) {
@@ -160,6 +399,36 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
     )
   }
 
+  const showBlockedState = (useOtherApi && apiProfileUnavailable) || isBlockedLocal
+
+  if (showBlockedState) {
+    const blockedByViewer = useOtherApi ? apiBlockedByMe : isBlockedLocal
+    return layout(
+      <div className="flex flex-col items-start gap-4 px-5 py-8">
+        <h1 className="text-xl font-bold text-ink">
+          {blockedByViewer ? 'Bạn đã chặn tài khoản này' : 'Không thể hiển thị hồ sơ'}
+        </h1>
+        <p className="text-sm text-muted">
+          {blockedByViewer
+            ? 'Bạn đã chặn tài khoản này nên nội dung và tương tác giữa hai bên đang bị ẩn.'
+            : 'Hồ sơ này không khả dụng hoặc đang giới hạn quyền riêng tư.'}
+        </p>
+        {apiError && <p role="alert" className="text-sm font-semibold text-booking-danger">{apiError}</p>}
+        <div className="flex flex-wrap gap-3">
+          {blockedByViewer && (
+            <Button size="social" disabled={busyAction} className="w-auto px-4" onClick={() => void unblockThisAccount()}>
+              {busyAction ? 'Đang xử lý…' : 'Bỏ chặn'}
+            </Button>
+          )}
+          <Link to="/profile" className="inline-flex min-h-10 items-center rounded-pill border border-auth-line px-4 text-sm font-bold text-ink">
+            Quay lại hồ sơ của tôi
+          </Link>
+        </div>
+      </div>,
+      null,
+    )
+  }
+
   return layout(
     <>
       {!desktop && (
@@ -171,13 +440,20 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
           onSwitchRole={switchRole}
         />
       )}
+      {loadingApi && <p role="status" className="px-5 py-2 text-xs text-muted">Đang đồng bộ hồ sơ…</p>}
+      {apiError && (
+        <p role="alert" className="px-5 py-2 text-xs font-semibold text-booking-danger">
+          {apiError}{' '}
+          <button type="button" className="underline" onClick={() => void (useOwnApi ? loadOwnApi() : loadOtherApi())}>Thử lại</button>
+        </p>
+      )}
       <div className={desktop ? 'desktop-profile-summary' : undefined}>
         <ProfileIdentity
           profile={profile}
           subtitle={email}
-          bio={accountId ? undefined : savedProfile?.bio}
+          bio={bio}
           friendsPath={friendsPath}
-          friendCount={accountId ? otherAccountFriends(accountId, desktop).length : friends.filter(({ name }) => isFriend(getAccountId(name), friendship)).length}
+          friendCount={friendCount}
           views={accountId ? '9,7K' : '1,2M'}
           likes={accountId ? '824' : '8,6K'}
           desktop={desktop}
@@ -187,11 +463,23 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
           <div className="desktop-profile-actions">
             {accountId ? (
               <>
-                <ProfileShortcut icon={PawPrint} title="Xem hồ sơ thú cưng" to={`/profile/${accountId}/pets`} />
-                <Button size="social" variant="socialOutline" className="min-h-11 gap-1.5 bg-post-cream !px-4 !text-xs !font-bold disabled:opacity-60" aria-haspopup="dialog" disabled={sent} onClick={() => setFriendDialog(connected ? 'remove' : 'invite')}>
-                  {connected ? <UserRoundMinus size={16} aria-hidden="true" /> : <UserRoundPlus size={16} aria-hidden="true" />}
-                  {connected ? 'Hủy kết bạn' : sent ? 'Đã gửi' : 'Kết bạn'}
-                </Button>
+                {canViewPets && <ProfileShortcut icon={PawPrint} title="Xem hồ sơ thú cưng" to={`/profile/${accountId}/pets`} />}
+                {canViewSavedPlaces && <ProfileShortcut icon={MapPin} title="Địa điểm đã lưu" to={`/profile/${accountId}/saved-places`} />}
+                {useOtherApi && apiIncoming ? (
+                  <>
+                    <Button size="social" className="min-h-11 gap-1.5 !px-4 !text-xs !font-bold" disabled={busyAction} onClick={() => void resolveApiIncoming(true)}>
+                      <Check size={16} aria-hidden="true" /> Chấp nhận
+                    </Button>
+                    <Button size="social" variant="socialOutline" className="min-h-11 gap-1.5 bg-post-cream !px-4 !text-xs !font-bold" disabled={busyAction} onClick={() => void resolveApiIncoming(false)}>
+                      <X size={16} aria-hidden="true" /> Từ chối
+                    </Button>
+                  </>
+                ) : (
+                  <Button size="social" variant="socialOutline" className="min-h-11 gap-1.5 bg-post-cream !px-4 !text-xs !font-bold disabled:opacity-60" aria-haspopup={sent ? undefined : 'dialog'} disabled={busyAction} onClick={handleFriendActionClick}>
+                    {connected ? <UserRoundMinus size={16} aria-hidden="true" /> : <UserRoundPlus size={16} aria-hidden="true" />}
+                    {connected ? 'Hủy kết bạn' : sent ? 'Hủy lời mời' : 'Kết bạn'}
+                  </Button>
+                )}
               </>
             ) : (
               <>
@@ -206,10 +494,15 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
           </div>
         ) : accountId ? (
           <ProfileShortcuts narrowGap>
-            <ProfileShortcut icon={PawPrint} title="Xem hồ sơ thú cưng" to={`/profile/${accountId}/pets`} />
-            <ProfileShortcut icon={connected ? UserRoundMinus : UserRoundPlus}
-              title={connected ? 'Hủy kết bạn' : sent ? 'Đã gửi' : 'Kết bạn'}
-              aria-haspopup="dialog" disabled={sent} onClick={() => setFriendDialog(connected ? 'remove' : 'invite')} />
+            {canViewPets && <ProfileShortcut icon={PawPrint} title="Xem hồ sơ thú cưng" to={`/profile/${accountId}/pets`} />}
+            {canViewSavedPlaces && <ProfileShortcut icon={MapPin} title="Địa điểm đã lưu" to={`/profile/${accountId}/saved-places`} />}
+            {useOtherApi && apiIncoming ? (
+              <ProfileShortcut icon={Check} title="Chấp nhận lời mời" disabled={busyAction} onClick={() => void resolveApiIncoming(true)} />
+            ) : (
+              <ProfileShortcut icon={connected ? UserRoundMinus : UserRoundPlus}
+                title={connected ? 'Hủy kết bạn' : sent ? 'Hủy lời mời' : 'Kết bạn'}
+                aria-haspopup={sent ? undefined : 'dialog'} disabled={busyAction} onClick={handleFriendActionClick} />
+            )}
           </ProfileShortcuts>
         ) : (
           <ProfileShortcuts>
@@ -249,33 +542,69 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
 
       <FriendshipNotice notice={notice} onDismiss={() => setNotice(undefined)} />
       {desktop ? (
-        <UnderlineTabs label="Nội dung hồ sơ" items={desktopTabs} selected={tab === videosTab ? 'Bài đăng' : tab}
+        <UnderlineTabs label="Nội dung hồ sơ" items={visibleDesktopTabs} selected={activeTab === videosTab ? 'Bài đăng' : activeTab}
           onChange={(item) => setTab(item === 'Bài đăng' ? videosTab : item)} icons={desktopTabIcons} variant="profile" className="desktop-profile-tabs" />
       ) : (
-        <UnderlineTabs label="Nội dung hồ sơ" items={tabs} selected={tab} onChange={setTab} variant="profile" className="mt-2.5 border-b border-auth-line" />
+        <UnderlineTabs label="Nội dung hồ sơ" items={visibleTabs} selected={activeTab} onChange={setTab} variant="profile" className="mt-2.5 border-b border-auth-line" />
       )}
       {videos.length ? <VideoGrid desktop={desktop} videos={videos} onSelectVideo={setViewerIndex} /> : (
-      <p role="status" className="px-4 py-8 text-sm text-muted">{tab === 'Đã lưu' ? 'Chưa có video đã lưu.' : 'Chưa có video đã thích.'}</p>
+      <p role="status" className="px-4 py-8 text-sm text-muted">{activeTab === 'Đã lưu' ? 'Chưa có video đã lưu.' : 'Chưa có video đã thích.'}</p>
       )}
     </>,
     <>
-      {showFriends && <Friends desktopAccount={{ name: profile.name, email }} onFriendshipChange={setFriendship} />}
-      {accountId && accountActionsAnchor && <ProfileAccountActions anchor={accountActionsAnchor} key={accountId} accountId={accountId} {...profile} email={email} onClose={() => setAccountActionsAnchor(undefined)} />}
-      {!accountId && showSettings && <AccountSettings desktop={desktop} onClose={closeSettings} onSwitchRole={desktop ? undefined : switchRole} onLogout={() => setShopRegistrationEmail()} shopOwner={false} />}
+      {showFriends && <Friends desktopAccount={{ name: profile.name, email }} onFriendshipChange={setFriendship} onApiFriendsChange={useOwnApi ? setOwnApiFriendCount : undefined} />}
+      {accountId && accountActionsAnchor && (
+        <ProfileAccountActions
+          anchor={accountActionsAnchor}
+          key={accountId}
+          accountId={accountId}
+          backendUserId={targetUuid}
+          initialBlocked={useOtherApi ? apiBlockedByMe : isBlockedLocal}
+          onBlockChange={(blocked) => {
+            setBlockedIds(readBlockedAccounts())
+            if (useOtherApi) {
+              setApiBlockedByMe(blocked)
+              if (blocked) {
+                setApiConnected(false)
+                setApiOutgoing(null)
+                setApiIncoming(null)
+                setPublicApiProfile(null)
+                setApiProfileUnavailable(true)
+              }
+            } else if (blocked) {
+              updateFriendship(withoutFriend(friendship, accountId))
+            }
+          }}
+          {...profile}
+          email={email}
+          onClose={() => setAccountActionsAnchor(undefined)}
+        />
+      )}
+      {!accountId && showSettings && <AccountSettings desktop={desktop} onClose={closeSettings} onSwitchRole={desktop ? undefined : switchRole} shopOwner={false} />}
       {accountId && friendDialog === 'invite' && (
         <FriendInviteDialog onClose={() => setFriendDialog(undefined)} onSend={(note) => {
-          updateFriendship(withFriendInvite(friendship, accountId, note))
-          setNotice({ message: `Đã gửi lời mời kết bạn cho ${profile.name}.` })
+          if (useOtherApi) {
+            void sendApiInvite(note)
+          } else {
+            updateFriendship(withFriendInvite(friendship, accountId, note))
+            setNotice({ message: `Đã gửi lời mời kết bạn cho ${profile.name}.` })
+          }
         }} />
       )}
       {accountId && friendDialog === 'remove' && (
-        <RemoveFriendDialog name={profile.name} onClose={() => setFriendDialog(undefined)} onConfirm={() => updateFriendship(withoutFriend(friendship, accountId))} />
+        <RemoveFriendDialog name={profile.name} onClose={() => setFriendDialog(undefined)} onConfirm={() => {
+          if (useOtherApi) {
+            void confirmApiUnfriend()
+          } else {
+            updateFriendship(withoutFriend(friendship, accountId))
+          }
+        }} />
       )}
       {viewerIndex !== null && (
         <PostFeedViewer
           desktop={desktop}
           initialIndex={viewerIndex}
-          posts={videos.map(({ post }) => tab === videosTab
+          posts={videos.map(({ post }) => activeTab === videosTab
             ? { ...post, author: profile.name, avatar: profile.image ?? post.avatar }
             : post)}
           onClose={() => setViewerIndex(null)}

@@ -2,8 +2,8 @@ import { ChevronDown } from 'lucide-react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import brand from '../../assets/desktop-home/brand.svg'
 import { setShopOwner } from '../../features/profile/shop/shopProfileData'
-import { setShopRegistrationEmail } from '../../features/profile/shop/shopRegistration'
-import { setAccountEmail } from '../../features/profile/accountEmail'
+import { useLogout } from '../../features/auth/useLogout'
+import { useAuthSession } from '../../features/auth/authSession'
 import { shopSettingsPath } from '../../features/settings/accountPreferences'
 import { OwnerSettingsNav } from './OwnerSettings'
 import DesktopSidebar from '../user/DesktopSidebar'
@@ -12,6 +12,8 @@ import './desktopOwner.css'
 
 export default function DesktopOwnerLayout({ registration = false }: { registration?: boolean }) {
   const { key, pathname } = useLocation()
+  const user = useAuthSession()?.user
+  const { logout, error, pending } = useLogout(() => setShopOwner(false))
 
   if (!registration) {
     const chat = pathname === '/chat' || pathname.startsWith('/chat/')
@@ -40,10 +42,11 @@ export default function DesktopOwnerLayout({ registration = false }: { registrat
         <Link className="owner-brand" to="/home"><img src={brand} alt="" />Pawtner</Link>
         <div className="owner-top-actions">
           <details key={key} className="owner-account">
-            <summary><span className="owner-monogram">MA</span><span><strong>Minh Anh</strong><small>Tài khoản cá nhân</small></span><ChevronDown size={15} /></summary>
+            <summary><span className="owner-monogram">{user?.fullName.split(/\s+/).slice(0, 2).map((part) => part[0]).join('')}</span><span><strong>{user?.fullName}</strong><small>Tài khoản cá nhân</small></span><ChevronDown size={15} /></summary>
             <div className="owner-account-menu">
               <Link to="/profile" onClick={() => setShopOwner(false)}>Chuyển sang tài khoản cá nhân</Link>
-              <Link to="/login" replace onClick={() => { setShopOwner(false); setAccountEmail(); setShopRegistrationEmail() }}>Đăng xuất</Link>
+              <button type="button" onClick={logout} disabled={pending}>Đăng xuất</button>
+              {error && <p role="alert" className="text-xs text-booking-danger">{error}</p>}
             </div>
           </details>
         </div>
