@@ -1,3 +1,4 @@
+import { OwnerServicePreview } from '../../mobile/shop/profile/OwnerServices'
 import { ArrowLeft, Bookmark, Grid2X2, Heart, Menu, MessageCircle, Pencil, Settings, Star, Store, UserRoundCheck, UserRoundPlus } from 'lucide-react'
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
@@ -124,26 +125,25 @@ function OwnProfile({ showFriends, owned }: { showFriends: boolean; owned: Owned
 }
 
 function OwnProfilePage({ tab, profile }: { tab: 'about' | 'reviews'; profile: OwnedShop }) {
+  if (tab === 'reviews') return <main className="desktop-profile-main"><ShopReviews embedded /></main>
+
   return (
     <main className="desktop-profile-main owner-stack">
       <header className="flex items-center gap-3">
         <Link to={ownShopProfilePath} className="owner-icon" aria-label="Quay lại"><ArrowLeft size={20} aria-hidden="true" /></Link>
-        <h1 className="text-[25px] font-bold text-black">{tab === 'about' ? 'Thông tin cửa hàng' : 'Đánh giá'}</h1>
+        <h1 className="text-[25px] font-bold text-black">Thông tin cửa hàng</h1>
       </header>
-      {tab === 'about' && <>
         <ShopAbout visitor={false} profile={profile} />
         <section className="owner-card owner-stack owner-information-services">
           <header className="owner-actions justify-between">
             <h2>Dịch vụ cửa hàng</h2>
             <Link className="owner-button" to={`${ownShopManagementPath}?tab=services`}>Quản lý dịch vụ</Link>
           </header>
-          <ShopServiceList services={readShopServices()} />
+          <OwnerServicePreview shopId={profile.shop.id} />
         </section>
         <ShopPhotoGallery grid items={shopPhotosFor(profile)} onChange={async (items) => {
           await saveOwnedShopPhotos(profile, items)
         }} />
-      </>}
-      {tab === 'reviews' && <ShopReviews key="owner-desktop" embedded />}
     </main>
   )
 }

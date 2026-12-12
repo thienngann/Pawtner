@@ -40,6 +40,7 @@ class ShopControllerTest {
                 jdbc.execute("SET LOCAL search_path TO " + schema);
                 new DevDataSeeder(dataSource).run(null);
                 try {
+                    jdbc.update("UPDATE shops SET activated_at=NULL, approved_at=NULL");
                     mvc.perform(get("/api/shops")).andExpect(jsonPath("$", hasSize(0)));
                     jdbc.update("UPDATE shops SET approved_at=now(), activated_at=now()");
                     jdbc.update("UPDATE reviews SET appointment_id='00000000-0000-4000-8000-000000000501' WHERE id='00000000-0000-4000-8000-000000000601'");

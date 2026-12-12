@@ -16,6 +16,7 @@ export default function ShopBookingHealth({ item, onClose, onSave, actions, noti
   const [draft, setDraft] = useState<HealthDraft>(item.health ?? { fields: { weight: item.weight ?? '', vaccineStatus: 'Chưa thực hiện' }, medicines: [{}], attachments: [] })
   const [administeredDay, setAdministeredDay] = useState(() => draft.fields.administered?.split('T')[0] ?? '')
   const [administeredTime, setAdministeredTime] = useState(() => draft.fields.administered?.split('T')[1]?.slice(0, 5) ?? '')
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [uploading, setUploading] = useState(false)
   const tabId = useId()
@@ -58,8 +59,8 @@ export default function ShopBookingHealth({ item, onClose, onSave, actions, noti
     } catch { setError('Không đọc được tài liệu. Vui lòng thử lại.') }
     finally { setUploading(false) }
   }
-  function save() {
-    if (!editable || uploading) return
+  async function save() {
+    if (!editable || uploading || busy) return
     if (administeredDay && !administeredTime) {
       setError('Vui lòng chọn giờ thực hiện.')
       setTab(1)
@@ -68,12 +69,15 @@ export default function ShopBookingHealth({ item, onClose, onSave, actions, noti
     const missing = vaccineMissingFields(fields)
     if (missing.length) { setError(`Chưa thể ghi nhận đã tiêm. Vui lòng bổ sung: ${missing.join(', ')}.`); setTab(1); return }
     if (fields.weight && (!Number.isFinite(Number(fields.weight.replace(',', '.'))) || Number(fields.weight.replace(',', '.')) <= 0)) { setError('Cân nặng phải là số lớn hơn 0.'); setTab(0); return }
-    if (onSave({ health: draft, weight: fields.weight || item.weight }, `Đã lưu nháp hồ sơ sức khỏe ${item.pet}.`)) { setError('') }
+    setBusy(true)
+    const saved = await onSave({ health: draft, weight: fields.weight || item.weight }, `Đã lưu nháp hồ sơ sức khỏe ${item.pet}.`)
+    setBusy(false)
+    if (saved) { setError('') }
     else setError('Chưa lưu được hồ sơ. Nếu có nhiều tài liệu, hãy giảm dung lượng rồi thử lại.')
   }
   return <BookingModal title="Hồ sơ sức khỏe" subtitle={`#${item.reference ?? item.id} · Lần khám hiện tại`} drawer wide onClose={onClose} footer={<>
     <p>{editable ? 'Thông tin đang nhập cho lần khám này; lịch sử trước đó được giữ nguyên.' : 'Lượt khám đã kết thúc. Hồ sơ chuyên môn được lưu theo chứng từ.'}</p>
-    {(editable || showReadOnlyClose) && <div className={styles.footerActions}><BookingButton variant="outline" onClick={onClose}>Đóng</BookingButton>{editable && <BookingButton disabled={uploading} onClick={save}>Lưu nháp hồ sơ</BookingButton>}</div>}
+    {(editable || showReadOnlyClose) && <div className={styles.footerActions}><BookingButton variant="outline" onClick={onClose}>Đóng</BookingButton>{editable && <BookingButton disabled={busy || uploading} onClick={() => void save()}>Lưu nháp hồ sơ</BookingButton>}</div>}
   </>}>
     <AppointmentHeader item={item} actions={actions} />
     <AppointmentCustomer item={item} />

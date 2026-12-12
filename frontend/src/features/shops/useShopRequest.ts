@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { ownerShopPath, shopJson, type ReviewPage } from './shopManagementApi'
+import { useCallback, useEffect, useState } from 'react'
 import { getShops } from './shopApi'
 
 type Result<T> = { status: 'loading' } | { status: 'ready'; data: T } | { status: 'error'; message: string }
@@ -28,3 +29,11 @@ export function useShopRequest<T>(load: (signal: AbortSignal) => Promise<T>) {
 export function useShops() {
   return useShopRequest(getShops)
 }
+
+export function useOwnerReviewSummary(shopId?: string) {
+  const load = useCallback((signal: AbortSignal) => shopId
+    ? shopJson<ReviewPage>(ownerShopPath(shopId) + '/reviews?size=1', { signal })
+    : Promise.resolve(undefined), [shopId])
+  return useShopRequest(load)
+}
+

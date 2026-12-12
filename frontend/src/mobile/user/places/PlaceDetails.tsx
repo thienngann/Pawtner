@@ -1,3 +1,4 @@
+import { ReviewWithReply } from '../../shop/profile/ShopReviews'
 import { Heart, Clock, MapPin, PawPrint, Phone, Star } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -139,12 +140,9 @@ export default function PlaceDetails({ shop, desktop, saved, saving, saveError, 
             {request.status === 'loading' && <p role="status" className="text-muted">Đang tải thông tin cửa hàng…</p>}
             {request.status === 'error' && <p role="alert">{request.message}</p>}
             {details && <section className="space-y-2 border-t border-auth-line pt-3">
-              <h3 className="font-bold">Nhận xét</h3>
+              <Link to={`/shops/${place.id}/reviews`} className="font-bold">Nhận xét · {details.reviewCount} lượt{details.averageRating !== null && ` · ${details.averageRating.toLocaleString('vi-VN')}/5`}</Link>
               {details.reviews.length ? <ul className="space-y-2">
-                {details.reviews.map(({ id, reviewerName, rating, comment }) => <li key={id} className="rounded-field bg-post-cream p-3">
-                  <div className="flex flex-wrap justify-between gap-2"><strong>{reviewerName}</strong><span>{rating}/5</span></div>
-                  {comment && <p className="mt-1 text-muted">{comment}</p>}
-                </li>)}
+                {details.reviews.slice(0, 3).map((review) => <ReviewWithReply key={review.id} review={review} />)}
               </ul> : <p className="text-muted">Chưa có nhận xét.</p>}
             </section>}
             {details && <section className="space-y-2 border-t border-auth-line pt-3">

@@ -1,3 +1,4 @@
+import { errorMessage } from '../../../features/shops/shopManagementApi'
 import { Star } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -8,7 +9,6 @@ import cancelDog from '../../../assets/booking/cancel-dog.svg'
 import cancelInfo from '../../../assets/booking/cancel-info.svg'
 import reviewClose from '../../../assets/booking/review-close.svg'
 import reviewStar from '../../../assets/booking/review-star.svg'
-import reviewUpload from '../../../assets/booking/review-upload.svg'
 
 import type { Appointment, BookingReview } from '../../../features/booking/bookingTypes'
 
@@ -83,19 +83,21 @@ export function NoBookingServicesDialog({ onClose }: { onClose: () => void }) {
 export function CancelBookingDialog({ appointment, onClose, onConfirm }: {
   appointment: Appointment
   onClose: () => void
-  onConfirm: () => void
+  onConfirm: () => void | Promise<void>
 }) {
   const titleId = useId()
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const close = () => { if (!busy) onClose() }
 
   return (
-    <BookingDialog labelId={titleId} onClose={onClose} className="border border-auth-line p-5 lg:max-w-[560px] lg:p-7">
+    <BookingDialog labelId={titleId} onClose={close} className="border border-auth-line p-5 lg:max-w-[560px] lg:p-7">
       <header className="flex shrink-0 items-center justify-between gap-3">
         <div>
           <h2 id={titleId} className="text-lg font-bold lg:text-[23px]">Hủy lịch hẹn</h2>
           <p className="mt-1 text-xs text-muted">Mã lịch hẹn #{appointment.id}</p>
         </div>
-        <button type="button" onClick={onClose} aria-label="Đóng" className="grid size-9 shrink-0 place-items-center rounded-pill max-lg:hover:bg-booking-surface focus-visible:outline-amber">
+        <button type="button" onClick={close} aria-label="Đóng" className="grid size-9 shrink-0 place-items-center rounded-pill max-lg:hover:bg-booking-surface focus-visible:outline-amber">
           <img src={cancelClose} width={20} height={20} alt="" />
         </button>
       </header>
@@ -114,40 +116,74 @@ export function CancelBookingDialog({ appointment, onClose, onConfirm }: {
       </div>
       {error && <p role="alert" className="mb-3 text-sm text-booking-danger">{error}</p>}
       <footer className="flex shrink-0 justify-end gap-2.5 border-t border-auth-line pt-4 lg:pt-5">
-        <Button size="compact" variant="outline" className="px-4 lg:h-[42px] lg:text-sm" autoFocus onClick={onClose}>Giữ lịch hẹn</Button>
-        <Button size="compact" variant="danger" className="px-4 lg:h-[42px] lg:text-sm" onClick={() => {
+        <Button size="compact" variant="outline" className="px-4 lg:h-[42px] lg:text-sm" autoFocus onClick={close}>Giữ lịch hẹn</Button>
+        <Button size="compact" variant="danger" className="px-4 lg:h-[42px] lg:text-sm" disabled={busy} onClick={async () => {
+          if (busy) return
+          setBusy(true)
+          setError('')
           try {
-            onConfirm()
-          } catch {
-            setError('Chưa hủy được lịch hẹn. Vui lòng thử lại.')
+            await onConfirm()
+          } catch (issue) {
+            setError(errorMessage(issue))
+          } finally {
+            setBusy(false)
           }
-        }}>Xác nhận hủy</Button>
+        }}>{busy ? 'Đang hủy…' : 'Xác nhận hủy'}</Button>
       </footer>
     </BookingDialog>
   )
 }
 
-export function ReviewBookingDialog({ appointment, photo, onClose, onSubmit }: {
+export function ReviewBookingDialog({ appointment, photo, editing, loadReview, onClose, onSubmit }: {
   appointment: Appointment
   photo: string
   onClose: () => void
-  onSubmit: (review: BookingReview) => void
+  editing: boolean
+  loadReview?: (signal: AbortSignal) => Promise<Pick<BookingReview, 'rating' | 'comment'>>
+  onSubmit: (review: Pick<BookingReview, 'rating' | 'comment'>) => Promise<void>
 }) {
   const titleId = useId()
   const commentId = useId()
   const [rating, setRating] = useState(0)
   const [comment, setComment] = useState('')
-  const [files, setFiles] = useState<File[]>([])
+  const [ready, setReady] = useState(!editing)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
+  const load = useRef(loadReview)
+  const close = () => { if (!busy) onClose() }
+
+  useEffect(() => {
+    if (!load.current) return
+    const request = new AbortController()
+    load.current(request.signal).then((review) => {
+      setRating(review.rating)
+      setComment(review.comment)
+      setReady(true)
+    }).catch((issue: unknown) => {
+      if (!request.signal.aborted) setError(errorMessage(issue))
+    })
+    return () => request.abort()
+  }, [attempt])
 
   return (
-    <BookingDialog labelId={titleId} onClose={onClose} className="lg:max-w-[610px]">
-      <form className="flex min-h-0 flex-col" onSubmit={(event) => {
+    <BookingDialog labelId={titleId} onClose={close} className="lg:max-w-[610px]">
+      <form className="flex min-h-0 flex-col" onSubmit={async (event) => {
         event.preventDefault()
-        if (rating) onSubmit({ rating, comment: comment.trim(), files })
+        if (!rating || busy || !ready) return
+        setBusy(true)
+        setError('')
+        try {
+          await onSubmit({ rating, comment: comment.trim() })
+        } catch (issue) {
+          setError(errorMessage(issue))
+        } finally {
+          setBusy(false)
+        }
       }}>
         <header className="flex shrink-0 items-center justify-between border-b border-auth-line px-5 py-3 lg:px-[22px] lg:py-[19px]">
-          <h2 id={titleId} className="text-base font-semibold lg:text-lg">ĐÁNH GIÁ DỊCH VỤ</h2>
-          <button type="button" onClick={onClose} aria-label="Đóng" className="grid size-[34px] place-items-center rounded-pill bg-neutral-100 max-lg:hover:bg-neutral-200 focus-visible:outline-amber">
+          <h2 id={titleId} className="text-base font-semibold lg:text-lg">{editing ? 'Chỉnh sửa đánh giá' : 'Viết đánh giá'}</h2>
+          <button type="button" onClick={close} aria-label="Đóng" className="grid size-[34px] place-items-center rounded-pill bg-neutral-100 max-lg:hover:bg-neutral-200 focus-visible:outline-amber">
             <img src={reviewClose} width={22} height={22} alt="" />
           </button>
         </header>
@@ -155,7 +191,9 @@ export function ReviewBookingDialog({ appointment, photo, onClose, onSubmit }: {
           <div className="rounded-field bg-auth-tab p-[11px]">
             <BookingSummary appointment={appointment} photo={photo} />
           </div>
-          <fieldset className="text-center">
+          {!ready && !error && <p role="status">Đang tải đánh giá…</p>}
+          {error && <p role="alert">{error} {!ready && <button type="button" onClick={() => { setError(''); setAttempt(attempt + 1) }}>Thử lại</button>}</p>}
+          <fieldset className="text-center" disabled={!ready || busy}>
             <legend className="mx-auto text-sm font-bold">Bạn đánh giá dịch vụ này thế nào?</legend>
             <div className="mt-2 flex justify-center gap-2">
               {[1, 2, 3, 4, 5].map((value) => (
@@ -170,31 +208,12 @@ export function ReviewBookingDialog({ appointment, photo, onClose, onSubmit }: {
           </fieldset>
           <div className="flex flex-col gap-1">
             <label htmlFor={commentId} className="text-sm font-bold">Chia sẻ cảm nhận của bạn</label>
-            <textarea id={commentId} value={comment} onChange={(event) => setComment(event.target.value)} placeholder="Dịch vụ có điều gì khiến bạn hài lòng?" className={`${formControlClass} min-h-[78px] resize-y !border-filter-border !bg-booking-surface !px-3 py-3 placeholder:!text-muted lg:text-base`} />
-            <p className="text-sm font-bold">Ảnh đính kèm</p>
-            <label className="mt-2 flex cursor-pointer flex-col items-center gap-1 rounded-field border border-dashed border-amber/60 bg-auth-cream/50 p-3 text-center text-cocoa focus-within:outline focus-within:outline-amber">
-              <input
-                type="file"
-                accept="image/*,video/*"
-                multiple
-                aria-label="Tải ảnh hoặc video lên"
-                className="sr-only"
-                onChange={(event) => setFiles(Array.from(event.target.files ?? []).slice(0, 5))}
-              />
-              <img src={reviewUpload} width={22} height={22} alt="" />
-              <span className="text-sm font-bold lg:text-base">Tải ảnh hoặc video lên</span>
-              <span className="text-[11px] text-muted">Thêm tối đa 5 tệp</span>
-            </label>
-            {files.length > 0 && (
-              <ul aria-label="Tệp đã chọn" className="space-y-1 break-all px-1 text-xs text-muted">
-                {files.map((file, index) => <li key={`${index}-${file.name}`}>{file.name}</li>)}
-              </ul>
-            )}
+            <textarea disabled={!ready || busy} maxLength={4000} id={commentId} value={comment} onChange={(event) => setComment(event.target.value)} placeholder="Dịch vụ có điều gì khiến bạn hài lòng?" className={`${formControlClass} min-h-[78px] resize-y !border-filter-border !bg-booking-surface !px-3 py-3 placeholder:!text-muted lg:text-base`} />
           </div>
         </div>
         <footer className="flex shrink-0 justify-end gap-2.5 border-t border-auth-line px-5 py-3 lg:px-[22px] lg:py-4">
-          <Button size="compact" variant="outline" className="px-3 lg:h-[42px] lg:text-sm" onClick={onClose}>Bỏ qua</Button>
-          <Button size="compact" type="submit" disabled={!rating} className="px-4 disabled:opacity-60 lg:h-[42px] lg:text-sm">Gửi đánh giá</Button>
+          <Button size="compact" variant="outline" className="px-3 lg:h-[42px] lg:text-sm" onClick={close}>Hủy</Button>
+          <Button size="compact" type="submit" disabled={!rating || !ready || busy} className="px-4 disabled:opacity-60 lg:h-[42px] lg:text-sm">{busy ? 'Đang lưu…' : editing ? 'Lưu thay đổi' : 'Gửi đánh giá'}</Button>
         </footer>
       </form>
     </BookingDialog>

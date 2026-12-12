@@ -21,8 +21,22 @@ export type ShopSummary = {
 export type ShopDetails = ShopSummary & {
   photos: string[]
   weeklyHours: DayHours[]
-  services: { id: string; name: string; price: number; description: string | null; durationMinutes: number | null }[]
-  reviews: { id: string; reviewerName: string; rating: number; comment: string; createdAt: string }[]
+  services: { id: string; name: string; price: number | null; description: string | null; durationMinutes: number | null }[]
+  reviews: ShopReview[]
+  reviewPage: number
+  hasMoreReviews: boolean
+}
+
+export type ShopReview = {
+  id: string
+  reviewerName: string
+  rating: number
+  comment: string
+  createdAt: string
+  updatedAt: string
+  replyContent: string | null
+  replyCreatedAt: string | null
+  replyUpdatedAt: string | null
 }
 
 export function shopBookingServices(shop?: ShopDetails) {
@@ -43,8 +57,8 @@ export function getShops(signal: AbortSignal) {
   return get<ShopSummary[]>('/api/shops', signal)
 }
 
-export function getShop(id: string, signal?: AbortSignal) {
-  return get<ShopDetails>(`/api/shops/${encodeURIComponent(id)}`, signal)
+export function getShop(id: string, signal?: AbortSignal, page = 0) {
+  return get<ShopDetails>(`/api/shops/${encodeURIComponent(id)}?page=${page}`, signal)
 }
 
 export function shopDetailsPath(id: string) {

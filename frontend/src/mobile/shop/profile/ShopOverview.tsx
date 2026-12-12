@@ -1,3 +1,5 @@
+import { useOwnedShop } from '../../../features/profile/shop/ownedShop'
+import { useOwnerReviewSummary } from '../../../features/shops/useShopRequest'
 import { CalendarDays, ChevronDown, CircleCheck, Download, Star, Wallet } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
@@ -7,7 +9,7 @@ import { AuthLayout } from '../../shared/layout/AuthLayout'
 import HomeNavigation from '../../shared/layout/HomeNavigation'
 import PageHeader from '../../../shared/layout/PageHeader'
 import { readPreference } from '../../../features/settings/accountPreferences'
-import { ownShopReviewsPath, shopRating } from '../../../features/profile/shop/shopProfileData'
+import { ownShopReviewsPath } from '../../../features/profile/shop/shopProfileData'
 import { readOwnerAppointments } from '../../../features/booking/shopBookingWorkflow'
 import { shopToday } from '../../../features/booking/shopBookingData'
 
@@ -187,6 +189,8 @@ function ServiceChart({ counts, appointmentCount }: { counts: number[]; appointm
 
 export default function ShopOverview({ desktop = false }: { desktop?: boolean }) {
   const [range, setRange] = useState(sampleRange)
+  const owned = useOwnedShop()
+  const rating = useOwnerReviewSummary(owned?.profiles?.[0]?.shop.id)
   if (!readPreference('shop-owner', false)) return <Navigate to="/map" replace />
 
   const days = dailyStats.filter(({ date }) => date >= range.from && date <= range.to)
@@ -212,11 +216,13 @@ export default function ShopOverview({ desktop = false }: { desktop?: boolean })
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
+  const summary = rating.status === 'ready' ? rating.data : undefined
   const stats = [
     { label: 'Doanh thu trong kỳ', value: `${number.format(revenue)}đ`, icon: Wallet, detail: showComparison ? revenueChange : undefined, positive: true },
     { label: 'Lịch hẹn trong kỳ', value: appointmentCount, icon: CalendarDays, detail: showComparison ? '+4 lịch so với tuần trước' : undefined, positive: true },
     { label: 'Lịch hẹn hoàn thành', value: completedCount, icon: CircleCheck, detail: `${number.format(completedCount / appointmentCount * 100)}% tổng lịch hẹn trong kỳ` },
-    { label: 'Đánh giá cửa hàng', value: `${shopRating.score} / 5`, icon: Star, detail: `Từ ${shopRating.reviews} đánh giá của khách` },
+    { label: 'Đánh giá cửa hàng', value: summary?.averageRating == null ? '—' : `${number.format(summary.averageRating)} / 5`, icon: Star,
+      detail: summary ? `${summary.reviewCount} lượt đánh giá` : rating.status === 'error' ? 'Không tải được đánh giá' : undefined },
   ]
 
   const dashboard = (
