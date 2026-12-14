@@ -1,5 +1,5 @@
 import { useFeedPlayback } from '../../../features/feed/useFeedPlayback'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode, WheelEvent } from 'react'
 import { Bookmark, Check, ChevronLeft, Heart, MapPin, MessageSquare, Play, Plus, Send, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -10,6 +10,7 @@ import { readPreference } from '../../../features/settings/accountPreferences'
 import { signedInEmail } from '../../../features/moderation/session'
 import { contentHidden, demoPost } from '../../../features/moderation/moderation'
 import {
+  formatCreatedAt,
   formatTime,
   resolveUserEmail,
   sharePostApi,
@@ -141,6 +142,24 @@ export default function PostFeedViewer({
     return () => window.clearTimeout(timer)
   }, [transition])
 
+  const goPrev = useCallback(() => {
+    setActiveIndex((i) => {
+      if (i <= 0) return i
+      const prevPost = posts[i - 1]
+      if (prevPost) setTransition({ from: prevPost, dir: 'prev' })
+      return i - 1
+    })
+  }, [posts])
+
+  const goNext = useCallback(() => {
+    setActiveIndex((i) => {
+      if (i >= posts.length - 1) return i
+      const nextPost = posts[i + 1]
+      if (nextPost) setTransition({ from: nextPost, dir: 'next' })
+      return i + 1
+    })
+  }, [posts])
+
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       const tag = (event.target as HTMLElement)?.tagName
@@ -161,12 +180,18 @@ export default function PostFeedViewer({
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  })
+  }, [desktop, commentsOpen, goNext, goPrev, onClose])
 
   if (!activePost) return null
 
   function getPostState(postId: string) {
-    return states[postId] ?? { liked: false, saved: false, following: false, expanded: false }
+    const foundPost = posts.find((p) => p.id === postId)
+    return states[postId] ?? {
+      liked: Boolean(foundPost?.liked),
+      saved: Boolean(foundPost?.saved),
+      following: false,
+      expanded: false,
+    }
   }
 
   function toggleField(postId: string, field: 'liked' | 'saved' | 'following' | 'expanded') {
@@ -180,31 +205,33 @@ export default function PostFeedViewer({
     if (field === 'liked') {
       setPosts((prev) =>
         prev.map((p) =>
-          p.id === postId ? { ...p, likes: Math.max(0, p.likes + (nextValue ? 1 : -1)) } : p,
+          p.id === postId ? { ...p, likes: Math.max(0, p.likes + (nextValue ? 1 : -1)), liked: nextValue } : p,
         ),
       )
       void togglePostLikeApi(postId, userEmail).then((res) => {
         if (res && typeof res.likes === 'number') {
+          const syncedLiked = Boolean(res.liked)
           setStates((prev) => ({
             ...prev,
-            [postId]: { ...(prev[postId] ?? current), liked: Boolean(res.liked) },
+            [postId]: { ...(prev[postId] ?? current), liked: syncedLiked },
           }))
-          setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, likes: res.likes } : p)))
+          setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, likes: res.likes, liked: syncedLiked } : p)))
         }
       })
     } else if (field === 'saved') {
       setPosts((prev) =>
         prev.map((p) =>
-          p.id === postId ? { ...p, saves: Math.max(0, p.saves + (nextValue ? 1 : -1)) } : p,
+          p.id === postId ? { ...p, saves: Math.max(0, p.saves + (nextValue ? 1 : -1)), saved: nextValue } : p,
         ),
       )
       void togglePostSaveApi(postId, userEmail).then((res) => {
         if (res && typeof res.saves === 'number') {
+          const syncedSaved = Boolean(res.saved)
           setStates((prev) => ({
             ...prev,
-            [postId]: { ...(prev[postId] ?? current), saved: Boolean(res.saved) },
+            [postId]: { ...(prev[postId] ?? current), saved: syncedSaved },
           }))
-          setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, saves: res.saves } : p)))
+          setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, saves: res.saves, saved: syncedSaved } : p)))
         }
       })
     }
@@ -244,23 +271,12 @@ export default function PostFeedViewer({
       ...prev,
       [activePost.id]: parent ? [...current, comment] : [comment, ...current],
     }))
+    setPosts((prev) => prev.map((p) => (p.id === activePost.id ? { ...p, comments: p.comments + 1 } : p)))
   }
 
   function cancelHold() {
     if (hold.current) window.clearTimeout(hold.current.timer)
     hold.current = null
-  }
-
-  function goPrev() {
-    if (activeIndex <= 0) return
-    setTransition({ from: activePost, dir: 'prev' })
-    setActiveIndex((i) => i - 1)
-  }
-
-  function goNext() {
-    if (activeIndex >= posts.length - 1) return
-    setTransition({ from: activePost, dir: 'next' })
-    setActiveIndex((i) => i + 1)
   }
 
   function handleDesktopWheel(event: WheelEvent<HTMLElement>) {
@@ -530,6 +546,7 @@ export default function PostFeedViewer({
               ...demoPost,
               id: activePost.id,
               author: activePost.author,
+              authorId: activePost.authorId,
               text: activePost.caption,
             }}
             onClose={() => setOptionsAnchor(null)}
@@ -711,7 +728,7 @@ export default function PostFeedViewer({
                         <div className="mt-1 flex flex-wrap items-baseline gap-x-1">
                           <h1 className="text-base font-bold">{post.author}</h1>
                           <span className="text-xs font-semibold text-white/80">
-                            · <time dateTime="2026-11-28">28-11-2026</time>
+                            · <time dateTime={post.createdAt ?? '2026-11-28'}>{formatCreatedAt(post.createdAt)}</time>
                           </span>
                         </div>
                         {post.caption && <p className="mt-1 text-[13px] font-medium">{post.caption}</p>}
@@ -828,6 +845,7 @@ export default function PostFeedViewer({
             ...demoPost,
             id: activePost.id,
             author: activePost.author,
+            authorId: activePost.authorId,
             text: activePost.caption,
           }}
           onClose={() => setOptionsAnchor(null)}

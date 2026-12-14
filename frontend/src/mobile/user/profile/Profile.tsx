@@ -24,11 +24,10 @@ import ProfileAccountActions from '../../shared/profile/ProfileAccountActions'
 import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
 import { petsPath } from '../../../features/pets/petProfileStore'
 import { readSamplePostReactions, samplePostPreview } from '../../../features/feed/samplePostReactions'
+import { fetchUserPostsApi, type DesktopFeedItem } from '../../../features/feed/feedData'
 import { accountId as getAccountId, findProfile, friends, incomingFriendRequests, isFriend, likedProfileVideos, otherAccountFriends, ownAccountId, ownProfile, profileVideos, publicProfileVideos, readFriendshipChanges, savedProfileVideos, saveFriendshipChanges, withFriendInvite, withoutFriend, withoutFriendInvite } from '../../../features/profile/user/profileData'
 import { getDevSocialUser, initialsFromName, isUuid, resolveBackendUserId, socialApi, SocialApiError, type FriendRequestDto, type ProfileDto, type PublicProfileDto } from '../../../features/profile/socialApi'
 
-const videosTab = `Video: ${profileVideos.length}` as const
-const tabs = [videosTab, 'Đã lưu', 'Đã thích'] as const
 const desktopTabs = ['Bài đăng', 'Đã lưu', 'Đã thích'] as const
 const desktopTabIcons = { 'Bài đăng': Grid2X2, 'Đã lưu': Bookmark, 'Đã thích': Heart }
 
@@ -73,7 +72,9 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
   const useOwnApi = Boolean(devUser && !accountId)
   const useOtherApi = Boolean(devUser && accountId && (Boolean(mappedUuid) || !findProfile(accountId)))
 
-  const [tab, setTab] = useState<(typeof tabs)[number]>(videosTab)
+  const [ownApiPosts, setOwnApiPosts] = useState<DesktopFeedItem[]>([])
+  const ownVideosTab = `Video: ${useOwnApi ? ownApiPosts.length : profileVideos.length}` as const
+  const [tab, setTab] = useState<string>(ownVideosTab)
   const [friendship, setFriendship] = useState(readFriendshipChanges)
   const [blockedIds, setBlockedIds] = useState(readBlockedAccounts)
   const [accountActionsAnchor, setAccountActionsAnchor] = useState<DOMRect>()
@@ -100,18 +101,40 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
     setLoadingApi(true)
     setApiError('')
     try {
-      const [me, myFriends] = await Promise.all([
+      const [me, myFriends, myPosts] = await Promise.all([
         socialApi.getOwnProfile(devUser, signal),
         socialApi.listFriends(devUser, signal),
+        fetchUserPostsApi(devUser, undefined, signal),
       ])
       if (signal?.aborted) return
       setOwnApiProfile(me)
       setOwnApiFriendCount(myFriends.length)
+      if (Array.isArray(myPosts)) {
+        setOwnApiPosts(myPosts)
+      }
     } catch (cause) {
       if (!signal?.aborted) setApiError(cause instanceof Error ? cause.message : 'Không thể tải hồ sơ.')
     } finally {
       if (!signal?.aborted) setLoadingApi(false)
     }
+  }, [useOwnApi, devUser])
+
+  useEffect(() => {
+    if (!useOwnApi || !devUser) return
+    const handleFeedUpdated = (event: Event) => {
+      const createdPost = (event as CustomEvent<{ post?: DesktopFeedItem }>).detail?.post
+      if (createdPost && (!createdPost.authorId || createdPost.authorId === devUser)) {
+        setOwnApiPosts((prev) => {
+          if (prev.some((item) => item.id === createdPost.id)) return prev
+          return [createdPost, ...prev]
+        })
+      }
+      void fetchUserPostsApi(devUser).then((latest) => {
+        if (Array.isArray(latest)) setOwnApiPosts(latest)
+      })
+    }
+    window.addEventListener('pawtner:feed-updated', handleFeedUpdated)
+    return () => window.removeEventListener('pawtner:feed-updated', handleFeedUpdated)
   }, [useOwnApi, devUser])
 
   const loadOtherApi = useCallback(async (signal?: AbortSignal) => {
@@ -225,15 +248,28 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
   const canViewSavedVideos = !accountId || Boolean(useOtherApi && publicApiProfile?.canViewSavedVideos)
   const canViewLikedVideos = !accountId || Boolean(useOtherApi && publicApiProfile?.canViewLikedVideos)
   const canViewSavedPlaces = !accountId || Boolean(useOtherApi && publicApiProfile?.canViewSavedPlaces)
-  const visibleTabs = tabs.filter((item) => (item !== 'Đã lưu' || canViewSavedVideos) && (item !== 'Đã thích' || canViewLikedVideos))
+
+  const mappedOwnApiVideos = ownApiPosts.map((post) => ({
+    id: post.id,
+    image: post.media,
+    alt: post.mediaAlt,
+    views: post.likes,
+    post,
+  }))
+  const ownPrimaryVideos = useOwnApi ? mappedOwnApiVideos : profileVideos
+  const primaryTabLabel = `Video: ${ownPrimaryVideos.length}` as const
+  const visibleTabs = [primaryTabLabel, 'Đã lưu', 'Đã thích'].filter(
+    (item) => (item !== 'Đã lưu' || canViewSavedVideos) && (item !== 'Đã thích' || canViewLikedVideos),
+  )
   const visibleDesktopTabs = desktopTabs.filter((item) => (item !== 'Đã lưu' || canViewSavedVideos) && (item !== 'Đã thích' || canViewLikedVideos))
-  const activeTab = visibleTabs.includes(tab) ? tab : videosTab
+  const isVideoTabSelected = tab !== 'Đã lưu' && tab !== 'Đã thích'
+  const activeTab = isVideoTabSelected ? primaryTabLabel : tab
   const isSavedTab = activeTab === 'Đã lưu'
   const reactionVideos = isSavedTab ? savedProfileVideos : likedProfileVideos
   const hasSamplePost = reactions[isSavedTab ? 'saved' : 'liked']
   const ownReactionVideos = hasSamplePost ? [samplePostPreview, ...reactionVideos] : reactionVideos
-  const videos = activeTab === videosTab
-    ? accountId ? publicProfileVideos : profileVideos
+  const videos = isVideoTabSelected
+    ? accountId ? publicProfileVideos : ownPrimaryVideos
     : accountId ? [] : ownReactionVideos
 
   const customerBookings = accountId && shopOwner
@@ -542,13 +578,13 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
 
       <FriendshipNotice notice={notice} onDismiss={() => setNotice(undefined)} />
       {desktop ? (
-        <UnderlineTabs label="Nội dung hồ sơ" items={visibleDesktopTabs} selected={activeTab === videosTab ? 'Bài đăng' : activeTab}
-          onChange={(item) => setTab(item === 'Bài đăng' ? videosTab : item)} icons={desktopTabIcons} variant="profile" className="desktop-profile-tabs" />
+        <UnderlineTabs label="Nội dung hồ sơ" items={visibleDesktopTabs} selected={isVideoTabSelected ? 'Bài đăng' : activeTab}
+          onChange={(item) => setTab(item === 'Bài đăng' ? primaryTabLabel : item)} icons={desktopTabIcons} variant="profile" className="desktop-profile-tabs" />
       ) : (
         <UnderlineTabs label="Nội dung hồ sơ" items={visibleTabs} selected={activeTab} onChange={setTab} variant="profile" className="mt-2.5 border-b border-auth-line" />
       )}
       {videos.length ? <VideoGrid desktop={desktop} videos={videos} onSelectVideo={setViewerIndex} /> : (
-      <p role="status" className="px-4 py-8 text-sm text-muted">{activeTab === 'Đã lưu' ? 'Chưa có video đã lưu.' : 'Chưa có video đã thích.'}</p>
+      <p role="status" className="px-4 py-8 text-sm text-muted">{activeTab === 'Đã lưu' ? 'Chưa có video đã lưu.' : activeTab === 'Đã thích' ? 'Chưa có video đã thích.' : 'Chưa có video nào.'}</p>
       )}
     </>,
     <>
@@ -604,7 +640,7 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
         <PostFeedViewer
           desktop={desktop}
           initialIndex={viewerIndex}
-          posts={videos.map(({ post }) => activeTab === videosTab
+          posts={videos.map(({ post }) => isVideoTabSelected
             ? { ...post, author: profile.name, avatar: profile.image ?? post.avatar }
             : post)}
           onClose={() => setViewerIndex(null)}

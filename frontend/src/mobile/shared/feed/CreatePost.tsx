@@ -14,7 +14,7 @@ import { readPublishedShop, shopProfile } from '../../../features/profile/shop/s
 import { readPreference } from '../../../features/settings/accountPreferences'
 import SearchBar from '../../../shared/ui/SearchBar'
 import { normalizeSearch } from '../../../shared/utils/normalizeSearch'
-import { createPostApi, resolveUserEmail, uploadPostVideoApi } from '../../../features/feed/feedData'
+import { createPostApi, extractVideoPosterDataUrl, resolveUserEmail, uploadPostVideoApi } from '../../../features/feed/feedData'
 
 const composerPath = '/posts/new'
 const locations = ['UIT', 'Quán ăn Bạn tôi']
@@ -307,14 +307,19 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
               setSubmitError('')
               try {
                 let uploadedVideoUrl: string | null = null
+                let posterDataUrl: string | null = null
                 if (video) {
-                  const uploaded = await uploadPostVideoApi(video)
+                  const [uploaded, extractedPoster] = await Promise.all([
+                    uploadPostVideoApi(video),
+                    extractVideoPosterDataUrl(video),
+                  ])
                   if (!uploaded?.videoUrl) {
                     setSubmitError('Tải video lên máy chủ thất bại. Kiểm tra console/network và thử lại.')
                     setSubmitting(false)
                     return
                   }
                   uploadedVideoUrl = uploaded.videoUrl
+                  posterDataUrl = extractedPoster
                 }
 
                 const trimmedCaption = caption.trim()
@@ -325,6 +330,8 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
                     hashtags: '',
                     placeName: location || null,
                     tags: selectedTags,
+                    media: posterDataUrl || undefined,
+                    mediaAlt: trimmedCaption || video?.name || 'Video thú cưng',
                     videoSrc: uploadedVideoUrl,
                     visibility,
                   },
@@ -332,7 +339,7 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
                 )
 
                 if (!created) {
-                  setSubmitError('Tạo bài đăng trên máy chủ thất bại. Kiểm tra backend đang chạy ở 127.0.0.1:8080.')
+                  setSubmitError('Tạo bài đăng trên máy chủ thất bại. Kiểm tra backend đang chạy.')
                   setSubmitting(false)
                   return
                 }
