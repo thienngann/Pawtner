@@ -1,5 +1,5 @@
 import {
-  Ban, Bell, BellOff, CalendarClock, CalendarPlus, CaseSensitive, CheckCircle2, ChevronLeft,
+  Ban, Bell, BellOff, CalendarClock, CalendarPlus, CaseSensitive, CheckCircle2, ChevronDown, ChevronLeft, ChevronUp,
   CircleUserRound, Edit3, EllipsisVertical, ExternalLink, OctagonAlert, PawPrint, Search, Trash2, X,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -53,7 +53,7 @@ import type { ChatAttachment, ChatHistory, ChatMessageId, ChatMessageRemoval, Ch
 import ChatComposer from './ChatComposer'
 import { ChatAttachmentItem, ChatSharedAttachments } from './ChatAttachments'
 import ChatDeleteMessageDialog from './ChatDeleteMessageDialog'
-import { ChatConversationDialog, ChatSearchDialog } from './ChatConversationDialogs'
+import { ChatConversationDialog, ChatSearchDialog, renderHighlightedText } from './ChatConversationDialogs'
 import type { ConversationAction } from './ChatConversationDialogs'
 
 type Message = {
@@ -104,7 +104,15 @@ type ChatDialog =
   | 'shop-reschedule'
   | 'shop-edit-booking'
 
-type SearchTarget = { conversationId: string; messageId: ChatMessageId; attachmentId?: string }
+type SearchTarget = {
+  conversationId: string
+  messageId: ChatMessageId
+  attachmentId?: string
+  query?: string
+  matchedIds?: ChatMessageId[]
+  activeIndex?: number
+  jumpSeq?: number
+}
 
 const conversations: Conversation[] = [
   {
@@ -862,7 +870,7 @@ function ChatList({ items, shopOwner, desktop = false, active, historyStatus, ni
 
 function ChatThread({
   conversation, shopOwner, desktop, optionsOpen, ready, busy, blocked, muted, displayName, storageError, searchTarget,
-  onSend, onRead, onRemove, onUnblock, onOpenPetInfo, onOpenQuickBooking, onOpenAppointmentDetail, onOpenShopReschedule, onOpenShopEdit,
+  onSend, onRead, onRemove, onUnblock, onSelectSearchStep, onClearSearch, onOpenPetInfo, onOpenQuickBooking, onOpenAppointmentDetail, onOpenShopReschedule, onOpenShopEdit,
 }: {
   conversation: Conversation
   shopOwner: boolean
@@ -879,6 +887,8 @@ function ChatThread({
   onRead: (id: string) => void
   onRemove: (id: ChatMessageId, scope: ChatMessageRemovalScope) => Promise<boolean>
   onUnblock: () => void
+  onSelectSearchStep: (messageId: ChatMessageId, activeIndex: number) => void
+  onClearSearch: () => void
   onOpenPetInfo: () => void
   onOpenQuickBooking: () => void
   onOpenAppointmentDetail: () => void
@@ -896,6 +906,22 @@ function ChatThread({
   const selectedMessage = messages.find((message) => message.id === selectedMessageId)
   const Bubble = desktop ? 'p' : 'button'
 
+  const matchedIds = searchTarget?.matchedIds?.length
+    ? searchTarget.matchedIds
+    : searchTarget
+      ? [searchTarget.messageId]
+      : []
+  const currentMatchPos = searchTarget
+    ? Math.max(0, matchedIds.findIndex((mid) => String(mid) === String(searchTarget.messageId)))
+    : 0
+
+  function stepSearch(delta: -1 | 1) {
+    if (!searchTarget || matchedIds.length === 0) return
+    const nextIdx = (currentMatchPos + delta + matchedIds.length) % matchedIds.length
+    const nextMsgId = matchedIds[nextIdx]
+    onSelectSearchStep(nextMsgId, nextIdx)
+  }
+
   useEffect(() => {
     if (unread > 0) onRead(id)
   }, [id, unread, onRead])
@@ -910,9 +936,9 @@ function ChatThread({
     const row = searchResult.current
     if (!searchTarget || !row) return
     const content = row.querySelector('[data-search-match]') ?? row
-    content.scrollIntoView({ block: 'center' })
+    content.scrollIntoView({ behavior: 'smooth', block: 'center' })
     row.focus({ preventScroll: true })
-  }, [searchTarget])
+  }, [searchTarget, searchTarget?.messageId, searchTarget?.jumpSeq])
 
   useEffect(() => {
     if (!desktop && expandedMessageId !== undefined) messageTime.current?.scrollIntoView({ block: 'nearest' })
@@ -984,6 +1010,51 @@ function ChatThread({
           <EllipsisVertical size={desktop ? 18 : 22} />
         </Link>
       </header>
+
+      {searchTarget && (
+        <div
+          role="region"
+          aria-label="Điều hướng kết quả tìm kiếm"
+          className={`flex shrink-0 items-center justify-between gap-2 border-b border-auth-line bg-auth-cream/70 px-3 py-1.5 text-xs ${desktop ? 'border-x px-4' : ''}`}
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            <Search size={14} className="shrink-0 text-cocoa" aria-hidden="true" />
+            {searchTarget.query && (
+              <span className="truncate font-bold text-cocoa">“{searchTarget.query}”</span>
+            )}
+            <span className="shrink-0 font-semibold tabular-nums text-muted">
+              {currentMatchPos + 1} / {matchedIds.length}
+            </span>
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              aria-label="Kết quả trước"
+              onClick={() => stepSearch(-1)}
+              className="grid size-7 place-items-center rounded-full border border-auth-line bg-white text-cocoa hover:bg-auth-cream focus-visible:outline-amber"
+            >
+              <ChevronUp size={15} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              aria-label="Kết quả tiếp theo"
+              onClick={() => stepSearch(1)}
+              className="grid size-7 place-items-center rounded-full border border-auth-line bg-white text-cocoa hover:bg-auth-cream focus-visible:outline-amber"
+            >
+              <ChevronDown size={15} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              aria-label="Đóng tìm kiếm"
+              onClick={onClearSearch}
+              className="ml-0.5 grid size-7 place-items-center rounded-full text-muted hover:bg-black/5 hover:text-ink focus-visible:outline-amber"
+            >
+              <X size={15} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
+
       <section ref={history} aria-label="Tin nhắn" className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4 pt-3 ${desktop ? 'rounded-b-[25px] border border-t-0 border-auth-line' : ''}`}>
         {appointment && (
           <article className={`mx-1 mb-4 rounded-hero border border-auth-line p-3 ${desktop ? 'text-[13px]' : 'text-sm'}`}>
@@ -1022,6 +1093,7 @@ function ChatThread({
             const toggleDetails = () => setExpandedMessageId(expanded ? undefined : messageId)
             const bubbleText = removedForEveryone ? recalledMessageText : text
             const timeLabel = sentAt ? formatChatMessageTime(sentAt) : sampleTime
+            const activeSearchQuery = !removedForEveryone && searchTarget?.query ? searchTarget.query : ''
             return (
               <li key={messageId} ref={highlighted ? searchResult : undefined} tabIndex={highlighted ? -1 : undefined} className={highlighted ? 'focus:outline-none' : undefined}>
                 {before && <p className="mb-2 text-center text-xs font-semibold text-muted">{before}</p>}
@@ -1029,14 +1101,14 @@ function ChatThread({
                   {showAvatar && <ChatProfileLink conversation={conversation} size={desktop ? 'conversation' : 'small'} />}
                   <div className={`flex min-w-0 max-w-[80%] flex-col gap-1.5 ${outgoing ? 'items-end' : ''} ${!outgoing && !showAvatar ? desktop ? 'ml-[52px]' : 'ml-11' : ''}`}>
                     {bubbleText && (
-                      <Bubble type={desktop ? undefined : 'button'} aria-expanded={desktop ? undefined : expanded} onClick={desktop ? undefined : toggleDetails} data-search-match={highlightedText || undefined} className={`max-w-full break-words rounded-hero text-left focus-visible:outline-amber ${highlightedText ? 'w-fit ring-1 ring-inset ring-amber' : ''} ${removedForEveryone
+                      <Bubble type={desktop ? undefined : 'button'} aria-expanded={desktop ? undefined : expanded} onClick={desktop ? undefined : toggleDetails} data-search-match={highlightedText || undefined} className={`max-w-full break-words rounded-hero text-left focus-visible:outline-amber ${highlightedText ? 'w-fit ring-2 ring-amber' : ''} ${removedForEveryone
                         ? 'border border-auth-line px-3 py-2 text-xs italic text-muted'
                         : `py-2.5 text-sm font-semibold leading-5 ${desktop ? 'px-3.5' : 'px-4'} ${outgoing ? 'bg-amber/20' : 'bg-search-surface'}`}`}>
-                        {bubbleText}
+                        {activeSearchQuery ? renderHighlightedText(bubbleText, activeSearchQuery) : bubbleText}
                       </Bubble>
                     )}
                     {attachments?.map((attachment) => attachment.id === highlightedAttachment ? (
-                      <div key={attachment.id} data-search-match className="w-fit max-w-full rounded-field ring-1 ring-amber">
+                      <div key={attachment.id} data-search-match className="w-fit max-w-full rounded-field ring-2 ring-amber">
                         <ChatAttachmentItem attachment={attachment} />
                       </div>
                     ) : <ChatAttachmentItem key={attachment.id} attachment={attachment} />)}
@@ -1320,7 +1392,6 @@ export default function Chat() {
       messages,
     }
   })
-
   const visibleItems = chatHistory ? items.filter(({ id, showWhenActive, messages }) =>
     messages.length > 0 || (!deleted.has(id) && (!showWhenActive || id === conversationId))) : []
   const historyStatus = chatHistory ? undefined : storageError || 'Đang tải cuộc trò chuyện…'
@@ -1489,11 +1560,46 @@ export default function Chat() {
     void syncRemoteConversationSettings(activeId, { nickname: nextNickname }, account)
   }
 
-  function selectSearchResult(messageId: ChatMessageId, attachmentId?: string) {
-    if (!activeId) return
-    setSearchTarget({ conversationId: activeId, messageId, attachmentId })
+  function selectSearchResult(messageId: ChatMessageId, attachmentId?: string, query?: string) {
+    if (!activeId || !conversation) return
+    const trimmedQuery = query?.trim() ?? ''
+    const normalized = normalizeSearch(trimmedQuery)
+    const matchedIds = normalized
+      ? conversation.messages
+          .filter((msg) => !msg.removedForEveryone && Boolean(findChatMessageMatch(msg, normalized)))
+          .map((msg) => msg.id)
+      : [messageId]
+    const activeIndex = Math.max(0, matchedIds.findIndex((id) => String(id) === String(messageId)))
+    setSearchTarget({
+      conversationId: activeId,
+      messageId,
+      attachmentId,
+      query: trimmedQuery || undefined,
+      matchedIds: matchedIds.length > 0 ? matchedIds : [messageId],
+      activeIndex,
+      jumpSeq: Date.now(),
+    })
     setDialog(undefined)
     navigate(`/chat/${activeId}${search}`, { replace: true })
+  }
+
+  function handleSelectSearchStep(messageId: ChatMessageId, activeIndex: number) {
+    if (!activeId) return
+    setSearchTarget((prev) =>
+      prev && prev.conversationId === activeId
+        ? {
+            ...prev,
+            messageId,
+            attachmentId: undefined,
+            activeIndex,
+            jumpSeq: (prev.jumpSeq ?? 0) + 1,
+          }
+        : prev,
+    )
+  }
+
+  function handleClearSearch() {
+    setSearchTarget(undefined)
   }
 
   async function confirmConversationAction(action: ConversationAction) {
@@ -1553,6 +1659,8 @@ export default function Chat() {
       onRead={markRead}
       onRemove={removeMessage}
       onUnblock={() => openDialog('unblock')}
+      onSelectSearchStep={handleSelectSearchStep}
+      onClearSearch={handleClearSearch}
       onOpenPetInfo={() => openDialog('pet-info')}
       onOpenQuickBooking={() => openDialog('quick-booking')}
       onOpenAppointmentDetail={() => openDialog('appointment-detail')}
