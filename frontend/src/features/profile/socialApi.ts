@@ -1,3 +1,4 @@
+import { getAuthSession } from '../auth/authSession'
 import { signedInEmail } from '../moderation/session'
 
 export type Visibility = 'PUBLIC' | 'FRIENDS_ONLY' | 'PRIVATE'
@@ -126,7 +127,10 @@ export function userProfilePath(usernameOrId: string) {
 }
 
 export function getDevSocialUser() {
-  return import.meta.env.DEV ? demoUsers.get(signedInEmail().trim().toLowerCase()) : undefined
+  if (!import.meta.env.DEV) return undefined
+  const sessionUserId = getAuthSession()?.user?.id?.trim()
+  if (sessionUserId) return sessionUserId
+  return demoUsers.get(signedInEmail().trim().toLowerCase())
 }
 
 export function resolveBackendUserId(accountId?: string) {
@@ -174,7 +178,7 @@ async function request<T>(userId: string, path: string, options: RequestInit = {
       error?.fieldErrors,
     )
   }
-  return response.status === 204 ? undefined as T : response.json()
+  return response.status === 204 ? (undefined as T) : response.json()
 }
 
 export const socialApi = {

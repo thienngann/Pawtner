@@ -70,6 +70,7 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
 
   const [posts, setPosts] = useState<DesktopFeedItem[]>(MOCK_DESKTOP_POSTS)
   const [activeIndex, setActiveIndex] = useState(0)
+  const [desktopActivePostId, setDesktopActivePostId] = useState<string>(MOCK_DESKTOP_POSTS[0].id)
 
   useEffect(() => {
     const reloadFeed = () => {
@@ -89,7 +90,10 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
   }, [])
 
   const activePost = posts[activeIndex] ?? MOCK_DESKTOP_POSTS[0]
+  const desktopPost = posts.find((p) => p.id === desktopActivePostId) ?? activePost
+  const commentsTargetPost = desktop ? desktopPost : activePost
   const isDemoPost = activePost.id === demoPost.id
+  const isDesktopDemoPost = desktopPost.id === demoPost.id
 
   useEffect(() => {
     if (activePost?.id) {
@@ -183,7 +187,7 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
     saveSamplePostReactions(next)
     setReactions(next)
 
-    const targetId = activePost.id
+    const targetId = commentsTargetPost.id
     const userEmail = email || resolveUserEmail()
 
     if (reaction === 'liked') {
@@ -253,7 +257,7 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
   }
 
   function triggerShare() {
-    const targetId = activePost.id
+    const targetId = commentsTargetPost.id
     setPosts((prev) =>
       prev.map((p) => (p.id === targetId ? { ...p, shares: p.shares + 1 } : p)),
     )
@@ -292,18 +296,19 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
     return cancelHold
   }, [])
 
+  const isCommentsTargetDemo = commentsTargetPost.id === demoPost.id
   const commentsPanel = showComments && (
     <PostComments
-      postId={activePost.id}
+      postId={commentsTargetPost.id}
       desktop={desktop}
-      comments={isDemoPost ? comments.filter(({ id }) => !contentHidden(`home-comment:${id}`)) : []}
+      comments={isCommentsTargetDemo ? comments.filter(({ id }) => !contentHidden(`home-comment:${id}`)) : []}
       onAdd={(text, parent) => {
-        if (isDemoPost) addComment(text, parent)
-        setPosts((prev) => prev.map((p) => (p.id === activePost.id ? { ...p, comments: p.comments + 1 } : p)))
-        window.dispatchEvent(new CustomEvent('pawtner:post-comment-added', { detail: { postId: activePost.id } }))
+        if (isCommentsTargetDemo) addComment(text, parent)
+        setPosts((prev) => prev.map((p) => (p.id === commentsTargetPost.id ? { ...p, comments: p.comments + 1 } : p)))
+        window.dispatchEvent(new CustomEvent('pawtner:post-comment-added', { detail: { postId: commentsTargetPost.id } }))
       }}
       onLike={(id) => {
-        if (isDemoPost) {
+        if (isCommentsTargetDemo) {
           setComments((current) => current.map((item) => {
             if (item.id !== id) return item
             const nextLiked = !item.liked
@@ -312,10 +317,10 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
         }
       }}
       onHide={(id) => {
-        if (isDemoPost) {
+        if (isCommentsTargetDemo) {
           setComments((current) => current.map((item) => item.id === id ? { ...item, hidden: true, threadId: undefined } : item.threadId === id ? { ...item, threadId: undefined } : item))
         }
-        setPosts((prev) => prev.map((p) => (p.id === activePost.id ? { ...p, comments: Math.max(0, p.comments - 1) } : p)))
+        setPosts((prev) => prev.map((p) => (p.id === commentsTargetPost.id ? { ...p, comments: Math.max(0, p.comments - 1) } : p)))
       }}
     />
   )
@@ -634,6 +639,9 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
     </AuthLayout>
   ))
 
+  const optionTargetPost = desktop ? desktopPost : activePost
+  const isOptionTargetDemo = desktop ? isDesktopDemoPost : isDemoPost
+
   return (
     <>
       {desktop ? (
@@ -649,6 +657,7 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
           expanded={captionExpanded}
           commentCount={demoCommentCount}
           comments={commentsPanel}
+          onCurrentPostChange={setDesktopActivePostId}
           onFollow={() => setFollowing(!following)}
           onLike={() => toggleReaction('liked')}
           onSave={() => toggleReaction('saved')}
@@ -706,17 +715,18 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
         </dialog>
       )}
       {shareOpen && <VideoShare desktop={desktop} onClose={() => setShareOpen(false)} />}
-        {optionsOpen && (
-          <VideoOptions
-            desktop={desktop}
-            target={{
-            id: activePost.id,
+      {optionsOpen && (
+        <VideoOptions
+          desktop={desktop}
+          target={{
+            id: optionTargetPost.id,
             kind: 'post',
-            author: activePost.author,
-            text: isDemoPost ? caption : activePost.caption,
+            author: optionTargetPost.author,
+            authorId: optionTargetPost.authorId,
+            text: isOptionTargetDemo ? caption : optionTargetPost.caption,
           }}
           onClose={() => setOptionsOpen(false)}
-          onBlock={() => setBlockedAuthors((prev) => (prev.includes(activePost.author) ? prev : [...prev, activePost.author]))}
+          onBlock={() => setBlockedAuthors((prev) => (prev.includes(optionTargetPost.author) ? prev : [...prev, optionTargetPost.author]))}
         />
       )}
     </>

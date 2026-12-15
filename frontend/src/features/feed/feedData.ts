@@ -120,6 +120,56 @@ export function resolveUserEmail(explicitEmail?: string): string {
   return sessionEmail || 'vitaminmeo@pawtner.demo'
 }
 
+export async function extractVideoPosterDataUrl(file: File): Promise<string | null> {
+  if (typeof document === 'undefined') return null
+  return new Promise((resolve) => {
+    const video = document.createElement('video')
+    const objectUrl = URL.createObjectURL(file)
+    let settled = false
+
+    const finish = (value: string | null) => {
+      if (settled) return
+      settled = true
+      window.clearTimeout(timer)
+      video.onloadeddata = null
+      video.onerror = null
+      video.removeAttribute('src')
+      video.load()
+      URL.revokeObjectURL(objectUrl)
+      resolve(value)
+    }
+
+    const timer = window.setTimeout(() => finish(null), 5000)
+    video.muted = true
+    video.playsInline = true
+    video.preload = 'auto'
+    video.onerror = () => finish(null)
+    video.onloadeddata = () => {
+      try {
+        if (!video.videoWidth || !video.videoHeight) {
+          finish(null)
+          return
+        }
+        const canvas = document.createElement('canvas')
+        const maxDim = 480
+        const scale = Math.min(1, maxDim / Math.max(video.videoWidth, video.videoHeight))
+        canvas.width = Math.max(1, Math.round(video.videoWidth * scale))
+        canvas.height = Math.max(1, Math.round(video.videoHeight * scale))
+        const ctx = canvas.getContext('2d')
+        if (!ctx) {
+          finish(null)
+          return
+        }
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
+        finish(canvas.toDataURL('image/jpeg', 0.8))
+      } catch {
+        finish(null)
+      }
+    }
+    video.src = objectUrl
+  })
+}
+
 export const MOCK_DESKTOP_POSTS: DesktopFeedItem[] = [
   {
     id: 'demo-post',
@@ -282,7 +332,7 @@ export function formatCreatedAt(isoOrMs?: string | number | null): string {
   return new Date(time).toLocaleDateString('vi-VN')
 }
 
-function mapApiPost(raw: Record<string, unknown>, index: number): DesktopFeedItem {
+export function mapApiPost(raw: Record<string, unknown>, index: number): DesktopFeedItem {
   const fallback = MOCK_DESKTOP_POSTS[index % MOCK_DESKTOP_POSTS.length]
   const isUserCreatedPost = typeof raw.id === 'string' && raw.id.startsWith('post-')
   return {
@@ -311,15 +361,20 @@ function mapApiPost(raw: Record<string, unknown>, index: number): DesktopFeedIte
   }
 }
 
+function buildAuthHeaders(userEmail?: string): Record<string, string> {
+  const headers: Record<string, string> = {}
+  const resolved = resolveUserEmail(userEmail)
+  if (resolved) headers['X-User-Email'] = resolved
+  const devUserId = getDevSocialUser()
+  if (devUserId) headers['X-Dev-User-Id'] = devUserId
+  return headers
+}
+
 export async function fetchFeedPosts(page = 1, size = 20, userEmail?: string): Promise<DesktopFeedItem[]> {
   try {
-    const headers: Record<string, string> = {}
-    const resolved = resolveUserEmail(userEmail)
-    if (resolved) {
-      headers['X-User-Email'] = resolved
-    }
-
-    const res = await fetch(`${API_BASE_URL}/api/posts?page=${page}&size=${size}`, { headers })
+    const res = await fetch(`${API_BASE_URL}/api/posts?page=${page}&size=${size}`, {
+      headers: buildAuthHeaders(userEmail),
+    })
     if (!res.ok) {
       return MOCK_DESKTOP_POSTS
     }
@@ -338,6 +393,28 @@ export async function fetchFeedPosts(page = 1, size = 20, userEmail?: string): P
   }
 }
 
+export async function fetchUserPostsApi(
+  userIdOrUsername: string,
+  userEmail?: string,
+  signal?: AbortSignal,
+): Promise<DesktopFeedItem[] | null> {
+  if (!userIdOrUsername.trim()) return null
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/api/posts/user/${encodeURIComponent(userIdOrUsername.trim())}`,
+      { headers: buildAuthHeaders(userEmail), signal },
+    )
+    if (!res.ok) return null
+    const data = (await res.json()) as unknown
+    if (!Array.isArray(data)) return null
+    return data.map((item, idx) =>
+      mapApiPost(item && typeof item === 'object' ? (item as Record<string, unknown>) : {}, idx),
+    )
+  } catch {
+    return null
+  }
+}
+
 export async function uploadPostVideoApi(
   file: File,
 ): Promise<{ videoUrl: string; size: number } | null> {
@@ -345,11 +422,10 @@ export async function uploadPostVideoApi(
     const buffer = await file.arrayBuffer()
     const safeHeaderName = encodeURIComponent(file.name || 'video.mp4')
     const headers: Record<string, string> = {
+      ...buildAuthHeaders(),
       'Content-Type': file.type || 'application/octet-stream',
       'X-File-Name': safeHeaderName,
     }
-    const devUserId = getDevSocialUser()
-    if (devUserId) headers['X-Dev-User-Id'] = devUserId
     const res = await fetch(`${API_BASE_URL}/api/posts/upload`, {
       method: 'POST',
       headers,
@@ -378,13 +454,10 @@ export async function createPostApi(
   userEmail?: string,
 ): Promise<DesktopFeedItem | null> {
   try {
-    const email = resolveUserEmail(userEmail)
     const headers: Record<string, string> = {
+      ...buildAuthHeaders(userEmail),
       'Content-Type': 'application/json',
-      'X-User-Email': email,
     }
-    const devUserId = getDevSocialUser()
-    if (devUserId) headers['X-Dev-User-Id'] = devUserId
     const hashtags = payload.hashtags
       ?? (payload.tags?.length ? payload.tags.map((tag) => `#${tag.replace(/\s+/g, '')}`).join(' ') : '')
     const body = {
@@ -408,8 +481,9 @@ export async function createPostApi(
       return null
     }
     const raw = (await res.json()) as Record<string, unknown>
-    window.dispatchEvent(new Event('pawtner:feed-updated'))
-    return mapApiPost(raw, 0)
+    const mapped = mapApiPost(raw, 0)
+    window.dispatchEvent(new CustomEvent('pawtner:feed-updated', { detail: { post: mapped } }))
+    return mapped
   } catch (err) {
     console.error('Create post network error:', err)
     return null
@@ -423,7 +497,7 @@ export async function togglePostLikeApi(
   try {
     const res = await fetch(`${API_BASE_URL}/api/posts/${encodeURIComponent(postId)}/like`, {
       method: 'POST',
-      headers: { 'X-User-Email': resolveUserEmail(userEmail) },
+      headers: buildAuthHeaders(userEmail),
     })
     if (!res.ok) return null
     return (await res.json()) as { postId: string; liked: boolean; likes: number }
@@ -439,7 +513,7 @@ export async function togglePostSaveApi(
   try {
     const res = await fetch(`${API_BASE_URL}/api/posts/${encodeURIComponent(postId)}/save`, {
       method: 'POST',
-      headers: { 'X-User-Email': resolveUserEmail(userEmail) },
+      headers: buildAuthHeaders(userEmail),
     })
     if (!res.ok) return null
     return (await res.json()) as { postId: string; saved: boolean; saves: number }
@@ -453,12 +527,9 @@ export async function sharePostApi(
   userEmail?: string,
 ): Promise<{ postId: string; shares: number; shareUrl: string } | null> {
   try {
-    const headers: Record<string, string> = {}
-    const email = resolveUserEmail(userEmail)
-    if (email) headers['X-User-Email'] = email
     const res = await fetch(`${API_BASE_URL}/api/posts/${encodeURIComponent(postId)}/share`, {
       method: 'POST',
-      headers,
+      headers: buildAuthHeaders(userEmail),
     })
     if (!res.ok) return null
     return (await res.json()) as { postId: string; shares: number; shareUrl: string }
@@ -469,10 +540,9 @@ export async function sharePostApi(
 
 export async function fetchPostCommentsApi(postId: string, userEmail?: string): Promise<FeedCommentItem[] | null> {
   try {
-    const headers: Record<string, string> = {}
-    const email = resolveUserEmail(userEmail)
-    if (email) headers['X-User-Email'] = email
-    const res = await fetch(`${API_BASE_URL}/api/posts/${encodeURIComponent(postId)}/comments`, { headers })
+    const res = await fetch(`${API_BASE_URL}/api/posts/${encodeURIComponent(postId)}/comments`, {
+      headers: buildAuthHeaders(userEmail),
+    })
     if (!res.ok) return null
     const data = await res.json()
     return Array.isArray(data) ? (data as FeedCommentItem[]) : null
@@ -490,8 +560,8 @@ export async function addPostCommentApi(
     const res = await fetch(`${API_BASE_URL}/api/posts/${encodeURIComponent(postId)}/comments`, {
       method: 'POST',
       headers: {
+        ...buildAuthHeaders(userEmail),
         'Content-Type': 'application/json',
-        'X-User-Email': resolveUserEmail(userEmail),
       },
       body: JSON.stringify(payload),
     })
@@ -510,7 +580,7 @@ export async function toggleCommentLikeApi(
   try {
     const res = await fetch(`${API_BASE_URL}/api/posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(commentId)}/like`, {
       method: 'POST',
-      headers: { 'X-User-Email': resolveUserEmail(userEmail) },
+      headers: buildAuthHeaders(userEmail),
     })
     if (!res.ok) return null
     return (await res.json()) as { commentId: string; liked: boolean; likes: number }
