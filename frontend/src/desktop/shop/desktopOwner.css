@@ -276,3 +276,5 @@
 .owner-review-summary > section > ul { display: grid; gap: 3px; margin-top: 8px; }
 .owner-review-summary > section > ul > li { margin-top: 0; padding-right: 0; }
 .owner-review-summary > div { grid-template-columns: minmax(0,1fr); gap: 8px; }
+.owner-grid > .owner-stack { gap: 14px; }
+
