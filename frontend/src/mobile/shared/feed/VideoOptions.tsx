@@ -1,6 +1,7 @@
 import { demoPost, sendReport } from '../../../features/moderation/moderation'
 import type { ReportTarget } from '../../../features/moderation/moderation'
 import { signedInEmail } from '../../../features/moderation/session'
+import { resolveUserEmail } from '../../../features/feed/feedData'
 import { getDevSocialUser, isUuid, resolveBackendUserId, socialApi } from '../../../features/profile/socialApi'
 import { accountId } from '../../../features/profile/user/profileData'
 import { setAccountBlocked } from '../../../features/settings/accountPreferences'
@@ -159,7 +160,7 @@ export default function VideoOptions({
       {view === 'report' && (
         <form onSubmit={(event) => {
           event.preventDefault()
-          const email = signedInEmail()
+          const email = signedInEmail() || resolveUserEmail()
           if (!email) { setFeedback('Đăng nhập để gửi báo cáo.'); return }
           if (!reason) return
           try {

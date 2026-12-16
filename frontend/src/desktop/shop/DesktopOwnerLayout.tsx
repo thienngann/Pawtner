@@ -44,7 +44,6 @@ export default function DesktopOwnerLayout({ registration = false }: { registrat
           <details key={key} className="owner-account">
             <summary><span className="owner-monogram">{user?.fullName.split(/\s+/).slice(0, 2).map((part) => part[0]).join('')}</span><span><strong>{user?.fullName}</strong><small>Tài khoản cá nhân</small></span><ChevronDown size={15} /></summary>
             <div className="owner-account-menu">
-              <Link to="/profile" onClick={() => setShopOwner(false)}>Chuyển sang tài khoản cá nhân</Link>
               <button type="button" onClick={logout} disabled={pending}>Đăng xuất</button>
               {error && <p role="alert" className="text-xs text-booking-danger">{error}</p>}
             </div>

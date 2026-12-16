@@ -204,9 +204,22 @@
 .owner-overview .owner-grid { align-items: stretch; }
 .owner-overview figure > div, .owner-overview figure ul li > div { height: 9rem; }
 .owner-overview figure ul { background-size: 100% 9rem; }
-.owner-booking-stat { display: flex; justify-content: space-between; align-items: center; gap: 7px; }
+.owner-bookings { padding: 12px 16px 32px; }
+.owner-booking-stat { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 16px 20px; background: white; border: 1px solid var(--owner-line); border-radius: 14px; box-shadow: 0 2px 8px #302b2308; transition: border-color .15s ease, box-shadow .15s ease; }
+.owner-booking-stat:hover { border-color: #dfd5c5; box-shadow: 0 4px 12px #302b230d; }
+.owner-booking-stat dd { font-size: 24px; font-weight: 750; line-height: 1.2; }
+.owner-booking-stat dt { font-size: 13px; color: var(--owner-muted); margin-top: 2px; }
 .owner-booking-stat svg { color: var(--owner-muted); flex-shrink: 0; }
-.owner-booking-list { padding: 0; overflow: hidden; }
+.owner-booking-stat[data-nonzero] { background: #fff8eb; border-color: #f3d299; }
+.owner-booking-stat[data-nonzero] dd { color: #703800; }
+.owner-booking-stat[data-nonzero] svg { color: #c77c12; }
+.owner-booking-list { padding: 0; overflow: hidden; background: white; border: 1px solid var(--owner-line); border-radius: 14px; box-shadow: 0 2px 10px #302b2308; }
+.owner-booking-list-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--owner-line); background: white; }
+.owner-booking-list-header h2 { font-size: 16px; font-weight: 750; }
+.owner-booking-list .owner-table tbody tr:hover { background: #fdfbf7; }
+.owner-booking-page-btn { display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding-inline: 8px; border: 1px solid var(--owner-line); border-radius: 8px; background: white; font-size: 12px; font-weight: 700; color: var(--owner-ink); }
+.owner-booking-page-btn[data-active] { background: #fff1d7; border-color: #f3d299; color: #703800; }
+.owner-booking-page-btn:disabled { opacity: .45; cursor: not-allowed; }
 .owner-booking-list-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 14px; }
 .owner-booking-list-heading > p:last-of-type { margin-right: auto; }
 .owner-booking-list .owner-table { min-width: 790px; }

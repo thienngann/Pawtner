@@ -153,7 +153,7 @@ export default function ShopBooking({ requestedId }: { requestedId: string | nul
   const [updateError, setUpdateError] = useState('')
   const dayAppointments = appointments.filter(item => isoDate(dateParts(item).date) === selectedDate)
   const visible = filterShopBookings(appointments, selectedDate, tab, query)
-  const counts = Object.fromEntries(tabs.map(tab => [tab, dayAppointments.filter(item => matchesShopBookingFilter(item, tab)).length]))
+  const counts = Object.fromEntries(tabs.map(tab => [tab, dayAppointments.filter(item => matchesShopBookingFilter(item, tab)).length] as const).filter(([, count]) => count > 0))
   const daysWithAppointments = [...new Set(appointments.map(item => isoDate(dateParts(item).date)))].sort()
   const nearestDay = daysWithAppointments.find(day => day >= selectedDate) ?? daysWithAppointments.at(-1)
   const detail = appointments.find(({ id, reference }) => requestedId === id || requestedId === reference)

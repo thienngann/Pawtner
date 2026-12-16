@@ -290,7 +290,7 @@ public class SocialService {
                 WHERE (f.user_low_id = :id OR f.user_high_id = :id)
                   AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE
                     (b.blocker_id = :id AND b.blocked_id = u.id) OR (b.blocker_id = u.id AND b.blocked_id = :id))
-                ORDER BY u.full_name, u.id
+                ORDER BY f.created_at DESC, u.full_name, u.id
                 """).param("id", userId).query((row, n) -> new Account(row.getObject("id", UUID.class),
                 row.getString("username"), row.getString("full_name"), row.getString("avatar_url"))).list();
     }

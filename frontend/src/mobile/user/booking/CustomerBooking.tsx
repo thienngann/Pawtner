@@ -3,7 +3,7 @@ import type { ServerAppointment } from '../../../features/booking/appointmentApi
 import { errorMessage } from '../../../features/shops/shopManagementApi'
 import { getShop, shopBookingServices } from '../../../features/shops/shopApi'
 import type { ShopDetails } from '../../../features/shops/shopApi'
-import { PawPrint, Plus } from 'lucide-react'
+import { MapPin, PawPrint, Store } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { AuthLayout } from '../../shared/layout/AuthLayout'
@@ -112,6 +112,53 @@ function BookingCard({ appointment, review, canReview, onAction, onMessage, onRe
   )
 }
 
+function ExploreShopsCallout({ emptyTitle, compact = false }: {
+  emptyTitle?: string
+  compact?: boolean
+}) {
+  const mapButton = (
+    <Link
+      to="/map"
+      className="inline-flex shrink-0 items-center justify-center gap-2 rounded-pill bg-amber px-5 min-h-10 text-sm font-bold text-white shadow-[0_6px_14px_rgb(245_166_35/24%)] transition hover:bg-amber/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber lg:min-h-11 lg:px-6 lg:text-[15px]"
+    >
+      <MapPin size={18} aria-hidden="true" />
+      {compact ? 'Khám phá bản đồ' : 'Khám phá cửa hàng trên bản đồ'}
+    </Link>
+  )
+
+  if (compact) {
+    return (
+      <aside className="mt-6 flex flex-col items-start justify-between gap-3 rounded-hero border border-auth-line bg-post-cream/60 px-4 py-4 sm:flex-row sm:items-center lg:px-6">
+        <div className="flex items-center gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-auth-cream text-cocoa">
+            <Store size={20} aria-hidden="true" />
+          </span>
+          <div>
+            <p className="text-sm font-bold text-ink lg:text-base">Tìm thêm dịch vụ chăm sóc cho bé?</p>
+            <p className="mt-0.5 text-xs text-muted lg:text-sm">Khám phá các cửa hàng thú cưng, spa và phòng khám gần bạn trên bản đồ.</p>
+          </div>
+        </div>
+        {mapButton}
+      </aside>
+    )
+  }
+
+  return (
+    <div className="mx-auto my-6 max-w-md rounded-hero border border-auth-line bg-post-cream/60 px-6 py-8 text-center shadow-[0_8px_20px_rgb(77_21_0/5%)] lg:my-12">
+      <span className="mx-auto grid size-12 place-items-center rounded-full bg-auth-cream text-cocoa">
+        <Store size={24} aria-hidden="true" />
+      </span>
+      <p role="status" className="mt-4 text-base font-bold text-ink lg:text-lg">{emptyTitle}</p>
+      <p className="mt-2 text-sm leading-relaxed text-muted">
+        Khám phá các cửa hàng thú cưng, spa và phòng khám uy tín trên bản đồ để đặt lịch chăm sóc cho bé ngay nhé!
+      </p>
+      <div className="mt-5 flex justify-center">
+        {mapButton}
+      </div>
+    </div>
+  )
+}
+
 function currentShopBookingPlace(): MapPlace | undefined {
   const [first, ...rest] = readShopServices().filter(({ active }) => active).map((service) => ({
     ...service,
@@ -134,6 +181,12 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
   const [shop, setShop] = useState<ShopDetails>()
   const appointments = [...(records ?? []).map(customerBookingItem), ...localAppointments]
   const [active, setActive] = useState<{ id: string; mode: 'cancel' | 'review' | 'rebook' }>()
+  const tabCounts = {
+    'Chờ xác nhận': appointments.filter(({ status }) => status === 'Chờ xác nhận').length,
+    'Đã xác nhận': appointments.filter(({ status }) => status === 'Đã xác nhận').length,
+    'Đang thực hiện': appointments.filter(({ status }) => status === 'Đang thực hiện').length,
+    'Hoàn thành': appointments.filter(({ status }) => status === 'Hoàn thành').length,
+  }
   const visible = requestedId
     ? appointments.filter(({ id }) => id === requestedId)
     : appointments.filter(({ status }) => selectedTab === 'Tất cả' || selectedTab === status)
@@ -184,18 +237,8 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
 
   const content = (
     <div className="flex min-h-0 flex-1 flex-col lg:h-dvh lg:px-5 lg:pt-4">
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-4 pt-3 lg:pt-0">
+      <header className="shrink-0 px-4 pt-3 lg:px-0 lg:pt-0">
         <h1 className="text-lg font-bold text-black max-lg:leading-tight lg:text-[25px]">Lịch hẹn của tôi</h1>
-        {desktop ? (
-          <Button aria-haspopup="dialog" size="compact" className="w-auto" onClick={() => navigate('/map')}>
-            <Plus size={15} aria-hidden="true" />
-            Đặt lịch mới
-          </Button>
-        ) : (
-          <button type="button" aria-label="Đặt lịch mới" aria-haspopup="dialog" className="relative grid h-[25px] w-8 shrink-0 place-items-center rounded-pill before:absolute before:inset-x-0 before:-inset-y-1 focus-visible:outline-amber" onClick={() => navigate('/map')}>
-            <Plus size={23} aria-hidden="true" />
-          </button>
-        )}
       </header>
       {requestedId ? (
         <Link to="/booking" className="mx-4 mb-3 mt-4 self-start text-sm font-bold text-cocoa max-lg:hover:underline focus-visible:outline-amber">Xem tất cả lịch hẹn</Link>
@@ -203,6 +246,7 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
         label="Trạng thái lịch hẹn"
         items={tabs}
         selected={selectedTab}
+        counts={tabCounts}
         onChange={setSelectedTab}
         scrollable
         className="mb-3 mt-6 shrink-0 max-lg:text-sm lg:mt-3 lg:gap-2 lg:px-1 lg:[&>button]:w-auto lg:[&>button]:px-3"
@@ -212,24 +256,29 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
         {notice && <p role="status" className="p-3">{notice}</p>}
         {!records && !error && <p role="status" className="p-3">Đang tải lịch hẹn…</p>}
         {visible.length === 0 && records ? (
-          <p role="status" className="py-4 text-center text-sm text-muted">{requestedId ? 'Không tìm thấy lịch hẹn.' : 'Chưa có lịch hẹn.'}</p>
+          requestedId
+            ? <p role="status" className="py-4 text-center text-sm text-muted">Không tìm thấy lịch hẹn.</p>
+            : <ExploreShopsCallout emptyTitle={appointments.length === 0 ? 'Bạn chưa có lịch hẹn nào' : `Chưa có lịch hẹn ở mục "${selectedTab}"`} />
         ) : (
-          <ul className="grid gap-4 lg:grid-cols-2">
-            {visible.map((appointment) => (
-              <BookingCard
-                key={appointment.id}
-                appointment={appointment}
-                review={(() => {
-                  const rating = records?.find(({ id }) => id === appointment.id)?.rating
-                  return rating == null ? undefined : { rating }
-                })()}
-                canReview={records?.some(({ id }) => id === appointment.id)}
-                onAction={(mode) => setActive({ id: appointment.id, mode })}
-                onMessage={() => navigate(`/chat/${appointment.shopId}?appointment=${encodeURIComponent(appointment.id)}`)}
-                onRebook={() => { setError(''); setActive({ id: appointment.id, mode: 'rebook' }) }}
-              />
-            ))}
-          </ul>
+          <>
+            <ul className="grid gap-4 lg:grid-cols-2">
+              {visible.map((appointment) => (
+                <BookingCard
+                  key={appointment.id}
+                  appointment={appointment}
+                  review={(() => {
+                    const rating = records?.find(({ id }) => id === appointment.id)?.rating
+                    return rating == null ? undefined : { rating }
+                  })()}
+                  canReview={records?.some(({ id }) => id === appointment.id)}
+                  onAction={(mode) => setActive({ id: appointment.id, mode })}
+                  onMessage={() => navigate(`/chat/${appointment.shopId}?appointment=${encodeURIComponent(appointment.id)}`)}
+                  onRebook={() => { setError(''); setActive({ id: appointment.id, mode: 'rebook' }) }}
+                />
+              ))}
+            </ul>
+            {records && !requestedId && <ExploreShopsCallout compact />}
+          </>
         )}
       </section>
       {!desktop && <HomeNavigation onBooking />}

@@ -10,6 +10,7 @@ const settingsLinks = [
   ['notifications', 'Thông báo'],
   ['security', 'Bảo mật và xác thực'],
   ['privacy', 'Quyền riêng tư & dữ liệu'],
+  ['report-history', 'Lịch sử bị tố cáo'],
   ['language', 'Ngôn ngữ & khu vực'],
   ['help', 'Trung tâm trợ giúp'],
 ] as const

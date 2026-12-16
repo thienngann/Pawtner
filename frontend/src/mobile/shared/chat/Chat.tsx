@@ -29,7 +29,7 @@ import Button from '../../../shared/ui/Button'
 import DialogHeader from '../../../shared/ui/DialogHeader'
 import { normalizeSearch } from '../../../shared/utils/normalizeSearch'
 import { accountId } from '../../../features/profile/user/profileData'
-import { initialsFromName } from '../../../features/profile/socialApi'
+import { getDevSocialUser, initialsFromName, socialApi, type SocialAccountDto } from '../../../features/profile/socialApi'
 import { formatServicePrice, places } from '../../../features/places/mapPlaces'
 import { shopDetailsPath, shopProfilePath } from '../../../features/shops/shopApi'
 import { useShops } from '../../../features/shops/useShopRequest'
@@ -50,6 +50,7 @@ import {
   syncRemoteConversationSettings,
 } from '../../../features/chat/chatMessages'
 import type { ChatAttachment, ChatHistory, ChatMessageId, ChatMessageRemoval, ChatMessageRemovalScope } from '../../../features/chat/chatMessages'
+import { notifyChatReadStateChanged } from '../../../features/chat/chatNavigation'
 import ChatComposer from './ChatComposer'
 import { ChatAttachmentItem, ChatSharedAttachments } from './ChatAttachments'
 import ChatDeleteMessageDialog from './ChatDeleteMessageDialog'
@@ -1314,6 +1315,7 @@ export default function Chat() {
 
   useEffect(() => {
     localStorage.setItem(readChatsKey, readIds.join(','))
+    notifyChatReadStateChanged()
   }, [readIds])
 
   useEffect(() => {
@@ -1363,12 +1365,40 @@ export default function Chat() {
     })
   }
 
+  const [friendAccounts, setFriendAccounts] = useState<SocialAccountDto[]>([])
+  const socialUserId = getDevSocialUser()
+
+  useEffect(() => {
+    if (shopOwner || !socialUserId) {
+      setFriendAccounts([])
+      return
+    }
+    const controller = new AbortController()
+    socialApi.listFriends(socialUserId, controller.signal)
+      .then((list) => setFriendAccounts(list))
+      .catch(() => {})
+    return () => controller.abort()
+  }, [shopOwner, socialUserId])
+
   const deleted = new Set(chatHistory?.deletedConversations.map(({ conversationId }) => conversationId))
+  const friendConversations: Conversation[] = friendAccounts.map((friend) => {
+    const name = friend.fullName || friend.username
+    return {
+      id: friend.id,
+      name,
+      initials: initialsFromName(name),
+      profilePath: `/profile/${encodeURIComponent(friend.id)}`,
+      time: '',
+      unread: 0,
+      messages: [],
+    }
+  })
   const shopConversations: Conversation[] = shops.status === 'ready' ? shops.data.map(({ id, name }) => ({
     id, name, initials: initialsFromName(name), profilePath: shopProfilePath(id),
     time: '', unread: 0, messages: [], isShop: true, showWhenActive: true,
   })) : []
-  const baseConversations = shopOwner ? [...ownerConversations.values()] : conversations
+  const customerBase = [...friendConversations, ...conversations.filter((c) => !friendConversations.some((f) => f.id === c.id))]
+  const baseConversations = shopOwner ? [...ownerConversations.values()] : customerBase
   const items = [...baseConversations, ...shopConversations].map((item) => {
     const replies = chatHistory?.messages.filter((message) => message.conversationId === item.id) ?? []
     const removals = chatHistory?.removals.filter((removal) => removal.conversationId === item.id) ?? []
@@ -1392,8 +1422,14 @@ export default function Chat() {
       messages,
     }
   })
-  const visibleItems = chatHistory ? items.filter(({ id, showWhenActive, messages }) =>
-    messages.length > 0 || (!deleted.has(id) && (!showWhenActive || id === conversationId))) : []
+  const visibleItems = (chatHistory ? items.filter(({ id, showWhenActive, messages }) =>
+    messages.length > 0 || (!deleted.has(id) && (!showWhenActive || id === conversationId))) : [])
+    .slice()
+    .sort((a, b) => {
+      const aTime = a.messages.at(-1)?.sentAt ? Date.parse(a.messages.at(-1)!.sentAt!) : 0
+      const bTime = b.messages.at(-1)?.sentAt ? Date.parse(b.messages.at(-1)!.sentAt!) : 0
+      return bTime - aTime
+    })
   const historyStatus = chatHistory ? undefined : storageError || 'Đang tải cuộc trò chuyện…'
   const conversation = conversationId
     ? items.find(({ id }) => id === conversationId)
@@ -1775,16 +1811,18 @@ export default function Chat() {
     return (
       <div className={shopOwner ? 'desktop-owner-chat grid grid-cols-[clamp(220px,27%,342px)_minmax(0,1fr)] text-ink' : 'grid h-dvh grid-cols-[83px_clamp(246px,calc(23vw+6px),346px)_minmax(0,1fr)] bg-[#f6f8fa] pr-6 font-sans text-black'}>
         {!shopOwner && <DesktopSidebar compact />}
-        <ChatList
-          desktop
-          shopOwner={shopOwner}
-          items={visibleItems}
-          active={conversation}
-          historyStatus={historyStatus}
-          nicknames={nicknames}
-          mutedIds={mutedIds}
-        />
-        <main aria-label="Nội dung đoạn chat" className={`grid min-h-0 min-w-0 pl-2.5 ${showOptions ? 'grid-cols-[minmax(0,1fr)_clamp(225px,22vw,330px)] gap-2.5' : ''}`}>
+        <div className="grid min-h-0 py-4">
+          <ChatList
+            desktop
+            shopOwner={shopOwner}
+            items={visibleItems}
+            active={conversation}
+            historyStatus={historyStatus}
+            nicknames={nicknames}
+            mutedIds={mutedIds}
+          />
+        </div>
+        <main aria-label="Nội dung đoạn chat" className={`grid min-h-0 min-w-0 py-4 pl-2.5 ${showOptions ? 'grid-cols-[minmax(0,1fr)_clamp(225px,22vw,330px)] gap-2.5' : ''}`}>
           {thread || conversationStatus}
           {showOptions && conversation && (
             <ChatOptions

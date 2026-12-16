@@ -2,7 +2,8 @@ import { bookAppointment, getBookingPets, serverTime } from '../../../features/b
 import { errorMessage } from '../../../features/shops/shopManagementApi'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { useAuthSession } from '../../../features/auth/authSession'
 import { addScheduledAppointment } from '../../../features/booking/scheduledAppointments'
 import { durationForService, readOwnerAppointments, slotAvailable } from '../../../features/booking/shopBookingWorkflow'
 import BookingDateField from './BookingDateField'
@@ -66,6 +67,7 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
+  const sessionUser = useAuthSession()?.user
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [bookingPets, setBookingPets] = useState<{ id: string; name: string }[]>()
@@ -125,14 +127,22 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
   const openingHours = openingWindows?.map(({ opensAt, closesAt }) => `${opensAt} – ${closesAt}`).join(', ') ?? place?.hours
   const servicePets = firstService && 'pets' in firstService && typeof firstService.pets === 'string' ? firstService.pets : undefined
   const serviceField = place && (
-    <FormSelect key={place.id} id="booking-service" name="service" label="Dịch vụ" multiple={{
-      values: selectedServices.map(keyFor),
-      onChange: (names) => { setServiceIds(names); setError('') },
-    }}
-      options={offered.map((service) => ({ value: keyFor(service), label: desktop || !service.duration ? service.name : `${service.name} · ${service.duration}` }))}
+    <FormSelect
+      key={place.id}
+      id="booking-service"
+      name="service"
+      label="Dịch vụ"
+      multiple={{
+        values: selectedServices.map(keyFor),
+        onChange: (names) => { setServiceIds(names); setError('') },
+      }}
+      options={offered.map((service) => ({
+        value: keyFor(service),
+        label: !service.duration ? service.name : `${service.name} · ${service.duration}`,
+      }))}
+      placeholder="Chọn dịch vụ"
+      emptyText="Cửa hàng chưa có dịch vụ khả dụng."
       chevron={desktop ? scheduleChevron : undefined}
-      labelClassName={desktop ? 'sr-only' : undefined}
-      className={desktop ? '!h-9 !rounded-none !border-0 !px-0 !text-base !font-bold' : undefined}
     />
   )
 
@@ -282,14 +292,27 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
               </div>
             )}
             <div className={`grid gap-3 ${desktop ? 'grid-cols-2' : ''}`}>
-              <FormField id="booking-name" name="customer" label="Họ và tên" autoComplete="name" defaultValue="Đỗ Mỹ Diệu" required />
+              <FormField id="booking-name" name="customer" label="Họ và tên" autoComplete="name" defaultValue={sessionUser?.fullName || 'Đỗ Mỹ Diệu'} required />
               <FormField id="booking-phone" name="phone" label="Số điện thoại" type="tel" autoComplete="tel" placeholder="Nhập số điện thoại" required />
             </div>
-            <FormSelect id="booking-pet" name="pet" label="Thú cưng" chevron={desktop ? scheduleChevron : undefined} options={petOptions} />
+            <FormSelect
+              id="booking-pet"
+              name="pet"
+              label="Thú cưng"
+              chevron={desktop ? scheduleChevron : undefined}
+              options={petOptions}
+              placeholder={real && !bookingPets && !petError ? 'Đang tải thú cưng…' : real && bookingPets?.length === 0 ? 'Chưa có thú cưng' : 'Chọn thú cưng'}
+              emptyText={real && !bookingPets && !petError ? 'Đang tải danh sách thú cưng…' : 'Bạn chưa có thú cưng nào trong hồ sơ.'}
+            />
             {real && !bookingPets && !petError && <p role="status">Đang tải thú cưng…</p>}
             {real && petError && <p role="alert">{petError} <button type="button" onClick={() => { setPetError(''); retryPets(petAttempt + 1) }}>Thử lại</button></p>}
-            {real && bookingPets?.length === 0 && <p role="status">Hãy thêm thú cưng vào hồ sơ trước khi đặt lịch.</p>}
-            {!desktop && serviceField}
+            {real && bookingPets?.length === 0 && (
+              <p role="status" className="text-xs text-muted">
+                Hãy thêm thú cưng vào hồ sơ trước khi đặt lịch.{' '}
+                <Link to="/pets/new" onClick={onClose} className="font-bold text-cocoa underline">Thêm thú cưng</Link>
+              </p>
+            )}
+            {serviceField}
             {place && <>
               <BookingDateField key={place.id} onChange={setBookingDate} desktop={desktop} />
               <fieldset key={`${place.id}-${bookingDate}-${duration}`} disabled={shopDraft?.paused} className="flex min-w-0 flex-col gap-2">
@@ -323,13 +346,22 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
           {desktop && (place ? (
             <aside className="space-y-4 rounded-hero bg-booking-surface p-[18px]">
               <h3 className="font-bold">Dịch vụ đã chọn</h3>
-              <div className="space-y-1 rounded-field border border-auth-line bg-white px-3.5 pb-3 pt-1">
-                {serviceField}
-                {selectedServices.length > 1 ? (
-                  <ul className="space-y-1 text-xs text-muted">
-                    {bookedServices.map(({ name, price }) => <li key={name} className="flex justify-between gap-2"><span>{name}</span><span className="shrink-0">{formatServicePrice(price)}</span></li>)}
-                  </ul>
-                ) : firstService?.description && <p className="text-xs text-muted">{firstService.description}</p>}
+              <div className="space-y-2 rounded-field border border-auth-line bg-white p-3.5">
+                {selectedServices.length === 0 ? (
+                  <p className="text-sm font-semibold text-muted">Chưa chọn dịch vụ.</p>
+                ) : selectedServices.length > 1 ? (
+                  <>
+                    <p className="text-base font-bold text-ink">{selectedServices.length} dịch vụ đã chọn</p>
+                    <ul className="space-y-1 text-xs text-muted">
+                      {bookedServices.map(({ name, price }) => <li key={name} className="flex justify-between gap-2"><span>{name}</span><span className="shrink-0">{formatServicePrice(price)}</span></li>)}
+                    </ul>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-base font-bold text-ink">{firstService.name}</p>
+                    {firstService.description && <p className="text-xs text-muted">{firstService.description}</p>}
+                  </>
+                )}
                 {firstService && <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
                   <img src={scheduleDuration} alt="" width={18} height={18} />
                   {selectedServices.length > 1 ? `${duration} phút` : firstService.duration}

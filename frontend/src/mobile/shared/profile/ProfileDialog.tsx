@@ -2,9 +2,10 @@ import { useEffect, useId, useRef } from 'react'
 import type { ReactNode } from 'react'
 import DialogHeader from '../../../shared/ui/DialogHeader'
 
-export default function ProfileDialog({ title, label, onClose, children }: {
+export default function ProfileDialog({ title, label, wide = false, onClose, children }: {
   title?: string
   label?: string
+  wide?: boolean
   onClose: () => void
   children: ReactNode
 }) {
@@ -24,7 +25,7 @@ export default function ProfileDialog({ title, label, onClose, children }: {
       aria-labelledby={title ? titleId : undefined}
       onCancel={(event) => { event.preventDefault(); onClose() }}
       onClick={(event) => { if (event.target === event.currentTarget) onClose() }}
-      className={`m-auto max-h-[85dvh] w-[calc(100%-32px)] overflow-y-auto bg-white p-0 text-ink shadow-2xl backdrop:bg-black/40 ${title ? 'max-w-[404px] rounded-xl' : 'max-w-[346px] rounded-hero'}`}
+      className={`m-auto max-h-[85dvh] w-[calc(100%-32px)] overflow-y-auto bg-white p-0 text-ink shadow-2xl backdrop:bg-black/40 ${title ? `${wide ? 'max-w-[560px]' : 'max-w-[404px]'} rounded-xl` : 'max-w-[346px] rounded-hero'}`}
     >
       {title && (
         <>

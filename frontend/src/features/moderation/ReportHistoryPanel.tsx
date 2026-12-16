@@ -1,0 +1,248 @@
+import { AlertTriangle, CheckCircle2, Clock3, ExternalLink, FileSearch, Flag, ShieldAlert } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import Button from '../../shared/ui/Button'
+import {
+  decisions,
+  moderationChangedEvent,
+  moderationStorageKey,
+  readModeration,
+  reportKindLabels,
+  reportsForEntity,
+  resolveReportLinks,
+  type EntityReportCriteria,
+  type EntityReportGroup,
+} from './moderation'
+
+const filterTabs = [
+  ['all', 'Tất cả'],
+  ['pending', 'Chờ xử lý'],
+  ['resolved', 'Đã xử lý'],
+] as const
+
+export function ReportHistoryPanel({
+  criteria,
+  entityLabel,
+  entityKind,
+  isAdmin = false,
+  onInspectReport,
+  onNavigate,
+}: {
+  criteria: EntityReportCriteria
+  entityLabel: string
+  entityKind: 'account' | 'shop'
+  isAdmin?: boolean
+  onInspectReport?: (group: EntityReportGroup) => void
+  onNavigate?: () => void
+}) {
+  const [moderation, setModeration] = useState(readModeration)
+  const [filter, setFilter] = useState<'all' | 'pending' | 'resolved'>('all')
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({})
+
+  useEffect(() => {
+    const refresh = () => setModeration(readModeration())
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === moderationStorageKey || event.key === null) refresh()
+    }
+    window.addEventListener('storage', onStorage)
+    window.addEventListener(moderationChangedEvent, refresh)
+    return () => {
+      window.removeEventListener('storage', onStorage)
+      window.removeEventListener(moderationChangedEvent, refresh)
+    }
+  }, [])
+
+  const { groups, totalReports, pendingTargets, resolvedTargets } = reportsForEntity(moderation, criteria)
+  const visibleGroups = groups.filter((group) => {
+    if (filter === 'pending') return !group.resolution
+    if (filter === 'resolved') return Boolean(group.resolution)
+    return true
+  })
+
+  return (
+    <div className="space-y-4 text-ink">
+      <div className="grid grid-cols-3 gap-2.5 text-center sm:text-left">
+        <div className="rounded-xl border border-auth-line bg-white p-3">
+          <span className="block text-[11px] font-semibold text-muted">Tổng lượt tố cáo</span>
+          <strong className="mt-1 block text-lg font-bold text-ink">{totalReports}</strong>
+        </div>
+        <div className="rounded-xl border border-auth-line bg-white p-3">
+          <span className="block text-[11px] font-semibold text-muted">Chờ xử lý</span>
+          <strong className="mt-1 block text-lg font-bold text-[#895000]">{pendingTargets}</strong>
+        </div>
+        <div className="rounded-xl border border-auth-line bg-white p-3">
+          <span className="block text-[11px] font-semibold text-muted">Đã xử lý</span>
+          <strong className="mt-1 block text-lg font-bold text-[#21634d]">{resolvedTargets}</strong>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Lọc lịch sử bị tố cáo">
+        {filterTabs.map(([key, label]) => {
+          const count = key === 'all' ? groups.length : key === 'pending' ? pendingTargets : resolvedTargets
+          const active = filter === key
+          return (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setFilter(key)}
+              className={`rounded-pill border px-3 py-1.5 text-xs font-bold transition-colors ${
+                active
+                  ? 'border-amber bg-auth-cream text-cocoa'
+                  : 'border-auth-line bg-white text-muted hover:text-ink'
+              }`}
+            >
+              {label} ({count})
+            </button>
+          )
+        })}
+      </div>
+
+      {visibleGroups.length === 0 ? (
+        <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-auth-line bg-white px-4 py-8 text-center">
+          <ShieldAlert size={28} className="text-muted" aria-hidden="true" />
+          <p className="text-sm font-bold text-ink">
+            {groups.length === 0
+              ? `Chưa có lịch sử bị tố cáo nào cho ${entityKind === 'shop' ? 'cửa hàng' : 'trang cá nhân'} ${entityLabel}.`
+              : 'Không có mục nào khớp với bộ lọc hiện tại.'}
+          </p>
+          <p className="text-xs text-muted">
+            Các báo cáo liên quan đến bài đăng, bình luận hoặc hồ sơ sẽ được ghi nhận tại đây.
+          </p>
+        </div>
+      ) : (
+        <ul className="space-y-3">
+          {visibleGroups.map((group) => {
+            const { target, reports, resolution } = group
+            const links = resolveReportLinks(target)
+            const expanded = Boolean(expandedIds[target.id])
+            const shownReports = expanded ? reports : reports.slice(0, 2)
+            const statusText = resolution
+              ? resolution.revised
+                ? 'Đã chỉnh sửa'
+                : decisions[resolution.decision]
+              : 'Chờ xử lý'
+            const statusClass = resolution?.decision === 'remove'
+              ? 'bg-[#fcece7] text-[#a53124]'
+              : resolution?.decision === 'keep' || resolution?.revised
+                ? 'bg-[#e7f3ec] text-[#21634d]'
+                : 'bg-[#fff0d6] text-[#895000]'
+            const canLinkToContent = Boolean(
+              links.targetPath
+              && (target.kind === 'post' || target.kind === 'comment')
+              && (isAdmin || resolution?.decision !== 'remove'),
+            )
+
+            return (
+              <li
+                key={target.id}
+                onClick={onInspectReport ? (event) => {
+                  if ((event.target as HTMLElement).closest('a, button')) return
+                  onInspectReport(group)
+                } : undefined}
+                onKeyDown={onInspectReport ? (event) => {
+                  if (event.target !== event.currentTarget) return
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault()
+                    onInspectReport(group)
+                  }
+                } : undefined}
+                tabIndex={onInspectReport ? 0 : undefined}
+                className={`rounded-2xl border border-auth-line bg-white p-4 shadow-sm ${
+                  onInspectReport
+                    ? 'cursor-pointer transition-colors hover:border-amber hover:bg-post-cream/25 focus-visible:outline-2 focus-visible:outline-amber'
+                    : ''
+                }`}
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1 rounded-pill bg-auth-cream px-2.5 py-1 text-[11px] font-bold text-cocoa">
+                      <Flag size={12} aria-hidden="true" />
+                      {reportKindLabels[target.kind]}
+                    </span>
+                    <span className="text-xs font-bold text-muted">
+                      {reports.length} lượt tố cáo · {new Date(reports[0].created).toLocaleDateString('vi-VN')}
+                    </span>
+                  </div>
+                  <span className={`inline-flex items-center gap-1 rounded-pill px-2.5 py-1 text-[11px] font-bold ${statusClass}`}>
+                    {resolution?.decision === 'remove' ? <AlertTriangle size={12} aria-hidden="true" /> : resolution ? <CheckCircle2 size={12} aria-hidden="true" /> : <Clock3 size={12} aria-hidden="true" />}
+                    {statusText}
+                  </span>
+                </div>
+
+                <p className="mt-2.5 whitespace-pre-wrap break-words text-sm font-semibold text-ink">
+                  {target.text}
+                </p>
+
+                {resolution && (
+                  <div className="mt-3 rounded-xl border border-[#dfad58]/50 bg-[#fff8eb] p-3 text-xs">
+                    <strong className="text-cocoa">Kết quả xử lý: {statusText}</strong>
+                    <p className="mt-1 text-ink">{resolution.note}</p>
+                    {resolution.deadline && (
+                      <p className="mt-1 text-muted">Hạn chỉnh sửa: {new Date(resolution.deadline).toLocaleString('vi-VN')}</p>
+                    )}
+                  </div>
+                )}
+
+                <ul className="mt-3 divide-y divide-auth-line/70 rounded-xl border border-auth-line/70 bg-post-cream/30 px-3">
+                  {shownReports.map((report) => (
+                    <li key={report.id} className="py-2.5 text-xs">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                        <strong className="text-ink">{report.reason}</strong>
+                        <span className="text-[11px] text-muted">
+                          {isAdmin ? `${report.reporter} · ` : ''}
+                          {new Date(report.created).toLocaleString('vi-VN')}
+                        </span>
+                      </div>
+                      {report.details && <p className="mt-1 text-muted">{report.details}</p>}
+                    </li>
+                  ))}
+                </ul>
+
+                {reports.length > 2 && (
+                  <button
+                    type="button"
+                    onClick={() => setExpandedIds((prev) => ({ ...prev, [target.id]: !expanded }))}
+                    className="mt-2 text-xs font-bold text-cocoa hover:underline"
+                  >
+                    {expanded ? 'Thu gọn danh sách' : `Xem thêm ${reports.length - 2} lượt tố cáo`}
+                  </button>
+                )}
+
+                {(onInspectReport || canLinkToContent || (isAdmin && links.adminDetailPath)) && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-auth-line/60 pt-3">
+                    {onInspectReport && (
+                      <Button size="compact" variant={resolution ? 'outline' : 'primary'} className="px-3" onClick={() => onInspectReport(group)}>
+                        {resolution ? 'Chi tiết tố cáo' : 'Xem và xử lý'}
+                      </Button>
+                    )}
+                    {isAdmin && links.adminDetailPath && (target.kind === 'post' || target.kind === 'comment') && (
+                      <Link
+                        to={links.adminDetailPath}
+                        onClick={onNavigate}
+                        className="inline-flex min-h-8 items-center gap-1.5 rounded-pill border border-auth-line bg-white px-3 text-xs font-bold text-cocoa hover:border-amber"
+                      >
+                        <FileSearch size={14} aria-hidden="true" />
+                        {target.kind === 'post' ? 'Xem chi tiết bài đăng' : 'Xem chi tiết bình luận'}
+                      </Link>
+                    )}
+                    {canLinkToContent && links.targetPath && (
+                      <Link
+                        to={links.targetPath}
+                        onClick={onNavigate}
+                        className="inline-flex min-h-8 items-center gap-1.5 rounded-pill border border-auth-line bg-post-cream px-3 text-xs font-bold text-cocoa hover:border-amber"
+                      >
+                        <ExternalLink size={14} aria-hidden="true" />
+                        {target.kind === 'post' ? 'Đi tới bài đăng' : 'Đi tới bình luận'}
+                      </Link>
+                    )}
+                  </div>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
+  )
+}

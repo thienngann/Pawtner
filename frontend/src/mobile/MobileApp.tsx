@@ -12,6 +12,7 @@ import Login from './shared/auth/Login'
 import Home from './shared/feed/Home'
 import Search from './shared/search/Search'
 import CreatePost from './shared/feed/CreatePost'
+import PostDetailPage from './shared/feed/PostDetailPage'
 import VerifyOtp from './shared/auth/VerifyOtp'
 import Chat from './shared/chat/Chat'
 import BookingRoute from './BookingRoute'
@@ -37,6 +38,7 @@ import { ShopSettingsGuard, ShopNotificationSettings, ShopLanguageSettings, Shop
 import { EditProfileSettings, PasswordSettings } from './shared/settings/AccountPreferencePages'
 import { BlockedAccountsSettings, LanguageSettings, NotificationSettings, PrivacySettings } from './shared/settings/SystemPreferencePages'
 import HelpCenter from './shared/settings/HelpCenter'
+import ReportHistorySettings from './shared/settings/ReportHistorySettings'
 import LandingPage from '../desktop/user/LandingPage'
 import DesktopSettings, { DesktopShopAccountSettings } from '../desktop/user/DesktopSettings'
 import DesktopShopLayout from '../desktop/user/DesktopShopLayout'
@@ -154,6 +156,7 @@ function AppRoutes() {
             <Route path="language" element={<ShopLanguageSettings />} />
             <Route path="privacy" element={<PrivacySettings shop />} />
             <Route path="privacy/blocked" element={<BlockedAccountsSettings shop />} />
+            <Route path="report-history" element={<ReportHistorySettings shop />} />
             <Route path="help" element={<HelpCenter backTo={shopSettingsPath} />} />
           </Route>
         </Route>
@@ -164,6 +167,7 @@ function AppRoutes() {
           <Route path="password" element={<PasswordSettings />} />
           <Route path="privacy" element={<PrivacySettings />} />
           <Route path="privacy/blocked" element={<BlockedAccountsSettings />} />
+          <Route path="report-history" element={<ReportHistorySettings />} />
           <Route path="notifications" element={<NotificationSettings />} />
           <Route path="language" element={<LanguageSettings />} />
           <Route path="help" element={<HelpCenter />} />
@@ -187,6 +191,8 @@ function AppRoutes() {
           <Route path="tags" element={<></>} />
           <Route path="location" element={<></>} />
         </Route>
+        <Route path="/posts/comment/:commentId" element={<PostDetailPage />} />
+        <Route path="/posts/:postId" element={<PostDetailPage />} />
         <Route path="/register" element={<Register />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />

@@ -48,7 +48,7 @@ const imageTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image
 const legacyShopChatKey = 'shop-customer-chat'
 const clockTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/
 const chatTime = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' })
-const CHAT_API_BASE = 'http://127.0.0.1:8080'
+const CHAT_API_BASE = ''
 
 export const chatImageAccept = imageTypes.join(',')
 export const maxChatAttachments = 5

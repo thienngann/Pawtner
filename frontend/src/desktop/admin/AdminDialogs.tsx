@@ -1,18 +1,22 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { CalendarDays, Check, Download, PawPrint, X } from 'lucide-react'
+import { CalendarDays, Check, Download, ExternalLink, FileSearch, History, PawPrint, X } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import postImage from '../../assets/desktop-home/pets.png'
 import FormSelect from '../../shared/forms/FormSelect'
 import CalendarMonth from '../../shared/forms/CalendarMonth'
 import FieldPopover from '../../shared/forms/FieldPopover'
 import { formControlClass } from '../../shared/forms/formControlClass'
 import Button from '../../shared/ui/Button'
+import InitialAvatar from '../../shared/ui/InitialAvatar'
+import { initialsFromName } from '../../features/profile/socialApi'
 import VietmapCanvas from '../../features/places/VietmapCanvas'
 import { reviewShopRequest, shopStatuses } from '../../features/profile/shop/shopRegistration'
 import type { ShopRegistration, ShopReview } from '../../features/profile/shop/shopRegistration'
-import { decisions, demoPost, readModeration, resolveReports } from '../../features/moderation/moderation'
+import { decisions, demoPost, readModeration, reportKindLabels, resolveReportLinks, resolveReports } from '../../features/moderation/moderation'
 import { authApi, AuthError, authMessage, type AccountSummary } from '../../features/auth/authApi'
-import type { Decision, Report, ReportTarget } from '../../features/moderation/moderation'
+import type { Decision, EntityReportCriteria, EntityReportGroup, Report, ReportTarget } from '../../features/moderation/moderation'
+import { ReportHistoryPanel } from '../../features/moderation/ReportHistoryPanel'
 
 export type ReportGroup = { target: ReportTarget; reports: Report[]; resolution?: ReturnType<typeof readModeration>['resolutions'][string] }
 
@@ -88,7 +92,13 @@ function NewShopDetails({ application }: { application: ShopRegistration }) {
 
 const reviewedFields = { name: 'Tên cửa hàng', category: 'Loại hình', address: 'Địa chỉ', lat: 'Vĩ độ', lng: 'Kinh độ' } as const
 
-export function ShopReviewDialog({ item, action, onClose, onSaved }: { item: ShopReview; action?: 'approve'; onClose: () => void; onSaved: () => void }) {
+export function ShopReviewDialog({ item, action, onClose, onSaved, onOpenHistory }: {
+  item: ShopReview
+  action?: 'approve'
+  onClose: () => void
+  onSaved: () => void
+  onOpenHistory?: () => void
+}) {
   const [view, setView] = useState<'details' | 'approve' | 'reject'>(action ?? 'details')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -113,6 +123,14 @@ export function ShopReviewDialog({ item, action, onClose, onSaved }: { item: Sho
     {view === 'details' ? <>
       <div className="admin-dialog-body">
         <ShopIdentity item={item} />
+        {onOpenHistory && (
+          <div className="mb-4 flex justify-end">
+            <Button variant="outline" size="compact" className="gap-1.5 px-3" onClick={onOpenHistory}>
+              <History size={14} aria-hidden="true" />
+              Lịch sử bị tố cáo
+            </Button>
+          </div>
+        )}
         {item.type === 'REGISTRATION' ? <NewShopDetails application={item.application} /> :
           <table className="admin-diff"><thead><tr><th>Thông tin thay đổi</th><th>Trước khi gửi</th><th>Đề xuất</th></tr></thead>
             <tbody>{(Object.keys(reviewedFields) as (keyof typeof reviewedFields)[])
@@ -130,6 +148,14 @@ export function ShopReviewDialog({ item, action, onClose, onSaved }: { item: Sho
     </> : <form onSubmit={submit} key={view}>
       <div className="admin-dialog-body space-y-4">
         <ShopIdentity item={item} />
+        {onOpenHistory && (
+          <div className="mb-4 flex justify-end">
+            <Button variant="outline" size="compact" className="gap-1.5 px-3" onClick={onOpenHistory}>
+              <History size={14} aria-hidden="true" />
+              Lịch sử bị tố cáo
+            </Button>
+          </div>
+        )}
         {view === 'reject' ? <Notes label="Lý do từ chối *" /> :
           <p>{item.type === 'REGISTRATION' ? 'Phê duyệt toàn bộ hồ sơ đăng ký này?' : 'Phê duyệt các trường thay đổi trong yêu cầu này?'}</p>}
         {error && <p role="alert" className="admin-error">{error}</p>}
@@ -141,9 +167,15 @@ export function ShopReviewDialog({ item, action, onClose, onSaved }: { item: Sho
 
 const reportsPerBatch = 5
 
-export function ReportDecision({ group, onClose }: { group: ReportGroup; onClose: () => void }) {
+export function ReportDecision({ group, onClose, onOpenHistory }: {
+  group: ReportGroup
+  onClose: () => void
+  onOpenHistory?: () => void
+}) {
   const decisionId = useId()
   const { target, reports, resolution } = group
+  const links = resolveReportLinks(target)
+  const previewMedia = target.media || (target.id === demoPost.id ? postImage : undefined)
   const [decision, setDecision] = useState<Decision>(resolution?.decision ?? 'keep')
   const [visibleReportCount, setVisibleReportCount] = useState(reportsPerBatch)
   const [error, setError] = useState('')
@@ -174,11 +206,66 @@ export function ReportDecision({ group, onClose }: { group: ReportGroup; onClose
   return <AdminDialog title="Chi tiết báo cáo" onClose={onClose} busy={busy}>
     <form onSubmit={submit}>
       <div className="admin-dialog-body space-y-5">
-        <div className="admin-note flex items-start gap-4">
-          {target.id === demoPost.id && <a href={postImage} target="_blank" rel="noreferrer" aria-label="Mở ảnh bài đăng" className="shrink-0">
-            <img src={postImage} alt="Ảnh trong bài đăng" className="size-20 rounded-field object-cover" />
-          </a>}
-          <div className="min-w-0 flex-1 break-words"><strong>{target.author} · {target.kind === 'post' ? 'Bài đăng' : 'Bình luận'}</strong><p>{target.text}</p></div>
+        <div className="admin-note space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex min-w-0 items-center gap-2.5">
+              {target.avatar
+                ? <img src={target.avatar} alt="" className="size-9 shrink-0 rounded-full object-cover" />
+                : <InitialAvatar initials={initialsFromName(target.author)} className="size-9 shrink-0 bg-[#fff0d6] text-xs font-bold text-[#895000]" />}
+              <div className="min-w-0">
+                <strong className="block truncate">{target.author} · {reportKindLabels[target.kind]}</strong>
+                {target.email && <small className="mt-0.5 block truncate">{target.email}</small>}
+              </div>
+            </div>
+            {onOpenHistory && (
+              <button
+                type="button"
+                onClick={onOpenHistory}
+                className="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-pill border border-[#e3dacb] bg-white px-3 text-xs font-bold text-[#4d1500] hover:border-[#f5a623]"
+              >
+                <History size={14} aria-hidden="true" />
+                Lịch sử bị tố cáo
+              </button>
+            )}
+          </div>
+          <div className="flex items-start gap-4">
+            {previewMedia && (
+              <a href={previewMedia} target="_blank" rel="noreferrer" aria-label="Mở ảnh nội dung" className="shrink-0">
+                <img src={previewMedia} alt="Ảnh nội dung bị báo cáo" className="size-20 rounded-field object-cover" />
+              </a>
+            )}
+            <p className="min-w-0 flex-1 break-words">{target.text}</p>
+          </div>
+          {(((target.kind === 'post' || target.kind === 'comment') && links.adminDetailPath) || links.targetPath) && (
+            <div className="flex flex-wrap items-center gap-2 border-t border-[var(--admin-line)] pt-2.5">
+              {(target.kind === 'post' || target.kind === 'comment') && links.adminDetailPath && (
+                <Link
+                  to={links.adminDetailPath}
+                  onClick={onClose}
+                  className="inline-flex min-h-8 items-center gap-1.5 rounded-pill border border-[#e3dacb] bg-white px-3 text-xs font-bold text-[#4d1500] hover:border-[#f5a623]"
+                >
+                  <FileSearch size={14} aria-hidden="true" />
+                  {target.kind === 'post' ? 'Xem chi tiết bài đăng' : 'Xem chi tiết bình luận'}
+                </Link>
+              )}
+              {links.targetPath && (
+                <Link
+                  to={links.targetPath}
+                  onClick={onClose}
+                  className="inline-flex min-h-8 items-center gap-1.5 rounded-pill border border-[#e3dacb] bg-[#fff8eb] px-3 text-xs font-bold text-[#703800] hover:border-[#f5a623]"
+                >
+                  <ExternalLink size={14} aria-hidden="true" />
+                  {target.kind === 'post'
+                    ? 'Đi tới bài đăng'
+                    : target.kind === 'comment'
+                      ? 'Đi tới bình luận'
+                      : target.kind === 'shop'
+                        ? 'Đi tới cửa hàng'
+                        : 'Đi tới trang cá nhân'}
+                </Link>
+              )}
+            </div>
+          )}
         </div>
         <div>
           <ul className="admin-report-list">{reports.slice(0, visibleReportCount).map((report) => <li key={report.id}>
@@ -295,4 +382,56 @@ export function AccountDecision({ account, onClose, onSaved }: {
       <Actions onClose={onClose} label={label} busy={busy} />
     </form>
   </AdminDialog>
+}
+
+export function AccountReportHistoryDialog({
+  title,
+  entityLabel,
+  entityKind,
+  criteria,
+  subtitle,
+  lockReason,
+  onInspectReport,
+  onClose,
+}: {
+  title: string
+  entityLabel: string
+  entityKind: 'account' | 'shop'
+  criteria: EntityReportCriteria
+  subtitle?: string
+  lockReason?: string | null
+  onInspectReport?: (group: EntityReportGroup) => void
+  onClose: () => void
+}) {
+  return (
+    <AdminDialog title={title} onClose={onClose} wide>
+      <div className="admin-dialog-body space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--admin-line)] bg-white p-3.5">
+          <div className="min-w-0">
+            <strong className="block truncate text-base text-[#4d1500]">{entityLabel}</strong>
+            {subtitle && <small className="mt-0.5 block">{subtitle}</small>}
+          </div>
+          <span className="admin-chip" data-status={lockReason ? 'rejected' : 'approved'}>
+            {lockReason ? 'Đã khóa' : 'Hoạt động'}
+          </span>
+        </div>
+        {lockReason && (
+          <p className="admin-note border-[#dfad58] bg-[#fcece7]/50 text-xs text-[#a53124]">
+            <strong>Lý do khóa tài khoản:</strong> {lockReason}
+          </p>
+        )}
+        <ReportHistoryPanel
+          criteria={criteria}
+          entityLabel={entityLabel}
+          entityKind={entityKind}
+          isAdmin
+          onInspectReport={onInspectReport}
+          onNavigate={onClose}
+        />
+      </div>
+      <footer className="admin-dialog-actions">
+        <Button variant="outline" className="px-5 !text-black" onClick={onClose}>Đóng</Button>
+      </footer>
+    </AdminDialog>
+  )
 }

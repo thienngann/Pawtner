@@ -1,5 +1,8 @@
 import { useFeedPlayback } from '../../features/feed/useFeedPlayback'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { VideoLoadingOverlay } from '../../features/feed/VideoLoadingOverlay'
+import { DoubleTapHeartOverlay, useDoubleTapLike } from '../../features/feed/DoubleTapHeartOverlay'
+import { RelativeTime } from '../../features/feed/RelativeTime'
 import type { ReactNode, WheelEvent } from 'react'
 import { Check, Play, Plus } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -114,16 +117,18 @@ export default function DesktopHome({
   }, [])
 
   const currentPost = posts[currentIndex] ?? MOCK_DESKTOP_POSTS[0]
-  const isDemoPost = currentPost.id === demoPost.id
+  const isDemoPost = currentPost?.id === demoPost.id
 
   useEffect(() => {
     setPaused(false)
-    onCurrentPostChange?.(currentPost.id)
-  }, [currentIndex, currentPost.id, onCurrentPostChange])
+    if (currentPost?.id) {
+      onCurrentPostChange?.(currentPost.id)
+    }
+  }, [currentIndex, currentPost?.id, onCurrentPostChange])
 
-  const { elapsed, duration, progress: videoProgress, seek, videoProps } = useFeedPlayback(
-    currentPost.id,
-    !paused && !comments && !(isDemoPost && (blocked || unavailable)),
+  const { elapsed, duration, progress: videoProgress, buffering, networkError, offline, retry, seek, videoProps } = useFeedPlayback(
+    currentPost?.id ?? '',
+    Boolean(currentPost) && !paused && !comments && !(isDemoPost && (blocked || unavailable)),
   )
 
   useEffect(() => {
@@ -175,17 +180,17 @@ export default function DesktopHome({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [goNext, goPrev])
 
-  const state = reactionStates[currentPost.id] ?? {
-    liked: Boolean(currentPost.liked ?? (isDemoPost ? liked : false)),
-    saved: Boolean(currentPost.saved ?? (isDemoPost ? saved : false)),
+  const state = reactionStates[currentPost?.id ?? ''] ?? {
+    liked: Boolean(currentPost?.liked ?? (isDemoPost ? liked : false)),
+    saved: Boolean(currentPost?.saved ?? (isDemoPost ? saved : false)),
     following: false,
     expanded: isDemoPost ? expanded : false,
   }
-  const activeFollowing = isAuthorFriendOrSent(currentPost.author, currentPost.authorId)
-  const activeCaption = isDemoPost ? caption : currentPost.caption
+  const activeFollowing = isAuthorFriendOrSent(currentPost?.author ?? '', currentPost?.authorId)
+  const activeCaption = isDemoPost ? caption : (currentPost?.caption ?? '')
   const activeCommentCount = isDemoPost
-    ? Math.max(currentPost.comments, commentCount)
-    : currentPost.comments
+    ? Math.max(currentPost?.comments ?? 0, commentCount)
+    : (currentPost?.comments ?? 0)
 
   function toggleLocalFlag(field: 'liked' | 'saved' | 'following' | 'expanded') {
     setReactionStates((prev) => {
@@ -268,11 +273,22 @@ export default function DesktopHome({
     onShare()
   }
 
+  const { hearts, handleVideoTap } = useDoubleTapLike({
+    onSingleTap: () => setPaused((p) => !p),
+    onDoubleTapLike: () => {
+      if (currentPost && !state.liked) {
+        handleLikeClick()
+      }
+    },
+  })
+
   const progressPercent = videoProgress
 
   const feed = (
     <main className="desktop-home-main" data-comments={Boolean(comments)} onWheel={handleWheel}>
-      {isDemoPost && unavailable ? (
+      {!currentPost ? (
+        <p className="m-auto text-center text-sm text-muted">Chưa có bài đăng nào.</p>
+      ) : isDemoPost && unavailable ? (
         <p className="m-auto text-center">Bài đăng hiện không khả dụng.</p>
       ) : isDemoPost && blocked ? (
         <div className="m-auto text-center">
@@ -310,8 +326,10 @@ export default function DesktopHome({
                 src={currentPost.videoSrc}
                 poster={currentPost.media || petsIcon}
                 aria-label={currentPost.mediaAlt}
-                onClick={() => setPaused((p) => !p)}
+                onClick={handleVideoTap}
               />
+              <VideoLoadingOverlay buffering={buffering} networkError={networkError} offline={offline} onRetry={retry} />
+              <DoubleTapHeartOverlay hearts={hearts} />
             </div>
 
             <button
@@ -354,6 +372,11 @@ export default function DesktopHome({
                 <Link to={accountProfile(currentPost.author, currentPost.authorUsername || currentPost.authorId)}>
                   {currentPost.author}
                 </Link>
+                {currentPost.createdAt && (
+                  <span className="text-xs font-normal text-white/75">
+                    · <RelativeTime value={currentPost.createdAt} />
+                  </span>
+                )}
               </div>
               {activeCaption && <p>{activeCaption}</p>}
               {currentPost.tags && currentPost.tags.length > 0 && (

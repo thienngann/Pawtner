@@ -223,22 +223,11 @@ public class PetController {
 
     @PutMapping("/shop/appointments/{id}/result")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void saveResult(HttpServletRequest request,@PathVariable UUID id,@Valid @RequestBody Result result) {
-        String status=db.sql("SELECT a.status "+VISIT+" FOR UPDATE OF a").params(id,user(request))
-            .query(String.class).optional().orElseThrow(PetController::missing);
+    public void saveResult(HttpServletRequest request,@PathVariable UUID id,@RequestBody JsonNode result) {
+        String status=db.sql("SELECT a.status "+VISIT+" FOR UPDATE OF a").params(id,user(request)).query(String.class).optional().orElseThrow(PetController::missing);
         if (!status.equals("IN_PROGRESS")) throw conflict("Chỉ nhập kết quả khi lịch đang thực hiện.");
-        db.sql("UPDATE appointments SET care_result=CAST(? AS jsonb) WHERE id=?")
-            .params(json.writeValueAsString(result),id).update();
+        if (result == null || result.isNull() || result.isEmpty()) throw conflict("Kết quả chăm sóc không được để trống.");
+        db.sql("UPDATE appointments SET care_result=CAST(? AS jsonb),updated_at=now() WHERE id=?").params(json.writeValueAsString(result),id).update();
     }
 
-    @PostMapping("/shop/appointments/{id}/complete")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void complete(HttpServletRequest request,@PathVariable UUID id) {
-        var row=db.sql("SELECT a.status,a.care_result IS NOT NULL AS ready "+VISIT+" FOR UPDATE OF a")
-            .params(id,user(request)).query().listOfRows().stream().findFirst().orElseThrow(PetController::missing);
-        if ("COMPLETED".equals(row.get("status"))) return;
-        if (!"IN_PROGRESS".equals(row.get("status")) || !Boolean.TRUE.equals(row.get("ready")))
-            throw conflict("Cần hoàn tất kết quả chăm sóc trước khi kết thúc lịch.");
-        db.sql("UPDATE appointments SET status='COMPLETED' WHERE id=?").param(id).update();
-    }
 }
