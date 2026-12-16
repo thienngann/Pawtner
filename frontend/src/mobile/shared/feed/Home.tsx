@@ -1,7 +1,7 @@
 import { useFeedPlayback } from '../../../features/feed/useFeedPlayback'
 import { contentHidden, demoPost, readModeration, reviseDemoPost } from '../../../features/moderation/moderation'
 import { signedInEmail } from '../../../features/moderation/session'
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Bell, Bookmark, Check, Heart, MapPin, MessageSquare, Play, Plus, Search, Send } from 'lucide-react'
 import { Link, useMatch } from 'react-router-dom'
@@ -9,15 +9,14 @@ import { AuthBrand } from '../auth/AuthControls'
 import { AuthLayout } from '../layout/AuthLayout'
 import HomeNavigation from '../layout/HomeNavigation'
 import Notifications from './Notifications'
-import { useNotifications } from '../../../features/notifications/notificationContext'
+import { NotificationReadContext } from '../../../features/feed/notificationReadContext'
 import PostComments from './PostComments'
 import type { Comment } from './PostComments'
 import VideoShare from './VideoShare'
 import VideoOptions from './VideoOptions'
+import { notifications, shopNotifications } from '../../../features/feed/notificationData'
 import { readSamplePostReactions, saveSamplePostReactions } from '../../../features/feed/samplePostReactions'
-import { readPreference } from '../../../features/settings/accountPreferences'
-import { accountProfile } from '../../../features/profile/user/profileData'
-import { useAuthorFriendState } from '../../../features/profile/useAuthorFriendState'
+import { readPreference, shopNotificationDefaults, shopNotificationKey } from '../../../features/settings/accountPreferences'
 import DesktopHome from '../../../desktop/user/DesktopHome'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import {
@@ -61,16 +60,20 @@ function PostAction({ label, count, pressed, onClick, children }: {
 export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?: boolean }) {
   const desktop = useDesktopViewport()
   const shopOwner = readPreference('shop-owner', false)
+  const shopPreferences = readPreference(shopNotificationKey, shopNotificationDefaults)
   const moderation = readModeration()
   const email = signedInEmail()
   const caption = moderation.captions[demoPost.id] ?? demoPost.text
   const resolution = moderation.resolutions[demoPost.id]
   const unavailable = contentHidden(demoPost.id)
+  const baseNotifications = !desktop && shopOwner
+    ? shopNotifications.filter(({ category }) => shopPreferences.enabled && shopPreferences[category])
+    : notifications
+  const notificationItems = [...moderation.notices.filter((item) => item.email === email), ...baseNotifications]
   const showComments = Boolean(useMatch('/home/comments'))
 
   const [posts, setPosts] = useState<DesktopFeedItem[]>(MOCK_DESKTOP_POSTS)
   const [activeIndex, setActiveIndex] = useState(0)
-  const [desktopActivePostId, setDesktopActivePostId] = useState<string>(MOCK_DESKTOP_POSTS[0].id)
 
   useEffect(() => {
     const reloadFeed = () => {
@@ -90,10 +93,7 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
   }, [])
 
   const activePost = posts[activeIndex] ?? MOCK_DESKTOP_POSTS[0]
-  const desktopPost = posts.find((p) => p.id === desktopActivePostId) ?? activePost
-  const commentsTargetPost = desktop ? desktopPost : activePost
   const isDemoPost = activePost.id === demoPost.id
-  const isDesktopDemoPost = desktopPost.id === demoPost.id
 
   useEffect(() => {
     if (activePost?.id) {
@@ -102,7 +102,6 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
   }, [activePost?.id])
 
   const [following, setFollowing] = useState(false)
-  const { isOwnAuthor, isAuthorFriendOrSent, toggleAuthorFriend } = useAuthorFriendState()
   const [reactions, setReactions] = useState(readSamplePostReactions)
   const { liked, saved } = reactions
   const [captionExpanded, setCaptionExpanded] = useState(false)
@@ -135,7 +134,8 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
   const [shareOpen, setShareOpen] = useState(false)
   const [optionsOpen, setOptionsOpen] = useState<boolean | DOMRect>(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
-  const { unreadCount, retry: refreshNotifications } = useNotifications()
+  const [readIds, setReadIds] = useContext(NotificationReadContext)!
+  const unreadIds = notificationItems.filter(({ id, unread }) => unread && !readIds.includes(id)).map(({ id }) => id)
   const [blockedAuthors, setBlockedAuthors] = useState<string[]>([])
 
   const [paused, setPaused] = useState(false)
@@ -182,88 +182,51 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
 
   function toggleReaction(reaction: keyof typeof reactions) {
     const current = readSamplePostReactions()
-    const nextValue = !current[reaction]
-    const next = { ...current, [reaction]: nextValue }
+    const next = { ...current, [reaction]: !current[reaction] }
     saveSamplePostReactions(next)
     setReactions(next)
-
-    const targetId = commentsTargetPost.id
     const userEmail = email || resolveUserEmail()
-
     if (reaction === 'liked') {
-      setPosts((prev) =>
-        prev.map((p) =>
-          p.id === targetId ? { ...p, likes: Math.max(0, p.likes + (nextValue ? 1 : -1)), liked: nextValue } : p,
-        ),
-      )
-      void togglePostLikeApi(targetId, userEmail).then((res) => {
+      void togglePostLikeApi(activePost.id, userEmail).then((res) => {
         if (res && typeof res.likes === 'number') {
-          setPosts((prev) => prev.map((p) => (p.id === targetId ? { ...p, likes: res.likes, liked: res.liked } : p)))
+          setPosts((prev) => prev.map((p) => (p.id === activePost.id ? { ...p, likes: res.likes } : p)))
         }
       })
     } else if (reaction === 'saved') {
-      setPosts((prev) =>
-        prev.map((p) =>
-          p.id === targetId ? { ...p, saves: Math.max(0, p.saves + (nextValue ? 1 : -1)), saved: nextValue } : p,
-        ),
-      )
-      void togglePostSaveApi(targetId, userEmail).then((res) => {
+      void togglePostSaveApi(activePost.id, userEmail).then((res) => {
         if (res && typeof res.saves === 'number') {
-          setPosts((prev) => prev.map((p) => (p.id === targetId ? { ...p, saves: res.saves, saved: res.saved } : p)))
+          setPosts((prev) => prev.map((p) => (p.id === activePost.id ? { ...p, saves: res.saves } : p)))
         }
       })
     }
   }
 
   function toggleExtra(postId: string, field: 'liked' | 'saved' | 'following' | 'expanded') {
-    const target = posts.find((p) => p.id === postId)
-    const current = extraStates[postId] ?? {
-      liked: Boolean(target?.liked),
-      saved: Boolean(target?.saved),
-      following: false,
-      expanded: false,
-    }
-    const nextValue = !current[field]
+    const current = extraStates[postId] ?? { liked: false, saved: false, following: false, expanded: false }
     setExtraStates((prev) => ({
       ...prev,
-      [postId]: { ...current, [field]: nextValue },
+      [postId]: { ...current, [field]: !current[field] },
     }))
     const userEmail = email || resolveUserEmail()
     if (field === 'liked') {
-      setPosts((prev) =>
-        prev.map((p) =>
-          p.id === postId ? { ...p, likes: Math.max(0, p.likes + (nextValue ? 1 : -1)), liked: nextValue } : p,
-        ),
-      )
       void togglePostLikeApi(postId, userEmail).then((res) => {
         if (res && typeof res.likes === 'number') {
-          setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, likes: res.likes, liked: res.liked } : p)))
-          setExtraStates((prev) => ({ ...prev, [postId]: { ...current, liked: res.liked } }))
+          setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, likes: res.likes } : p)))
         }
       })
     } else if (field === 'saved') {
-      setPosts((prev) =>
-        prev.map((p) =>
-          p.id === postId ? { ...p, saves: Math.max(0, p.saves + (nextValue ? 1 : -1)), saved: nextValue } : p,
-        ),
-      )
       void togglePostSaveApi(postId, userEmail).then((res) => {
         if (res && typeof res.saves === 'number') {
-          setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, saves: res.saves, saved: res.saved } : p)))
-          setExtraStates((prev) => ({ ...prev, [postId]: { ...current, saved: res.saved } }))
+          setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, saves: res.saves } : p)))
         }
       })
     }
   }
 
   function triggerShare() {
-    const targetId = commentsTargetPost.id
-    setPosts((prev) =>
-      prev.map((p) => (p.id === targetId ? { ...p, shares: p.shares + 1 } : p)),
-    )
-    void sharePostApi(targetId, email || resolveUserEmail()).then((res) => {
+    void sharePostApi(activePost.id, email || resolveUserEmail()).then((res) => {
       if (res && typeof res.shares === 'number') {
-        setPosts((prev) => prev.map((p) => (p.id === targetId ? { ...p, shares: res.shares } : p)))
+        setPosts((prev) => prev.map((p) => (p.id === activePost.id ? { ...p, shares: res.shares } : p)))
       }
     })
     setShareOpen(true)
@@ -296,31 +259,25 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
     return cancelHold
   }, [])
 
-  const isCommentsTargetDemo = commentsTargetPost.id === demoPost.id
   const commentsPanel = showComments && (
     <PostComments
-      postId={commentsTargetPost.id}
+      postId={activePost.id}
       desktop={desktop}
-      comments={isCommentsTargetDemo ? comments.filter(({ id }) => !contentHidden(`home-comment:${id}`)) : []}
+      comments={isDemoPost ? comments.filter(({ id }) => !contentHidden(`home-comment:${id}`)) : []}
       onAdd={(text, parent) => {
-        if (isCommentsTargetDemo) addComment(text, parent)
-        setPosts((prev) => prev.map((p) => (p.id === commentsTargetPost.id ? { ...p, comments: p.comments + 1 } : p)))
-        window.dispatchEvent(new CustomEvent('pawtner:post-comment-added', { detail: { postId: commentsTargetPost.id } }))
+        if (isDemoPost) addComment(text, parent)
+        setPosts((prev) => prev.map((p) => (p.id === activePost.id ? { ...p, comments: p.comments + 1 } : p)))
       }}
       onLike={(id) => {
-        if (isCommentsTargetDemo) {
-          setComments((current) => current.map((item) => {
-            if (item.id !== id) return item
-            const nextLiked = !item.liked
-            return { ...item, liked: nextLiked, likes: Math.max(0, item.likes + (nextLiked ? 1 : -1)) }
-          }))
+        if (isDemoPost) {
+          setComments((current) => current.map((item) => item.id === id ? { ...item, liked: !item.liked } : item))
         }
       }}
       onHide={(id) => {
-        if (isCommentsTargetDemo) {
+        if (isDemoPost) {
           setComments((current) => current.map((item) => item.id === id ? { ...item, hidden: true, threadId: undefined } : item.threadId === id ? { ...item, threadId: undefined } : item))
         }
-        setPosts((prev) => prev.map((p) => (p.id === commentsTargetPost.id ? { ...p, comments: Math.max(0, p.comments - 1) } : p)))
+        setPosts((prev) => prev.map((p) => (p.id === activePost.id ? { ...p, comments: Math.max(0, p.comments - 1) } : p)))
       }}
     />
   )
@@ -351,18 +308,15 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
             <Link to="/search" aria-label="Tìm kiếm" className="grid size-7 place-items-center"><Search size={21} /></Link>
             <button
               type="button"
-              aria-label={`Thông báo, ${unreadCount} chưa đọc`}
+              aria-label={`Thông báo, ${unreadIds.length} chưa đọc`}
               aria-haspopup="dialog"
-              onClick={() => {
-                refreshNotifications()
-                setNotificationsOpen(true)
-              }}
+              onClick={() => setNotificationsOpen(true)}
               className="relative grid size-7 place-items-center"
             >
               <Bell size={19} fill="currentColor" />
-              {unreadCount > 0 && (
+              {unreadIds.length > 0 && (
                 <span aria-hidden="true" className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-pill bg-[#F5A623] px-1 text-[10px] font-bold leading-none text-white">
-                  {unreadCount}
+                  {unreadIds.length}
                 </span>
               )}
             </button>
@@ -377,15 +331,10 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
             const isDemo = post.id === demoPost.id
             const isPostUnavailable = isDemo && unavailable
             const isPostBlocked = blockedAuthors.includes(post.author)
-            const extra = extraStates[post.id] ?? {
-              liked: Boolean(post.liked),
-              saved: Boolean(post.saved),
-              following: false,
-              expanded: false,
-            }
-            const postLiked = extraStates[post.id] ? extra.liked : (post.liked ?? (isDemo ? liked : false))
-            const postSaved = extraStates[post.id] ? extra.saved : (post.saved ?? (isDemo ? saved : false))
-            const postFollowing = isAuthorFriendOrSent(post.author, post.authorId)
+            const extra = extraStates[post.id] ?? { liked: false, saved: false, following: false, expanded: false }
+            const postLiked = isDemo ? liked : extra.liked
+            const postSaved = isDemo ? saved : extra.saved
+            const postFollowing = isDemo ? following : extra.following
             const postExpanded = isDemo ? captionExpanded : extra.expanded
             const postCaption = isDemo ? caption : post.caption
             const postComments = isDemo ? demoCommentCount : post.comments
@@ -405,14 +354,7 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
                   className="grid h-full w-full snap-start snap-always content-center justify-items-center gap-3 bg-white px-5 text-center"
                 >
                   <p>Bài đăng hiện không khả dụng.</p>
-                  <button
-                    type="button"
-                    className="font-bold text-caramel"
-                    onClick={() => {
-                      refreshNotifications()
-                      setNotificationsOpen(true)
-                    }}
-                  >
+                  <button type="button" className="font-bold text-caramel" onClick={() => setNotificationsOpen(true)}>
                     Thông báo
                   </button>
                 </section>
@@ -458,10 +400,10 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
                     src={post.videoSrc}
                     poster={post.media}
                     aria-label={post.mediaAlt}
-                    className="col-start-1 row-start-1 h-0 min-h-full w-full bg-black object-contain"
+                    className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover"
                   />
                 ) : (
-                  <img src={post.media} alt={post.mediaAlt} className="col-start-1 row-start-1 h-0 min-h-full w-full bg-black object-contain" />
+                  <img src={post.media} alt={post.mediaAlt} className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover" />
                 )}
                 <div className="col-start-1 row-start-1 bg-gradient-to-b from-black/30 via-transparent to-black/45" />
                 <button
@@ -523,11 +465,7 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
                       </Link>
                     )}
                     <div className="mt-1 flex flex-wrap items-baseline gap-x-1">
-                      <h1 className="text-base font-bold">
-                        <Link to={accountProfile(post.author, post.authorUsername || post.authorId)} className="hover:underline">
-                          {post.author}
-                        </Link>
-                      </h1>
+                      <h1 className="text-base font-bold">{post.author}</h1>
                       <span className="text-xs font-semibold text-white/85">
                         ·{' '}
                         <time dateTime={post.createdAt ?? '2025-11-07'}>
@@ -535,53 +473,49 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
                         </time>
                       </span>
                     </div>
-                    {postCaption && <p className="mt-1 text-[13px] font-medium">{postCaption}</p>}
+                    <p className="mt-1 text-[13px] font-medium">{postCaption}</p>
                     {post.tags && post.tags.length > 0 && (
                       <p className="mt-0.5 text-xs font-semibold text-amber">
                         {post.tags.map((tag: string) => `@${tag}`).join(' ')}
                       </p>
                     )}
                     {isDemo && revision}
-                    {post.hashtags && (
-                      <div className="mt-0.5 text-xs font-semibold text-white/80">
-                        <span>{post.hashtags}</span>{' '}
-                        {post.extraHashtags && (
-                          <>
-                            <div id={`caption-details-${post.id}`} hidden={!postExpanded}>{post.extraHashtags}</div>
-                            <button
-                              type="button"
-                              aria-controls={`caption-details-${post.id}`}
-                              aria-expanded={postExpanded}
-                              onClick={() => (isDemo ? setCaptionExpanded((e) => !e) : toggleExtra(post.id, 'expanded'))}
-                              className={postExpanded ? 'block w-full text-right' : 'font-bold text-white'}
-                            >
-                              {postExpanded ? 'ẩn bớt' : '… Xem thêm'}
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    )}
+                    <div className="mt-0.5 text-xs font-semibold text-white/80">
+                      <span>{post.hashtags}</span>{' '}
+                      {post.extraHashtags && (
+                        <>
+                          <div id={`caption-details-${post.id}`} hidden={!postExpanded}>{post.extraHashtags}</div>
+                          <button
+                            type="button"
+                            aria-controls={`caption-details-${post.id}`}
+                            aria-expanded={postExpanded}
+                            onClick={() => (isDemo ? setCaptionExpanded((e) => !e) : toggleExtra(post.id, 'expanded'))}
+                            className={postExpanded ? 'block w-full text-right' : 'font-bold text-white'}
+                          >
+                            {postExpanded ? 'ẩn bớt' : '… Xem thêm'}
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </div>
                   <aside aria-label="Tương tác với bài đăng" className="mr-0.5 flex shrink-0 flex-col items-center gap-2.5 pb-1.5">
                     <div className="grid justify-items-center">
-                      <Link to={accountProfile(post.author, post.authorUsername || post.authorId)} aria-label={`Xem hồ sơ ${post.author}`} className="rounded-full focus-visible:outline-amber">
+                      <Link to="/profile" aria-label={`Xem hồ sơ ${post.author}`} className="rounded-full focus-visible:outline-amber">
                         <img src={post.avatar} alt="" className="size-10 rounded-full object-cover" />
                       </Link>
-                      {!isOwnAuthor(post.authorId) && (
-                        <button
-                          type="button"
-                          aria-label={`Kết bạn với ${post.author}`}
-                          aria-pressed={postFollowing}
-                          onClick={() => void toggleAuthorFriend(post.author, post.authorId)}
-                          className={`z-10 -mt-2 grid size-[18px] place-items-center rounded-full ${postFollowing ? 'bg-white text-amber' : 'bg-amber text-white'}`}
-                        >
-                          {postFollowing ? <Check size={12} strokeWidth={3} /> : <Plus size={13} strokeWidth={3} />}
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        aria-label={`Theo dõi ${post.author}`}
+                        aria-pressed={postFollowing}
+                        onClick={() => (isDemo ? setFollowing(!following) : toggleExtra(post.id, 'following'))}
+                        className={`z-10 -mt-2 grid size-[18px] place-items-center rounded-full ${postFollowing ? 'bg-white text-amber' : 'bg-amber text-white'}`}
+                      >
+                        {postFollowing ? <Check size={12} strokeWidth={3} /> : <Plus size={13} strokeWidth={3} />}
+                      </button>
                     </div>
                     <PostAction
                       label="Thích bài đăng"
-                      count={post.likes}
+                      count={isDemo ? post.likes + (postLiked ? 1 : 0) : post.likes}
                       pressed={postLiked}
                       onClick={() => (isDemo ? toggleReaction('liked') : toggleExtra(post.id, 'liked'))}
                     >
@@ -611,7 +545,7 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
                     </PostAction>
                     <PostAction
                       label="Lưu bài đăng"
-                      count={post.saves}
+                      count={isDemo ? post.saves + (postSaved ? 1 : 0) : post.saves}
                       pressed={postSaved}
                       onClick={() => (isDemo ? toggleReaction('saved') : toggleExtra(post.id, 'saved'))}
                     >
@@ -639,9 +573,6 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
     </AuthLayout>
   ))
 
-  const optionTargetPost = desktop ? desktopPost : activePost
-  const isOptionTargetDemo = desktop ? isDesktopDemoPost : isDemoPost
-
   return (
     <>
       {desktop ? (
@@ -657,7 +588,6 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
           expanded={captionExpanded}
           commentCount={demoCommentCount}
           comments={commentsPanel}
-          onCurrentPostChange={setDesktopActivePostId}
           onFollow={() => setFollowing(!following)}
           onLike={() => toggleReaction('liked')}
           onSave={() => toggleReaction('saved')}
@@ -671,7 +601,11 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
       )}
       {!desktop && (
         <Notifications
+          items={notificationItems}
           open={notificationsOpen}
+          unreadIds={unreadIds}
+          onRead={(id) => setReadIds((current) => [...current, id])}
+          onReadAll={() => setReadIds((current) => [...current, ...unreadIds])}
           onClose={() => setNotificationsOpen(false)}
         />
       )}
@@ -718,15 +652,18 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
       {optionsOpen && (
         <VideoOptions
           desktop={desktop}
+          anchor={typeof optionsOpen === 'boolean' ? undefined : optionsOpen}
           target={{
-            id: optionTargetPost.id,
-            kind: 'post',
-            author: optionTargetPost.author,
-            authorId: optionTargetPost.authorId,
-            text: isOptionTargetDemo ? caption : optionTargetPost.caption,
+            ...demoPost,
+            id: isDemoPost ? demoPost.id : activePost.id,
+            author: activePost.author,
+            text: isDemoPost ? caption : activePost.caption,
           }}
           onClose={() => setOptionsOpen(false)}
-          onBlock={() => setBlockedAuthors((prev) => (prev.includes(optionTargetPost.author) ? prev : [...prev, optionTargetPost.author]))}
+          onBlock={() => {
+            setBlockedAuthors((prev) => [...prev, activePost.author])
+            setOptionsOpen(false)
+          }}
         />
       )}
     </>
