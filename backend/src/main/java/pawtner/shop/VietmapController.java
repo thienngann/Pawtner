@@ -41,9 +41,11 @@ public class VietmapController {
         String query = text.trim();
         if (query.length() < 2 || query.length() > 250 || (lat == null) != (lng == null)) throw invalid();
         var uri = url("autocomplete", "text", query);
-        if (lat != null) {
-            checkCoordinates(lat, lng);
-            uri += "&focus=" + encode(lat + "," + lng);
+        if (lat != null && lng != null) {
+            double latitude = lat;
+            double longitude = lng;
+            checkCoordinates(latitude, longitude);
+            uri += "&focus=" + encode(latitude + "," + longitude);
         }
         List<Suggestion> suggestions = new ArrayList<>();
         for (var item : fetch(uri)) {
@@ -125,3 +127,6 @@ public class VietmapController {
     public record Suggestion(String refId, String display) {}
     public record Location(String address, double lat, double lng) {}
 }
+
+
+
