@@ -1,5 +1,6 @@
+import EmojiPicker, { EmojiStyle, Theme } from 'emoji-picker-react'
 import { FileText, Image as ImageIcon, Mic, Paperclip, Smile, X } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { chatImageAccept, isChatImage, maxChatAttachments, maxChatAttachmentSize } from '../../../features/chat/chatMessages'
 import type { ChatAttachment } from '../../../features/chat/chatMessages'
@@ -18,8 +19,66 @@ export default function ChatComposer({ shopOwner, desktop, ready, busy, onSend }
   const [draft, setDraft] = useState('')
   const [attachments, setAttachments] = useState<ChatAttachment[]>([])
   const [error, setError] = useState('')
+  const [pickerOpen, setPickerOpen] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
   const imageInput = useRef<HTMLInputElement>(null)
+  const textInput = useRef<HTMLInputElement>(null)
+  const pickerRef = useRef<HTMLDivElement>(null)
+  const cursorPos = useRef<{ start: number; end: number }>({ start: 0, end: 0 })
+
+  useEffect(() => {
+    if (busy) setPickerOpen(false)
+  }, [busy])
+
+  useEffect(() => {
+    if (!pickerOpen) return
+
+    function handlePointerDown(event: MouseEvent | TouchEvent) {
+      const target = event.target as Node | null
+      if (target && pickerRef.current?.contains(target)) return
+      setPickerOpen(false)
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setPickerOpen(false)
+        textInput.current?.focus()
+      }
+    }
+
+    document.addEventListener('mousedown', handlePointerDown)
+    document.addEventListener('touchstart', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown)
+      document.removeEventListener('touchstart', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [pickerOpen])
+
+  function syncSelection() {
+    const el = textInput.current
+    if (!el) return
+    const start = el.selectionStart ?? draft.length
+    const end = el.selectionEnd ?? start
+    cursorPos.current = { start, end }
+  }
+
+  function insertEmoji(emoji: string) {
+    const start = Math.min(cursorPos.current.start, draft.length)
+    const end = Math.min(Math.max(cursorPos.current.end, start), draft.length)
+    const nextDraft = `${draft.slice(0, start)}${emoji}${draft.slice(end)}`
+    const nextCaret = start + emoji.length
+    setDraft(nextDraft)
+    cursorPos.current = { start: nextCaret, end: nextCaret }
+    requestAnimationFrame(() => {
+      const el = textInput.current
+      if (!el) return
+      el.focus()
+      el.setSelectionRange(nextCaret, nextCaret)
+    })
+  }
 
   function selectAttachments(event: ChangeEvent<HTMLInputElement>, imagesOnly: boolean) {
     const files = Array.from(event.currentTarget.files ?? [])
@@ -53,14 +112,16 @@ export default function ChatComposer({ shopOwner, desktop, ready, busy, onSend }
     if (!ready || busy || (!text && attachments.length === 0)) return
 
     setError('')
+    setPickerOpen(false)
     if (await onSend(text, attachments)) {
       setDraft('')
       setAttachments([])
+      cursorPos.current = { start: 0, end: 0 }
     }
   }
 
   return (
-    <form onSubmit={submit} className={`flex shrink-0 flex-col gap-2 px-2 py-2.5 text-cocoa ${desktop ? 'pt-4' : 'border-t border-auth-line'}`}>
+    <form onSubmit={submit} className={`relative flex shrink-0 flex-col gap-2 px-2 py-2.5 text-cocoa ${desktop ? 'pt-4' : 'border-t border-auth-line'}`}>
       {shopOwner && <p className="text-xs font-medium text-muted">Đang trả lời với tư cách {readPublishedShop().name}</p>}
       {attachments.length > 0 && (
         <ul aria-label="Tệp chờ gửi" className="flex gap-2 overflow-x-auto px-1 py-1">
@@ -81,12 +142,64 @@ export default function ChatComposer({ shopOwner, desktop, ready, busy, onSend }
         </ul>
       )}
       {error && <p role="alert" className="break-words px-1 text-xs font-semibold text-booking-danger">{error}</p>}
+
+      {pickerOpen && !busy && (
+        <div
+          ref={pickerRef}
+          role="dialog"
+          aria-label="Chọn biểu tượng cảm xúc"
+          className="absolute bottom-full left-2 z-30 mb-2 overflow-hidden rounded-hero border border-auth-line bg-white text-ink shadow-xl"
+        >
+          <EmojiPicker
+            lazyLoadEmojis
+            theme={Theme.LIGHT}
+            emojiStyle={EmojiStyle.NATIVE}
+            searchPlaceHolder="Tìm emoji..."
+            previewConfig={{ showPreview: false }}
+            width={desktop ? 340 : 300}
+            height={360}
+            onEmojiClick={(emojiData) => insertEmoji(emojiData.emoji)}
+          />
+        </div>
+      )}
+
       <input ref={fileInput} type="file" multiple hidden onChange={(event) => selectAttachments(event, false)} />
       <input ref={imageInput} type="file" accept={chatImageAccept} multiple hidden onChange={(event) => selectAttachments(event, true)} />
       <div className="flex items-center gap-2">
         <div className={`flex min-w-0 flex-1 items-center gap-1 rounded-pill border border-gray-200 bg-white px-2 focus-within:border-amber ${desktop ? 'h-11 [&>button]:size-8 [&>button>svg]:size-[18px]' : 'h-12'}`}>
-          <Button size="icon" variant="soft" aria-label="Thêm biểu tượng cảm xúc" disabled={busy} className="!bg-transparent" onClick={() => setDraft((current) => `${current}😊`)}><Smile size={20} /></Button>
-          <input aria-label="Nhập tin nhắn" placeholder="Nhập tin nhắn..." enterKeyHint="send" value={draft} readOnly={busy} onChange={(event) => setDraft(event.target.value)} className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-black placeholder:text-search-icon focus:outline-none" />
+          <Button
+            size="icon"
+            variant="soft"
+            aria-label="Chọn biểu tượng cảm xúc"
+            aria-expanded={pickerOpen}
+            disabled={busy}
+            className="!bg-transparent"
+            onClick={() => {
+              syncSelection()
+              setPickerOpen((prev) => !prev)
+            }}
+          >
+            <Smile size={20} />
+          </Button>
+          <input
+            ref={textInput}
+            aria-label="Nhập tin nhắn"
+            placeholder="Nhập tin nhắn..."
+            enterKeyHint="send"
+            value={draft}
+            readOnly={busy}
+            onChange={(event) => {
+              setDraft(event.target.value)
+              cursorPos.current = {
+                start: event.target.selectionStart ?? event.target.value.length,
+                end: event.target.selectionEnd ?? event.target.value.length,
+              }
+            }}
+            onSelect={syncSelection}
+            onKeyUp={syncSelection}
+            onClick={syncSelection}
+            className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-black placeholder:text-search-icon focus:outline-none"
+          />
           <Button size="icon" variant="soft" aria-label="Ghi âm" disabled className="!bg-transparent !text-black"><Mic size={18} /></Button>
           <Button size="icon" variant="soft" aria-label="Đính kèm" title="Đính kèm tệp" disabled={busy} className="!bg-transparent !text-black" onClick={() => fileInput.current?.click()}><Paperclip size={18} /></Button>
           <Button size="icon" variant="soft" aria-label="Ảnh" title="Đính kèm ảnh" disabled={busy} className="!bg-transparent !text-black" onClick={() => imageInput.current?.click()}><ImageIcon size={18} /></Button>
