@@ -152,10 +152,16 @@ export default function PostComments({
   const [expanded, setExpanded] = useState<string[]>([])
   const [optionsState, setOptionsState] = useState<{ id: string; anchor?: DOMRect }>()
   const [apiComments, setApiComments] = useState<Comment[] | null>(null)
+  const [submitting, setSubmitting] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     let cancelled = false
+    setApiComments(null)
+    setReplying(undefined)
+    setExpanded([])
+    setOptionsState(undefined)
+
     fetchPostCommentsApi(targetPostId, resolveUserEmail()).then((items) => {
       if (cancelled || !items) return
       setApiComments(
@@ -237,6 +243,8 @@ export default function PostComments({
     )
   }
 
+  const selectedComment = optionsState ? activeList.find((comment) => comment.id === optionsState.id) : undefined
+
   return (
     <section
       aria-labelledby="post-comments-title"
@@ -264,6 +272,9 @@ export default function PostComments({
       </div>}
 
       <div className={`min-h-0 flex-1 space-y-3 overflow-y-auto pb-2 ${embedded ? 'pt-4' : 'pt-2'}`}>
+        {threads.length === 0 && (
+          <p className="py-6 text-center text-xs text-neutral-500">Chưa có bình luận nào. Hãy là người đầu tiên bình luận!</p>
+        )}
         {threads.map((comment) => {
           const replies = visible.filter(({ threadId }) => threadId === comment.id)
           const open = expanded.includes(comment.id)
@@ -291,50 +302,61 @@ export default function PostComments({
       <form onSubmit={async (event) => {
         event.preventDefault()
         const message = draft.trim()
-        if (!message) return
+        if (!message || submitting) return
+        setSubmitting(true)
         const currentParent = replying
         const nextThreadId = currentParent
           ? (currentParent.threadId && visibleIds.has(currentParent.threadId) ? currentParent.threadId : currentParent.id)
           : null
 
         const nowIso = new Date().toISOString()
-        onAdd(message, currentParent)
-        const created = await addPostCommentApi(
-          targetPostId,
-          {
-            text: message,
-            parentAuthorId: currentParent?.authorId ?? null,
-            parentAuthor: currentParent?.author ?? null,
-            threadId: nextThreadId,
-          },
-          resolveUserEmail(),
-        )
-        if (created) {
-          setApiComments((prev) => [
-            ...(prev ?? comments),
+        try {
+          const created = await addPostCommentApi(
+            targetPostId,
             {
-              id: created.id,
-              authorId: created.authorId,
-              authorUsername: created.authorUsername,
-              author: created.author,
-              avatar: created.avatar ?? undefined,
-              email: created.email ?? undefined,
-              text: created.text,
-              parentAuthorId: created.parentAuthorId ?? undefined,
-              parentAuthorUsername: created.parentAuthorUsername ?? undefined,
-              parentAuthor: created.parentAuthor ?? undefined,
-              threadId: created.threadId ?? undefined,
-              likes: created.likes ?? 0,
-              liked: Boolean(created.liked),
-              createdAt: created.createdAt || nowIso,
+              text: message,
+              parentAuthorId: currentParent?.authorId ?? null,
+              parentAuthor: currentParent?.author ?? null,
+              threadId: nextThreadId,
             },
-          ])
-        }
-        if (currentParent && nextThreadId) {
-          setExpanded((current) => (current.includes(nextThreadId) ? current : [...current, nextThreadId]))
+            resolveUserEmail(),
+          )
+          if (created) {
+            setApiComments((prev) => {
+              const base = prev ?? []
+              if (base.some((item) => item.id === created.id)) return base
+              return [
+                ...base,
+                {
+                  id: created.id,
+                  authorId: created.authorId,
+                  authorUsername: created.authorUsername,
+                  author: created.author,
+                  avatar: created.avatar ?? undefined,
+                  email: created.email ?? undefined,
+                  text: created.text,
+                  parentAuthorId: created.parentAuthorId ?? undefined,
+                  parentAuthorUsername: created.parentAuthorUsername ?? undefined,
+                  parentAuthor: created.parentAuthor ?? undefined,
+                  threadId: created.threadId ?? undefined,
+                  likes: created.likes ?? 0,
+                  liked: Boolean(created.liked),
+                  createdAt: created.createdAt || nowIso,
+                },
+              ]
+            })
+            onAdd(message, currentParent)
+          } else {
+            onAdd(message, currentParent)
+          }
+          if (currentParent && nextThreadId) {
+            setExpanded((current) => (current.includes(nextThreadId) ? current : [...current, nextThreadId]))
+          }
           setReplying(undefined)
+          setDraft('')
+        } finally {
+          setSubmitting(false)
         }
-        setDraft('')
       }} className="shrink-0 border-t border-auth-line py-2">
         {replying && (
           <div className="mb-1 flex items-center justify-between gap-2 text-xs">
@@ -351,19 +373,21 @@ export default function PostComments({
             onChange={(event) => setDraft(event.target.value)}
             className="h-10 min-w-0 flex-1 rounded-field border border-field-border px-4 text-sm placeholder:text-field-placeholder focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber"
           />
-          <SendButton label={replying ? 'Gửi phản hồi' : 'Gửi bình luận'} disabled={!draft.trim()} />
+          <SendButton label={replying ? 'Gửi phản hồi' : 'Gửi bình luận'} disabled={submitting || !draft.trim()} />
         </div>
       </form>
 
-      {optionsState && activeList.find((comment) => comment.id === optionsState.id) && (
+      {optionsState && selectedComment && (
         <VideoOptions
-          target={(() => {
-            const comment = activeList.find((item) => item.id === optionsState.id)!
-            return { ...comment, id: `home-comment:${comment.id}`, kind: 'comment' }
-          })()}
+          target={{ ...selectedComment, id: `home-comment:${selectedComment.id}`, kind: 'comment' }}
           desktop={desktop}
           anchor={optionsState.anchor}
           onClose={() => setOptionsState(undefined)}
+          onHideComment={() => {
+            handleLocalHide(optionsState.id)
+            if (replying?.id === optionsState.id) setReplying(undefined)
+            setOptionsState(undefined)
+          }}
           onBlock={() => {
             handleLocalHide(optionsState.id)
             if (replying?.id === optionsState.id) setReplying(undefined)
