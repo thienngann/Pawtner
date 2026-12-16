@@ -1,16 +1,3 @@
-import type { NotificationPreferences } from '../notifications/notificationApi'
-import { getAuthSession } from '../auth/authSession'
-
-export const notificationPreferenceFields = {
-  enabled: 'inAppEnabled',
-  appointments: 'bookingEnabled',
-  changes: 'bookingEnabled',
-  messages: 'messageEnabled',
-  community: 'communityEnabled',
-  reviews: 'systemEnabled',
-  system: 'systemEnabled',
-} as const satisfies Record<string, keyof NotificationPreferences>
-
 export const settingsPath = '/profile/settings'
 export const shopSettingsPath = '/shop/profile/settings'
 export const shopNotificationKey = 'shop-notifications'
@@ -32,15 +19,9 @@ export function setAccountBlocked(id: string, blocked: boolean) {
 
 export function readPreference<T>(key: string, fallback: T): T {
   try {
-    const scoped = key === 'shop-owner' ? shopOwnerPreferenceKey() : `pawtner:settings:${key}`
-    const stored = scoped ? localStorage.getItem(scoped) : null
+    const stored = localStorage.getItem(`pawtner:settings:${key}`)
     return stored === null ? fallback : JSON.parse(stored) as T
   } catch {
     return fallback
   }
-}
-
-export function shopOwnerPreferenceKey() {
-  const user = getAuthSession()?.user
-  return user?.role === 'SHOP_OWNER' ? `pawtner:settings:shop-owner:${user.id}` : undefined
 }

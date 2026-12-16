@@ -9,7 +9,7 @@ import type { ShopAppointment } from './shopBookingData'
 import { readPreference } from '../settings/accountPreferences'
 
 export type BookingItem = Appointment & {
-  shopId: string
+  shopId: keyof typeof bookingShops
   photo: string
   address?: string
   servicePrice?: number | null
@@ -104,8 +104,7 @@ const initialAppointments: BookingItem[] = [
   },
 ]
 
-export function readCustomerAppointments(includeSamples = true): BookingItem[] {
-  if (!includeSamples) return readScheduledAppointments(false)
+export function readCustomerAppointments(): BookingItem[] {
   const canceled = readPreference<string[]>(canceledSamplesKey, [])
   return [
     ...readScheduledAppointments(),
@@ -113,8 +112,8 @@ export function readCustomerAppointments(includeSamples = true): BookingItem[] {
   ]
 }
 
-export function readScheduledAppointments(includeSamples = true): ScheduledAppointment[] {
-  const samples = includeSamples ? multiServiceSamples() : []
+export function readScheduledAppointments(): ScheduledAppointment[] {
+  const samples = multiServiceSamples()
   let records: ScheduledAppointment[] = []
   try {
     const items: unknown = JSON.parse(localStorage.getItem(storageKey) ?? '[]')
@@ -122,7 +121,6 @@ export function readScheduledAppointments(includeSamples = true): ScheduledAppoi
   } catch {
     return samples
   }
-  if (!includeSamples) return records.filter(({ id }) => !id.startsWith('PWT-MAU-'))
   const missing = samples.filter(({ id }) => !records.some((record) => record.id === id))
   if (!missing.length) return records
 
