@@ -1,0 +1,228 @@
+package pawtner.shop;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
+import java.time.*;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+import pawtner.common.ApiException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+@RestController
+@RequestMapping("/api")
+@Transactional
+public class ShopAppointmentController {
+    private static final ZoneId SHOP_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final String ACTIVE = "('PENDING','CONFIRMED','IN_PROGRESS')";
+    private static final String JOINS = """
+            FROM appointments a JOIN services v ON v.id=a.service_id JOIN shops s ON s.id=v.shop_id
+            JOIN pets p ON p.id=a.pet_id JOIN users u ON u.id=a.user_id
+            """;
+    private static final String APPOINTMENT = """
+            SELECT jsonb_build_object('id',a.id,'shopId',s.id,'shop',s.name,'address',s.address,'photo',s.image_url,
+                'petId',p.id,'pet',p.name,'scheduledAt',a.scheduled_at,'status',a.status,'notes',a.booking_notes,
+                'customerId',a.user_id,'customer',coalesce(a.contact_name,u.full_name),'phone',a.contact_phone,
+                'result',a.care_result,'cancellation',CASE WHEN a.cancellation_reason IS NOT NULL
+                    THEN jsonb_build_object('reason',a.cancellation_reason,'message',a.cancellation_message,'suggestedSlot',a.suggested_slot)
+                    END,'rescheduleReason',a.reschedule_reason,'reviewId',r.id,'rating',r.rating,
+                'services',coalesce(lines.items,jsonb_build_array(jsonb_build_object(
+                    'id',v.id,'name',v.name,'price',v.price,'durationMinutes',v.duration_minutes))))::text
+            """ + JOINS + """
+            LEFT JOIN reviews r ON r.appointment_id=a.id AND r.user_id=a.user_id
+            LEFT JOIN LATERAL (SELECT jsonb_agg(jsonb_build_object('id',i.service_id,'name',i.name,
+                'price',i.price,'durationMinutes',i.duration_minutes) ORDER BY i.position) AS items
+                FROM appointment_services i WHERE i.appointment_id=a.id) lines ON true
+            """;
+    private static final String DURATION = """
+            coalesce((SELECT sum(i.duration_minutes) FROM appointment_services i WHERE i.appointment_id=a.id),
+                CASE WHEN NOT EXISTS (SELECT FROM appointment_services i WHERE i.appointment_id=a.id)
+                    THEN v.duration_minutes END, 60)
+            """;
+
+    private final JdbcClient db;
+    private final ObjectMapper json;
+    private final ShopViewer viewer;
+    private final ShopCatalogController catalog;
+
+    ShopAppointmentController(JdbcClient db, ObjectMapper json, ShopViewer viewer, ShopCatalogController catalog) {
+        this.db = db;
+        this.json = json;
+        this.viewer = viewer;
+        this.catalog = catalog;
+    }
+
+    record Booking(@NotNull UUID shopId, @NotNull UUID petId, @NotEmpty @Size(max=30) List<@NotNull UUID> serviceIds,
+            @NotNull OffsetDateTime scheduledAt, @NotBlank @Size(max=200) String customer,
+            @NotBlank @Size(max=40) String phone, @Size(max=4000) String notes) {}
+    enum Action { CONFIRM, START, MOVE, CANCEL }
+    record Change(@NotNull Action action, OffsetDateTime scheduledAt, @Size(max=200) String reason,
+            @Size(max=4000) String message, @Size(max=200) String suggestedSlot) {}
+    record SlotService(UUID id, String name, java.math.BigDecimal price, Integer durationMinutes, boolean active) {}
+    record ShopStatus(UUID id, boolean canBook) {}
+    record Visit(String status, long minutes) {}
+
+    @GetMapping("/me/appointments")
+    public List<JsonNode> mine(HttpServletRequest request) {
+        return db.sql(APPOINTMENT + " WHERE a.user_id=:user ORDER BY a.scheduled_at DESC,a.id")
+                .param("user", viewer.required(request)).query(String.class).list().stream().map(json::readTree).toList();
+    }
+
+    @GetMapping("/owner/shops/{shopId}/appointments")
+    public List<JsonNode> shopVisits(HttpServletRequest request, @PathVariable UUID shopId) {
+        catalog.owned(request, shopId, false);
+        return db.sql(APPOINTMENT + " WHERE s.id=:shop ORDER BY a.scheduled_at DESC,a.id")
+                .param("shop", shopId).query(String.class).list().stream().map(json::readTree).toList();
+    }
+
+    @PostMapping("/me/appointments")
+    @ResponseStatus(HttpStatus.CREATED)
+    public JsonNode book(HttpServletRequest request, @Valid @RequestBody Booking input) {
+        UUID user = viewer.required(request);
+        if (input.serviceIds().stream().distinct().count() != input.serviceIds().size()) {
+            throw invalid("Mỗi dịch vụ chỉ được chọn một lần.");
+        }
+        String phone = input.phone().replaceAll("[ .()\\-]", "");
+        if (!phone.matches("(?:\\+?84|0)\\d{9}")) throw invalid("Số điện thoại không hợp lệ.");
+        var shop = db.sql("""
+                SELECT id,(approved_at IS NOT NULL AND activated_at IS NOT NULL AND activated_at<=now()
+                    AND deactivated_at IS NULL AND NOT bookings_paused) AS can_book
+                FROM shops WHERE id=:id FOR UPDATE
+                """).param("id", input.shopId()).query(ShopStatus.class).optional()
+                .orElseThrow(ShopAppointmentController::missing);
+        if (!shop.canBook()) throw conflict("Cửa hàng hiện không nhận lịch hẹn.");
+        db.sql("SELECT id FROM pets WHERE id=:pet AND user_id=:user AND archived_at IS NULL FOR UPDATE")
+                .param("pet", input.petId()).param("user", user).query(UUID.class).optional()
+                .orElseThrow(() -> invalid("Vui lòng chọn thú cưng trong hồ sơ của bạn."));
+        var services = db.sql("""
+                SELECT id,name,price,duration_minutes,active FROM services
+                WHERE shop_id=:shop AND id IN (:ids) ORDER BY id FOR UPDATE
+                """).param("shop", shop.id()).param("ids", input.serviceIds()).query(SlotService.class).list();
+        if (services.size() != input.serviceIds().size() || services.stream().anyMatch(item -> !item.active())) {
+            throw conflict("Một hoặc nhiều dịch vụ hiện không nhận lịch hẹn.");
+        }
+        if (services.stream().anyMatch(item -> item.durationMinutes() == null)) {
+            throw conflict("Một hoặc nhiều dịch vụ chưa có thời lượng. Vui lòng liên hệ cửa hàng.");
+        }
+        long duration = services.stream().mapToLong(SlotService::durationMinutes).sum();
+        checkSlot(shop.id(), input.scheduledAt(), duration, null);
+        UUID visitId = db.sql("""
+                INSERT INTO appointments (user_id,pet_id,service_id,scheduled_at,contact_name,contact_phone,booking_notes)
+                VALUES (:user,:pet,:service,:time,:customer,:phone,:notes) RETURNING id
+                """).param("user", user).param("pet", input.petId()).param("service", input.serviceIds().getFirst())
+                .param("time", input.scheduledAt()).param("customer", input.customer().strip()).param("phone", phone)
+                .param("notes", input.notes() == null ? null : input.notes().strip()).query(UUID.class).single();
+        db.sql("""
+                INSERT INTO appointment_services (appointment_id,service_id,position,name,price,duration_minutes)
+                SELECT :visit,s.id,booked.position-1,s.name,s.price,s.duration_minutes
+                FROM unnest(string_to_array(:ids, ',')::uuid[]) WITH ORDINALITY booked(id,position)
+                JOIN services s ON s.id=booked.id
+                """).param("visit", visitId).param("ids", String.join(",", input.serviceIds().stream().map(UUID::toString).toList())).update();
+        return appointment(visitId);
+    }
+
+    @PatchMapping("/owner/shops/{shopId}/appointments/{appointmentId}")
+    public JsonNode shopChange(HttpServletRequest request, @PathVariable UUID shopId, @PathVariable UUID appointmentId,
+            @Valid @RequestBody Change change) {
+        catalog.owned(request, shopId, true);
+        Visit visit = db.sql("SELECT a.status," + DURATION + " AS minutes " + JOINS
+                        + " WHERE a.id=:id AND s.id=:shop FOR UPDATE OF a")
+                .param("id", appointmentId).param("shop", shopId).query(Visit.class).optional()
+                .orElseThrow(ShopAppointmentController::missing);
+        switch (change.action()) {
+            case CONFIRM -> setStatus(appointmentId, visit, "PENDING", "CONFIRMED");
+            case START -> setStatus(appointmentId, visit, "CONFIRMED", "IN_PROGRESS");
+            case MOVE -> {
+                if (!List.of("PENDING", "CONFIRMED").contains(visit.status())) throw statusConflict();
+                checkSlot(shopId, change.scheduledAt(), visit.minutes(), appointmentId);
+                db.sql("UPDATE appointments SET scheduled_at=:time,reschedule_reason=:reason WHERE id=:id")
+                        .param("time", change.scheduledAt()).param("reason", change.reason()).param("id", appointmentId).update();
+            }
+            case CANCEL -> cancel(appointmentId, visit, change, "CANCELLED_BY_SHOP");
+        }
+        return appointment(appointmentId);
+    }
+
+    @PatchMapping("/me/appointments/{appointmentId}")
+    public JsonNode customerChange(HttpServletRequest request, @PathVariable UUID appointmentId,
+            @Valid @RequestBody Change change) {
+        UUID user = viewer.required(request);
+        if (change.action() != Action.CANCEL) throw invalid("Thao tác lịch hẹn không hợp lệ.");
+        Visit visit = db.sql("SELECT status,0 AS minutes FROM appointments WHERE id=:id AND user_id=:user FOR UPDATE")
+                .param("id", appointmentId).param("user", user).query(Visit.class).optional()
+                .orElseThrow(ShopAppointmentController::missing);
+        if ("IN_PROGRESS".equals(visit.status())) throw statusConflict();
+        cancel(appointmentId, visit, change, "CANCELLED_BY_CUSTOMER");
+        return appointment(appointmentId);
+    }
+
+    private JsonNode appointment(UUID id) {
+        return json.readTree(db.sql(APPOINTMENT + " WHERE a.id=:id").param("id", id).query(String.class).single());
+    }
+
+    private void setStatus(UUID id, Visit visit, String current, String next) {
+        if (!current.equals(visit.status())) throw statusConflict();
+        db.sql("UPDATE appointments SET status=:status WHERE id=:id").param("status", next).param("id", id).update();
+    }
+
+    private void cancel(UUID id, Visit visit, Change change, String status) {
+        if (!List.of("PENDING", "CONFIRMED", "IN_PROGRESS").contains(visit.status())) throw statusConflict();
+        String reason = Objects.requireNonNullElse(change.reason(), "").strip();
+        if (reason.isEmpty()) throw invalid("Vui lòng nhập lý do hủy lịch.");
+        db.sql("""
+                UPDATE appointments SET status=:status,cancellation_reason=:reason,
+                    cancellation_message=:message,suggested_slot=:slot WHERE id=:id
+                """).param("status", status).param("reason", reason).param("message", change.message())
+                .param("slot", change.suggestedSlot()).param("id", id).update();
+    }
+
+    private void checkSlot(UUID shopId, OffsetDateTime time, long minutes, UUID ignored) {
+        if (time == null || !time.toInstant().isAfter(Instant.now())) throw invalid("Vui lòng chọn giờ hẹn trong tương lai.");
+        LocalDateTime start = time.atZoneSameInstant(SHOP_ZONE).toLocalDateTime();
+        LocalDateTime end = start.plusMinutes(minutes);
+        var hours = OwnedShopService.weeklyHours(db, shopId);
+        boolean fits = hours.stream().anyMatch(window -> {
+            LocalDate day = start.toLocalDate();
+            if (window.isoDay() != day.getDayOfWeek().getValue()) day = day.minusDays(1);
+            if (window.isoDay() != day.getDayOfWeek().getValue()) return false;
+            var opens = day.atTime(window.opensAt());
+            var closes = day.atTime(window.closesAt());
+            if (!closes.isAfter(opens)) closes = closes.plusDays(1);
+            return !start.isBefore(opens) && !end.isAfter(closes);
+        });
+        if (!hours.isEmpty() && !fits) throw invalid("Khung giờ nằm ngoài giờ hoạt động của cửa hàng.");
+        boolean overlaps = db.sql("""
+                SELECT EXISTS(SELECT FROM appointments a JOIN services v ON v.id=a.service_id
+                WHERE v.shop_id=:shop AND a.status IN
+                """ + ACTIVE + """
+                AND (:ignore::uuid IS NULL OR a.id<>:ignore::uuid)
+                AND a.scheduled_at<:end AND a.scheduled_at+(
+                """ + DURATION + """
+                ) * interval '1 minute'>:time)
+                """).param("shop", shopId).param("ignore", ignored)
+                .param("end", time.plusMinutes(minutes)).param("time", time).query(Boolean.class).single();
+        if (overlaps) throw conflict("Khung giờ đã có lịch khác. Vui lòng chọn giờ khác.");
+    }
+
+    private static ApiException invalid(String message) {
+        return new ApiException(HttpStatus.BAD_REQUEST, "BAD_REQUEST", message);
+    }
+
+    private static ApiException missing() {
+        return new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Không tìm thấy cửa hàng hoặc lịch hẹn.");
+    }
+
+    private static ApiException conflict(String message) {
+        return new ApiException(HttpStatus.CONFLICT, "CONFLICT", message);
+    }
+
+    private static ApiException statusConflict() {
+        return conflict("Trạng thái lịch hẹn không cho phép thao tác này.");
+    }
+}

@@ -1,7 +1,7 @@
 import { Fragment } from 'react'
 import { ArrowLeftRight } from 'lucide-react'
 import { NavLink, useLocation, useNavigate, useOutlet } from 'react-router-dom'
-import { readPublishedShop } from '../../features/profile/shop/shopProfileData'
+import { useOwnedShop } from '../../features/profile/shop/ownedShop'
 import { switchToShopAccount } from '../../features/profile/shop/shopRegistration'
 import { readPreference, settingsPath } from '../../features/settings/accountPreferences'
 import { SettingsCard, SettingsLayout, settingsCopyClass } from '../../mobile/shared/settings/SettingsLayout'
@@ -18,12 +18,13 @@ const settingsLinks = [
 ] as const
 
 export function DesktopShopAccountSettings() {
-  const shop = readPreference('shop-owner', false) ? readPublishedShop() : undefined
+  const owner = useOwnedShop()
+  const shop = readPreference('shop-owner', false) ? owner?.profiles?.[0]?.shop : undefined
 
   return (
     <SettingsLayout title="Tài khoản chủ cửa hàng">
       {shop ? (
-        <SettingsCard title={shop.name} description={shop.address}>
+        <SettingsCard title={shop.name} description={shop.address ?? undefined}>
           <p className={settingsCopyClass}>{shop.phone}</p>
         </SettingsCard>
       ) : <p className={settingsCopyClass}>Bạn đang sử dụng tài khoản cá nhân.</p>}
@@ -46,7 +47,7 @@ export default function DesktopSettings() {
             <span>{label}</span>
           </NavLink>
         ))}
-        <button type="button" className="mt-3 rounded-lg border border-auth-line px-3 py-2 text-left text-sm font-bold" onClick={() => navigate(switchToShopAccount())}>
+        <button type="button" className="mt-3 rounded-lg border border-auth-line px-3 py-2 text-left text-sm font-bold" onClick={() => void switchToShopAccount().then((path) => navigate(path))}>
           <span>Chuyển sang tài khoản chủ cửa hàng</span>
           <ArrowLeftRight size={19} className="shrink-0" aria-hidden="true" />
         </button>

@@ -8,7 +8,7 @@ export type ChatAttachment = {
 }
 
 export type SentChatMessage = {
-  id: number
+  id: number | string
   account: string
   conversationId: string
   text: string
@@ -34,10 +34,22 @@ export type ChatHistory = {
   deletedConversations: DeletedConversation[]
 }
 
+export type RemoteChatMessage = {
+  id: string
+  conversationId: string
+  senderEmail?: string
+  senderName?: string
+  text: string
+  sentAt: string
+  removedForEveryone?: boolean
+}
+
 const imageTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif']
 const legacyShopChatKey = 'shop-customer-chat'
 const clockTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/
 const chatTime = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' })
+const CHAT_API_BASE = 'http://127.0.0.1:8080'
+
 export const chatImageAccept = imageTypes.join(',')
 export const maxChatAttachments = 5
 export const maxChatAttachmentSize = 10_000_000
@@ -53,7 +65,120 @@ export function findChatMessageMatch({ text, attachments }: { text: string; atta
 }
 
 export function formatChatMessageTime(sentAt: string) {
-  return clockTime.test(sentAt) ? sentAt : chatTime.format(new Date(sentAt))
+  if (!sentAt) return ''
+  if (clockTime.test(sentAt)) return sentAt
+  const parsed = new Date(sentAt)
+  return Number.isNaN(parsed.getTime()) ? sentAt : chatTime.format(parsed)
+}
+
+function authHeaders(userEmail?: string): Record<string, string> {
+  const headers: Record<string, string> = {}
+  if (userEmail?.trim()) headers['X-User-Email'] = userEmail.trim()
+  return headers
+}
+
+export async function fetchRemoteMessages(conversationId: string, userEmail?: string): Promise<RemoteChatMessage[]> {
+  try {
+    const res = await fetch(
+      `${CHAT_API_BASE}/api/chat/messages?conversationId=${encodeURIComponent(conversationId)}`,
+      { headers: authHeaders(userEmail) },
+    )
+    if (!res.ok) return []
+    const data = await res.json()
+    return Array.isArray(data) ? (data as RemoteChatMessage[]) : []
+  } catch {
+    return []
+  }
+}
+
+export async function sendRemoteMessage(
+  conversationId: string,
+  text: string,
+  userEmail?: string,
+  senderName?: string,
+): Promise<RemoteChatMessage | null> {
+  try {
+    const res = await fetch(`${CHAT_API_BASE}/api/chat/messages`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...authHeaders(userEmail),
+      },
+      body: JSON.stringify({ conversationId, text, senderName }),
+    })
+    if (!res.ok) return null
+    return (await res.json()) as RemoteChatMessage
+  } catch {
+    return null
+  }
+}
+
+export async function recallRemoteMessage(conversationId: string, messageId: ChatMessageId, userEmail?: string): Promise<void> {
+  try {
+    await fetch(`${CHAT_API_BASE}/api/chat/messages/recall`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...authHeaders(userEmail),
+      },
+      body: JSON.stringify({ conversationId, messageId: String(messageId) }),
+    })
+  } catch {
+    // Bỏ qua nếu server tạm ngắt kết nối
+  }
+}
+
+export async function markRemoteConversationRead(conversationId: string, userEmail?: string): Promise<void> {
+  try {
+    await fetch(`${CHAT_API_BASE}/api/chat/read`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...authHeaders(userEmail),
+      },
+      body: JSON.stringify({ conversationId }),
+    })
+  } catch {
+    // Giữ trạng thái đọc cục bộ nếu ngắt kết nối
+  }
+}
+
+export async function syncRemoteConversationSettings(
+  conversationId: string,
+  payload: { nickname?: string; muted?: boolean },
+  userEmail?: string,
+): Promise<void> {
+  try {
+    await fetch(`${CHAT_API_BASE}/api/chat/settings`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...authHeaders(userEmail),
+      },
+      body: JSON.stringify({ conversationId, ...payload }),
+    })
+  } catch {
+    // Giữ trạng thái cài đặt cục bộ nếu ngắt kết nối
+  }
+}
+
+export async function reportRemoteConversation(
+  payload: { conversationId: string; targetName: string; reason: string; note?: string },
+  userEmail?: string,
+): Promise<boolean> {
+  try {
+    const res = await fetch(`${CHAT_API_BASE}/api/chat/report`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...authHeaders(userEmail),
+      },
+      body: JSON.stringify(payload),
+    })
+    return res.ok
+  } catch {
+    return false
+  }
 }
 
 async function chatTransaction<T>(stores: string | string[], mode: IDBTransactionMode, run: (transaction: IDBTransaction) => T) {
@@ -117,7 +242,6 @@ async function migrateLegacyShopChat(account: string) {
         for (const message of pending) {
           if (!deleted.has(message.conversationId)) messages.add(message)
         }
-        // The old preference belongs to the browser, so import it only once.
         migrations.put(true, legacyShopChatKey)
       }
     }
@@ -135,7 +259,10 @@ export async function readChatHistory(account: string, shopOwner = false): Promi
   return { messages: orderedMessages, removals: removals.result, deletedConversations: deletedConversations.result }
 }
 
-export async function saveSentChatMessage(message: Omit<SentChatMessage, 'id' | 'removedForEveryone'>): Promise<SentChatMessage> {
+export async function saveSentChatMessage(message: Omit<SentChatMessage, 'removedForEveryone'>): Promise<SentChatMessage> {
+  if (message.id !== undefined) {
+    return { ...message, removedForEveryone: undefined }
+  }
   const request = await chatTransaction('messages', 'readwrite', (transaction) => transaction.objectStore('messages').add(message))
   return { ...message, id: request.result as number }
 }

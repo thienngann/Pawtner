@@ -1,4 +1,4 @@
-import { setAccountEmail } from '../../../features/profile/accountEmail'
+import { useLogout } from '../../../features/auth/useLogout'
 import { Bell, ChevronRight, CircleHelp, Globe, Languages, LockKeyhole, LogOut, Shield, ShieldCheck, Store, UserRound } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -66,6 +66,7 @@ export default function AccountSettings({ onClose, onSwitchRole, onLogout, shopO
   desktop?: boolean
 }) {
   const groups = shopOwner ? shopGroups : userGroups
+  const { logout, error, pending } = useLogout(onLogout)
   const basePath = shopOwner ? shopSettingsPath : settingsPath
   const SwitchIcon = shopOwner ? UserRound : Store
 
@@ -88,13 +89,11 @@ export default function AccountSettings({ onClose, onSwitchRole, onLogout, shopO
             </button>
           </li>}
           <li>
-            <Link to="/login" replace onClick={() => {
-              setAccountEmail()
-              onLogout?.()
-            }} className={`${rowClass} text-booking-danger`}>
+            <button type="button" onClick={logout} disabled={pending} className={`${rowClass} text-booking-danger`}>
               <LogOut size={21} className="shrink-0" aria-hidden="true" />
               Đăng xuất
-            </Link>
+            </button>
+            {error && <p role="alert" className="px-3 pb-2 text-xs text-booking-danger">{error}</p>}
           </li>
         </ul>
       </div>
