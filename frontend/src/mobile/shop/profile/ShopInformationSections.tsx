@@ -1,7 +1,10 @@
-import { ChevronLeft, MapPin } from 'lucide-react'
+import { ChevronLeft } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { getShopHours, readPublishedShop, shopInformation } from '../../../features/profile/shop/shopProfileData'
+import type { DayHours, OwnedShop } from '../../../features/profile/shop/shopRegistration'
+import VietmapCanvas from '../../../features/places/VietmapCanvas'
+import { getShopMapPin } from '../../../features/places/shopMapPins'
 
 const days = ['Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy', 'Chủ nhật']
 
@@ -27,7 +30,7 @@ export function ShopInformationHeader({ title, backTo, titleClassName = 'text-lg
   )
 }
 
-export function LocationPreview({ pin, children, shopName, compact = false }: { pin?: { x: number; y: number }; children?: ReactNode; shopName?: string; compact?: boolean }) {
+export function LocationPreview({ pin, children, shopName, category, compact = false }: { pin?: { x: number; y: number }; children?: ReactNode; shopName?: string; category?: string; compact?: boolean }) {
   return (
     <div role={children ? 'group' : 'img'} aria-label={`Sơ đồ minh họa vị trí ${shopName ?? shopInformation.name}`}
       className={`grid grid-cols-1 grid-rows-1 overflow-hidden rounded-md bg-[#efede4] ${children && !compact ? 'h-[116px]' : 'h-[94px]'}`}>
@@ -38,25 +41,39 @@ export function LocationPreview({ pin, children, shopName, compact = false }: { 
       <div aria-hidden="true" className="col-start-1 row-start-1 ml-[47%] h-full w-2 skew-x-[-16deg] scale-y-125 bg-white" />
       {!shopName && <span aria-hidden="true" className="col-start-1 row-start-1 ml-3 mt-[52px] text-[6px] text-settings-copy">Nguyễn Đình Chiểu</span>}
       <span aria-hidden="true" style={pin && { marginLeft: `${pin.x}%`, marginTop: `${pin.y}px` }} className="col-start-1 row-start-1 ml-[32%] mt-[22px] flex items-center gap-1 self-start justify-self-start rounded-md bg-white px-1.5 py-1 text-[6px] font-bold">
-        <MapPin size={10} className="text-booking-accent" />{shopName ?? shopInformation.name}
+        <img src={getShopMapPin(category)} alt="" className="h-3.5 w-auto" />{shopName ?? shopInformation.name}
       </span>
       {children}
     </div>
   )
 }
 
-export function ShopLocationCard() {
+export function ShopLocationCard({ profile }: { profile?: OwnedShop } = {}) {
   const shopInformation = readPublishedShop()
+  const point = profile?.shop
+  const location = point && point.lat !== null && point.lng !== null ? { lat: point.lat, lng: point.lng } : undefined
   return (
     <InformationCard title="Vị trí cửa hàng">
-      <LocationPreview pin={shopInformation.pin} shopName={shopInformation.name} />
-      <p className="text-sm leading-5 text-settings-copy">{shopInformation.address}</p>
+      {location && point ? <VietmapCanvas className="h-40" center={location} hideBasePlaces
+        points={[{ ...location, id: point.id, name: point.name, image: getShopMapPin(point.category) }]} /> :
+        !profile && <LocationPreview pin={shopInformation.pin} shopName={shopInformation.name} category={shopInformation.category} />}
+      <p className="text-sm leading-5 text-settings-copy">{profile ? point?.address : shopInformation.address}</p>
     </InformationCard>
   )
 }
 
-export function ShopHoursCard() {
+export function WeeklyShopHours({ schedule, summary }: { schedule: DayHours[]; summary: string | null }) {
+  if (!schedule.length) return <p className="text-settings-copy">{summary || 'Chưa cập nhật giờ mở cửa.'}</p>
+  return <dl className="space-y-1 text-sm">{schedule.map(({ isoDay, opensAt, closesAt }) =>
+    <div key={`${isoDay}-${opensAt}`} className="flex justify-between gap-2">
+      <dt>{days[isoDay - 1]}</dt><dd>{opensAt.slice(0, 5)} – {closesAt.slice(0, 5)}</dd>
+    </div>
+  )}</dl>
+}
+
+export function ShopHoursCard({ profile }: { profile?: OwnedShop } = {}) {
   const shopInformation = readPublishedShop()
+  if (profile) return <InformationCard title="Giờ mở cửa"><WeeklyShopHours schedule={profile.weeklyHours} summary={profile.shop.openingHours} /></InformationCard>
   return (
     <InformationCard title="Giờ mở cửa">
       <p className="text-[13px] text-settings-copy">Phục vụ từ Thứ hai đến Chủ nhật</p>

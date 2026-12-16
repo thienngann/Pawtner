@@ -1,6 +1,7 @@
 import { ChevronDown, X } from 'lucide-react'
 import { useId, useState } from 'react'
 import { readBlockedAccounts, setAccountBlocked } from '../../../features/settings/accountPreferences'
+import { getDevSocialUser, resolveBackendUserId, socialApi } from '../../../features/profile/socialApi'
 import ProfileDialog from './ProfileDialog'
 import OptionsDialog, { optionRowClass } from '../../../shared/ui/OptionsDialog'
 import reportIcon from '../../../assets/desktop-home/report.svg'
@@ -69,22 +70,55 @@ function AccountReport({ name, initials, email, image, onClose }: {
   )
 }
 
-export default function ProfileAccountActions({ accountId, name, initials, image, email, onClose, anchor }: {
+export default function ProfileAccountActions({ accountId, backendUserId, localOnly = false, name, initials, image, email, initialBlocked, onBlockChange, onClose, anchor }: {
   accountId: string
+  backendUserId?: string
+  localOnly?: boolean
   name: string
   initials: string
   image?: string
   email: string
+  initialBlocked?: boolean
+  onBlockChange?: (blocked: boolean) => void
   anchor: DOMRect
   onClose: () => void
 }) {
+  const devUser = getDevSocialUser()
+  const targetUuid = localOnly ? undefined : backendUserId ?? resolveBackendUserId(accountId)
+  const useApi = Boolean(devUser && targetUuid)
   const [view, setView] = useState<'menu' | 'confirm' | 'report'>('menu')
   const [blockedIds, setBlockedIds] = useState(readBlockedAccounts)
-  const blocked = blockedIds.includes(accountId)
+  const [apiBlocked, setApiBlocked] = useState(Boolean(initialBlocked))
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const blocked = useApi ? apiBlocked : blockedIds.includes(accountId)
 
-  function updateBlock() {
-    setBlockedIds(setAccountBlocked(accountId, !blocked))
+  async function updateBlock() {
+    if (busy) return
+    const nextBlocked = !blocked
+    if (useApi && devUser && targetUuid) {
+      setBusy(true)
+      setError('')
+      try {
+        if (nextBlocked) await socialApi.blockUser(devUser, targetUuid)
+        else await socialApi.unblockUser(devUser, targetUuid)
+        setApiBlocked(nextBlocked)
+        setAccountBlocked(accountId, nextBlocked)
+        setAccountBlocked(targetUuid, nextBlocked)
+        onBlockChange?.(nextBlocked)
+        setView('menu')
+        onClose()
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : 'Không thể cập nhật trạng thái chặn.')
+      } finally {
+        setBusy(false)
+      }
+      return
+    }
+    setBlockedIds(setAccountBlocked(accountId, nextBlocked))
+    onBlockChange?.(nextBlocked)
     setView('menu')
+    if (nextBlocked) onClose()
   }
 
   if (view === 'report') {
@@ -93,16 +127,17 @@ export default function ProfileAccountActions({ accountId, name, initials, image
 
   if (view === 'confirm') {
     return (
-      <ProfileDialog label="Xác nhận chặn tài khoản" onClose={() => setView('menu')}>
+      <ProfileDialog label="Xác nhận chặn tài khoản" onClose={() => { if (!busy) setView('menu') }}>
         <div className="flex justify-end border-b border-auth-line px-2">
-          <button type="button" aria-label="Đóng" onClick={() => setView('menu')} className="grid size-9 place-items-center rounded-pill focus-visible:outline-amber">
+          <button type="button" aria-label="Đóng" disabled={busy} onClick={() => setView('menu')} className="grid size-9 place-items-center rounded-pill focus-visible:outline-amber">
             <X size={21} aria-hidden="true" />
           </button>
         </div>
         <p className="px-3 pt-3 text-sm font-medium text-muted">Bạn có chắc chắn muốn chặn <strong className="text-ink">{name}</strong>?</p>
+        {error && <p role="alert" className="px-3 pt-2 text-xs font-semibold text-booking-danger">{error}</p>}
         <div className="flex justify-end gap-2.5 px-3 pb-3 pt-5">
-          <Button size="social" variant="cancel" autoFocus className="min-w-14 !h-8 !px-2.5 !text-[13px]" onClick={() => setView('menu')}>Hủy</Button>
-          <Button size="social" className="min-w-14 !h-8 !px-2.5 !text-[13px]" onClick={updateBlock}>Chặn</Button>
+          <Button size="social" variant="cancel" autoFocus disabled={busy} className="min-w-14 !h-8 !px-2.5 !text-[13px]" onClick={() => setView('menu')}>Hủy</Button>
+          <Button size="social" disabled={busy} className="min-w-14 !h-8 !px-2.5 !text-[13px]" onClick={() => void updateBlock()}>{busy ? 'Đang xử lý…' : 'Chặn'}</Button>
         </div>
       </ProfileDialog>
     )
@@ -120,10 +155,11 @@ export default function ProfileAccountActions({ accountId, name, initials, image
         <img src={reportIcon} alt="" className="size-4 shrink-0" />
         Báo cáo
       </button>
-      <button type="button" onClick={blocked ? updateBlock : () => setView('confirm')} className={optionRowClass}>
+      <button type="button" disabled={busy} onClick={blocked ? () => void updateBlock() : () => setView('confirm')} className={optionRowClass}>
         <img src={blockIcon} alt="" className="size-4 shrink-0" />
         {blocked ? 'Bỏ chặn' : 'Chặn'}
       </button>
+      {error && <p role="alert" className="px-3 pb-2 text-xs font-semibold text-booking-danger">{error}</p>}
     </OptionsDialog>
   )
 }

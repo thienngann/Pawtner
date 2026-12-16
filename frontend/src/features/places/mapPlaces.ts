@@ -104,8 +104,8 @@ export const places: (MapPlace & { pinClass: string })[] = [
 
 export const petCarePawPawId = 'petcare-pawpaw'
 
-export function placesForViewport(desktop: boolean) {
-  return desktop ? places.filter(({ id }) => id !== petCarePawPawId) : places
+export function placesForViewport(_desktop: boolean) {
+  return places
 }
 
 const savedKey = 'pawtner-saved-places'

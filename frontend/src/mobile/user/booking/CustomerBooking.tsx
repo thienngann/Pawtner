@@ -1,9 +1,14 @@
+import { cancelMyAppointment, customerBookingItem, getAppointmentReview, getMyAppointments, saveAppointmentReview } from '../../../features/booking/appointmentApi'
+import type { ServerAppointment } from '../../../features/booking/appointmentApi'
+import { errorMessage } from '../../../features/shops/shopManagementApi'
+import { getShop, shopBookingServices } from '../../../features/shops/shopApi'
+import type { ShopDetails } from '../../../features/shops/shopApi'
 import { PawPrint, Plus } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { AuthLayout } from '../../shared/layout/AuthLayout'
 import { CancelBookingDialog, ReviewBookingDialog } from './BookingDialogs'
-import type { Appointment, BookingReview } from '../../../features/booking/bookingTypes'
+import type { Appointment } from '../../../features/booking/bookingTypes'
 import Button from '../../../shared/ui/Button'
 import HomeNavigation from '../../shared/layout/HomeNavigation'
 import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
@@ -32,9 +37,10 @@ const statusStyles: Record<Appointment['status'], string> = {
   'Đã hủy': 'bg-neutral-100 text-neutral-600',
 }
 
-function BookingCard({ appointment, review, onAction, onMessage, onRebook }: {
+function BookingCard({ appointment, review, canReview, onAction, onMessage, onRebook }: {
   appointment: BookingItem
-  review?: BookingReview
+  review?: { rating: number }
+  canReview?: boolean
   onAction: (mode: 'cancel' | 'review') => void
   onMessage: () => void
   onRebook: () => void
@@ -43,6 +49,7 @@ function BookingCard({ appointment, review, onAction, onMessage, onRebook }: {
   const completed = status === 'Hoàn thành'
   const canceled = status === 'Đã hủy'
   const pending = status === 'Chờ xác nhận'
+  const readOnly = !canReview && /^[0-9a-f-]{36}$/i.test(appointment.shopId)
   const cancellation = canceled ? appointment.ownerDetails?.cancellation : undefined
   const details = [
     { icon: pending ? clock : clockAlt, text: date },
@@ -66,6 +73,8 @@ function BookingCard({ appointment, review, onAction, onMessage, onRebook }: {
               <PawPrint aria-hidden="true" size={13} className="shrink-0 lg:hidden" />
               {pet}
             </p>
+            {typeof appointment.servicePrice === 'number' && <p>{appointment.servicePrice.toLocaleString('vi-VN')} đ</p>}
+            {appointment.servicePrice === null && <p>Liên hệ để biết giá</p>}
             {details.map(({ icon, text }) => (
               <p key={icon} className="flex items-center gap-2">
                 <img src={icon} alt="" width={17} height={17} className="shrink-0" />
@@ -86,11 +95,11 @@ function BookingCard({ appointment, review, onAction, onMessage, onRebook }: {
           {completed ? (
             <>
               <Button size="compact" variant="outline" aria-haspopup="dialog" className="px-2.5" onClick={onRebook}>Đặt lại</Button>
-              {!review && <Button size="compact" aria-haspopup="dialog" className="px-2.5" onClick={() => onAction('review')}>Đánh giá</Button>}
+              {canReview && <Button size="compact" aria-haspopup="dialog" className="px-2.5" onClick={() => onAction('review')}>{review ? 'Chỉnh sửa đánh giá' : 'Viết đánh giá'}</Button>}
             </>
           ) : !canceled && (
             <>
-              {status !== 'Đang thực hiện' && <Button size="compact" variant="outline" aria-haspopup="dialog" className="px-2.5" onClick={() => onAction('cancel')}>Hủy lịch hẹn</Button>}
+              {!readOnly && status !== 'Đang thực hiện' && <Button size="compact" variant="outline" aria-haspopup="dialog" className="px-2.5" onClick={() => onAction('cancel')}>Hủy lịch hẹn</Button>}
               <Button size="compact" className="gap-1.5 px-2.5" onClick={onMessage}>
                 <img src={message} alt="" width={18} height={18} className="lg:size-4" />
                 Nhắn với shop
@@ -117,35 +126,60 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
   const navigate = useNavigate()
   const desktop = useDesktopViewport()
   const [selectedTab, setSelectedTab] = useState<(typeof tabs)[number]>('Tất cả')
-  const [appointments, setAppointments] = useState(readCustomerAppointments)
-  const [reviews, setReviews] = useState<Partial<Record<string, BookingReview>>>({})
+  const [localAppointments, setLocalAppointments] = useState(() => readCustomerAppointments(false))
+  const [records, setRecords] = useState<ServerAppointment[]>()
+  const [attempt, retry] = useState(0)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [shop, setShop] = useState<ShopDetails>()
+  const appointments = [...(records ?? []).map(customerBookingItem), ...localAppointments]
   const [active, setActive] = useState<{ id: string; mode: 'cancel' | 'review' | 'rebook' }>()
-  const [newBookingPlaces, setNewBookingPlaces] = useState<MapPlace[]>()
   const visible = requestedId
     ? appointments.filter(({ id }) => id === requestedId)
     : appointments.filter(({ status }) => selectedTab === 'Tất cả' || selectedTab === status)
   const activeAppointment = appointments.find(({ id }) => id === active?.id)
-  const rebookPlace = active?.mode === 'rebook' && (activeAppointment?.shopId === shopPlace.id
+  const record = records?.find(({ id }) => id === active?.id)
+  const realShopId = activeAppointment?.shopId && /^[0-9a-f-]{36}$/i.test(activeAppointment.shopId) ? activeAppointment.shopId : undefined
+  const rebookShopId = active?.mode === 'rebook' ? (record?.shopId ?? realShopId) : undefined
+  const rebookServices = shop?.id === rebookShopId ? shopBookingServices(shop).filter(({ duration }) => duration) : []
+  const rebookIds = record?.services.flatMap(({ id }) => rebookServices.some((service) => service.id === id) ? [id] : [])
+  const rebookPlace = !rebookShopId && active?.mode === 'rebook' && (activeAppointment?.shopId === shopPlace.id
     ? currentShopBookingPlace()
     : places.find(({ id }) => id === activeAppointment?.shopId))
 
+  useEffect(() => {
+    const request = new AbortController()
+    getMyAppointments(request.signal).then(setRecords).catch((issue: unknown) => {
+      if (!request.signal.aborted) setError(errorMessage(issue))
+    })
+    return () => request.abort()
+  }, [attempt])
+
+  useEffect(() => {
+    if (!rebookShopId) return
+    const request = new AbortController()
+    getShop(rebookShopId, request.signal).then(setShop).catch((issue: unknown) => {
+      if (!request.signal.aborted) setError(errorMessage(issue))
+    })
+    return () => request.abort()
+  }, [rebookShopId])
+
   function closeDialog() {
     setActive(undefined)
-    setNewBookingPlaces(undefined)
-  }
-
-  function startBooking() {
-    const shop = currentShopBookingPlace()
-    const options: MapPlace[] = places.filter(({ id }) => id !== shopPlace.id)
-    if (shop) options.unshift(shop)
-    setNewBookingPlaces(options)
+    setShop(undefined)
   }
 
   function refreshAppointments() {
-    setAppointments(readCustomerAppointments())
+    setLocalAppointments(readCustomerAppointments(false))
+    retry((current) => current + 1)
     setSelectedTab('Tất cả')
     closeDialog()
     if (requestedId) navigate('/booking')
+  }
+
+  function updateRecord(updated: ServerAppointment) {
+    setRecords((current) => current?.map((item) => item.id === updated.id ? updated : item))
+    closeDialog()
   }
 
   const content = (
@@ -153,12 +187,12 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-4 pt-3 lg:pt-0">
         <h1 className="text-lg font-bold text-black max-lg:leading-tight lg:text-[25px]">Lịch hẹn của tôi</h1>
         {desktop ? (
-          <Button aria-haspopup="dialog" size="compact" className="w-auto" onClick={startBooking}>
+          <Button aria-haspopup="dialog" size="compact" className="w-auto" onClick={() => navigate('/map')}>
             <Plus size={15} aria-hidden="true" />
             Đặt lịch mới
           </Button>
         ) : (
-          <button type="button" aria-label="Đặt lịch mới" aria-haspopup="dialog" className="relative grid h-[25px] w-8 shrink-0 place-items-center rounded-pill before:absolute before:inset-x-0 before:-inset-y-1 focus-visible:outline-amber" onClick={startBooking}>
+          <button type="button" aria-label="Đặt lịch mới" aria-haspopup="dialog" className="relative grid h-[25px] w-8 shrink-0 place-items-center rounded-pill before:absolute before:inset-x-0 before:-inset-y-1 focus-visible:outline-amber" onClick={() => navigate('/map')}>
             <Plus size={23} aria-hidden="true" />
           </button>
         )}
@@ -174,7 +208,10 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
         className="mb-3 mt-6 shrink-0 max-lg:text-sm lg:mt-3 lg:gap-2 lg:px-1 lg:[&>button]:w-auto lg:[&>button]:px-3"
       />}
       <section aria-label="Danh sách lịch hẹn" className="flex-1 overflow-y-auto bg-booking-surface/40 px-1.5 py-1.5 lg:bg-white lg:px-1 lg:pb-6">
-        {visible.length === 0 ? (
+        {error && <p role="alert" className="p-3 text-booking-danger">{error} <button type="button" onClick={() => { setError(''); retry((value) => value + 1) }}>Thử lại</button></p>}
+        {notice && <p role="status" className="p-3">{notice}</p>}
+        {!records && !error && <p role="status" className="p-3">Đang tải lịch hẹn…</p>}
+        {visible.length === 0 && records ? (
           <p role="status" className="py-4 text-center text-sm text-muted">{requestedId ? 'Không tìm thấy lịch hẹn.' : 'Chưa có lịch hẹn.'}</p>
         ) : (
           <ul className="grid gap-4 lg:grid-cols-2">
@@ -182,10 +219,14 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
               <BookingCard
                 key={appointment.id}
                 appointment={appointment}
-                review={reviews[appointment.id]}
+                review={(() => {
+                  const rating = records?.find(({ id }) => id === appointment.id)?.rating
+                  return rating == null ? undefined : { rating }
+                })()}
+                canReview={records?.some(({ id }) => id === appointment.id)}
                 onAction={(mode) => setActive({ id: appointment.id, mode })}
                 onMessage={() => navigate(`/chat/${appointment.shopId}?appointment=${encodeURIComponent(appointment.id)}`)}
-                onRebook={() => setActive({ id: appointment.id, mode: 'rebook' })}
+                onRebook={() => { setError(''); setActive({ id: appointment.id, mode: 'rebook' }) }}
               />
             ))}
           </ul>
@@ -204,19 +245,37 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
         </div>
       ) : <AuthLayout lockViewport>{content}</AuthLayout>}
       {active?.mode === 'cancel' && activeAppointment && (
-        <CancelBookingDialog appointment={activeAppointment} onClose={closeDialog} onConfirm={() => {
-          cancelCustomerAppointment(active.id)
-          setAppointments(readCustomerAppointments())
-          closeDialog()
+        <CancelBookingDialog appointment={activeAppointment} onClose={closeDialog} onConfirm={async () => {
+          if (record) {
+            updateRecord(await cancelMyAppointment(record.id, 'Khách hàng yêu cầu hủy lịch'))
+          } else {
+            cancelCustomerAppointment(active.id)
+            setLocalAppointments(readCustomerAppointments(false))
+            closeDialog()
+          }
+          setNotice('Đã hủy lịch hẹn.')
         }} />
       )}
-      {active?.mode === 'review' && activeAppointment && (
-        <ReviewBookingDialog appointment={activeAppointment} photo={activeAppointment.photo} onClose={closeDialog} onSubmit={(review) => {
-          setReviews((items) => ({ ...items, [active.id]: review }))
-          closeDialog()
-        }} />
+      {active?.mode === 'review' && activeAppointment && record && (
+        <ReviewBookingDialog key={record.id} appointment={activeAppointment} photo={activeAppointment.photo}
+          editing={Boolean(record.reviewId)} loadReview={record.reviewId ? (signal) => getAppointmentReview(record.id, signal) : undefined}
+          onClose={closeDialog} onSubmit={async ({ rating, comment }) => {
+            const saved = await saveAppointmentReview(record, { rating, comment })
+            updateRecord({ ...record, rating: saved.rating, reviewId: saved.id })
+            setNotice('Đã lưu đánh giá.')
+          }} />
       )}
-      {newBookingPlaces && <ScheduleBookingDialog bookingPlaces={newBookingPlaces} onClose={closeDialog} onBooked={refreshAppointments} />}
+      {rebookShopId && <div className="p-4" role="region" aria-label="Đặt lại dịch vụ">
+        <button type="button" onClick={closeDialog}>Đóng</button>
+        {shop && shop.id === rebookShopId
+          ? shop.acceptingBookings && rebookServices.length
+            ? <ScheduleBookingDialog place={{
+              id: shop.id, name: shop.name, address: shop.address ?? undefined, hours: shop.openingHours ?? undefined,
+              photos: shop.photos, services: rebookServices, weeklyHours: shop.weeklyHours, serverBooking: true,
+            }} initialServiceNames={rebookIds?.length ? rebookIds : undefined} onClose={closeDialog} onBooked={refreshAppointments} />
+            : <p role="status">Cửa hàng hiện chưa có dịch vụ nhận đặt lịch.</p>
+          : !error && <p role="status">Đang tải dịch vụ…</p>}
+      </div>}
       {rebookPlace ? (
         <ScheduleBookingDialog
           place={rebookPlace}
@@ -225,7 +284,7 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
           onClose={closeDialog}
           onBooked={refreshAppointments}
         />
-      ) : active?.mode === 'rebook' && <ScheduleBookingDialog bookingPlaces={places.filter(({ id }) => id !== shopPlace.id)} onClose={closeDialog} onBooked={refreshAppointments} />}
+      ) : !rebookShopId && active?.mode === 'rebook' && <ScheduleBookingDialog bookingPlaces={places.filter(({ id }) => id !== shopPlace.id)} onClose={closeDialog} onBooked={refreshAppointments} />}
     </>
   )
 }

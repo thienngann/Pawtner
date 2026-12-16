@@ -1,14 +1,16 @@
 import { useFeedPlayback } from '../../../features/feed/useFeedPlayback'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode, WheelEvent } from 'react'
 import { Bookmark, Check, ChevronLeft, Heart, MapPin, MessageSquare, Play, Plus, Send, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { accountProfile } from '../../../features/profile/user/profileData'
+import { useAuthorFriendState } from '../../../features/profile/useAuthorFriendState'
 import { petCarePawPawId } from '../../../features/places/mapPlaces'
 import { readPreference } from '../../../features/settings/accountPreferences'
 import { signedInEmail } from '../../../features/moderation/session'
 import { contentHidden, demoPost } from '../../../features/moderation/moderation'
 import {
+  formatCreatedAt,
   formatTime,
   resolveUserEmail,
   sharePostApi,
@@ -75,6 +77,7 @@ export default function PostFeedViewer({
   const [states, setStates] = useState<
     Record<string, { liked: boolean; saved: boolean; following: boolean; expanded: boolean }>
   >({})
+  const { isOwnAuthor, isAuthorFriendOrSent, toggleAuthorFriend } = useAuthorFriendState()
   const [commentsByPost, setCommentsByPost] = useState<Record<string, Comment[]>>({})
   const [commentsOpen, setCommentsOpen] = useState(false)
   const [shareOpen, setShareOpen] = useState(false)
@@ -139,6 +142,24 @@ export default function PostFeedViewer({
     return () => window.clearTimeout(timer)
   }, [transition])
 
+  const goPrev = useCallback(() => {
+    setActiveIndex((i) => {
+      if (i <= 0) return i
+      const prevPost = posts[i - 1]
+      if (prevPost) setTransition({ from: prevPost, dir: 'prev' })
+      return i - 1
+    })
+  }, [posts])
+
+  const goNext = useCallback(() => {
+    setActiveIndex((i) => {
+      if (i >= posts.length - 1) return i
+      const nextPost = posts[i + 1]
+      if (nextPost) setTransition({ from: nextPost, dir: 'next' })
+      return i + 1
+    })
+  }, [posts])
+
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       const tag = (event.target as HTMLElement)?.tagName
@@ -159,40 +180,71 @@ export default function PostFeedViewer({
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  })
+  }, [desktop, commentsOpen, goNext, goPrev, onClose])
 
   if (!activePost) return null
 
   function getPostState(postId: string) {
-    return states[postId] ?? { liked: false, saved: false, following: false, expanded: false }
+    const foundPost = posts.find((p) => p.id === postId)
+    return states[postId] ?? {
+      liked: Boolean(foundPost?.liked),
+      saved: Boolean(foundPost?.saved),
+      following: false,
+      expanded: false,
+    }
   }
 
   function toggleField(postId: string, field: 'liked' | 'saved' | 'following' | 'expanded') {
     const current = getPostState(postId)
+    const nextValue = !current[field]
     setStates((prev) => ({
       ...prev,
-      [postId]: { ...current, [field]: !current[field] },
+      [postId]: { ...current, [field]: nextValue },
     }))
     const userEmail = email || resolveUserEmail()
     if (field === 'liked') {
+      setPosts((prev) =>
+        prev.map((p) =>
+          p.id === postId ? { ...p, likes: Math.max(0, p.likes + (nextValue ? 1 : -1)), liked: nextValue } : p,
+        ),
+      )
       void togglePostLikeApi(postId, userEmail).then((res) => {
         if (res && typeof res.likes === 'number') {
-          setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, likes: res.likes } : p)))
+          const syncedLiked = Boolean(res.liked)
+          setStates((prev) => ({
+            ...prev,
+            [postId]: { ...(prev[postId] ?? current), liked: syncedLiked },
+          }))
+          setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, likes: res.likes, liked: syncedLiked } : p)))
         }
       })
     } else if (field === 'saved') {
+      setPosts((prev) =>
+        prev.map((p) =>
+          p.id === postId ? { ...p, saves: Math.max(0, p.saves + (nextValue ? 1 : -1)), saved: nextValue } : p,
+        ),
+      )
       void togglePostSaveApi(postId, userEmail).then((res) => {
         if (res && typeof res.saves === 'number') {
-          setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, saves: res.saves } : p)))
+          const syncedSaved = Boolean(res.saved)
+          setStates((prev) => ({
+            ...prev,
+            [postId]: { ...(prev[postId] ?? current), saved: syncedSaved },
+          }))
+          setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, saves: res.saves, saved: syncedSaved } : p)))
         }
       })
     }
   }
 
   function triggerShare() {
-    void sharePostApi(activePost.id, email || resolveUserEmail()).then((res) => {
+    const targetId = activePost.id
+    setPosts((prev) =>
+      prev.map((p) => (p.id === targetId ? { ...p, shares: p.shares + 1 } : p)),
+    )
+    void sharePostApi(targetId, email || resolveUserEmail()).then((res) => {
       if (res && typeof res.shares === 'number') {
-        setPosts((prev) => prev.map((p) => (p.id === activePost.id ? { ...p, shares: res.shares } : p)))
+        setPosts((prev) => prev.map((p) => (p.id === targetId ? { ...p, shares: res.shares } : p)))
       }
     })
     setShareOpen(true)
@@ -219,23 +271,12 @@ export default function PostFeedViewer({
       ...prev,
       [activePost.id]: parent ? [...current, comment] : [comment, ...current],
     }))
+    setPosts((prev) => prev.map((p) => (p.id === activePost.id ? { ...p, comments: p.comments + 1 } : p)))
   }
 
   function cancelHold() {
     if (hold.current) window.clearTimeout(hold.current.timer)
     hold.current = null
-  }
-
-  function goPrev() {
-    if (activeIndex <= 0) return
-    setTransition({ from: activePost, dir: 'prev' })
-    setActiveIndex((i) => i - 1)
-  }
-
-  function goNext() {
-    if (activeIndex >= posts.length - 1) return
-    setTransition({ from: activePost, dir: 'next' })
-    setActiveIndex((i) => i + 1)
   }
 
   function handleDesktopWheel(event: WheelEvent<HTMLElement>) {
@@ -359,27 +400,29 @@ export default function PostFeedViewer({
               <div className="flex items-center gap-3">
                 <div className="relative mb-2 shrink-0">
                   <Link
-                    to={accountProfile(activePost.author)}
+                    to={accountProfile(activePost.author, activePost.authorUsername || activePost.authorId)}
                     onClick={onClose}
                     aria-label={`Trang cá nhân của ${activePost.author}`}
                     className="block rounded-full focus-visible:outline-amber"
                   >
                     <img src={activePost.avatar} alt="" className="size-[50px] rounded-full object-cover" />
                   </Link>
-                  <button
-                    type="button"
-                    aria-label={`Kết bạn với ${activePost.author}`}
-                    aria-pressed={activeState.following}
-                    onClick={() => toggleField(activePost.id, 'following')}
-                    className={`absolute -bottom-2 left-1/2 grid size-6 -translate-x-1/2 place-items-center rounded-full focus-visible:outline-amber ${
-                      activeState.following ? 'bg-auth-cream text-cocoa' : 'bg-amber text-white'
-                    }`}
-                  >
-                    {activeState.following ? <Check size={13} strokeWidth={3} aria-hidden="true" /> : <Plus size={14} strokeWidth={3} aria-hidden="true" />}
-                  </button>
+                  {!isOwnAuthor(activePost.authorId) && (
+                    <button
+                      type="button"
+                      aria-label={`Kết bạn với ${activePost.author}`}
+                      aria-pressed={isAuthorFriendOrSent(activePost.author, activePost.authorId)}
+                      onClick={() => void toggleAuthorFriend(activePost.author, activePost.authorId)}
+                      className={`absolute -bottom-2 left-1/2 grid size-6 -translate-x-1/2 place-items-center rounded-full focus-visible:outline-amber ${
+                        isAuthorFriendOrSent(activePost.author, activePost.authorId) ? 'bg-auth-cream text-cocoa' : 'bg-amber text-white'
+                      }`}
+                    >
+                      {isAuthorFriendOrSent(activePost.author, activePost.authorId) ? <Check size={13} strokeWidth={3} aria-hidden="true" /> : <Plus size={14} strokeWidth={3} aria-hidden="true" />}
+                    </button>
+                  )}
                 </div>
                 <Link
-                  to={accountProfile(activePost.author)}
+                  to={accountProfile(activePost.author, activePost.authorUsername || activePost.authorId)}
                   onClick={onClose}
                   className="truncate text-[18px] font-bold text-black hover:text-[#703800]"
                 >
@@ -388,21 +431,23 @@ export default function PostFeedViewer({
               </div>
 
               <div className="mt-3 text-[15px] font-medium text-black">
-                <p>{activePost.caption}</p>
-                <p className="mt-1 text-[14px] font-semibold text-black/55">
-                  {activePost.hashtags}
-                  {activeState.expanded && activePost.extraHashtags && ` ${activePost.extraHashtags}`}{' '}
-                  {activePost.extraHashtags && (
-                    <button
-                      type="button"
-                      aria-expanded={activeState.expanded}
-                      onClick={() => toggleField(activePost.id, 'expanded')}
-                      className="font-bold text-black/80"
-                    >
-                      {activeState.expanded ? 'ẩn bớt' : '… thêm'}
-                    </button>
-                  )}
-                </p>
+                {activePost.caption && <p>{activePost.caption}</p>}
+                {activePost.hashtags && (
+                  <p className="mt-1 text-[14px] font-semibold text-black/55">
+                    {activePost.hashtags}
+                    {activeState.expanded && activePost.extraHashtags && ` ${activePost.extraHashtags}`}{' '}
+                    {activePost.extraHashtags && (
+                      <button
+                        type="button"
+                        aria-expanded={activeState.expanded}
+                        onClick={() => toggleField(activePost.id, 'expanded')}
+                        className="font-bold text-black/80"
+                      >
+                        {activeState.expanded ? 'ẩn bớt' : '… thêm'}
+                      </button>
+                    )}
+                  </p>
+                )}
               </div>
 
               {!shopOwner && activePost.placeName && activePost.placeId !== petCarePawPawId && (
@@ -468,9 +513,11 @@ export default function PostFeedViewer({
                 onLike={(id) =>
                   setCommentsByPost((prev) => ({
                     ...prev,
-                    [activePost.id]: getComments(activePost.id).map((item) =>
-                      item.id === id ? { ...item, liked: !item.liked } : item,
-                    ),
+                    [activePost.id]: getComments(activePost.id).map((item) => {
+                      if (item.id !== id) return item
+                      const nextLiked = !item.liked
+                      return { ...item, liked: nextLiked, likes: Math.max(0, item.likes + (nextLiked ? 1 : -1)) }
+                    }),
                   }))
                 }
                 onHide={(id) =>
@@ -499,6 +546,7 @@ export default function PostFeedViewer({
               ...demoPost,
               id: activePost.id,
               author: activePost.author,
+              authorId: activePost.authorId,
               text: activePost.caption,
             }}
             onClose={() => setOptionsAnchor(null)}
@@ -522,9 +570,11 @@ export default function PostFeedViewer({
       onLike={(id) =>
         setCommentsByPost((prev) => ({
           ...prev,
-          [activePost.id]: getComments(activePost.id).map((item) =>
-            item.id === id ? { ...item, liked: !item.liked } : item,
-          ),
+          [activePost.id]: getComments(activePost.id).map((item) => {
+            if (item.id !== id) return item
+            const nextLiked = !item.liked
+            return { ...item, liked: nextLiked, likes: Math.max(0, item.likes + (nextLiked ? 1 : -1)) }
+          }),
         }))
       }
       onHide={(id) =>
@@ -609,9 +659,9 @@ export default function PostFeedViewer({
                     className="grid h-full w-full snap-start snap-always overflow-hidden bg-black text-white"
                   >
                     {isCurrent ? (
-                      <video {...videoProps} src={post.videoSrc} poster={post.media} aria-label={post.mediaAlt} className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover" />
+                      <video {...videoProps} src={post.videoSrc} poster={post.media} aria-label={post.mediaAlt} className="col-start-1 row-start-1 h-0 min-h-full w-full bg-black object-contain" />
                     ) : (
-                      <img src={post.media} alt={post.mediaAlt} className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover" />
+                      <img src={post.media} alt={post.mediaAlt} className="col-start-1 row-start-1 h-0 min-h-full w-full bg-black object-contain" />
                     )}
                     <div className="col-start-1 row-start-1 bg-gradient-to-b from-black/30 via-transparent to-black/45" />
 
@@ -678,50 +728,54 @@ export default function PostFeedViewer({
                         <div className="mt-1 flex flex-wrap items-baseline gap-x-1">
                           <h1 className="text-base font-bold">{post.author}</h1>
                           <span className="text-xs font-semibold text-white/80">
-                            · <time dateTime="2026-11-28">28-11-2026</time>
+                            · <time dateTime={post.createdAt ?? '2026-11-28'}>{formatCreatedAt(post.createdAt)}</time>
                           </span>
                         </div>
-                        <p className="mt-1 text-[13px] font-medium">{post.caption}</p>
-                        <div className="mt-0.5 text-xs font-semibold text-white/80">
-                          <span>{post.hashtags}</span>{' '}
-                          {post.extraHashtags && (
-                            <>
-                              <div id={`viewer-caption-${post.id}`} hidden={!state.expanded}>{post.extraHashtags}</div>
-                              <button
-                                type="button"
-                                aria-controls={`viewer-caption-${post.id}`}
-                                aria-expanded={state.expanded}
-                                onClick={() => toggleField(post.id, 'expanded')}
-                                className={state.expanded ? 'block w-full text-right' : 'font-bold text-white'}
-                              >
-                                {state.expanded ? 'ẩn bớt' : '… Xem thêm'}
-                              </button>
-                            </>
-                          )}
-                        </div>
+                        {post.caption && <p className="mt-1 text-[13px] font-medium">{post.caption}</p>}
+                        {post.hashtags && (
+                          <div className="mt-0.5 text-xs font-semibold text-white/80">
+                            <span>{post.hashtags}</span>{' '}
+                            {post.extraHashtags && (
+                              <>
+                                <div id={`viewer-caption-${post.id}`} hidden={!state.expanded}>{post.extraHashtags}</div>
+                                <button
+                                  type="button"
+                                  aria-controls={`viewer-caption-${post.id}`}
+                                  aria-expanded={state.expanded}
+                                  onClick={() => toggleField(post.id, 'expanded')}
+                                  className={state.expanded ? 'block w-full text-right' : 'font-bold text-white'}
+                                >
+                                  {state.expanded ? 'ẩn bớt' : '… Xem thêm'}
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        )}
                       </div>
 
                       <aside aria-label="Tương tác với bài đăng" className="mr-0.5 flex shrink-0 flex-col items-center gap-2.5 pb-1.5">
                         <div className="grid justify-items-center">
                           <Link
-                            to={accountProfile(post.author)}
+                            to={accountProfile(post.author, post.authorUsername || post.authorId)}
                             onClick={onClose}
                             aria-label={`Xem hồ sơ ${post.author}`}
                             className="rounded-full focus-visible:outline-amber"
                           >
                             <img src={post.avatar} alt="" className="size-10 rounded-full object-cover" />
                           </Link>
-                          <button
-                            type="button"
-                            aria-label={`Theo dõi ${post.author}`}
-                            aria-pressed={state.following}
-                            onClick={() => toggleField(post.id, 'following')}
-                            className={`z-10 -mt-2 grid size-[18px] place-items-center rounded-full ${
-                              state.following ? 'bg-white text-amber' : 'bg-amber text-white'
-                            }`}
-                          >
-                            {state.following ? <Check size={12} strokeWidth={3} /> : <Plus size={13} strokeWidth={3} />}
-                          </button>
+                          {!isOwnAuthor(post.authorId) && (
+                            <button
+                              type="button"
+                              aria-label={`Kết bạn với ${post.author}`}
+                              aria-pressed={isAuthorFriendOrSent(post.author, post.authorId)}
+                              onClick={() => void toggleAuthorFriend(post.author, post.authorId)}
+                              className={`z-10 -mt-2 grid size-[18px] place-items-center rounded-full ${
+                                isAuthorFriendOrSent(post.author, post.authorId) ? 'bg-white text-amber' : 'bg-amber text-white'
+                              }`}
+                            >
+                              {isAuthorFriendOrSent(post.author, post.authorId) ? <Check size={12} strokeWidth={3} /> : <Plus size={13} strokeWidth={3} />}
+                            </button>
+                          )}
                         </div>
                         <PostAction
                           label="Thích bài đăng"
@@ -791,6 +845,7 @@ export default function PostFeedViewer({
             ...demoPost,
             id: activePost.id,
             author: activePost.author,
+            authorId: activePost.authorId,
             text: activePost.caption,
           }}
           onClose={() => setOptionsAnchor(null)}
