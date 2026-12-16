@@ -1,13 +1,7 @@
 import { readPreference } from '../settings/accountPreferences'
-
-const accountEmailKey = 'pawtner:demo-account-email'
+import { signedInEmail } from '../moderation/session'
 
 export function readAccountEmail() {
   const { email } = readPreference('profile', { email: '' })
-  return email?.trim() || sessionStorage.getItem(accountEmailKey) || ''
-}
-
-export function setAccountEmail(email?: string) {
-  if (email) sessionStorage.setItem(accountEmailKey, email)
-  else sessionStorage.removeItem(accountEmailKey)
+  return signedInEmail() || email?.trim() || ''
 }
