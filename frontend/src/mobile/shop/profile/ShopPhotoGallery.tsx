@@ -19,13 +19,11 @@ export function GalleryPhoto({ photo, className, alt = '' }: { photo: string | F
 
 const photoFilters = ['Tất cả', 'Không gian', 'Chăm sóc'] as const
 
-export default function ShopPhotoGallery({ readOnly = false, galleryKey = 'petlovers', grid = false, items, onChange }: {
-  readOnly?: boolean; galleryKey?: string; grid?: boolean; items?: ShopPhoto[]; onChange?: (photos: ShopPhoto[]) => void | Promise<void>
+export default function ShopPhotoGallery({ readOnly = false, galleryKey = 'petlovers', grid = false, onChange }: {
+  readOnly?: boolean; galleryKey?: string; grid?: boolean; onChange?: (photos: ShopPhoto[]) => void
 }) {
   const input = useRef<HTMLInputElement>(null)
-  const [storedPhotos, setPhotos] = useState(() => galleryKey === 'petlovers' ? samplePhotos : [])
-  const photos = items ?? storedPhotos
-  const controlled = items !== undefined
+  const [photos, setPhotos] = useState(() => galleryKey === 'petlovers' ? samplePhotos : [])
   const [preview, setPreview] = useState<string>()
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
@@ -33,28 +31,21 @@ export default function ShopPhotoGallery({ readOnly = false, galleryKey = 'petlo
   const selected = photos.find(({ id }) => id === preview) ?? photos[0]
 
   useEffect(() => {
-    if (controlled) return
     let active = true
     loadShopPhotos(galleryKey).then((items) => { if (active) setPhotos(items) }).catch(() => {
       if (active) setMessage('Không thể tải ảnh đã lưu trên thiết bị.')
     })
     return () => { active = false }
-  }, [galleryKey, controlled])
+  }, [galleryKey])
 
   async function updateGallery(update: (photos: ShopPhoto[]) => ShopPhoto[], nextPreview: string | undefined, success: string) {
     if (busy) return
     setBusy(true)
     setMessage('')
     try {
-      if (controlled) {
-        const next = update(photos)
-        if (next.length > maxPhotos) throw new Error('Thư viện chỉ chứa tối đa 8 ảnh.')
-        await onChange?.(next)
-      } else {
-        const next = await loadShopPhotos(galleryKey, update)
-        setPhotos(next)
-        await onChange?.(next)
-      }
+      const next = await loadShopPhotos(galleryKey, update)
+      setPhotos(next)
+      onChange?.(next)
       setPreview(nextPreview)
       setMessage(success)
     } catch (error) {

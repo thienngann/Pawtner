@@ -37,10 +37,10 @@ function readProfile(item: ShopAppointment): ShopAppointment {
   }
 }
 
-export function readShopAppointments(includeSamples = true): ShopAppointment[] {
+export function readShopAppointments(): ShopAppointment[] {
   const created = read<ShopAppointment[]>(createdKey, [])
   const changes = read<Record<string, Partial<ShopAppointment>>>(changesKey, {})
-  const scheduled: ShopAppointment[] = readScheduledAppointments(includeSamples).filter(item => item.shopId === 'petlovers').map(item => {
+  const scheduled: ShopAppointment[] = readScheduledAppointments().filter(item => item.shopId === 'petlovers').map(item => {
     const [time, date] = item.date.split(' • ')
     return readProfile({
       id: item.id, customer: item.customer, phone: item.phone, pet: item.pet, notes: item.notes,
@@ -50,8 +50,7 @@ export function readShopAppointments(includeSamples = true): ShopAppointment[] {
       ...(item.status === 'Đã hủy' ? { status: item.status } : {}),
     })
   })
-  const examples = includeSamples ? [...shopBookingSamples(), ...createShopBookingMocks(isoDate(shopToday()))] : []
-  const unique = new Map([...examples, ...(Array.isArray(created) ? created : [])].map(item => [item.id, item]))
+  const unique = new Map([...shopBookingSamples(), ...createShopBookingMocks(isoDate(shopToday())), ...(Array.isArray(created) ? created : [])].map(item => [item.id, item]))
   const items = [...unique.values()].map(item => {
     const patch = changes[item.id] ?? {}
     return readProfile({ ...item, ...patch, ...(item.status === 'Đã hủy' ? { status: item.status } : {}) })

@@ -1,12 +1,11 @@
-import { ArrowLeft, ArrowLeftRight, Menu, Play } from 'lucide-react'
+import { ArrowLeftRight, Menu, Play } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { MouseEventHandler, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import Button from '../../../shared/ui/Button'
 import InitialAvatar from '../../../shared/ui/InitialAvatar'
 
-export function ProfileHeader({ backTo, switchRoleLabel, menuLabel, menuOpen, onMenu, onSwitchRole }: {
-  backTo?: string
+export function ProfileHeader({ switchRoleLabel, menuLabel, menuOpen, onMenu, onSwitchRole }: {
   switchRoleLabel?: string
   menuLabel: string
   menuOpen: boolean
@@ -15,10 +14,7 @@ export function ProfileHeader({ backTo, switchRoleLabel, menuLabel, menuOpen, on
 }) {
   return (
     <header className="flex min-h-12 items-center justify-between gap-3 px-5">
-      {backTo && <Link to={backTo} aria-label="Quay lại" className="grid size-9 shrink-0 place-items-center rounded-pill focus-visible:outline-amber">
-        <ArrowLeft size={22} aria-hidden="true" />
-      </Link>}
-      <h1 className={`text-lg font-bold leading-tight lg:text-2xl ${backTo ? 'mr-auto' : ''}`}>Hồ sơ</h1>
+      <h1 className="text-lg font-bold leading-tight lg:text-2xl">Hồ sơ</h1>
       {switchRoleLabel && (
         <Button variant="soft" size="social" onClick={onSwitchRole} aria-label={`Chuyển sang ${switchRoleLabel.toLocaleLowerCase('vi-VN')}`} className="ml-auto min-h-10 w-[148px] gap-2 border border-auth-line">
           <span className="text-xs font-bold text-ink">{switchRoleLabel}</span>
@@ -39,10 +35,10 @@ export function ProfileIdentity({ profile, subtitle, bio, friendsPath, friendCou
   profile: { name: string; initials: string; image?: string; isShop?: boolean }
   subtitle: string
   bio?: string
-  friendsPath?: string
-  friendCount?: number
-  views?: string
-  likes?: string
+  friendsPath: string
+  friendCount: number
+  views: string
+  likes: string
   desktop?: boolean
 }) {
   const Heading = desktop ? 'h1' : 'h2'
@@ -53,18 +49,18 @@ export function ProfileIdentity({ profile, subtitle, bio, friendsPath, friendCou
         <Heading className="break-words text-[22px] font-bold leading-7 max-lg:text-xl text-ink">{profile.name}</Heading>
         <p className="mt-0.5 text-[13px] font-semibold text-muted">{subtitle}</p>
         {bio && <p className="mt-2 break-words text-sm text-ink">{bio}</p>}
-        {friendsPath && <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-center text-[11px] font-semibold text-muted lg:mt-4">
+        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-center text-[11px] font-semibold text-muted lg:mt-4">
           <Link to={friendsPath} className="rounded-sm focus-visible:outline-amber">
             <strong className="block text-lg font-bold leading-6 max-lg:text-base text-ink">{friendCount}</strong>
             Bạn bè
           </Link>
           <div><strong className="block text-lg font-bold leading-6 max-lg:text-base text-ink">{views}</strong>Lượt xem</div>
           <div><strong className="block text-lg font-bold leading-6 max-lg:text-base text-ink">{likes}</strong>Lượt thích</div>
-        </div>}
+        </div>
       </div>
       {profile.image
         ? <img src={profile.image} alt={profile.name} className={`mt-1 ${avatarSize} rounded-full border-[3px] border-auth-cream object-cover`} />
-        : <InitialAvatar initials={profile.initials} className={`mt-1 ${avatarSize} border-[3px] border-auth-cream ${desktop ? 'text-5xl' : 'text-2xl'} ${profile.isShop ? 'bg-cocoa text-white' : 'bg-amber text-ink'}`} />}
+        : <InitialAvatar initials={profile.initials} className={`mt-1 ${avatarSize} border-[3px] border-auth-cream text-2xl ${profile.isShop ? 'bg-cocoa text-white' : 'bg-amber'}`} />}
     </section>
   )
 }
@@ -77,7 +73,7 @@ export function ProfileShortcut({ icon: Icon, title, filled = false, ...action }
   icon: LucideIcon
   title: string
   filled?: boolean
-} & ({ to: string; state?: unknown } | { onClick: () => void; disabled?: boolean; 'aria-haspopup'?: 'dialog' })) {
+} & ({ to: string } | { onClick: () => void; disabled?: boolean; 'aria-haspopup'?: 'dialog' })) {
   const className = 'flex min-h-11 items-center justify-center gap-1 rounded-pill border border-auth-line bg-post-cream px-1.5 py-1 text-center text-xs font-bold leading-tight text-cocoa focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber disabled:opacity-60 min-[360px]:gap-1.5 min-[360px]:px-2 lg:whitespace-nowrap'
   const content = (
     <>
@@ -86,12 +82,12 @@ export function ProfileShortcut({ icon: Icon, title, filled = false, ...action }
     </>
   )
   return 'to' in action
-    ? <Link to={action.to} state={action.state} className={className}>{content}</Link>
+    ? <Link to={action.to} className={className}>{content}</Link>
     : <button type="button" className={className} {...action}>{content}</button>
 }
 
 export function VideoGrid({ videos, desktop = false, onSelect, onSelectVideo }: {
-  videos: { id?: string; image: string; alt?: string; views?: string | number; label?: string }[]
+  videos: { image: string; alt?: string; views?: string; label?: string }[]
   desktop?: boolean
   onSelect?: (index: number) => void
   onSelectVideo?: (index: number) => void
@@ -99,7 +95,7 @@ export function VideoGrid({ videos, desktop = false, onSelect, onSelectVideo }: 
   const selectVideo = onSelect ?? onSelectVideo
   return (
     <ul aria-label="Video" className={desktop ? 'desktop-profile-videos' : 'grid grid-cols-3 gap-0.5'}>
-      {videos.map(({ id, image, alt, views = '0', label }, index) => {
+      {videos.map(({ image, alt, views = '0', label }, index) => {
         const preview = <>
           <img src={image} alt={alt ?? (selectVideo ? '' : 'Thú cưng')} className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover" />
           <span className="col-start-1 row-start-1 flex items-center gap-1 self-end bg-gradient-to-t from-black/70 to-transparent px-2 pb-2 pt-4 text-xs font-bold text-white">
@@ -107,7 +103,7 @@ export function VideoGrid({ videos, desktop = false, onSelect, onSelectVideo }: 
             {views}
           </span>
         </>
-        return <li key={id ?? index} className="grid aspect-[133/183] grid-cols-1 grid-rows-1 overflow-hidden">
+        return <li key={index} className="grid aspect-[133/183] grid-cols-1 grid-rows-1 overflow-hidden">
           {selectVideo ? <button
             type="button"
             aria-label={label || `Xem video ${index + 1}`}
