@@ -39,6 +39,7 @@ export interface DesktopFeedItem {
   comments: number
   shares: number
   saves: number
+  views?: number
   videoSrc: string
   createdAt?: string
   liked?: boolean
@@ -92,9 +93,17 @@ const ASSET_FALLBACKS: Record<string, string> = {
   '/assets/feed-videos/cat-claws.webm': clawsVideo,
   '/assets/feed-videos/pugs.jpg': pugsPoster,
   '/assets/feed-videos/pugs.webm': pugsVideo,
+  '/assets/feed-videos/kitten.jpg': kittenPoster,
+  '/assets/feed-videos/kitten.webm': kittenVideo,
+  '/assets/feed-videos/dog-rain.jpg': rainPoster,
+  '/assets/feed-videos/dog-rain.webm': rainVideo,
+  '/assets/feed-videos/cat-body.jpg': catBodyPoster,
+  '/assets/feed-videos/cat-body.webm': catBodyVideo,
+  '/assets/feed-videos/puppies.jpg': puppiesPoster,
+  '/assets/feed-videos/puppies.webm': puppiesVideo,
 }
 
-function resolveAssetUrl(url: string | undefined, fallback: string): string {
+export function resolveAssetUrl(url: string | undefined, fallback: string): string {
   if (!url || !url.trim()) return fallback
   const trimmed = url.trim()
   if (ASSET_FALLBACKS[trimmed]) return ASSET_FALLBACKS[trimmed]
@@ -114,7 +123,7 @@ export function resolveUserEmail(explicitEmail?: string): string {
       }
     }
   } catch {
-    // Bỏ qua lỗi đọc localStorage
+    // Bá» qua lá»—i Ä‘á»c localStorage
   }
   const sessionEmail = sessionStorage.getItem('pawtner:demo-account-email')?.trim()
   return sessionEmail || 'vitaminmeo@pawtner.demo'
@@ -170,146 +179,7 @@ export async function extractVideoPosterDataUrl(file: File): Promise<string | nu
   })
 }
 
-export const MOCK_DESKTOP_POSTS: DesktopFeedItem[] = [
-  {
-    id: 'demo-post',
-    authorId: '00000000-0000-4000-8000-000000000104',
-    authorUsername: 'phambaotram',
-    author: 'Phạm Bảo Trâm',
-    avatar: petsIcon,
-    media: catPoster,
-    mediaAlt: 'Mèo lông đen trắng đang chơi',
-    placeId: 'petcare-pawpaw',
-    placeName: 'PetCare Store · Thủ Đức',
-    caption: 'Chơi cùng bé mèo đen trắng hôm nay.',
-    hashtags: '#Meo #Cho #xh #xuhuong',
-    extraHashtags: '#MeoMienTay',
-    likes: 711,
-    comments: 36,
-    shares: 44,
-    saves: 69,
-    videoSrc: catVideo,
-  },
-  {
-    id: 'feed-2',
-    authorId: '00000000-0000-4000-8000-000000000105',
-    authorUsername: 'nguyenminhkhang',
-    author: 'Nguyễn Minh Khang',
-    avatar: corgiImg,
-    media: corgiPoster,
-    mediaAlt: 'Chó Pembroke Welsh Corgi',
-    placeId: 'pawcare-clinic',
-    placeName: 'PawCare Clinic · Thủ Đức',
-    caption: 'Một khoảnh khắc của bé Corgi.',
-    hashtags: '#Corgi #TiemPhong #NhatKyThuCung #Pawtner',
-    extraHashtags: '#ThuYQuan1',
-    likes: 1240,
-    comments: 89,
-    shares: 112,
-    saves: 205,
-    videoSrc: corgiVideo,
-  },
-  {
-    id: 'feed-3',
-    authorId: '00000000-0000-4000-8000-000000000106',
-    authorUsername: 'tranngochan',
-    author: 'Trần Ngọc Hân',
-    avatar: shorthairImg,
-    media: clawsPoster,
-    mediaAlt: 'Mèo đưa chân ra chơi',
-    placeId: 'milu-pet-spa',
-    placeName: 'Milu Pet Spa · Bình Thạnh',
-    caption: 'Bé mèo giơ chân ra chơi cùng sen.',
-    hashtags: '#MeoAnhLongNgan #ChamSocMeo #MeoVatThuCung',
-    extraHashtags: '#GroomingMeo',
-    likes: 854,
-    comments: 52,
-    shares: 93,
-    saves: 410,
-    videoSrc: clawsVideo,
-  },
-  {
-    id: 'feed-4',
-    authorId: '00000000-0000-4000-8000-000000000107',
-    authorUsername: 'dothienngan',
-    author: 'Đỗ Thiên Ngân',
-    avatar: pugImg,
-    media: pugsPoster,
-    mediaAlt: 'Những chú chó Pug',
-    caption: 'Chào buổi sáng cùng hội Pug!',
-    hashtags: '#CuuTroDongVat #TimChuMoi #Pug #ThuDuc',
-    extraHashtags: '#NhanNuoiThuCung',
-    likes: 2310,
-    comments: 164,
-    shares: 530,
-    saves: 318,
-    videoSrc: pugsVideo,
-  },
-  {
-    id: 'feed-5',
-    authorId: '00000000-0000-4000-8000-000000000108',
-    authorUsername: 'lemaichi',
-    author: 'Lê Mai Chi',
-    avatar: kittenPoster,
-    media: kittenPoster,
-    mediaAlt: 'Mèo con đang chơi',
-    caption: 'Bé mèo con tìm trò chơi mới.',
-    hashtags: '#MeoCon #NhatKyThuCung',
-    likes: 936,
-    comments: 24,
-    shares: 14,
-    saves: 38,
-    videoSrc: kittenVideo,
-  },
-  {
-    id: 'feed-6',
-    authorId: '00000000-0000-4000-8000-000000000109',
-    authorUsername: 'vuminhtuan',
-    author: 'Vũ Minh Tuấn',
-    avatar: rainPoster,
-    media: rainPoster,
-    mediaAlt: 'Chó chạy chơi dưới mưa',
-    caption: 'Trời mưa vẫn có chỗ cho một vòng chạy chơi.',
-    hashtags: '#Cho #NgayMua',
-    likes: 682,
-    comments: 32,
-    shares: 19,
-    saves: 50,
-    videoSrc: rainVideo,
-  },
-  {
-    id: 'feed-7',
-    authorId: '00000000-0000-4000-8000-000000000101',
-    authorUsername: 'nguyenminhanh',
-    author: 'Nguyễn Minh Anh',
-    avatar: catBodyPoster,
-    media: catBodyPoster,
-    mediaAlt: 'Mèo thể hiện ngôn ngữ cơ thể',
-    caption: 'Nhìn dáng bé mèo đoán tâm trạng thử nhé.',
-    hashtags: '#Meo #ChamSocMeo',
-    likes: 510,
-    comments: 40,
-    shares: 24,
-    saves: 62,
-    videoSrc: catBodyVideo,
-  },
-  {
-    id: 'feed-8',
-    authorId: '00000000-0000-4000-8000-000000000102',
-    authorUsername: 'tranhoangnam',
-    author: 'Trần Hoàng Nam',
-    avatar: puppiesPoster,
-    media: puppiesPoster,
-    mediaAlt: 'Hai chú cún con chơi với nhau',
-    caption: 'Đôi bạn cún con rủ nhau chơi.',
-    hashtags: '#CunCon #ThuCung',
-    likes: 788,
-    comments: 48,
-    shares: 29,
-    saves: 74,
-    videoSrc: puppiesVideo,
-  },
-]
+export const MOCK_DESKTOP_POSTS: DesktopFeedItem[] = []
 
 export function formatTime(totalSeconds: number): string {
   const mins = Math.floor(totalSeconds / 60)
@@ -317,11 +187,11 @@ export function formatTime(totalSeconds: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
 }
 
-export function formatCreatedAt(isoOrMs?: string | number | null): string {
+export function formatCreatedAt(isoOrMs?: string | number | null, nowMs = Date.now()): string {
   if (!isoOrMs) return 'Vừa xong'
   const time = typeof isoOrMs === 'number' ? isoOrMs : Date.parse(isoOrMs)
   if (Number.isNaN(time)) return 'Vừa xong'
-  const diffSec = Math.max(0, Math.floor((Date.now() - time) / 1000))
+  const diffSec = Math.max(0, Math.floor((nowMs - time) / 1000))
   if (diffSec < 60) return 'Vừa xong'
   const diffMin = Math.floor(diffSec / 60)
   if (diffMin < 60) return `${diffMin} phút trước`
@@ -333,27 +203,26 @@ export function formatCreatedAt(isoOrMs?: string | number | null): string {
 }
 
 export function mapApiPost(raw: Record<string, unknown>, index: number): DesktopFeedItem {
-  const fallback = MOCK_DESKTOP_POSTS[index % MOCK_DESKTOP_POSTS.length]
-  const isUserCreatedPost = typeof raw.id === 'string' && raw.id.startsWith('post-')
   return {
-    id: typeof raw.id === 'string' && raw.id ? raw.id : `${fallback.id}-${index}`,
+    id: typeof raw.id === 'string' && raw.id ? raw.id : `post-${index}`,
     authorId: typeof raw.authorId === 'string' && raw.authorId ? raw.authorId : undefined,
     authorUsername: typeof raw.authorUsername === 'string' && raw.authorUsername ? raw.authorUsername : undefined,
-    author: typeof raw.author === 'string' && raw.author ? raw.author : fallback.author,
-    avatar: resolveAssetUrl(typeof raw.avatar === 'string' ? raw.avatar : undefined, fallback.avatar),
-    media: resolveAssetUrl(typeof raw.media === 'string' ? raw.media : undefined, fallback.media),
-    mediaAlt: typeof raw.mediaAlt === 'string' && raw.mediaAlt ? raw.mediaAlt : fallback.mediaAlt,
+    author: typeof raw.author === 'string' && raw.author ? raw.author : 'Người dùng Pawtner',
+    avatar: resolveAssetUrl(typeof raw.avatar === 'string' ? raw.avatar : undefined, petsIcon),
+    media: resolveAssetUrl(typeof raw.media === 'string' ? raw.media : undefined, catPoster),
+    mediaAlt: typeof raw.mediaAlt === 'string' && raw.mediaAlt ? raw.mediaAlt : '',
     placeId: typeof raw.placeId === 'string' && raw.placeId ? (raw.placeId as MapPlace['id']) : undefined,
     placeName: typeof raw.placeName === 'string' && raw.placeName ? raw.placeName : undefined,
-    caption: typeof raw.caption === 'string' ? raw.caption : (isUserCreatedPost ? '' : fallback.caption),
-    hashtags: typeof raw.hashtags === 'string' ? raw.hashtags : (isUserCreatedPost ? '' : fallback.hashtags),
+    caption: typeof raw.caption === 'string' ? raw.caption : '',
+    hashtags: typeof raw.hashtags === 'string' ? raw.hashtags : '',
     extraHashtags:
       typeof raw.extraHashtags === 'string' && raw.extraHashtags ? raw.extraHashtags : undefined,
     likes: typeof raw.likes === 'number' ? raw.likes : 0,
     comments: typeof raw.comments === 'number' ? raw.comments : 0,
     shares: typeof raw.shares === 'number' ? raw.shares : 0,
     saves: typeof raw.saves === 'number' ? raw.saves : 0,
-    videoSrc: resolveAssetUrl(typeof raw.videoSrc === 'string' ? raw.videoSrc : undefined, fallback.videoSrc),
+    views: typeof raw.views === 'number' ? raw.views : 0,
+    videoSrc: resolveAssetUrl(typeof raw.videoSrc === 'string' ? raw.videoSrc : undefined, catVideo),
     tags: Array.isArray(raw.tags) ? raw.tags.filter((t): t is string => typeof t === 'string') : [],
     createdAt: typeof raw.createdAt === 'string' && raw.createdAt ? raw.createdAt : undefined,
     liked: typeof raw.liked === 'boolean' ? raw.liked : false,
@@ -393,17 +262,16 @@ export async function fetchFeedPosts(page = 1, size = 20, userEmail?: string): P
   }
 }
 
-export async function fetchUserPostsApi(
-  userIdOrUsername: string,
+async function fetchPostListApi(
+  path: string,
   userEmail?: string,
   signal?: AbortSignal,
 ): Promise<DesktopFeedItem[] | null> {
-  if (!userIdOrUsername.trim()) return null
   try {
-    const res = await fetch(
-      `${API_BASE_URL}/api/posts/user/${encodeURIComponent(userIdOrUsername.trim())}`,
-      { headers: buildAuthHeaders(userEmail), signal },
-    )
+    const res = await fetch(`${API_BASE_URL}${path}`, {
+      headers: buildAuthHeaders(userEmail),
+      signal,
+    })
     if (!res.ok) return null
     const data = (await res.json()) as unknown
     if (!Array.isArray(data)) return null
@@ -413,6 +281,53 @@ export async function fetchUserPostsApi(
   } catch {
     return null
   }
+}
+
+export async function fetchPostByIdApi(
+  postId: string,
+  userEmail?: string,
+  signal?: AbortSignal,
+): Promise<DesktopFeedItem | null> {
+  if (!postId.trim()) return null
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/posts/${encodeURIComponent(postId.trim())}`, {
+      headers: buildAuthHeaders(userEmail),
+      signal,
+    })
+    if (!res.ok) return null
+    const raw = (await res.json()) as unknown
+    if (!raw || typeof raw !== 'object') return null
+    return mapApiPost(raw as Record<string, unknown>, 0)
+  } catch {
+    return null
+  }
+}
+
+export async function fetchUserPostsApi(
+  userIdOrUsername: string,
+  userEmail?: string,
+  signal?: AbortSignal,
+): Promise<DesktopFeedItem[] | null> {
+  if (!userIdOrUsername.trim()) return null
+  return fetchPostListApi(`/api/posts/user/${encodeURIComponent(userIdOrUsername.trim())}`, userEmail, signal)
+}
+
+export async function fetchUserLikedPostsApi(
+  userIdOrUsername: string,
+  userEmail?: string,
+  signal?: AbortSignal,
+): Promise<DesktopFeedItem[] | null> {
+  if (!userIdOrUsername.trim()) return null
+  return fetchPostListApi(`/api/posts/user/${encodeURIComponent(userIdOrUsername.trim())}/liked`, userEmail, signal)
+}
+
+export async function fetchUserSavedPostsApi(
+  userIdOrUsername: string,
+  userEmail?: string,
+  signal?: AbortSignal,
+): Promise<DesktopFeedItem[] | null> {
+  if (!userIdOrUsername.trim()) return null
+  return fetchPostListApi(`/api/posts/user/${encodeURIComponent(userIdOrUsername.trim())}/saved`, userEmail, signal)
 }
 
 export async function uploadPostVideoApi(
@@ -490,6 +405,55 @@ export async function createPostApi(
   }
 }
 
+export async function updatePostApi(
+  postId: string,
+  payload: { caption?: string; hashtags?: string; visibility?: 'PUBLIC' | 'FRIENDS_ONLY' | 'PRIVATE' },
+  userEmail?: string,
+): Promise<DesktopFeedItem | null> {
+  try {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'X-User-Email': resolveUserEmail(userEmail),
+    }
+    const devUserId = getDevSocialUser()
+    if (devUserId) headers['X-Dev-User-Id'] = devUserId
+    const res = await fetch(`${API_BASE_URL}/api/posts/${encodeURIComponent(postId)}`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({
+        caption: payload.caption,
+        hashtags: payload.hashtags,
+        visibility: payload.visibility,
+      }),
+    })
+    if (!res.ok) return null
+    const raw = (await res.json()) as Record<string, unknown>
+    window.dispatchEvent(new Event('pawtner:feed-updated'))
+    return mapApiPost(raw, 0)
+  } catch {
+    return null
+  }
+}
+
+export async function deletePostApi(postId: string, userEmail?: string): Promise<boolean> {
+  try {
+    const headers: Record<string, string> = {
+      'X-User-Email': resolveUserEmail(userEmail),
+    }
+    const devUserId = getDevSocialUser()
+    if (devUserId) headers['X-Dev-User-Id'] = devUserId
+    const res = await fetch(`${API_BASE_URL}/api/posts/${encodeURIComponent(postId)}`, {
+      method: 'DELETE',
+      headers,
+    })
+    if (!res.ok) return false
+    window.dispatchEvent(new Event('pawtner:feed-updated'))
+    return true
+  } catch {
+    return false
+  }
+}
+
 export async function togglePostLikeApi(
   postId: string,
   userEmail?: string,
@@ -500,7 +464,11 @@ export async function togglePostLikeApi(
       headers: buildAuthHeaders(userEmail),
     })
     if (!res.ok) return null
-    return (await res.json()) as { postId: string; liked: boolean; likes: number }
+    const data = (await res.json()) as { postId: string; liked: boolean; likes: number }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('pawtner:post-reactions-updated', { detail: data }))
+    }
+    return data
   } catch {
     return null
   }
@@ -516,7 +484,11 @@ export async function togglePostSaveApi(
       headers: buildAuthHeaders(userEmail),
     })
     if (!res.ok) return null
-    return (await res.json()) as { postId: string; saved: boolean; saves: number }
+    const data = (await res.json()) as { postId: string; saved: boolean; saves: number }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('pawtner:post-reactions-updated', { detail: data }))
+    }
+    return data
   } catch {
     return null
   }
@@ -533,6 +505,27 @@ export async function sharePostApi(
     })
     if (!res.ok) return null
     return (await res.json()) as { postId: string; shares: number; shareUrl: string }
+  } catch {
+    return null
+  }
+}
+
+export async function recordPostViewApi(
+  postId: string,
+  userEmail?: string,
+): Promise<{ postId: string; views: number } | null> {
+  if (!postId.trim()) return null
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/posts/${encodeURIComponent(postId)}/view`, {
+      method: 'POST',
+      headers: buildAuthHeaders(userEmail),
+    })
+    if (!res.ok) return null
+    const data = (await res.json()) as { postId: string; views: number }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('pawtner:post-views-updated', { detail: data }))
+    }
+    return data
   } catch {
     return null
   }

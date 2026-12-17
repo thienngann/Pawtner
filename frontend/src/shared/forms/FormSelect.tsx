@@ -3,7 +3,7 @@ import { useRef, useState } from 'react'
 import FieldPopover from './FieldPopover'
 import { formControlClass } from './formControlClass'
 
-export default function FormSelect({ id, label, name, options, initialValue, value, onChange, multiple, inline = false, required = true, disabled = false, className = '', labelClassName = '', popoverMinWidth, chevron }: {
+export default function FormSelect({ id, label, name, options, initialValue, value, onChange, multiple, inline = false, required = true, disabled = false, className = '', labelClassName = '', popoverMinWidth, chevron, placeholder, emptyText }: {
   id: string
   label: string
   name: string
@@ -19,14 +19,17 @@ export default function FormSelect({ id, label, name, options, initialValue, val
   labelClassName?: string
   popoverMinWidth?: number
   chevron?: string
+  placeholder?: string
+  emptyText?: string
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null)
   const [selection, setSelection] = useState(initialValue)
   const selected = options.find((option) => option.value === (value ?? selection)) ?? options[0]
   const selectedValues = multiple?.values ?? (selected ? [selected.value] : [])
+  const fallbackLabel = placeholder ?? `Chọn ${label.toLocaleLowerCase('vi')}`
   const selectedLabel = selectedValues.length > 1
-    ? `${selectedValues.length} dịch vụ đã chọn`
-    : options.find((option) => option.value === selectedValues[0])?.label ?? 'Chọn dịch vụ'
+    ? `${selectedValues.length} ${label.toLocaleLowerCase('vi')} đã chọn`
+    : options.find((option) => option.value === selectedValues[0])?.label ?? fallbackLabel
   const [open, setOpen] = useState(false)
   const listId = `${id}-options`
 
@@ -57,7 +60,11 @@ export default function FormSelect({ id, label, name, options, initialValue, val
       </button>
       <FieldPopover id={listId} triggerId={id} open={open && !disabled} onClose={() => setOpen(false)} minWidth={popoverMinWidth}>
         <div role="group" aria-labelledby={`${id}-label`} className="space-y-1 rounded-hero border border-auth-line bg-white p-1.5">
-          {options.map((option) => (
+          {options.length === 0 ? (
+            <p role="status" className="px-3 py-2 text-xs font-medium text-muted">
+              {emptyText ?? `Không có ${label.toLocaleLowerCase('vi')} khả dụng.`}
+            </p>
+          ) : options.map((option) => (
             <button
               key={option.value}
               type="button"
@@ -79,7 +86,7 @@ export default function FormSelect({ id, label, name, options, initialValue, val
               {selectedValues.includes(option.value) && <Check size={16} aria-hidden="true" className="shrink-0" />}
             </button>
           ))}
-          {multiple && <button type="button" onClick={close} className="min-h-9 w-full rounded-field border-t border-auth-line text-sm font-bold text-cocoa focus-visible:outline-amber">Xong</button>}
+          {multiple && options.length > 0 && <button type="button" onClick={close} className="min-h-9 w-full rounded-field border-t border-auth-line text-sm font-bold text-cocoa focus-visible:outline-amber">Xong</button>}
         </div>
       </FieldPopover>
     </div>

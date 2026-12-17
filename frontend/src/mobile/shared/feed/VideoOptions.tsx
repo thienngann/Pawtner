@@ -1,6 +1,8 @@
-import { demoPost, sendReport } from '../../../features/moderation/moderation'
+import { cleanCommentTargetId, demoPost, sendReport } from '../../../features/moderation/moderation'
 import type { ReportTarget } from '../../../features/moderation/moderation'
+import { ModerationApiError, submitReportApi } from '../../../features/moderation/moderationApi'
 import { signedInEmail } from '../../../features/moderation/session'
+import { resolveUserEmail } from '../../../features/feed/feedData'
 import { getDevSocialUser, isUuid, resolveBackendUserId, socialApi } from '../../../features/profile/socialApi'
 import { accountId } from '../../../features/profile/user/profileData'
 import { setAccountBlocked } from '../../../features/settings/accountPreferences'
@@ -55,6 +57,7 @@ export default function VideoOptions({
   const comment = target.kind === 'comment'
   const [feedback, setFeedback] = useState('')
   const [blocking, setBlocking] = useState(false)
+  const [submittingReport, setSubmittingReport] = useState(false)
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [view, setView] = useState<'options' | 'report' | 'sent' | 'block'>('options')
   const [reason, setReason] = useState('')
@@ -157,13 +160,39 @@ export default function VideoOptions({
       )}
 
       {view === 'report' && (
-        <form onSubmit={(event) => {
+        <form onSubmit={async (event) => {
           event.preventDefault()
-          const email = signedInEmail()
+          if (submittingReport) return
+          const email = signedInEmail() || resolveUserEmail()
           if (!email) { setFeedback('Đăng nhập để gửi báo cáo.'); return }
           if (!reason) return
+          const details = String(new FormData(event.currentTarget).get('report-details') ?? '').trim().slice(0, 500)
+          const rawTargetId = comment ? cleanCommentTargetId(target) : target.id
+          if (isUuid(rawTargetId)) {
+            setSubmittingReport(true)
+            setFeedback('')
+            try {
+              await submitReportApi({
+                targetType: comment ? 'COMMENT' : 'POST',
+                targetId: rawTargetId,
+                reason,
+                details,
+              })
+              setFeedback('Đã gửi báo cáo. Bạn sẽ nhận được kết quả trong Thông báo.')
+              setView('sent')
+            } catch (cause) {
+              if (cause instanceof ModerationApiError && cause.status === 409) {
+                setFeedback('Bạn đã báo cáo nội dung này.')
+                setView('sent')
+              } else {
+                setFeedback(cause instanceof Error ? cause.message : 'Không thể gửi báo cáo. Vui lòng thử lại.')
+              }
+            } finally {
+              setSubmittingReport(false)
+            }
+            return
+          }
           try {
-            const details = String(new FormData(event.currentTarget).get('report-details') ?? '').trim()
             const saved = sendReport(target, email, reason, details)
             setFeedback(saved ? 'Đã gửi báo cáo. Bạn sẽ nhận được kết quả trong Thông báo.' : 'Bạn đã báo cáo nội dung này.')
             setView('sent')
@@ -195,7 +224,7 @@ export default function VideoOptions({
           </label>
           {feedback && <p role="alert" className="mb-2 text-sm text-booking-danger">{feedback}</p>}
           <div className="flex justify-end border-t border-auth-line pt-1.5">
-            <SendButton label="Gửi báo cáo" disabled={!reason} />
+            <SendButton label={submittingReport ? 'Đang gửi…' : 'Gửi báo cáo'} disabled={!reason || submittingReport} />
           </div>
         </form>
       )}

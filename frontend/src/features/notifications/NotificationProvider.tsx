@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { readModeration } from '../moderation/moderation'
 import { useAuthSession } from '../auth/authSession'
-import { notificationApi, notificationPath, type NotificationItem, type NotificationPreferences } from './notificationApi'
+import { notifyAppointmentsChanged, notifyBookingNotification } from '../booking/appointmentEvents'
+import { bookingAppointmentId, notificationApi, notificationTargetPath, type NotificationItem, type NotificationPreferences } from './notificationApi'
 import { NotificationContext } from './notificationContext'
 import { useNotificationStream } from './useNotificationStream'
 
@@ -167,6 +168,7 @@ function NotificationSession({ email, user, children }: { email: string; user?: 
   useNotificationStream(user, () => {
     retry()
     refreshShopReviewQueue()
+    notifyAppointmentsChanged()
     if (!savingPreferences) void refreshPreferences()
   }, (item) => {
     if (seen.current.has(item.id)) return
@@ -177,6 +179,10 @@ function NotificationSession({ email, user, children }: { email: string; user?: 
     }
     if (document.visibilityState === 'visible' && (preferences?.inAppEnabled ?? true)) {
       setToasts((current) => [...current.slice(-2), item])
+    }
+    if (item.type === 'BOOKING') {
+      notifyAppointmentsChanged()
+      notifyBookingNotification({ title: item.title, body: item.body, appointmentId: bookingAppointmentId(item.data) })
     }
     if (inboxRequest.current) inboxUpdates.current.set(item.id, item)
     setItems((current) => merge([item], current))
@@ -252,7 +258,7 @@ function NotificationSession({ email, user, children }: { email: string; user?: 
           body: item.body,
           time: new Date(item.createdAt).toLocaleString('vi-VN'),
           unread: item.readAt === null,
-          to: notificationPath(item.url) ?? undefined,
+          to: notificationTargetPath(item) ?? undefined,
         })),
       ],
       unreadCount: unreadCount + localUnread.length,

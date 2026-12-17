@@ -1,4 +1,5 @@
 import { changeOwnerAppointment, saveAppointmentResult } from '../../../features/booking/appointmentApi'
+import { bookingNotificationEvent } from '../../../features/booking/appointmentEvents'
 import { appointmentSlot } from '../../../features/booking/shopBookingWorkflow'
 import useOwnerServerAppointments from '../../../features/booking/useOwnerServerAppointments'
 import { errorMessage } from '../../../features/shops/shopManagementApi'
@@ -147,13 +148,21 @@ export default function ShopBooking({ requestedId }: { requestedId: string | nul
   const [notice, setNotice] = useState('')
   useEffect(() => {
     const refresh = () => setAppointments(readShopAppointments(false))
+    const onBookingNotice = (event: Event) => {
+      const detail = (event as CustomEvent<{ body?: string }>).detail
+      if (detail?.body) setNotice(detail.body)
+    }
     window.addEventListener('storage', refresh)
-    return () => window.removeEventListener('storage', refresh)
+    window.addEventListener(bookingNotificationEvent, onBookingNotice)
+    return () => {
+      window.removeEventListener('storage', refresh)
+      window.removeEventListener(bookingNotificationEvent, onBookingNotice)
+    }
   }, [])
   const [updateError, setUpdateError] = useState('')
   const dayAppointments = appointments.filter(item => isoDate(dateParts(item).date) === selectedDate)
   const visible = filterShopBookings(appointments, selectedDate, tab, query)
-  const counts = Object.fromEntries(tabs.map(tab => [tab, dayAppointments.filter(item => matchesShopBookingFilter(item, tab)).length]))
+  const counts = Object.fromEntries(tabs.map(tab => [tab, dayAppointments.filter(item => matchesShopBookingFilter(item, tab)).length] as const).filter(([, count]) => count > 0))
   const daysWithAppointments = [...new Set(appointments.map(item => isoDate(dateParts(item).date)))].sort()
   const nearestDay = daysWithAppointments.find(day => day >= selectedDate) ?? daysWithAppointments.at(-1)
   const detail = appointments.find(({ id, reference }) => requestedId === id || requestedId === reference)
@@ -192,17 +201,23 @@ export default function ShopBooking({ requestedId }: { requestedId: string | nul
       setUpdateError('')
       let record = server.records?.find((item) => item.id === id)
       if (record) {
-        if (patch.care || patch.health) record = await saveAppointmentResult(record, patch)
-        if (patch.status === 'Đã xác nhận') record = await changeOwnerAppointment(record, { type: 'confirm' })
-        if (patch.status === 'Đang thực hiện') record = await changeOwnerAppointment(record, { type: 'start' })
-        if (patch.status === 'Hoàn thành') record = await changeOwnerAppointment(record, { type: 'finish' })
-        if (patch.status === 'Đã hủy') record = await changeOwnerAppointment(record, {
-          type: 'cancel', details: { reason: patch.cancellationReason ?? '' },
-        })
-        if (patch.date) {
-          const slot = appointmentSlot(patch.date)
-          if (!slot) throw new Error('Giờ hẹn không hợp lệ.')
-          record = await changeOwnerAppointment(record, { type: 'move', slot, reason: patch.rescheduleReason })
+        if (patch.status === 'Hoàn thành') {
+          record = await changeOwnerAppointment(record, {
+            type: 'finish',
+            patch: patch.care || patch.health ? patch : undefined,
+          })
+        } else {
+          if (patch.care || patch.health) record = await saveAppointmentResult(record, patch)
+          if (patch.status === 'Đã xác nhận') record = await changeOwnerAppointment(record, { type: 'confirm' })
+          if (patch.status === 'Đang thực hiện') record = await changeOwnerAppointment(record, { type: 'start' })
+          if (patch.status === 'Đã hủy') record = await changeOwnerAppointment(record, {
+            type: 'cancel', details: { reason: patch.cancellationReason ?? '' },
+          })
+          if (patch.date) {
+            const slot = appointmentSlot(patch.date)
+            if (!slot) throw new Error('Giờ hẹn không hợp lệ.')
+            record = await changeOwnerAppointment(record, { type: 'move', slot, reason: patch.rescheduleReason })
+          }
         }
         server.update(record)
       } else {

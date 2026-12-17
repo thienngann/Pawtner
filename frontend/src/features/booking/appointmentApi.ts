@@ -1,4 +1,5 @@
 import { jsonRequest, ownerShopPath, shopJson } from '../shops/shopManagementApi'
+import { notifyAppointmentsChanged } from './appointmentEvents'
 import type { Appointment, AppointmentDetails } from './bookingTypes'
 import type { BookingItem } from './scheduledAppointments'
 import type { HealthDraft, ShopAppointment } from './shopBookingData'
@@ -38,16 +39,38 @@ const statuses: Partial<Record<string, Appointment['status']>> = {
   PENDING: 'Chờ xác nhận', CONFIRMED: 'Đã xác nhận', IN_PROGRESS: 'Đang thực hiện', COMPLETED: 'Hoàn thành',
 }
 
+export type RemotePetProfile = {
+  id: string
+  name: string
+  species?: string
+  breed?: string
+  sex?: string
+  age?: string
+  weightKg?: number | null
+  avatarUrl?: string | null
+  careNotes?: string | null
+  healthNotes?: string | null
+  allergies?: string | null
+}
+
 export const serverTime = (day: string, time: string) => `${day}T${time}:00+07:00`
 export const getMyAppointments = (signal?: AbortSignal) => shopJson<ServerAppointment[]>(mine, { signal })
 export const getOwnerAppointments = (shopId: string, signal?: AbortSignal) =>
   shopJson<ServerAppointment[]>(`${ownerShopPath(shopId)}/appointments`, { signal })
 export const getBookingPets = (signal: AbortSignal) => shopJson<{ id: string; name: string }[]>('/me/pets', { signal })
-export const bookAppointment = (input: {
+export const getMyPetProfiles = (signal?: AbortSignal) => shopJson<RemotePetProfile[]>('/me/pets', { signal })
+export const bookAppointment = async (input: {
   shopId: string; petId: string; serviceIds: string[]; scheduledAt: string; customer: string; phone: string; notes: string
-}) => shopJson<ServerAppointment>(mine, jsonRequest('POST', input))
-export const cancelMyAppointment = (id: string, reason: string) => shopJson<ServerAppointment>(
-  `${mine}/${id}`, jsonRequest('PATCH', { action: 'CANCEL', reason }))
+}) => {
+  const created = await shopJson<ServerAppointment>(mine, jsonRequest('POST', input))
+  notifyAppointmentsChanged()
+  return created
+}
+export const cancelMyAppointment = async (id: string, reason: string) => {
+  const updated = await shopJson<ServerAppointment>(`${mine}/${id}`, jsonRequest('PATCH', { action: 'CANCEL', reason }))
+  notifyAppointmentsChanged()
+  return updated
+}
 export const getAppointmentReview = (id: string, signal: AbortSignal) => shopJson<AppointmentReview>(`${mine}/${id}/review`, { signal })
 export const saveAppointmentReview = (record: ServerAppointment, review: ReviewFields) => shopJson<AppointmentReview>(
   `${mine}/${record.id}/review`, record.reviewId ? jsonRequest('PATCH', review) : jsonRequest('POST', { ...review, shopId: record.shopId }))
@@ -77,7 +100,7 @@ export function ownerBookingItem(record: ServerAppointment): ShopAppointment {
   const result = record.result
   return {
     id: record.id, customer: record.customer, pet: record.pet, phone: record.phone ?? undefined, notes: record.notes ?? undefined,
-    conversationId: record.customerId, date: `${date.format(time)} - ${hour.format(time)}`, service: details.service,
+    conversationId: `shop:${record.shopId}:${record.customerId}`, date: `${date.format(time)} - ${hour.format(time)}`, service: details.service,
     services: details.services, price: details.price ?? undefined, duration: details.duration,
     status: statuses[record.status] ?? 'Đã hủy', details: { cancellation: record.cancellation ?? undefined },
     cancellationReason: record.cancellation?.reason, rescheduleReason: record.rescheduleReason ?? undefined,
@@ -86,23 +109,35 @@ export function ownerBookingItem(record: ServerAppointment): ShopAppointment {
   }
 }
 
-export async function changeOwnerAppointment(record: ServerAppointment, action: AppointmentAction) {
-  const path = `${ownerShopPath(record.shopId)}/appointments/${record.id}`
-  if (action.type === 'finish') {
-    await shopJson<void>(`/shop/appointments/${record.id}/complete`, { method: 'POST' })
-    return { ...record, status: 'COMPLETED' }
-  }
-  const data = action.type === 'move' ? { action: 'MOVE', scheduledAt: serverTime(action.slot.day, action.slot.time), reason: action.reason }
-    : action.type === 'cancel' ? { ...action.details, action: 'CANCEL' } : { action: action.type.toUpperCase() }
-  return shopJson<ServerAppointment>(path, jsonRequest('PATCH', data))
-}
-
-export async function saveAppointmentResult(record: ServerAppointment, patch: Partial<ShopAppointment>) {
+function buildCareResult(patch: Partial<ShopAppointment>): CareResult {
   const fields = patch.health?.fields
-  const result: CareResult = patch.care ? { performed: patch.care.performed, findings: patch.care.condition, notes: patch.care.notes, weight: patch.care.weight }
+  return patch.care ? { performed: patch.care.performed, findings: patch.care.condition, notes: patch.care.notes, weight: patch.care.weight }
     : { performed: fields?.exam?.trim() || fields?.diagnosis?.trim() || '', findings: fields?.diagnosis, notes: fields?.notes,
       medication: patch.health?.medicines.map((medicine) => Object.values(medicine).filter(Boolean).join(' ')).filter(Boolean).join('\n'),
       instructions: fields?.instructions, weight: patch.weight, health: patch.health }
+}
+
+export async function changeOwnerAppointment(record: ServerAppointment, action: AppointmentAction) {
+  const path = `${ownerShopPath(record.shopId)}/appointments/${record.id}`
+  if (action.type === 'finish') {
+    const result = action.patch ? buildCareResult(action.patch) : undefined
+    await shopJson<void>(
+      `/shop/appointments/${record.id}/complete`,
+      result ? jsonRequest('POST', result) : { method: 'POST' },
+    )
+    notifyAppointmentsChanged()
+    return { ...record, status: 'COMPLETED', ...(result ? { result } : {}) }
+  }
+  const data = action.type === 'move' ? { action: 'MOVE', scheduledAt: serverTime(action.slot.day, action.slot.time), reason: action.reason }
+    : action.type === 'cancel' ? { ...action.details, action: 'CANCEL' } : { action: action.type.toUpperCase() }
+  const updated = await shopJson<ServerAppointment>(path, jsonRequest('PATCH', data))
+  notifyAppointmentsChanged()
+  return updated
+}
+
+export async function saveAppointmentResult(record: ServerAppointment, patch: Partial<ShopAppointment>) {
+  const result = buildCareResult(patch)
   await shopJson<void>(`/shop/appointments/${record.id}/result`, jsonRequest('PUT', result))
+  notifyAppointmentsChanged()
   return { ...record, result }
 }

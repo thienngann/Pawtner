@@ -85,7 +85,7 @@ export default function PlaceDetails({ shop, desktop, saved, saving, saveError, 
       style={desktop ? undefined : { height: dragHeight ?? (full ? '100dvh' : peekHeight) }}
       className={`overflow-hidden bg-white p-0 text-ink ${desktop
         ? 'absolute left-0 right-auto top-0 z-[21] m-0 h-full w-[var(--map-details-width)] max-w-full border-r border-auth-line shadow-sm'
-        : 'fixed inset-x-0 bottom-0 top-auto mx-auto mb-0 max-h-dvh w-full max-w-[402px] rounded-t-[26px] backdrop:bg-black/25'}`}
+        : `fixed inset-x-0 bottom-0 top-auto mx-auto mb-0 max-h-dvh w-full max-w-[402px] rounded-t-[26px] shadow-[0_-12px_32px_rgba(0,0,0,0.12)] backdrop:bg-black/25 ${dragHeight === undefined ? 'transition-[height] duration-300 ease-out motion-reduce:transition-none' : 'transition-none'}`}`}
     >
       <div className="relative flex h-full min-h-0 flex-col">
         {!desktop && (
@@ -126,8 +126,8 @@ export default function PlaceDetails({ shop, desktop, saved, saving, saveError, 
                 </p>
               )}
             </div>
-            {onToggleSave && <button type="button" className="grid size-9 place-items-center focus-visible:outline-amber" aria-label="Lưu địa điểm" aria-pressed={saved} disabled={saving} onClick={onToggleSave}>
-              <Heart size={16} className="text-cocoa" fill={saved ? 'currentColor' : 'none'} aria-hidden="true" />
+            {onToggleSave && <button type="button" className={`grid size-9 place-items-center rounded-full border transition-all duration-150 active:scale-95 focus-visible:outline-amber ${saved ? 'border-amber bg-auth-cream text-cocoa' : 'border-auth-line bg-white text-cocoa hover:bg-auth-cream/50'}`} aria-label="Lưu địa điểm" aria-pressed={saved} disabled={saving} onClick={onToggleSave}>
+              <Heart size={16} fill={saved ? 'currentColor' : 'none'} aria-hidden="true" />
             </button>}
           </header>
           <div className="space-y-4 border-t border-auth-line px-3 py-3 text-sm lg:[&_section>h3]:text-base">

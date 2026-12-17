@@ -20,7 +20,8 @@ export default function UnderlineTabs<T extends string>({
     <nav aria-label={label} className={`flex ${social ? '' : scrollable ? 'snap-x snap-mandatory overflow-x-auto text-base [scrollbar-width:none]' : 'px-2 text-sm'} ${className}`}>
       {items.map((item) => {
         const Icon: LucideIcon | undefined = icons?.[item]
-        const text = counts?.[item] === undefined ? item : `${item} (${counts[item]})`
+        const count = counts?.[item]
+        const text = count && count > 0 ? `${item} (${count})` : item
         return (
           <button
             key={item}

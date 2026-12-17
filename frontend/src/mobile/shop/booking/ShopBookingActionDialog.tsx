@@ -38,7 +38,7 @@ export default function ShopBookingActionDialog({ item, action, onClose, onSave,
     {action === 'confirm' && <Notice title="Cửa hàng sẵn sàng tiếp nhận lịch">Kiểm tra ngày, giờ và dịch vụ trước khi xác nhận. Bạn có thể đổi lịch nếu khung giờ chưa phù hợp.</Notice>}
     {action === 'start' && <Notice title="Đã tiếp nhận thú cưng">Sau khi bắt đầu, lịch chuyển sang Đang thực hiện. Cửa hàng có thể cập nhật hồ sơ và kết quả chăm sóc trong lần này.</Notice>}
     {action === 'cancel' && <>
-      <fieldset className={styles.reasonList}><legend>Lý do hủy *</legend>{['Cửa hàng không thể phục vụ', 'Theo yêu cầu của khách', 'Lý do khác'].map(value => <label key={value}><input type="radio" name="cancellation-reason" value={value} checked={reason === value} onChange={() => setReason(value)} />{value}</label>)}</fieldset>
+      <fieldset className={styles.reasonList}><legend>Lý do hủy *</legend>{['Khách hàng không tới', 'Cửa hàng không thể phục vụ', 'Theo yêu cầu của khách', 'Lý do khác'].map(value => <label key={value}><input type="radio" name="cancellation-reason" value={value} checked={reason === value} onChange={() => setReason(value)} />{value}</label>)}</fieldset>
       <label className={styles.field}>Ghi chú bổ sung{reason === 'Lý do khác' && ' *'}<textarea value={note} onChange={e => setNote(e.target.value)} placeholder="Nhập thông tin để chủ nuôi biết lý do hủy." /></label>
       <Notice tone="danger" title="Sau khi hủy lịch">Lịch chuyển sang Đã hủy và nằm cuối danh sách. Lý do hủy được lưu trong lịch sử và hiển thị trong chi tiết lịch.</Notice>
     </>}

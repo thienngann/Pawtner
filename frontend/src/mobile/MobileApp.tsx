@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { refreshAuthSession, useAuthSession } from '../features/auth/authSession'
 import { NotificationProvider } from '../features/notifications/NotificationProvider'
 import NotificationToastHost from '../shared/ui/NotificationToastHost'
+import UserWarningGate from '../shared/ui/UserWarningGate'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useMatch, useParams } from 'react-router-dom'
 import ForgotPassword from './shared/auth/ForgotPassword'
 import Register from './shared/auth/Register'
@@ -12,6 +13,7 @@ import Login from './shared/auth/Login'
 import Home from './shared/feed/Home'
 import Search from './shared/search/Search'
 import CreatePost from './shared/feed/CreatePost'
+import PostDetailPage from './shared/feed/PostDetailPage'
 import VerifyOtp from './shared/auth/VerifyOtp'
 import Chat from './shared/chat/Chat'
 import BookingRoute from './BookingRoute'
@@ -37,6 +39,7 @@ import { ShopSettingsGuard, ShopNotificationSettings, ShopLanguageSettings, Shop
 import { EditProfileSettings, PasswordSettings } from './shared/settings/AccountPreferencePages'
 import { BlockedAccountsSettings, LanguageSettings, NotificationSettings, PrivacySettings } from './shared/settings/SystemPreferencePages'
 import HelpCenter from './shared/settings/HelpCenter'
+import ReportHistorySettings from './shared/settings/ReportHistorySettings'
 import LandingPage from '../desktop/user/LandingPage'
 import DesktopSettings, { DesktopShopAccountSettings } from '../desktop/user/DesktopSettings'
 import DesktopShopLayout from '../desktop/user/DesktopShopLayout'
@@ -66,6 +69,7 @@ export default function MobileApp() {
       <NotificationProvider>
         <AppRoutes />
         <NotificationToastHost />
+        <UserWarningGate />
       </NotificationProvider>
     </BrowserRouter>
   )
@@ -92,13 +96,17 @@ function AppRoutes() {
 
   const path = location.pathname.replace(/\/+$/, '') || '/'
   const publicShop = /^\/shops\/[0-9a-f-]{36}\/(profile|information|reviews)$/i.test(path)
-  if (!publicPaths.has(path) && !publicShop && path !== '/map') {
-    if (session === undefined) return <p role="status" className="p-6">Đang kiểm tra phiên đăng nhập…</p>
-    if (!session) return <Navigate to="/login" replace />
+  const authEntryPath = path === '/' || path === '/login' || path === '/register'
+  if (session === undefined && (authEntryPath || (!publicPaths.has(path) && !publicShop && path !== '/map'))) {
+    return <p role="status" className="p-6">Đang kiểm tra phiên đăng nhập…</p>
   }
-  if (admin && ['/home', '/home/comments', '/'].includes(path)) return <Navigate to="/admin" replace />
-  if (session && (path === '/login' || path === '/register')) {
-    return <Navigate to={admin ? '/admin' : owner ? ownShopOverviewPath : '/home'} replace />
+  if (!publicPaths.has(path) && !publicShop && path !== '/map' && !session) {
+    return <Navigate to="/login" replace />
+  }
+  if (admin && ['/home', '/home/comments'].includes(path)) return <Navigate to="/admin" replace />
+  if (session && authEntryPath) {
+    const shopMode = owner && readPreference('shop-owner', false)
+    return <Navigate to={admin ? '/admin' : shopMode ? ownShopOverviewPath : '/home'} replace />
   }
 
   return (
@@ -154,6 +162,7 @@ function AppRoutes() {
             <Route path="language" element={<ShopLanguageSettings />} />
             <Route path="privacy" element={<PrivacySettings shop />} />
             <Route path="privacy/blocked" element={<BlockedAccountsSettings shop />} />
+            <Route path="report-history" element={<ReportHistorySettings shop />} />
             <Route path="help" element={<HelpCenter backTo={shopSettingsPath} />} />
           </Route>
         </Route>
@@ -164,6 +173,7 @@ function AppRoutes() {
           <Route path="password" element={<PasswordSettings />} />
           <Route path="privacy" element={<PrivacySettings />} />
           <Route path="privacy/blocked" element={<BlockedAccountsSettings />} />
+          <Route path="report-history" element={<ReportHistorySettings />} />
           <Route path="notifications" element={<NotificationSettings />} />
           <Route path="language" element={<LanguageSettings />} />
           <Route path="help" element={<HelpCenter />} />
@@ -187,6 +197,8 @@ function AppRoutes() {
           <Route path="tags" element={<></>} />
           <Route path="location" element={<></>} />
         </Route>
+        <Route path="/posts/comment/:commentId" element={<PostDetailPage />} />
+        <Route path="/posts/:postId" element={<PostDetailPage />} />
         <Route path="/register" element={<Register />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />

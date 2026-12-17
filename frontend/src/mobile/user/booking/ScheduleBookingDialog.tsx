@@ -2,7 +2,8 @@ import { bookAppointment, getBookingPets, serverTime } from '../../../features/b
 import { errorMessage } from '../../../features/shops/shopManagementApi'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { useAuthSession } from '../../../features/auth/authSession'
 import { addScheduledAppointment } from '../../../features/booking/scheduledAppointments'
 import { durationForService, readOwnerAppointments, slotAvailable } from '../../../features/booking/shopBookingWorkflow'
 import BookingDateField from './BookingDateField'
@@ -57,15 +58,16 @@ function shopSlots(opensAt: string, closesAt: string, duration: number, previous
   return slots
 }
 
-export default function ScheduleBookingDialog({ place: initialPlace, initialService, initialServiceNames, bookingPlaces, onClose, onBooked }: (
-  { place: BookingPlace; initialService?: BookingService; initialServiceNames?: string[]; bookingPlaces?: never }
-  | { place?: never; initialService?: never; initialServiceNames?: never; bookingPlaces: MapPlace[] }
+export default function ScheduleBookingDialog({ place: initialPlace, initialService, initialServiceNames, initialPet, bookingPlaces, onClose, onBooked }: (
+  { place: BookingPlace; initialService?: BookingService; initialServiceNames?: string[]; initialPet?: string; bookingPlaces?: never }
+  | { place?: never; initialService?: never; initialServiceNames?: never; initialPet?: string; bookingPlaces: MapPlace[] }
 ) & {
   onClose: () => void
   onBooked?: () => void
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
+  const sessionUser = useAuthSession()?.user
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [bookingPets, setBookingPets] = useState<{ id: string; name: string }[]>()
@@ -73,8 +75,12 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
   const [petAttempt, retryPets] = useState(0)
   const [selectedPlace, setSelectedPlace] = useState<MapPlace>()
   const [shopQuery, setShopQuery] = useState('')
+  const [customer, setCustomer] = useState(() => sessionUser?.fullName || 'Đỗ Mỹ Diệu')
+  const [phone, setPhone] = useState('')
+  const [selectedPet, setSelectedPet] = useState(() => initialPet ?? (initialPlace?.serverBooking ? '' : pets[0]))
   const [serviceIds, setServiceIds] = useState(initialServiceNames ?? (initialService ? [initialPlace?.serverBooking ? (initialService.id ?? initialService.name) : initialService.name] : undefined))
   const [bookingDate, setBookingDate] = useState(shopToday)
+  const [selectedHour, setSelectedHour] = useState('')
   const place: BookingPlace | undefined = initialPlace ?? selectedPlace
   const real = place?.serverBooking
   const storesLocally = place?.storesLocally
@@ -87,6 +93,7 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
   const selectedServices = offered.filter((service) => serviceIds?.includes(keyFor(service)) ?? service === offered[0])
   const petOptions = real ? (bookingPets ?? []).map(({ id, name }) => ({ value: id, label: name }))
     : pets.map((pet) => ({ value: pet, label: pet }))
+  const effectivePet = petOptions.find(({ value, label }) => value === selectedPet || label === selectedPet)?.value ?? petOptions[0]?.value ?? ''
   const [firstService] = selectedServices
   const navigate = useNavigate()
   const shopDraft = place?.id === shopPlace.id ? readPublishedShop() : undefined
@@ -119,20 +126,41 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
       ? slotAvailable({ day: bookingDate, time }, duration, shopBookings)
       : (!real && !storesLocally) || Date.parse(`${bookingDate}T${time}:00+07:00`) > Date.now()),
   })).filter(({ slots }) => slots.length) : []
+  const isSlotDisabled = (slot: string) => !real && !storesLocally && !selectedHours && slot === '14:00'
+  const enabledHours = availableHours.flatMap(({ slots }) => slots).filter((slot) => !isSlotDisabled(slot))
+  const effectiveHour = enabledHours.includes(selectedHour) ? selectedHour : enabledHours[0] ?? ''
+  const formComplete = Boolean(
+    place
+    && !shopDraft?.paused
+    && customer.trim()
+    && phone.trim()
+    && effectivePet
+    && firstService
+    && bookingDate
+    && effectiveHour,
+  )
   const totalPrice = bookedServices.some(({ price }) => price === null)
     ? null : bookedServices.reduce((total, { price }) => total + (price ?? 0), 0)
   const price = firstService && formatServicePrice(totalPrice)
   const openingHours = openingWindows?.map(({ opensAt, closesAt }) => `${opensAt} – ${closesAt}`).join(', ') ?? place?.hours
   const servicePets = firstService && 'pets' in firstService && typeof firstService.pets === 'string' ? firstService.pets : undefined
   const serviceField = place && (
-    <FormSelect key={place.id} id="booking-service" name="service" label="Dịch vụ" multiple={{
-      values: selectedServices.map(keyFor),
-      onChange: (names) => { setServiceIds(names); setError('') },
-    }}
-      options={offered.map((service) => ({ value: keyFor(service), label: desktop || !service.duration ? service.name : `${service.name} · ${service.duration}` }))}
+    <FormSelect
+      key={place.id}
+      id="booking-service"
+      name="service"
+      label="Dịch vụ"
+      multiple={{
+        values: selectedServices.map(keyFor),
+        onChange: (names) => { setServiceIds(names); setError('') },
+      }}
+      options={offered.map((service) => ({
+        value: keyFor(service),
+        label: !service.duration ? service.name : `${service.name} · ${service.duration}`,
+      }))}
+      placeholder="Chọn dịch vụ"
+      emptyText="Cửa hàng chưa có dịch vụ khả dụng."
       chevron={desktop ? scheduleChevron : undefined}
-      labelClassName={desktop ? 'sr-only' : undefined}
-      className={desktop ? '!h-9 !rounded-none !border-0 !px-0 !text-base !font-bold' : undefined}
     />
   )
 
@@ -282,14 +310,29 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
               </div>
             )}
             <div className={`grid gap-3 ${desktop ? 'grid-cols-2' : ''}`}>
-              <FormField id="booking-name" name="customer" label="Họ và tên" autoComplete="name" defaultValue="Đỗ Mỹ Diệu" required />
-              <FormField id="booking-phone" name="phone" label="Số điện thoại" type="tel" autoComplete="tel" placeholder="Nhập số điện thoại" required />
+              <FormField id="booking-name" name="customer" label="Họ và tên" autoComplete="name" value={customer} onChange={(event) => setCustomer(event.target.value)} required />
+              <FormField id="booking-phone" name="phone" label="Số điện thoại" type="tel" autoComplete="tel" placeholder="Nhập số điện thoại" value={phone} onChange={(event) => setPhone(event.target.value)} required />
             </div>
-            <FormSelect id="booking-pet" name="pet" label="Thú cưng" chevron={desktop ? scheduleChevron : undefined} options={petOptions} />
+            <FormSelect
+              id="booking-pet"
+              name="pet"
+              label="Thú cưng"
+              value={effectivePet}
+              onChange={(value) => { setSelectedPet(value); setError('') }}
+              chevron={desktop ? scheduleChevron : undefined}
+              options={petOptions}
+              placeholder={real && !bookingPets && !petError ? 'Đang tải thú cưng…' : real && bookingPets?.length === 0 ? 'Chưa có thú cưng' : 'Chọn thú cưng'}
+              emptyText={real && !bookingPets && !petError ? 'Đang tải danh sách thú cưng…' : 'Bạn chưa có thú cưng nào trong hồ sơ.'}
+            />
             {real && !bookingPets && !petError && <p role="status">Đang tải thú cưng…</p>}
             {real && petError && <p role="alert">{petError} <button type="button" onClick={() => { setPetError(''); retryPets(petAttempt + 1) }}>Thử lại</button></p>}
-            {real && bookingPets?.length === 0 && <p role="status">Hãy thêm thú cưng vào hồ sơ trước khi đặt lịch.</p>}
-            {!desktop && serviceField}
+            {real && bookingPets?.length === 0 && (
+              <p role="status" className="text-xs text-muted">
+                Hãy thêm thú cưng vào hồ sơ trước khi đặt lịch.{' '}
+                <Link to="/pets/new" onClick={onClose} className="font-bold text-cocoa underline">Thêm thú cưng</Link>
+              </p>
+            )}
+            {serviceField}
             {place && <>
               <BookingDateField key={place.id} onChange={setBookingDate} desktop={desktop} />
               <fieldset key={`${place.id}-${bookingDate}-${duration}`} disabled={shopDraft?.paused} className="flex min-w-0 flex-col gap-2">
@@ -300,7 +343,7 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
                     <p className="pl-1 text-xs text-muted">{title}</p>
                     <div className={`grid grid-cols-4 gap-2 p-0.5 ${desktop ? '[&_label>span]:h-11' : ''}`}>
                       {slots.map((slot) => (
-                        <FilterChip key={slot} compact name="hour" value={slot} defaultChecked={slot === availableHours[0]?.slots[0]} disabled={!real && !storesLocally && !selectedHours && slot === '14:00'} required>
+                        <FilterChip key={slot} compact name="hour" value={slot} checked={slot === effectiveHour} onChange={() => { setSelectedHour(slot); setError('') }} disabled={isSlotDisabled(slot)} required>
                           {slot}
                         </FilterChip>
                       ))}
@@ -323,13 +366,22 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
           {desktop && (place ? (
             <aside className="space-y-4 rounded-hero bg-booking-surface p-[18px]">
               <h3 className="font-bold">Dịch vụ đã chọn</h3>
-              <div className="space-y-1 rounded-field border border-auth-line bg-white px-3.5 pb-3 pt-1">
-                {serviceField}
-                {selectedServices.length > 1 ? (
-                  <ul className="space-y-1 text-xs text-muted">
-                    {bookedServices.map(({ name, price }) => <li key={name} className="flex justify-between gap-2"><span>{name}</span><span className="shrink-0">{formatServicePrice(price)}</span></li>)}
-                  </ul>
-                ) : firstService?.description && <p className="text-xs text-muted">{firstService.description}</p>}
+              <div className="space-y-2 rounded-field border border-auth-line bg-white p-3.5">
+                {selectedServices.length === 0 ? (
+                  <p className="text-sm font-semibold text-muted">Chưa chọn dịch vụ.</p>
+                ) : selectedServices.length > 1 ? (
+                  <>
+                    <p className="text-base font-bold text-ink">{selectedServices.length} dịch vụ đã chọn</p>
+                    <ul className="space-y-1 text-xs text-muted">
+                      {bookedServices.map(({ name, price }) => <li key={name} className="flex justify-between gap-2"><span>{name}</span><span className="shrink-0">{formatServicePrice(price)}</span></li>)}
+                    </ul>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-base font-bold text-ink">{firstService.name}</p>
+                    {firstService.description && <p className="text-xs text-muted">{firstService.description}</p>}
+                  </>
+                )}
                 {firstService && <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
                   <img src={scheduleDuration} alt="" width={18} height={18} />
                   {selectedServices.length > 1 ? `${duration} phút` : firstService.duration}
@@ -359,7 +411,7 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
             <div className="flex items-center gap-4">
               <p className="mr-auto text-xs text-muted">{storesLocally ? 'Lịch hẹn được lưu trên thiết bị. Vui lòng liên hệ cửa hàng để xác nhận.' : 'Lịch hẹn sẽ được gửi đến cửa hàng để xác nhận.'}</p>
               <Button variant="outline" className="px-4" onClick={onClose}>Hủy</Button>
-              <Button type="submit" size="large" disabled={busy || !place || shopDraft?.paused || !availableHours.length || (real && !petOptions.length)} className="px-8 disabled:opacity-60">{busy ? 'Đang gửi…' : submitLabel}</Button>
+              <Button type="submit" size="large" disabled={busy || !formComplete} className="px-8 disabled:cursor-not-allowed disabled:opacity-45">{busy ? 'Đang gửi…' : submitLabel}</Button>
             </div>
           ) : <>
             <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
@@ -367,7 +419,7 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
                 <p className="text-xs text-muted">Tạm tính{selectedServices.length > 1 && ` · ${duration} phút`}</p>
                 <p className="whitespace-nowrap text-xl font-bold text-caramel">{price ?? '—'}</p>
               </div>
-              <Button type="submit" size="large" disabled={busy || !place || shopDraft?.paused || !availableHours.length || (real && !petOptions.length)} className="w-full disabled:opacity-60">{busy ? 'Đang gửi…' : submitLabel}</Button>
+              <Button type="submit" size="large" disabled={busy || !formComplete} className="w-full disabled:cursor-not-allowed disabled:opacity-45">{busy ? 'Đang gửi…' : submitLabel}</Button>
             </div>
             <p className="text-xs text-muted">{storesLocally ? 'Lịch hẹn được lưu trên thiết bị. Vui lòng liên hệ cửa hàng để xác nhận.' : 'Thanh toán tại cửa hàng • Chờ cửa hàng xác nhận'}</p>
           </>}

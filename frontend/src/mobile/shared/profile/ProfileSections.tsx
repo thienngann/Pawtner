@@ -101,7 +101,11 @@ export function VideoGrid({ videos, desktop = false, onSelect, onSelectVideo }: 
     <ul aria-label="Video" className={desktop ? 'desktop-profile-videos' : 'grid grid-cols-3 gap-0.5'}>
       {videos.map(({ id, image, alt, views = '0', label }, index) => {
         const preview = <>
-          <img src={image} alt={alt ?? (selectVideo ? '' : 'Thú cưng')} className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover" />
+          {image ? (
+            <img src={image} alt={alt ?? (selectVideo ? '' : 'Thú cưng')} className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover" />
+          ) : (
+            <div aria-hidden="true" className="col-start-1 row-start-1 h-full w-full bg-auth-cream/60" />
+          )}
           <span className="col-start-1 row-start-1 flex items-center gap-1 self-end bg-gradient-to-t from-black/70 to-transparent px-2 pb-2 pt-4 text-xs font-bold text-white">
             <Play size={11} fill="currentColor" aria-hidden="true" />
             {views}

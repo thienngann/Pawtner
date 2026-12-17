@@ -1,4 +1,5 @@
 import { changeOwnerAppointment, saveAppointmentResult } from '../../features/booking/appointmentApi'
+import { bookingNotificationEvent } from '../../features/booking/appointmentEvents'
 import useOwnerServerAppointments from '../../features/booking/useOwnerServerAppointments'
 import { CalendarDays, Check, ChevronLeft, ChevronRight, ClipboardCheck, Download, Play, Plus, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -63,8 +64,16 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
 
   useEffect(() => {
     const reload = () => setItems(readOwnerAppointments(false))
+    const onBookingNotice = (event: Event) => {
+      const detail = (event as CustomEvent<{ body?: string }>).detail
+      if (detail?.body) setNotice(detail.body)
+    }
     window.addEventListener('storage', reload)
-    return () => window.removeEventListener('storage', reload)
+    window.addEventListener(bookingNotificationEvent, onBookingNotice)
+    return () => {
+      window.removeEventListener('storage', reload)
+      window.removeEventListener(bookingNotificationEvent, onBookingNotice)
+    }
   }, [])
 
   const server = useOwnerServerAppointments()
@@ -167,14 +176,33 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
         </Button>
       </div>
     </header>
-    <dl className="owner-stats">{bookingSummary(items).map(({ label, value }) => <div className="owner-card owner-booking-stat" key={label}><div><dd>{String(value).padStart(2, '0')}</dd><dt>{label}</dt></div><CalendarDays size={20} aria-hidden="true" /></div>)}</dl>
-    {pending.length > 0 && <aside className="owner-callout owner-actions justify-between mb-4"><p><strong>{pending.length} yêu cầu đang chờ xác nhận</strong><span className="ml-2 owner-muted">{pending.slice(0, 3).map(({ pet }) => pet).join(', ')} đang chờ phản hồi.</span></p><button className="font-bold" type="button" onClick={() => changeStatus('pending')}>Xem yêu cầu mới</button></aside>}
+    <dl className="owner-stats">{bookingSummary(items).map(({ label, value }) => {
+      const applyCardFilter = () => {
+        if (label === 'Lịch hẹn hôm nay') {
+          setFilters({ ...emptyFilters, day: currentDay() })
+          changeStatus('all')
+          return
+        }
+        setFilters(emptyFilters)
+        if (label === 'Chờ xác nhận') changeStatus('pending')
+        else if (label === 'Đang thực hiện') changeStatus('active')
+        else if (label === 'Đã hoàn thành') changeStatus('complete')
+      }
+      return <button type="button" className="owner-card owner-booking-stat text-left cursor-pointer" data-nonzero={value > 0 || undefined} key={label} onClick={applyCardFilter}><div><dd>{String(value).padStart(2, '0')}</dd><dt>{label}</dt></div><CalendarDays size={20} aria-hidden="true" /></button>
+    })}</dl>
+    {pending.length > 0 && <aside className="owner-callout owner-actions justify-between mb-4"><p><strong>{pending.length} yêu cầu đang chờ xác nhận</strong><span className="ml-2 owner-muted">{pending.slice(0, 3).map(({ pet }) => pet).join(', ')} đang chờ phản hồi từ cửa hàng.</span></p><button className="font-bold" type="button" onClick={() => changeStatus('pending')}>Xem yêu cầu mới →</button></aside>}
     {server.loading && <p role="status">Đang tải lịch hẹn…</p>}
     {server.error && <p role="alert">{server.error} <button type="button" onClick={server.retry}>Thử lại</button></p>}
     {notice && !appointment && <p className="owner-callout mb-4" role="status">{notice}</p>}
     {requestedId && !appointment && !server.loading && <p className="owner-callout mb-4" role="status">Không tìm thấy lịch hẹn. <button type="button" className="font-bold" onClick={() => showRecord()}>Đóng</button></p>}
-    <section className="owner-card owner-booking-list" aria-labelledby="owner-booking-list">
-      <div className="owner-booking-list-heading"><h2 id="owner-booking-list">Tất cả lịch hẹn</h2><p className="owner-muted">{visible.length} lịch hẹn · Ưu tiên theo trạng thái</p>{(status !== 'all' || Object.values(filters).some(Boolean)) && <button type="button" className="owner-button" onClick={() => { setFilters(emptyFilters); changeStatus('all') }}>Xóa bộ lọc</button>}</div>
+    <section className="owner-card owner-booking-list" aria-label="Tất cả lịch hẹn">
+      <div className="owner-booking-list-header">
+        <div className="flex items-baseline gap-2.5">
+          <h2>Tất cả lịch hẹn</h2>
+          <span className="text-xs owner-muted">{visible.length} lịch hẹn</span>
+        </div>
+        <span className="text-xs owner-muted">Ưu tiên theo trạng thái</span>
+      </div>
       <div className="owner-table-scroll">
         <table className="owner-table">
           <thead><tr><th scope="col">Mã lịch</th><th scope="col">Ngày & giờ</th><th scope="col">Khách hàng</th><th scope="col">Thú cưng</th><th scope="col">Dịch vụ</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr>
@@ -185,22 +213,22 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
               <td><input aria-label="Lọc thú cưng" placeholder="Tên / loài…" value={filters.pet} onChange={(event) => filterBy('pet', event.target.value)} /></td>
               <td><FormSelect id="owner-filter-service" name="service" label="Lọc dịch vụ" labelClassName="sr-only" className="owner-booking-field owner-booking-filter" required={false} value={filters.service} onChange={(value) => filterBy('service', value)} popoverMinWidth={180} options={[{ value: '', label: 'Tất cả' }, ...services.map((service) => ({ value: service, label: service }))]} /></td>
               <td><FormSelect id="owner-filter-status" name="status" label="Lọc trạng thái" labelClassName="sr-only" className="owner-booking-field owner-booking-filter" required={false} value={status} onChange={(value) => changeStatus(value as StatusFilter)} popoverMinWidth={180} options={Object.entries(statusFilters).map(([value, label]) => ({ value, label }))} /></td>
-              <td />
+              <td>{(status !== 'all' || Object.values(filters).some(Boolean)) && <button type="button" className="owner-booking-field justify-center text-xs font-semibold text-cocoa whitespace-nowrap hover:bg-amber/10" onClick={() => { setFilters(emptyFilters); changeStatus('all') }}>Xóa bộ lọc</button>}</td>
             </tr></thead>
           <tbody>{pageItems.map((item) => {
             const [date, time] = item.date.split(' - ')
             return <tr key={item.id} data-selected={appointment?.id === item.id || undefined}>
-              <td><strong>#{item.reference ?? item.id}</strong></td><td>{date}<small>{time}</small></td>
+              <td><strong title={item.reference ?? item.id}>#{item.reference ?? (item.id.length > 16 ? item.id.slice(-6).toUpperCase() : item.id)}</strong></td><td>{date}<small>{time}</small></td>
               <td>{item.customer}{item.phone && <small>{item.phone}</small>}</td>
               <td><strong>{item.pet}</strong>{item.breed && <small>{item.breed}</small>}<button type="button" className="owner-profile-button" aria-label={`Xem hồ sơ · ${item.pet}`} onClick={() => showRecord(item.id)}>{canEditShopRecord(item) ? 'Cập nhật hồ sơ' : 'Xem hồ sơ'}</button></td>
               <td>{item.service}<small>{item.price === undefined ? '' : `${money.format(item.price)}đ · `}{appointmentDuration(item)} phút</small></td>
-              <td><span className="owner-status" data-status={item.status}>{item.status}</span></td>
+              <td><span className="owner-status" data-status={item.status}>{item.status}</span>{item.status === 'Đã hủy' && item.cancellationReason && <small title={item.cancellationReason}>{item.cancellationReason}</small>}</td>
               <td><RowActions item={item} open={(mode) => openDialog(mode, item.id)} /></td>
             </tr>
           })}{!visible.length && <tr><td colSpan={7}><p className="p-3 owner-muted" role="status">Không có lịch hẹn phù hợp.</p></td></tr>}</tbody>
         </table>
       </div>
-      <footer className="owner-booking-list-heading"><p className="owner-muted">{visible.length ? (displayedPage - 1) * pageSize + 1 : 0}–{Math.min(displayedPage * pageSize, visible.length)} / {visible.length} lịch hẹn</p><div className="owner-actions"><button className="owner-button" type="button" aria-label="Trang trước" disabled={displayedPage <= 1} onClick={() => setPage(displayedPage - 1)}><ChevronLeft size={15} /></button><span>Trang {displayedPage} / {pages}</span><button className="owner-button" type="button" aria-label="Trang sau" disabled={displayedPage >= pages} onClick={() => setPage(displayedPage + 1)}><ChevronRight size={15} /></button></div></footer>
+      <footer className="owner-booking-list-heading"><p className="owner-muted">Hiển thị {visible.length ? (displayedPage - 1) * pageSize + 1 : 0}–{Math.min(displayedPage * pageSize, visible.length)} / {visible.length} lịch hẹn</p><div className="owner-actions"><span className="text-xs owner-muted mr-2">{pageSize} dòng / trang</span><button className="owner-booking-page-btn" type="button" aria-label="Trang trước" disabled={displayedPage <= 1} onClick={() => setPage(displayedPage - 1)}><ChevronLeft size={15} /></button>{Array.from({ length: pages }, (_, i) => i + 1).map((p) => (<button key={p} type="button" className="owner-booking-page-btn" data-active={p === displayedPage || undefined} onClick={() => setPage(p)}>{p}</button>))}<button className="owner-booking-page-btn" type="button" aria-label="Trang sau" disabled={displayedPage >= pages} onClick={() => setPage(displayedPage + 1)}><ChevronRight size={15} /></button></div></footer>
     </section>
     {appointment && <OwnerPetRecord item={appointment} onClose={() => showRecord()} onSave={(patch, message) => saveRecord(appointment.id, patch, message)} notice={notice} />}
     {dialog && dialogItem && <AppointmentDialog key={`${dialog.id}-${dialog.mode}`} mode={dialog.mode} item={dialogItem} items={items} error={error} busy={busy} weeklyHours={server.records?.some(({ id }) => id === dialogItem.id) ? server.hours : undefined} close={() => { setDialog(undefined); setError('') }} apply={(action) => { save(dialog.id, action) }} editRecord={() => { showRecord(dialog.id); setDialog(undefined) }} />}
@@ -212,6 +240,5 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
       setParams({ appointment: id })
       setNotice(`Đã tạo lịch hẹn ${id}.`)
     }} />}
-    <p className="owner-muted mt-4">Giờ Việt Nam (GMT+7)</p>
   </main>
 }

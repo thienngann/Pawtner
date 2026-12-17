@@ -1,6 +1,6 @@
-import { Funnel, Heart, Menu, Star } from 'lucide-react'
-import { useState } from 'react'
-import type { ReactNode } from 'react'
+import { ChevronDown, ChevronUp, Funnel, Heart, Menu, Star } from 'lucide-react'
+import { useRef, useState } from 'react'
+import type { PointerEvent, ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import DesktopSidebar from '../../../desktop/user/DesktopSidebar'
 import { useAuthSession } from '../../../features/auth/authSession'
@@ -137,7 +137,7 @@ function MapShopList({ shops, onSelect, onRemove }: {
     {onRemove ? 'Bạn chưa lưu địa điểm nào.' : 'Không tìm thấy địa điểm phù hợp.'}
   </p> : <ul className="divide-y divide-auth-line border-t border-auth-line">
     {shops.map((shop) => <li key={shop.id} className="flex items-center">
-      <button type="button" onClick={() => onSelect(shop)} className="flex min-w-0 flex-1 items-start gap-3 px-4 py-3 text-left focus-visible:outline-amber">
+      <button type="button" onClick={() => onSelect(shop)} className="flex min-w-0 flex-1 items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-auth-cream/40 active:bg-auth-cream/70 focus-visible:outline-amber">
         <span className="min-w-0 flex-1 text-xs text-muted">
           <strong className="block break-words text-sm text-ink">{shop.name}</strong>
           {shop.address && <span className="block break-words">{shop.address}</span>}
@@ -145,9 +145,9 @@ function MapShopList({ shops, onSelect, onRemove }: {
             <Star size={13} className="fill-cocoa text-cocoa" aria-hidden="true" />{shop.averageRating.toLocaleString('vi-VN')} ({shop.reviewCount})
           </span>}
         </span>
-        {shop.imageUrl && <img src={shop.imageUrl} alt="" className="size-[72px] shrink-0 rounded-field object-cover" />}
+        {shop.imageUrl && <img src={shop.imageUrl} alt="" className="size-[72px] shrink-0 rounded-xl object-cover" />}
       </button>
-      {onRemove && <button type="button" aria-label={`Bỏ lưu ${shop.name}`} className="mr-2 grid size-9 place-items-center text-cocoa" onClick={() => onRemove(shop)}>
+      {onRemove && <button type="button" aria-label={`Bỏ lưu ${shop.name}`} className="mr-2 grid size-9 place-items-center rounded-full text-cocoa transition-colors hover:bg-auth-cream active:scale-95" onClick={() => onRemove(shop)}>
         <Heart size={17} fill="currentColor" aria-hidden="true" />
       </button>}
     </li>)}
@@ -172,6 +172,13 @@ function ShopMap({ user }: { user?: string }) {
   const [saved, setSaved] = useState<{ user: string; flags: Record<string, boolean> }>()
   const [saveError, setSaveError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [resultsSnap, setResultsSnap] = useState<'peek' | 'half' | 'full'>('half')
+  const [resultsDragHeight, setResultsDragHeight] = useState<number>()
+  const mapAreaRef = useRef<HTMLDivElement>(null)
+  const resultsRef = useRef<HTMLElement>(null)
+  const resultsDrag = useRef<{ y: number; height: number; max: number } | null>(null)
+  const suppressResultsToggle = useRef(false)
+  const hasActiveFilters = filters.types.length > 0 || filters.distance !== 4 || filters.rating > 0
   const selected = shops.find(({ id }) => id === params.get('place'))
   const keyword = normalizeSearch(query.trim())
   const visible = shops.filter((shop) =>
@@ -218,11 +225,18 @@ function ShopMap({ user }: { user?: string }) {
   const searchBar = <SearchBar value={query} onChange={search} placeholder="Tìm địa điểm" onClear={() => search('')} compact={!desktop}
     onSubmit={(event) => { event.preventDefault(); setFocusRequest((current) => current + 1) }} />
   const controls = <>
-    <Button size="compact" variant="outline" className="gap-1.5 shadow-sm" aria-expanded={panel === 'filter'} onClick={() => setPanel(panel === 'filter' ? null : 'filter')}>
-      <Funnel size={16} aria-hidden="true" /> Bộ lọc
+    <Button size="compact" variant="outline"
+      className={`gap-1.5 px-3.5 shadow-sm ${panel === 'filter' || hasActiveFilters ? '!border-amber !bg-auth-cream !text-cocoa' : ''}`}
+      aria-expanded={panel === 'filter'} onClick={() => setPanel(panel === 'filter' ? null : 'filter')}>
+      <Funnel size={15} aria-hidden="true" />
+      <span>Bộ lọc</span>
+      {hasActiveFilters && <span aria-hidden="true" className="size-1.5 rounded-full bg-amber" />}
     </Button>
-    <Button size="compact" variant="outline" className="gap-1.5 shadow-sm" aria-expanded={panel === 'saved'} onClick={() => setPanel(panel === 'saved' ? null : 'saved')}>
-      <Heart size={16} aria-hidden="true" /> Đã lưu
+    <Button size="compact" variant="outline"
+      className={`gap-1.5 px-3.5 shadow-sm ${panel === 'saved' ? '!border-amber !bg-auth-cream !text-cocoa' : ''}`}
+      aria-expanded={panel === 'saved'} onClick={() => setPanel(panel === 'saved' ? null : 'saved')}>
+      <Heart size={15} fill={panel === 'saved' ? 'currentColor' : 'none'} aria-hidden="true" />
+      <span>Đã lưu</span>
     </Button>
   </>
   const panelContent = panel === 'filter' ? <MapFilters filters={filters} query={query} desktop={desktop} savedPlaces={savedPlaces}
@@ -232,27 +246,117 @@ function ShopMap({ user }: { user?: string }) {
       {savedPlaces}{saveError && <p role="alert" className="p-2 text-sm text-booking-danger">{saveError}</p>}
     </BottomSheet> : null
 
+  function cycleResultsSnap() {
+    setResultsSnap((current) => current === 'peek' ? 'half' : current === 'half' ? 'full' : 'half')
+  }
+
+  function startResultsDrag(event: PointerEvent<HTMLButtonElement>) {
+    if (desktop || !event.isPrimary || event.button !== 0 || !resultsRef.current) return
+    suppressResultsToggle.current = false
+    const containerHeight = mapAreaRef.current?.clientHeight ?? window.innerHeight * 0.72
+    resultsDrag.current = {
+      y: event.clientY,
+      height: resultsRef.current.offsetHeight,
+      max: Math.max(240, Math.round(containerHeight * 0.88)),
+    }
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+
+  function moveResultsDrag(event: PointerEvent<HTMLButtonElement>) {
+    if (!resultsDrag.current) return
+    const { y, height, max } = resultsDrag.current
+    const delta = y - event.clientY
+    if (Math.abs(delta) >= 6) suppressResultsToggle.current = true
+    setResultsDragHeight(Math.max(96, Math.min(max, height + delta)))
+  }
+
+  function finishResultsDrag(event: PointerEvent<HTMLButtonElement>) {
+    if (!resultsDrag.current) return
+    const { y, height, max } = resultsDrag.current
+    const delta = y - event.clientY
+    const finalHeight = Math.max(96, Math.min(max, height + delta))
+    resultsDrag.current = null
+    setResultsDragHeight(undefined)
+    if (Math.abs(delta) < 20) return
+    suppressResultsToggle.current = true
+    const ratio = finalHeight / max
+    if (delta > 0) {
+      setResultsSnap(ratio > 0.65 ? 'full' : 'half')
+    } else {
+      setResultsSnap(ratio < 0.36 ? 'peek' : 'half')
+    }
+  }
+
+  const mobileResultsHeight = resultsDragHeight ?? (resultsSnap === 'peek' ? 104 : resultsSnap === 'full' ? '85%' : '42%')
+
   const content = <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-white text-ink lg:[--map-details-width:465px]">
     {desktop ? <div className="absolute left-3 top-3 z-[22] flex w-[460px] items-center gap-2">
       <div className="min-w-0 flex-1">{searchBar}</div>{controls}
       {panelContent && <div className={`absolute left-0 top-full mt-2 ${panel === 'saved' ? 'w-[calc(var(--map-details-width)-1.5rem)]' : 'w-[420px]'}`}>{panelContent}</div>}
-    </div> : <PageHeader title="Bản đồ"><div className="flex items-center gap-3 pb-2">{searchBar}
-      <button type="button" aria-label="Tùy chọn bản đồ" aria-expanded={menu} onClick={() => setMenu(!menu)}><Menu size={26} aria-hidden="true" /></button>
-    </div>{menu && <div className="flex gap-2 py-2">{controls}</div>}</PageHeader>}
+    </div> : <PageHeader title="Bản đồ"><div className="flex items-center gap-2 pb-2">{searchBar}
+      <button type="button" aria-label="Tùy chọn bản đồ" aria-expanded={menu} onClick={() => setMenu(!menu)}
+        className={`relative grid size-10 shrink-0 place-items-center rounded-full border transition-all duration-150 active:scale-95 focus-visible:outline-amber ${menu || hasActiveFilters ? 'border-amber bg-auth-cream text-cocoa' : 'border-auth-line bg-white text-ink hover:bg-search-surface'}`}>
+        <Menu size={20} aria-hidden="true" />
+        {hasActiveFilters && <span aria-hidden="true" className="absolute right-1.5 top-1.5 size-2 rounded-full bg-amber" />}
+      </button>
+    </div>{menu && <div className="flex flex-wrap gap-2 pb-2 pt-0.5">{controls}</div>}</PageHeader>}
 
-    <div className="flex min-h-0 flex-1 flex-col lg:relative lg:flex-row">
+    <div ref={mapAreaRef} className="flex min-h-0 flex-1 flex-col lg:relative lg:flex-row">
       {selected && <PlaceDetails key={selected.id} shop={selected} desktop={desktop} saved={isSaved(selected)} saving={saving} saveError={saveError}
         onToggleSave={user ? () => void toggleSave(selected) : undefined} onClose={() => select()} />}
       {!selected && (Boolean(keyword) || !vietmapTileKey || !points.length || request.status !== 'ready') &&
-        <section aria-label="Kết quả tìm địa điểm" className="order-last max-h-[40%] shrink-0 overflow-y-auto border-t border-auth-line bg-white lg:order-first lg:max-h-none lg:w-[min(38vw,370px)] lg:border-r lg:border-t-0 lg:pt-[60px]">
-          <h2 className="px-4 py-3 text-base font-bold">Kết quả tìm kiếm</h2>
-          {request.status === 'loading' ? <p role="status" className="p-4 text-sm">Đang tải cửa hàng…</p> :
-            request.status === 'error' ? <p role="alert" className="p-4 text-sm">{request.message}</p> :
-              !shops.length ? <p role="status" className="px-4 py-3 text-sm text-muted">Chưa có cửa hàng công khai.</p> :
-                <MapShopList shops={visible} onSelect={select} />}
+        <section
+          ref={resultsRef}
+          aria-label="Kết quả tìm địa điểm"
+          style={desktop ? undefined : { height: mobileResultsHeight }}
+          className={`order-last flex shrink-0 flex-col bg-white lg:order-first lg:h-auto lg:w-[min(38vw,370px)] lg:border-r lg:border-t-0 lg:pt-[60px] ${desktop ? '' : `rounded-t-[24px] border-t border-auth-line shadow-[0_-8px_24px_rgba(0,0,0,0.06)] ${resultsDragHeight === undefined ? 'transition-[height] duration-300 ease-out motion-reduce:transition-none' : 'transition-none'}`}`}
+        >
+          {!desktop && (
+            <button
+              type="button"
+              aria-label={resultsSnap === 'full' ? 'Thu gọn kết quả tìm kiếm' : 'Kéo hoặc nhấn để đổi chiều cao kết quả tìm kiếm'}
+              aria-expanded={resultsSnap === 'full'}
+              onClick={(event) => {
+                if (event.detail === 0 || !suppressResultsToggle.current) cycleResultsSnap()
+              }}
+              onPointerDown={startResultsDrag}
+              onPointerMove={moveResultsDrag}
+              onPointerUp={finishResultsDrag}
+              onPointerCancel={() => { resultsDrag.current = null; setResultsDragHeight(undefined) }}
+              className="group grid h-7 w-full shrink-0 touch-none cursor-ns-resize place-items-center focus-visible:outline-amber"
+            >
+              <span aria-hidden="true" className="h-1.5 w-11 rounded-pill bg-black/15 transition-colors group-hover:bg-black/25" />
+            </button>
+          )}
+          <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-2.5 pt-1 lg:py-3">
+            <div className="flex items-center gap-2">
+              <h2 className="text-base font-bold">Kết quả tìm kiếm</h2>
+              {request.status === 'ready' && (
+                <span className="rounded-pill bg-auth-cream px-2 py-0.5 text-xs font-bold text-cocoa tabular-nums">
+                  {visible.length}
+                </span>
+              )}
+            </div>
+            {!desktop && (
+              <button
+                type="button"
+                aria-label={resultsSnap === 'full' ? 'Thu gọn danh sách' : 'Mở rộng danh sách'}
+                onClick={cycleResultsSnap}
+                className="grid size-8 place-items-center rounded-full border border-auth-line bg-white text-cocoa transition-all hover:bg-auth-cream active:scale-95 focus-visible:outline-amber"
+              >
+                {resultsSnap === 'full' ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronUp size={16} aria-hidden="true" />}
+              </button>
+            )}
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            {request.status === 'loading' ? <p role="status" className="p-4 text-sm">Đang tải cửa hàng…</p> :
+              request.status === 'error' ? <p role="alert" className="p-4 text-sm">{request.message}</p> :
+                !shops.length ? <p role="status" className="px-4 py-3 text-sm text-muted">Chưa có cửa hàng công khai.</p> :
+                  <MapShopList shops={visible} onSelect={select} />}
+          </div>
         </section>}
       <VietmapCanvas points={points} center={selected && coordinates(selected)} focus={focusRequest} hideBasePlaces
-        onPointClick={(id) => select(shops.find((shop) => shop.id === id))} className="min-h-48 flex-1 lg:rounded-none" />
+        onPointClick={(id) => select(shops.find((shop) => shop.id === id))} className="min-h-16 flex-1 lg:rounded-none" />
     </div>
     {!desktop && panelContent}
     {!desktop && user && <HomeNavigation onMap />}

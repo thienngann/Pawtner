@@ -68,7 +68,7 @@ export function vaccineMissingFields(fields: Record<string, string>) {
 }
 // Availability is calculated from the local demo schedule, with one appointment per slot.
 export function availableSlots(day: string, duration: number, items: ShopAppointment[], excludedId: string, opensAt = '08:00', closesAt = '19:00') {
-  const busy = items.filter(item => item.id !== excludedId && item.status !== 'Đã hủy' && isoDate(dateParts(item).date) === day)
+  const busy = items.filter(item => item.id !== excludedId && item.status !== 'Đã hủy' && item.status !== 'Hoàn thành' && isoDate(dateParts(item).date) === day)
   const slots: string[] = []
   for (let start = timeMinutes(opensAt); start + duration <= timeMinutes(closesAt); start += 30) {
     if (busy.every(item => start + duration <= timeMinutes(dateParts(item).time) || start >= timeMinutes(endTime(item)))) slots.push(minutesTime(start))

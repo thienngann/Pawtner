@@ -10,7 +10,8 @@ const timeZone = 'Asia/Ho_Chi_Minh'
 export const money = new Intl.NumberFormat('vi-VN')
 export type Slot = { day: string; time: string }
 export type AppointmentAction =
-  | { type: 'confirm' | 'start' | 'finish' }
+  | { type: 'confirm' | 'start' }
+  | { type: 'finish'; patch?: Partial<ShopAppointment> }
   | { type: 'cancel'; details: NonNullable<AppointmentDetails['cancellation']> }
   | { type: 'move'; slot: Slot; reason?: string }
 

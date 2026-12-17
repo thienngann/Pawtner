@@ -114,12 +114,13 @@ function FreeSlotPicker({ item, items, close, apply, error, busy, weeklyHours }:
   </BookingDialog>
 }
 
-const cancelReasons = ['Ca bị trùng / kín lịch', 'Đột xuất đóng cửa / nhân sự bận', 'Khách yêu cầu hủy', 'Lý do khác']
+const cancelReasons = ['Khách hàng không tới', 'Ca bị trùng / kín lịch', 'Đột xuất đóng cửa / nhân sự bận', 'Khách yêu cầu hủy', 'Lý do khác']
 
 export function AppointmentDialog({ mode, item, items, close, apply, error, editRecord, busy, weeklyHours }: {
   mode: BookingMode; item: ShopAppointment; items: ShopAppointment[]; close: () => void
   apply: (action: AppointmentAction) => void; error: string; editRecord: () => void; busy: boolean; weeklyHours?: DayHours[]
 }) {
+  const [selectedReason, setSelectedReason] = useState('')
   if (mode === 'move') return <FreeSlotPicker item={item} items={items} close={close} apply={apply} error={error} busy={busy} weeklyHours={weeklyHours} />
   const canFinish = hasFinalRecord(item)
   const rejecting = mode === 'cancel' && item.status === 'Chờ xác nhận'
@@ -137,8 +138,8 @@ export function AppointmentDialog({ mode, item, items, close, apply, error, edit
       } })
     }}>
       {mode === 'cancel' ? <>
-        <fieldset className="owner-stack"><legend className="mb-2 font-bold">Lý do {rejecting ? 'từ chối' : 'hủy'}</legend>{cancelReasons.map((reason) => <label className="owner-person" key={reason}><input className="accent-amber" type="radio" name="reason" value={reason} required />{reason}</label>)}</fieldset>
-        <label className="owner-field">Thông tin gửi đến khách hàng<textarea name="message" maxLength={600} /></label>
+        <fieldset className="owner-stack"><legend className="mb-2 font-bold">Lý do {rejecting ? 'từ chối' : 'hủy'}</legend>{cancelReasons.map((reason) => <label className="owner-person" key={reason}><input className="accent-amber" type="radio" name="reason" value={reason} checked={selectedReason === reason} onChange={() => setSelectedReason(reason)} required />{reason}</label>)}</fieldset>
+        <label className="owner-field">Thông tin gửi đến khách hàng{selectedReason === 'Lý do khác' && ' *'}<textarea name="message" maxLength={600} required={selectedReason === 'Lý do khác'} placeholder={selectedReason === 'Lý do khác' ? 'Nhập lý do cụ thể…' : 'Ghi chú thêm cho khách hàng (không bắt buộc)'} /></label>
         {(rejecting || item.status === 'Đã xác nhận') && <FormSelect id="owner-booking-suggestion" name="suggestion" label="Khung giờ đề xuất" className="owner-booking-field" required={false} options={[{ value: '', label: 'Chọn khung giờ nếu cần' }, ...suggested.map((slot) => {
           const label = formatSlot(slot)
           return { value: label, label }

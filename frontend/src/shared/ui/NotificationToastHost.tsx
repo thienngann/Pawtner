@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
-import { notificationPath, type NotificationItem } from '../../features/notifications/notificationApi'
+import { notificationTargetPath, type NotificationItem } from '../../features/notifications/notificationApi'
 import { useNotifications } from '../../features/notifications/notificationContext'
 
 function NotificationToast({ item }: { item: NotificationItem }) {
@@ -18,7 +18,7 @@ function NotificationToast({ item }: { item: NotificationItem }) {
       <button type="button" className="min-w-0 flex-1 p-3 text-left" onClick={() => {
         markRead(item.id)
         dismissToast(item.id)
-        const path = notificationPath(item.url)
+        const path = notificationTargetPath(item)
         if (path) navigate(path)
       }}>
         <strong className="block break-words text-sm">{item.title}</strong>

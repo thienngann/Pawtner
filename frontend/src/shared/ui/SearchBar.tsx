@@ -29,7 +29,7 @@ export default function SearchBar({ value, onChange, placeholder = 'Tìm kiếm'
         aria-label={onSubmit ? 'Từ khóa tìm kiếm' : placeholder}
         placeholder={placeholder}
         enterKeyHint="search"
-        className={`min-w-0 flex-1 bg-transparent font-semibold text-search-query placeholder:text-search-icon focus-visible:outline-amber ${compact ? 'text-xs' : 'text-sm lg:text-xs'}`}
+        className={`min-w-0 flex-1 bg-transparent font-semibold text-search-query placeholder:text-search-icon focus:outline-none focus-visible:outline-none ${compact ? 'text-xs' : 'text-sm lg:text-xs'}`}
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />

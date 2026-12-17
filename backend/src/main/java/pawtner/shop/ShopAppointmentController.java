@@ -5,13 +5,17 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.time.*;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import pawtner.common.ApiException;
+import pawtner.moderation.ModerationVisibility;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -20,6 +24,7 @@ import tools.jackson.databind.ObjectMapper;
 @Transactional
 public class ShopAppointmentController {
     private static final ZoneId SHOP_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final Pattern OPENING_HOURS = Pattern.compile("^(\\d{1,2}:\\d{2})\\s*[-–]\\s*(\\d{1,2}:\\d{2})$");
     private static final String ACTIVE = "('PENDING','CONFIRMED','IN_PROGRESS')";
     private static final String JOINS = """
             FROM appointments a JOIN services v ON v.id=a.service_id JOIN shops s ON s.id=v.shop_id
@@ -50,12 +55,19 @@ public class ShopAppointmentController {
     private final ObjectMapper json;
     private final ShopViewer viewer;
     private final ShopCatalogController catalog;
+    private final AppointmentEventService events;
 
-    ShopAppointmentController(JdbcClient db, ObjectMapper json, ShopViewer viewer, ShopCatalogController catalog) {
+    ShopAppointmentController(
+            JdbcClient db,
+            ObjectMapper json,
+            ShopViewer viewer,
+            ShopCatalogController catalog,
+            AppointmentEventService events) {
         this.db = db;
         this.json = json;
         this.viewer = viewer;
         this.catalog = catalog;
+        this.events = events;
     }
 
     record Booking(@NotNull UUID shopId, @NotNull UUID petId, @NotEmpty @Size(max=30) List<@NotNull UUID> serviceIds,
@@ -65,8 +77,8 @@ public class ShopAppointmentController {
     record Change(@NotNull Action action, OffsetDateTime scheduledAt, @Size(max=200) String reason,
             @Size(max=4000) String message, @Size(max=200) String suggestedSlot) {}
     record SlotService(UUID id, String name, java.math.BigDecimal price, Integer durationMinutes, boolean active) {}
-    record ShopStatus(UUID id, boolean canBook) {}
-    record Visit(String status, long minutes) {}
+    record ShopStatus(UUID id, String name, boolean canBook) {}
+    record Visit(String status, long minutes, OffsetDateTime scheduledAt, String petName, String shopName) {}
 
     @GetMapping("/me/appointments")
     public List<JsonNode> mine(HttpServletRequest request) {
@@ -91,14 +103,14 @@ public class ShopAppointmentController {
         String phone = input.phone().replaceAll("[ .()\\-]", "");
         if (!phone.matches("(?:\\+?84|0)\\d{9}")) throw invalid("Số điện thoại không hợp lệ.");
         var shop = db.sql("""
-                SELECT id,(approved_at IS NOT NULL AND activated_at IS NOT NULL AND activated_at<=now()
-                    AND deactivated_at IS NULL AND NOT bookings_paused) AS can_book
-                FROM shops WHERE id=:id FOR UPDATE
-                """).param("id", input.shopId()).query(ShopStatus.class).optional()
+                SELECT id,name,(approved_at IS NOT NULL AND activated_at IS NOT NULL AND activated_at<=now()
+                    AND deactivated_at IS NULL AND NOT bookings_paused AND %s) AS can_book
+                FROM shops s WHERE s.id=:id FOR UPDATE
+                """.formatted(ModerationVisibility.SHOP_NOT_HIDDEN_SQL)).param("id", input.shopId()).query(ShopStatus.class).optional()
                 .orElseThrow(ShopAppointmentController::missing);
         if (!shop.canBook()) throw conflict("Cửa hàng hiện không nhận lịch hẹn.");
-        db.sql("SELECT id FROM pets WHERE id=:pet AND user_id=:user AND archived_at IS NULL FOR UPDATE")
-                .param("pet", input.petId()).param("user", user).query(UUID.class).optional()
+        String petName = db.sql("SELECT name FROM pets WHERE id=:pet AND user_id=:user AND archived_at IS NULL FOR UPDATE")
+                .param("pet", input.petId()).param("user", user).query(String.class).optional()
                 .orElseThrow(() -> invalid("Vui lòng chọn thú cưng trong hồ sơ của bạn."));
         var services = db.sql("""
                 SELECT id,name,price,duration_minutes,active FROM services
@@ -124,27 +136,70 @@ public class ShopAppointmentController {
                 FROM unnest(string_to_array(:ids, ',')::uuid[]) WITH ORDINALITY booked(id,position)
                 JOIN services s ON s.id=booked.id
                 """).param("visit", visitId).param("ids", String.join(",", input.serviceIds().stream().map(UUID::toString).toList())).update();
+
+        String slotLabel = AppointmentEventService.formatSlot(input.scheduledAt());
+        String summary = "Đã đặt lịch #" + visitId + " cho " + petName + " tại " + shop.name() + " lúc " + slotLabel + ".";
+        events.recordAndDeliver(
+                visitId,
+                "appointment:" + visitId + ":BOOKED",
+                "BOOKED",
+                user,
+                "Lịch hẹn mới",
+                summary,
+                summary,
+                Map.of("fromStatus", "", "toStatus", "PENDING"));
         return appointment(visitId);
     }
 
     @PatchMapping("/owner/shops/{shopId}/appointments/{appointmentId}")
     public JsonNode shopChange(HttpServletRequest request, @PathVariable UUID shopId, @PathVariable UUID appointmentId,
             @Valid @RequestBody Change change) {
+        UUID actorId = viewer.required(request);
         catalog.owned(request, shopId, true);
-        Visit visit = db.sql("SELECT a.status," + DURATION + " AS minutes " + JOINS
-                        + " WHERE a.id=:id AND s.id=:shop FOR UPDATE OF a")
+        events.suppressDbTrigger();
+        Visit visit = db.sql("SELECT a.status," + DURATION + " AS minutes,a.scheduled_at,p.name AS pet_name,s.name AS shop_name "
+                        + JOINS + " WHERE a.id=:id AND s.id=:shop FOR UPDATE OF a")
                 .param("id", appointmentId).param("shop", shopId).query(Visit.class).optional()
                 .orElseThrow(ShopAppointmentController::missing);
         switch (change.action()) {
-            case CONFIRM -> setStatus(appointmentId, visit, "PENDING", "CONFIRMED");
-            case START -> setStatus(appointmentId, visit, "CONFIRMED", "IN_PROGRESS");
+            case CONFIRM -> {
+                setStatus(appointmentId, visit, "PENDING", "CONFIRMED");
+                String msg = "Lịch #" + appointmentId + " cho " + visit.petName() + " đã được cửa hàng xác nhận (PENDING → CONFIRMED).";
+                events.recordAndDeliver(appointmentId, "appointment:" + appointmentId + ":CONFIRMED", "CONFIRMED", actorId,
+                        "Lịch hẹn đã xác nhận", msg, msg, Map.of("fromStatus", "PENDING", "toStatus", "CONFIRMED"));
+            }
+            case START -> {
+                setStatus(appointmentId, visit, "CONFIRMED", "IN_PROGRESS");
+                String msg = "Lịch #" + appointmentId + " cho " + visit.petName() + " đã bắt đầu thực hiện (CONFIRMED → IN_PROGRESS).";
+                events.recordAndDeliver(appointmentId, "appointment:" + appointmentId + ":STARTED", "STARTED", actorId,
+                        "Dịch vụ đang thực hiện", msg, msg, Map.of("fromStatus", "CONFIRMED", "toStatus", "IN_PROGRESS"));
+            }
             case MOVE -> {
                 if (!List.of("PENDING", "CONFIRMED").contains(visit.status())) throw statusConflict();
                 checkSlot(shopId, change.scheduledAt(), visit.minutes(), appointmentId);
                 db.sql("UPDATE appointments SET scheduled_at=:time,reschedule_reason=:reason WHERE id=:id")
                         .param("time", change.scheduledAt()).param("reason", change.reason()).param("id", appointmentId).update();
+                String fromSlot = AppointmentEventService.formatSlot(visit.scheduledAt());
+                String toSlot = AppointmentEventService.formatSlot(change.scheduledAt());
+                String reasonPart = change.reason() != null && !change.reason().isBlank() ? " Lý do: " + change.reason().strip() + "." : "";
+                String msg = "Lịch #" + appointmentId + " cho " + visit.petName() + " đã đổi giờ (" + fromSlot + " → " + toSlot + ")." + reasonPart;
+                String eventKey = "appointment:" + appointmentId + ":MOVED:"
+                        + visit.scheduledAt().toInstant().toEpochMilli() + ":"
+                        + change.scheduledAt().toInstant().toEpochMilli();
+                events.recordAndDeliver(appointmentId, eventKey, "MOVED", actorId,
+                        "Lịch hẹn đã đổi giờ", msg, msg,
+                        Map.of("previousScheduledAt", visit.scheduledAt().toInstant().toString(),
+                                "rescheduleReason", Objects.requireNonNullElse(change.reason(), "")));
             }
-            case CANCEL -> cancel(appointmentId, visit, change, "CANCELLED_BY_SHOP");
+            case CANCEL -> {
+                cancel(appointmentId, visit, change, "CANCELLED_BY_SHOP");
+                String reason = Objects.requireNonNullElse(change.reason(), "").strip();
+                String msg = "Lịch #" + appointmentId + " cho " + visit.petName() + " đã bị cửa hàng hủy ("
+                        + visit.status() + " → CANCELLED_BY_SHOP). Lý do: " + reason + ".";
+                events.recordAndDeliver(appointmentId, "appointment:" + appointmentId + ":CANCELLED", "CANCELLED", actorId,
+                        "Lịch hẹn đã hủy", msg, msg,
+                        Map.of("fromStatus", visit.status(), "toStatus", "CANCELLED_BY_SHOP", "reason", reason));
+            }
         }
         return appointment(appointmentId);
     }
@@ -154,11 +209,19 @@ public class ShopAppointmentController {
             @Valid @RequestBody Change change) {
         UUID user = viewer.required(request);
         if (change.action() != Action.CANCEL) throw invalid("Thao tác lịch hẹn không hợp lệ.");
-        Visit visit = db.sql("SELECT status,0 AS minutes FROM appointments WHERE id=:id AND user_id=:user FOR UPDATE")
+        events.suppressDbTrigger();
+        Visit visit = db.sql("SELECT a.status,0 AS minutes,a.scheduled_at,p.name AS pet_name,s.name AS shop_name "
+                        + JOINS + " WHERE a.id=:id AND a.user_id=:user FOR UPDATE OF a")
                 .param("id", appointmentId).param("user", user).query(Visit.class).optional()
                 .orElseThrow(ShopAppointmentController::missing);
         if ("IN_PROGRESS".equals(visit.status())) throw statusConflict();
         cancel(appointmentId, visit, change, "CANCELLED_BY_CUSTOMER");
+        String reason = Objects.requireNonNullElse(change.reason(), "").strip();
+        String msg = "Lịch #" + appointmentId + " cho " + visit.petName() + " đã được khách hủy ("
+                + visit.status() + " → CANCELLED_BY_CUSTOMER). Lý do: " + reason + ".";
+        events.recordAndDeliver(appointmentId, "appointment:" + appointmentId + ":CANCELLED", "CANCELLED", user,
+                "Lịch hẹn đã hủy", msg, msg,
+                Map.of("fromStatus", visit.status(), "toStatus", "CANCELLED_BY_CUSTOMER", "reason", reason));
         return appointment(appointmentId);
     }
 
@@ -187,16 +250,22 @@ public class ShopAppointmentController {
         LocalDateTime start = time.atZoneSameInstant(SHOP_ZONE).toLocalDateTime();
         LocalDateTime end = start.plusMinutes(minutes);
         var hours = OwnedShopService.weeklyHours(db, shopId);
-        boolean fits = hours.stream().anyMatch(window -> {
-            LocalDate day = start.toLocalDate();
-            if (window.isoDay() != day.getDayOfWeek().getValue()) day = day.minusDays(1);
-            if (window.isoDay() != day.getDayOfWeek().getValue()) return false;
-            var opens = day.atTime(window.opensAt());
-            var closes = day.atTime(window.closesAt());
-            if (!closes.isAfter(opens)) closes = closes.plusDays(1);
-            return !start.isBefore(opens) && !end.isAfter(closes);
-        });
-        if (!hours.isEmpty() && !fits) throw invalid("Khung giờ nằm ngoài giờ hoạt động của cửa hàng.");
+        boolean fits;
+        if (!hours.isEmpty()) {
+            fits = hours.stream().anyMatch(window -> fitsWindow(start, end, window.isoDay(), window.opensAt(), window.closesAt()));
+        } else {
+            String summaryHours = db.sql("SELECT opening_hours FROM shops WHERE id=:shop")
+                    .param("shop", shopId).query(String.class).optional().orElse(null);
+            Matcher matcher = summaryHours == null ? null : OPENING_HOURS.matcher(summaryHours.strip());
+            if (matcher == null || !matcher.matches()) {
+                throw invalid("Cửa hàng chưa cấu hình giờ hoạt động.");
+            }
+            LocalTime opens = LocalTime.parse(matcher.group(1));
+            LocalTime closes = LocalTime.parse(matcher.group(2));
+            fits = fitsWindow(start, end, start.getDayOfWeek().getValue(), opens, closes)
+                    || fitsWindow(start, end, start.minusDays(1).getDayOfWeek().getValue(), opens, closes);
+        }
+        if (!fits) throw invalid("Khung giờ nằm ngoài giờ hoạt động của cửa hàng.");
         boolean overlaps = db.sql("""
                 SELECT EXISTS(SELECT FROM appointments a JOIN services v ON v.id=a.service_id
                 WHERE v.shop_id=:shop AND a.status IN
@@ -208,6 +277,16 @@ public class ShopAppointmentController {
                 """).param("shop", shopId).param("ignore", ignored)
                 .param("end", time.plusMinutes(minutes)).param("time", time).query(Boolean.class).single();
         if (overlaps) throw conflict("Khung giờ đã có lịch khác. Vui lòng chọn giờ khác.");
+    }
+
+    private static boolean fitsWindow(LocalDateTime start, LocalDateTime end, int isoDay, LocalTime opensAt, LocalTime closesAt) {
+        LocalDate day = start.toLocalDate();
+        if (isoDay != day.getDayOfWeek().getValue()) day = day.minusDays(1);
+        if (isoDay != day.getDayOfWeek().getValue()) return false;
+        var opens = day.atTime(opensAt);
+        var closes = day.atTime(closesAt);
+        if (!closes.isAfter(opens)) closes = closes.plusDays(1);
+        return !start.isBefore(opens) && !end.isAfter(closes);
     }
 
     private static ApiException invalid(String message) {
