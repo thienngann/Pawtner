@@ -24,7 +24,7 @@ import pawtner.common.ApiException;
 import pawtner.common.Role;
 
 @Service
-class AuthService {
+public class AuthService {
     static final int SESSION_SECONDS = 7 * 24 * 60 * 60;
     private static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9_-]{43}");
     private static final Pattern PASSWORD = Pattern.compile("(?s)(?=.*\\p{L})(?=.*[0-9]).{8,}");
@@ -154,28 +154,77 @@ class AuthService {
 
     List<AccountSummary> accounts(String token) {
         requireAdmin(token);
+        jdbc.sql("""
+                UPDATE users SET lock_reason = NULL, lock_until = NULL
+                WHERE lock_reason IS NOT NULL AND lock_until IS NOT NULL AND lock_until <= clock_timestamp()
+                """).update();
         return jdbc.sql("""
-                SELECT id, email, full_name, username, role, created_at, lock_reason
+                SELECT id, email, full_name, username, role, created_at, lock_reason, lock_until
                 FROM users ORDER BY created_at DESC, id
                 """).query(AccountSummary.class).list();
     }
 
     @Transactional
     void setAccountLock(String token, String email, String reason) {
+        setAccountLock(token, email, reason, null);
+    }
+
+    @Transactional
+    void setAccountLock(String token, String email, String reason, OffsetDateTime lockUntil) {
         requireAdmin(token);
+        validateLockUntil(reason, lockUntil);
         var account = lockAccount(email).orElseThrow(() ->
                 new ApiException(HttpStatus.NOT_FOUND, "ACCOUNT_NOT_FOUND", "Không tìm thấy tài khoản."));
-        UUID userId = account.identity().id();
-        jdbc.sql("UPDATE users SET lock_reason = :reason WHERE id = :id")
-                .param("id", userId).param("reason", reason).update();
+        applyAccountLock(account.identity().id(), reason, reason == null ? null : lockUntil);
+    }
+
+    /** Locks a user account on behalf of an admin and revokes all active auth sessions and recovery tokens. */
+    @Transactional
+    public void lockAccountByAdmin(UUID adminId, UUID targetUserId, String reason) {
+        lockAccountByAdmin(adminId, targetUserId, reason, null);
+    }
+
+    /** Locks a user account (optionally until lockUntil) on behalf of an admin and revokes all active sessions. */
+    @Transactional
+    public void lockAccountByAdmin(UUID adminId, UUID targetUserId, String reason, OffsetDateTime lockUntil) {
+        requireAdminUser(adminId);
+        if (reason == null || reason.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_LOCK", "Nhập lý do khóa tài khoản.");
+        }
+        validateLockUntil(reason, lockUntil);
+        UUID lockedId = jdbc.sql("SELECT id FROM users WHERE id = :id FOR UPDATE")
+                .param("id", targetUserId).query(UUID.class).optional()
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ACCOUNT_NOT_FOUND", "Không tìm thấy tài khoản."));
+        applyAccountLock(lockedId, reason.strip(), lockUntil);
+    }
+
+    private void validateLockUntil(String reason, OffsetDateTime lockUntil) {
+        if (reason != null && lockUntil != null && !lockUntil.isAfter(OffsetDateTime.now())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_LOCK", "Thời gian mở khóa phải ở tương lai.");
+        }
+    }
+
+    private void applyAccountLock(UUID userId, String reason, OffsetDateTime lockUntil) {
+        jdbc.sql("UPDATE users SET lock_reason = :reason, lock_until = :lockUntil WHERE id = :id")
+                .param("id", userId).param("reason", reason).param("lockUntil", lockUntil).update();
         if (reason != null) revokeCredentials(userId);
     }
 
     Optional<Account> lockAccount(String email) {
-        return jdbc.sql("""
-                SELECT id, email, full_name, username, role, password_hash, lock_reason FROM users
+        Optional<Account> account = jdbc.sql("""
+                SELECT id, email, full_name, username, role, password_hash, lock_reason, lock_until FROM users
                 WHERE email = lower(btrim(:email)) FOR UPDATE
                 """).param("email", email.strip()).query(Account.class).optional();
+        if (account.isPresent() && account.get().lockReason() != null
+                && account.get().lockUntil() != null
+                && !account.get().lockUntil().isAfter(OffsetDateTime.now())) {
+            Account expired = account.get();
+            jdbc.sql("UPDATE users SET lock_reason = NULL, lock_until = NULL WHERE id = :id")
+                    .param("id", expired.id()).update();
+            return Optional.of(new Account(expired.id(), expired.email(), expired.fullName(),
+                    expired.username(), expired.role(), expired.passwordHash(), null, null));
+        }
+        return account;
     }
 
     void updatePassword(UUID userId, String password) {
@@ -212,6 +261,15 @@ class AuthService {
         }
     }
 
+    private void requireAdminUser(UUID adminId) {
+        if (adminId == null) throw unauthorized();
+        var role = jdbc.sql("SELECT role FROM users WHERE id = :id AND lock_reason IS NULL")
+                .param("id", adminId).query(String.class).optional().orElse(null);
+        if (!Role.ADMIN.name().equals(role)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Bạn không có quyền quản lý tài khoản.");
+        }
+    }
+
     static ApiException unauthorized() {
         return new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Phiên đăng nhập không hợp lệ hoặc đã hết hạn.");
     }
@@ -238,12 +296,14 @@ class AuthService {
         }
     }
 
-    record Account(UUID id, String email, String fullName, String username, Role role, String passwordHash, String lockReason) {
+    record Account(UUID id, String email, String fullName, String username, Role role, String passwordHash,
+            String lockReason, OffsetDateTime lockUntil) {
         Identity identity() { return new Identity(id, email, fullName, username, role); }
     }
     record Identity(UUID id, String email, String fullName, String username, Role role) {}
     record Session(Identity user, OffsetDateTime expiresAt) {}
     record Login(String token, Session session) {}
     record SessionRow(UUID id, String email, String fullName, String username, Role role, OffsetDateTime expiresAt) {}
-    record AccountSummary(UUID id, String email, String fullName, String username, Role role, OffsetDateTime createdAt, String lockReason) {}
+    record AccountSummary(UUID id, String email, String fullName, String username, Role role, OffsetDateTime createdAt,
+            String lockReason, OffsetDateTime lockUntil) {}
 }

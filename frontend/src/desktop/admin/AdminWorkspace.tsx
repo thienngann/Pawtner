@@ -8,17 +8,19 @@ import postImage from '../../assets/desktop-home/pets.png'
 import avatar from '../../assets/search/pets.jpg'
 import {
   cleanCommentTargetId,
-  decisions,
+  decisionLabel,
   demoPost,
   moderationChangedEvent,
   moderationStorageKey,
   readModeration,
   reportKindLabels,
   reportsForEntity,
+  reportStatusAttr,
   resolveReportLinks,
   type EntityReportCriteria,
   type EntityReportGroup,
 } from '../../features/moderation/moderation'
+import { fetchAdminReportsApi } from '../../features/moderation/moderationApi'
 import { fetchPostByIdApi, fetchPostCommentsApi, resolveUserEmail, type DesktopFeedItem, type FeedCommentItem } from '../../features/feed/feedData'
 import { isUuid } from '../../features/profile/socialApi'
 import { signedInEmail } from '../../features/moderation/session'
@@ -60,13 +62,22 @@ export default function AdminWorkspace({ desktop }: { desktop: boolean }) {
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [moderation, setModeration] = useState(readModeration)
+  const [apiReportGroups, setApiReportGroups] = useState<EntityReportGroup[]>([])
+  const [reportVersion, setReportVersion] = useState(0)
   const readKey = `admin-notifications-read:${signedInEmail()}`
   const storageKey = `pawtner:settings:${readKey}`
   const [readIds, setReadIds] = useState(() => readPreference<string[]>(readKey, []))
   const read = new Set(readIds)
-  const items = adminActivityItems(apps ?? [], moderation, desktop)
+  const mergedGroups = mergeReportGroups(apiReportGroups, moderation)
+  const items = adminActivityItems(apps ?? [], mergedGroups, desktop)
     .map((item) => ({ ...item, unread: !read.has(item.id) }))
   const unread = items.filter((item) => item.unread)
+  const pendingShopCount = (apps ?? []).filter((app) => app.status === 'pending').length
+  const pendingReportCount = mergedGroups.filter((group) => !group.resolution).length
+  const tabCounts: Partial<Record<(typeof links)[number]['to'], number>> = {
+    shops: pendingShopCount,
+    reports: pendingReportCount,
+  }
 
   useEffect(() => {
     const request = new AbortController()
@@ -79,7 +90,19 @@ export default function AdminWorkspace({ desktop }: { desktop: boolean }) {
   }, [attempt, shopReviewQueueVersion])
 
   useEffect(() => {
-    const refreshModeration = () => setModeration(readModeration())
+    if (!desktop) return
+    const controller = new AbortController()
+    void fetchAdminReportsApi(undefined, controller.signal)
+      .then((groups) => { if (!controller.signal.aborted) setApiReportGroups(groups) })
+      .catch(() => { /* keep local sample fallback */ })
+    return () => controller.abort()
+  }, [desktop, reportVersion])
+
+  useEffect(() => {
+    const refreshModeration = () => {
+      setModeration(readModeration())
+      setReportVersion((value) => value + 1)
+    }
     const onStorage = (event: StorageEvent) => {
       if (event.key === moderationStorageKey || event.key === null) refreshModeration()
       if (event.key === storageKey || event.key === null) setReadIds(readPreference<string[]>(readKey, []))
@@ -97,6 +120,10 @@ export default function AdminWorkspace({ desktop }: { desktop: boolean }) {
     setAttempt((value) => value + 1)
   }
 
+  function refreshReports() {
+    setReportVersion((value) => value + 1)
+  }
+
   function markRead(ids: string[]) {
     const stored = readPreference<string[]>(readKey, [])
     const next = [...new Set([...stored, ...readIds, ...ids])]
@@ -109,14 +136,9 @@ export default function AdminWorkspace({ desktop }: { desktop: boolean }) {
   }
 
   function openActivityReport(targetId: string) {
-    const matched = moderation.reports.filter((report) => report.target.id === targetId)
-    const baseTarget = matched[0]?.target
-    if (!baseTarget) return
-    setActivityReport({
-      target: { ...baseTarget, text: moderation.captions[baseTarget.id] ?? baseTarget.text },
-      reports: matched,
-      resolution: moderation.resolutions[baseTarget.id],
-    })
+    const group = mergedGroups.find((item) => item.target.id === targetId)
+    if (!group) return
+    setActivityReport(group)
   }
 
   return (
@@ -137,14 +159,22 @@ export default function AdminWorkspace({ desktop }: { desktop: boolean }) {
         {error && <p role="alert" className="admin-error">{error}</p>}
         <h1>Hệ thống quản trị Pawtner</h1>
         <nav aria-label="Quản trị">
-          {links.filter(({ to }) => desktop || to === 'shops').map(({ to, label }) => <NavLink key={to} to={`/admin/${to}`}>{label}</NavLink>)}
+          {links.filter(({ to }) => desktop || to === 'shops').map(({ to, label }) => {
+            const count = tabCounts[to] ?? 0
+            return (
+              <NavLink key={to} to={`/admin/${to}`}>
+                <span>{label}</span>
+                {count > 0 && <span className="admin-tab-badge">{count > 99 ? '99+' : count}</span>}
+              </NavLink>
+            )
+          })}
         </nav>
         <Routes>
-          <Route path="shops" element={<ShopQueue key={search} apps={apps} failed={failed} refresh={refreshShops} />} />
-          {desktop && <><Route path="reports" element={<ReportQueue key={search} moderation={moderation} />} />
-          <Route path="reports/post/:targetId" element={<ReportedContentDetail kind="post" moderation={moderation} />} />
-          <Route path="reports/comment/:targetId" element={<ReportedContentDetail kind="comment" moderation={moderation} />} />
-          <Route path="accounts" element={<Accounts moderation={moderation} />} /></>}
+          <Route path="shops" element={<ShopQueue key={search} apps={apps} failed={failed} refresh={refreshShops} onRefreshReports={refreshReports} />} />
+          {desktop && <><Route path="reports" element={<ReportQueue key={search} groups={mergedGroups} onRefresh={refreshReports} />} />
+          <Route path="reports/post/:targetId" element={<ReportedContentDetail kind="post" groups={mergedGroups} onRefresh={refreshReports} />} />
+          <Route path="reports/comment/:targetId" element={<ReportedContentDetail kind="comment" groups={mergedGroups} onRefresh={refreshReports} />} />
+          <Route path="accounts" element={<Accounts moderation={moderation} groups={mergedGroups} onRefreshReports={refreshReports} />} /></>}
           <Route path="*" element={<Navigate to="/admin/shops" replace />} />
         </Routes>
       </main>
@@ -164,6 +194,7 @@ export default function AdminWorkspace({ desktop }: { desktop: boolean }) {
       {activityReport && (
         <ReportDecision
           group={activityReport}
+          onSaved={refreshReports}
           onClose={() => setActivityReport(undefined)}
           onOpenHistory={() => {
             const { target } = activityReport
@@ -203,19 +234,36 @@ export default function AdminWorkspace({ desktop }: { desktop: boolean }) {
 
 type Moderation = ReturnType<typeof readModeration>
 
-function ReportedContentDetail({ kind, moderation }: { kind: 'post' | 'comment'; moderation: Moderation }) {
+function mergeReportGroups(apiGroups: EntityReportGroup[], moderation: Moderation): EntityReportGroup[] {
+  const localMap = new Map<string, EntityReportGroup>()
+  for (const report of moderation.reports) {
+    const { target } = report
+    if (!localMap.has(target.id)) {
+      localMap.set(target.id, {
+        target: { ...target, text: moderation.captions[target.id] ?? target.text },
+        reports: [],
+        resolution: moderation.resolutions[target.id],
+      })
+    }
+    localMap.get(target.id)!.reports.push(report)
+  }
+  const seenTargetIds = new Set(apiGroups.map((group) => group.target.id))
+  const localGroups = [...localMap.values()].filter((group) => !seenTargetIds.has(group.target.id))
+  return [...apiGroups, ...localGroups]
+}
+
+function ReportedContentDetail({ kind, groups, onRefresh }: { kind: 'post' | 'comment'; groups: EntityReportGroup[]; onRefresh: () => void }) {
   const { targetId } = useParams()
   const decodedId = targetId ? decodeURIComponent(targetId) : ''
-  const { reports, resolutions, captions } = moderation
-  const matchedReports = reports.filter(({ target }) => (
+  const matchedGroup = groups.find(({ target }) => (
     target.kind === kind && (
       target.id === decodedId
       || (kind === 'comment' && cleanCommentTargetId(target) === decodedId)
     )
   ))
-  const baseTarget = matchedReports[0]?.target
-  const target = baseTarget ? { ...baseTarget, text: captions[baseTarget.id] ?? baseTarget.text } : undefined
-  const resolution = target ? resolutions[target.id] : undefined
+  const matchedReports = matchedGroup?.reports ?? []
+  const target = matchedGroup?.target
+  const resolution = matchedGroup?.resolution
   const links = target ? resolveReportLinks(target) : undefined
   const [livePost, setLivePost] = useState<DesktopFeedItem | null>(null)
   const [liveComments, setLiveComments] = useState<FeedCommentItem[] | null>(null)
@@ -268,8 +316,8 @@ function ReportedContentDetail({ kind, moderation }: { kind: 'post' | 'comment';
                 <h2 className="mt-2 text-lg font-bold text-[#4d1500]">{target.author}</h2>
                 {target.email && <small>{target.email}</small>}
               </div>
-              <span className="admin-chip" data-status={resolution?.decision === 'remove' ? 'rejected' : resolution?.decision === 'keep' ? 'approved' : 'pending'}>
-                {resolution ? (resolution.revised ? 'Đã chỉnh sửa' : decisions[resolution.decision]) : 'Chờ xử lý'}
+              <span className="admin-chip" data-status={reportStatusAttr(resolution?.decision)}>
+                {resolution ? (resolution.revised ? 'Đã chỉnh sửa' : decisionLabel(resolution.decision, target.kind)) : 'Chờ xử lý'}
               </span>
             </div>
 
@@ -318,14 +366,20 @@ function ReportedContentDetail({ kind, moderation }: { kind: 'post' | 'comment';
 
             {resolution && (
               <div className="admin-note admin-resolution">
-                <strong className="text-cocoa">{resolution.revised ? 'Tác giả đã chỉnh sửa' : decisions[resolution.decision]}</strong>
+                <strong className="text-cocoa">{resolution.revised ? 'Tác giả đã chỉnh sửa' : decisionLabel(resolution.decision, target.kind)}</strong>
                 <p>{resolution.note}</p>
-                {resolution.deadline && <small>Hạn chỉnh sửa {new Date(resolution.deadline).toLocaleString('vi-VN')}</small>}
+                {(resolution.lockDurationLabel || resolution.lockUntil) && (
+                  <small className="block">
+                    Thời gian khóa: {resolution.lockDurationLabel ?? 'Tùy chỉnh'}
+                    {resolution.lockUntil ? ` (đến ${new Date(resolution.lockUntil).toLocaleString('vi-VN')})` : ''}
+                  </small>
+                )}
+                {resolution.deadline && <small className="block">Hạn chỉnh sửa {new Date(resolution.deadline).toLocaleString('vi-VN')}</small>}
               </div>
             )}
 
             <div className="flex flex-wrap items-center gap-2 pt-1">
-              <Button size="compact" variant={resolution ? 'outline' : 'primary'} className="px-4" onClick={() => setDecisionGroup({ target, reports: matchedReports, resolution })}>
+              <Button size="compact" variant={resolution ? 'outline' : 'primary'} className="px-4" onClick={() => setDecisionGroup(matchedGroup)}>
                 {resolution ? 'Cập nhật quyết định' : 'Xem và xử lý'}
               </Button>
               {links?.targetPath && (
@@ -360,6 +414,7 @@ function ReportedContentDetail({ kind, moderation }: { kind: 'post' | 'comment';
           {decisionGroup && (
             <ReportDecision
               group={decisionGroup}
+              onSaved={onRefresh}
               onClose={() => setDecisionGroup(undefined)}
               onOpenHistory={() => {
                 setDecisionGroup(undefined)
@@ -395,7 +450,7 @@ function ReportedContentDetail({ kind, moderation }: { kind: 'post' | 'comment';
   )
 }
 
-function adminActivityItems(applications: ShopReview[], { reports, resolutions }: Moderation, desktop: boolean) {
+function adminActivityItems(applications: ShopReview[], reportGroups: EntityReportGroup[], desktop: boolean) {
   return [
     ...applications.filter(({ status }) => status === 'pending').map(({ id, type, date, name }) => ({
       id,
@@ -408,17 +463,19 @@ function adminActivityItems(applications: ShopReview[], { reports, resolutions }
       route: 'shops',
       query: id,
     })),
-    ...reports.filter(({ target }) => desktop && !resolutions[target.id]).map(({ id, target, reason, created }) => ({
-      id,
-      kind: 'report' as const,
-      targetId: target.id,
-      title: `Báo cáo ${reportKindLabels[target.kind].toLocaleLowerCase('vi')} của ${target.author}`,
-      detail: reason,
-      date: created,
-      icon: Flag,
-      route: 'reports',
-      query: target.author,
-    })),
+    ...reportGroups.filter((group) => desktop && !group.resolution).flatMap(({ target, reports }) =>
+      reports.map(({ id, reason, created }) => ({
+        id,
+        kind: 'report' as const,
+        targetId: target.id,
+        title: `Báo cáo ${reportKindLabels[target.kind].toLocaleLowerCase('vi')} của ${target.author}`,
+        detail: reason,
+        date: created,
+        icon: Flag,
+        route: 'reports',
+        query: target.author,
+      })),
+    ),
   ].sort((a, b) => Date.parse(b.date || '1970-01-01') - Date.parse(a.date || '1970-01-01'))
 }
 
@@ -617,7 +674,7 @@ function Filter({ value, onChange, label, options }: { value: string; onChange: 
   </div>
 }
 
-function ShopQueue({ apps, failed, refresh }: { apps?: ShopReview[]; failed: boolean; refresh: () => void }) {
+function ShopQueue({ apps, failed, refresh, onRefreshReports }: { apps?: ShopReview[]; failed: boolean; refresh: () => void; onRefreshReports: () => void }) {
   const [params] = useSearchParams()
   const [query, setQuery] = useState(() => params.get('q') ?? '')
   const [type, setType] = useState('')
@@ -728,6 +785,7 @@ function ShopQueue({ apps, failed, refresh }: { apps?: ShopReview[]; failed: boo
       {selectedReport && (
         <ReportDecision
           group={selectedReport.group}
+          onSaved={onRefreshReports}
           onClose={() => setSelectedReport(undefined)}
           onOpenHistory={() => {
             const targetShop = selectedReport.shop
@@ -740,7 +798,7 @@ function ShopQueue({ apps, failed, refresh }: { apps?: ShopReview[]; failed: boo
   )
 }
 
-function ReportQueue({ moderation }: { moderation: Moderation }) {
+function ReportQueue({ groups, onRefresh }: { groups: EntityReportGroup[]; onRefresh: () => void }) {
   const [params] = useSearchParams()
   const [query, setQuery] = useState(() => params.get('q') ?? '')
   const [status, setStatus] = useState('')
@@ -749,14 +807,8 @@ function ReportQueue({ moderation }: { moderation: Moderation }) {
   const [reason, setReason] = useState('')
   const [selected, select] = useState<ReportGroup>()
   const [historyEntity, setHistoryEntity] = useState<{ label: string; kind: 'account' | 'shop'; email?: string; criteria: EntityReportCriteria }>()
-  const { reports, resolutions, captions } = moderation
-  const groups = new Map<string, ReportGroup>()
-  for (const report of reports) {
-    const { target } = report
-    if (!groups.has(target.id)) groups.set(target.id, { target: { ...target, text: captions[target.id] ?? target.text }, reports: [], resolution: resolutions[target.id] })
-    groups.get(target.id)!.reports.push(report)
-  }
-  const rows = [...groups.values()].filter((row) => matches(query, row.target.text, row.target.author) &&
+  const allReports = groups.flatMap((group) => group.reports)
+  const rows = groups.filter((row) => matches(query, row.target.text, row.target.author) &&
     (!kind || row.target.kind === kind) &&
     (!status || (row.resolution?.decision ?? 'pending') === status) &&
     (!reason || row.reports.some((report) => report.reason === reason)))
@@ -778,10 +830,10 @@ function ReportQueue({ moderation }: { moderation: Moderation }) {
           <div className="admin-reports-extra-filters">
             <Filter value={reason} onChange={setReason} label="Lý do báo cáo" options={ [
               ['', 'Tất cả lý do'],
-              ...[...new Set([...reports.map((report) => report.reason).filter((item) => item !== 'Khác'), 'Khác'])]
+              ...[...new Set([...allReports.map((report) => report.reason).filter((item) => item !== 'Khác'), 'Khác'])]
                 .map((item): [string, string] => [item, item]),
             ] } />
-            <Filter value={status} onChange={setStatus} label="Trạng thái" options={ [['', 'Tất cả trạng thái'], ['pending', 'Chờ xử lý'], ...Object.entries(decisions)] } />
+            <Filter value={status} onChange={setStatus} label="Trạng thái" options={ [['', 'Tất cả trạng thái'], ['pending', 'Chờ xử lý'], ['keep', 'Giữ lại'], ['warn', 'Cảnh cáo'], ['remove', 'Gỡ bỏ'], ['lock', 'Khóa tài khoản']] } />
             <Filter value={sort} onChange={setSort} label="Sắp xếp báo cáo" options={ [['count', 'Báo cáo nhiều nhất'], ['newest', 'Mới nhất']] } />
           </div>
         </>}
@@ -789,12 +841,13 @@ function ReportQueue({ moderation }: { moderation: Moderation }) {
           <td><div className="admin-item"><span className="admin-symbol"><Flag size={18} /></span><div><strong>{row.target.text}</strong><small>{dateLabel(row.reports[0].created)}</small></div></div></td>
           <td><span className="admin-chip">{reportKindLabels[row.target.kind]}</span></td>
           <td>{row.target.author}</td><td>{row.reports[0].reason}</td><td>{row.reports.length}</td>
-          <td><span className="admin-chip" data-status={row.resolution?.decision === 'remove' ? 'rejected' : row.resolution?.decision === 'keep' ? 'approved' : 'pending'}>{row.resolution ? row.resolution.revised ? 'Đã chỉnh sửa' : decisions[row.resolution.decision] : 'Chờ xử lý'}</span></td>
+          <td><span className="admin-chip" data-status={reportStatusAttr(row.resolution?.decision)}>{row.resolution ? row.resolution.revised ? 'Đã chỉnh sửa' : decisionLabel(row.resolution.decision, row.target.kind) : 'Chờ xử lý'}</span></td>
           <td><Button className="px-4" size="compact" variant={row.resolution ? 'outline' : 'primary'} onClick={() => select(row)}>{row.resolution ? 'Chi tiết' : 'Xem và xử lý'}</Button></td>
         </tr>} />
       {selected && (
         <ReportDecision
           group={selected}
+          onSaved={onRefresh}
           onClose={() => select(undefined)}
           onOpenHistory={() => {
             const { target } = selected
@@ -832,7 +885,7 @@ function ReportQueue({ moderation }: { moderation: Moderation }) {
   )
 }
 
-function Accounts({ moderation }: { moderation: Moderation }) {
+function Accounts({ moderation, groups, onRefreshReports }: { moderation: Moderation; groups: EntityReportGroup[]; onRefreshReports: () => void }) {
   const [query, setQuery] = useState('')
   const [role, setRole] = useState('')
   const [status, setStatus] = useState('')
@@ -878,7 +931,11 @@ function Accounts({ moderation }: { moderation: Moderation }) {
           <Filter value={status} onChange={setStatus} label="Trạng thái" options={ [['', 'Tất cả trạng thái'], ['active', 'Hoạt động'], ['locked', 'Đã khóa']] } />
         </>}
         render={(row) => {
-          const summary = reportsForEntity(moderation, criteriaForAccount(row))
+          const localSummary = reportsForEntity(moderation, criteriaForAccount(row))
+          const apiCount = groups
+            .filter((group) => Boolean(group.moderationId) && (group.target.authorId === row.id || group.target.id === row.id))
+            .reduce((sum, group) => sum + group.reports.length, 0)
+          const totalReports = apiCount + localSummary.totalReports
           return <tr key={row.id}>
             <td><div className="admin-item"><span className="admin-symbol">{row.fullName.split(' ').slice(0, 2).map((part) => part[0]).join('').toUpperCase()}</span><strong>{row.fullName}</strong></div></td>
             <td>{row.email}</td><td>{roleLabels[row.role]}</td><td>{dateLabel(row.createdAt)}</td>
@@ -886,7 +943,7 @@ function Accounts({ moderation }: { moderation: Moderation }) {
             <td><div className="admin-actions">
               <Button className="gap-1.5 px-3" size="compact" variant="outline" onClick={() => setHistoryAccount(row)}>
                 <History size={14} aria-hidden="true" />
-                Lịch sử tố cáo{summary.totalReports > 0 ? ` (${summary.totalReports})` : ''}
+                Lịch sử tố cáo{totalReports > 0 ? ` (${totalReports})` : ''}
               </Button>
               <Button className="gap-1.5 px-3" size="compact" variant={row.lockReason ? 'primary' : 'outline'} onClick={() => select(row)}>
                 {row.lockReason ? <Unlock size={14} /> : <LockKeyhole size={14} />}{row.lockReason ? 'Mở khóa' : 'Khóa'}
@@ -895,8 +952,8 @@ function Accounts({ moderation }: { moderation: Moderation }) {
           </tr>
         }} />
       {selected && <AccountDecision account={selected} onClose={() => select(undefined)}
-        onSaved={(lockReason) => {
-          setAccounts((current) => current?.map((row) => row.id === selected.id ? { ...row, lockReason } : row))
+        onSaved={(lockReason, lockUntil) => {
+          setAccounts((current) => current?.map((row) => row.id === selected.id ? { ...row, lockReason, lockUntil: lockUntil ?? null } : row))
           if (selected.email === signedInEmail()) void refreshAuthSession()
           select(undefined)
         }} />}
@@ -919,6 +976,7 @@ function Accounts({ moderation }: { moderation: Moderation }) {
       {selectedReport && (
         <ReportDecision
           group={selectedReport.group}
+          onSaved={onRefreshReports}
           onClose={() => setSelectedReport(undefined)}
           onOpenHistory={() => {
             const targetAccount = selectedReport.account

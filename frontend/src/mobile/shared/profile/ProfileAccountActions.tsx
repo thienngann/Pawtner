@@ -1,8 +1,9 @@
 import { ChevronDown, History, X } from 'lucide-react'
 import { useId, useState } from 'react'
 import { readBlockedAccounts, setAccountBlocked } from '../../../features/settings/accountPreferences'
-import { getDevSocialUser, resolveBackendUserId, socialApi } from '../../../features/profile/socialApi'
+import { getDevSocialUser, isUuid, resolveBackendUserId, socialApi } from '../../../features/profile/socialApi'
 import { sendReport } from '../../../features/moderation/moderation'
+import { ModerationApiError, submitReportApi } from '../../../features/moderation/moderationApi'
 import { signedInEmail } from '../../../features/moderation/session'
 import { resolveUserEmail } from '../../../features/feed/feedData'
 import { ReportHistoryPanel } from '../../../features/moderation/ReportHistoryPanel'
@@ -46,6 +47,7 @@ function AccountReport({
   const noteId = useId()
   const [sentMessage, setSentMessage] = useState('')
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
 
   return (
     <ProfileDialog title={isShop ? 'Báo cáo cửa hàng' : 'Báo cáo tài khoản'} onClose={onClose}>
@@ -53,8 +55,9 @@ function AccountReport({
         <p role="status" className="px-4 py-8 text-center text-sm font-semibold">{sentMessage}</p>
       ) : (
         <form
-          onSubmit={(event) => {
+          onSubmit={async (event) => {
             event.preventDefault()
+            if (busy) return
             const reporter = signedInEmail() || resolveUserEmail()
             if (!reporter) {
               setError('Đăng nhập để gửi báo cáo.')
@@ -64,6 +67,31 @@ function AccountReport({
             const reason = String(form.get('reason') ?? '').trim()
             const note = String(form.get('note') ?? '').trim()
             if (!reason) return
+            const apiTargetId = isShop
+              ? (isUuid(accountId) ? accountId : undefined)
+              : (backendUserId && isUuid(backendUserId) ? backendUserId : (isUuid(accountId) ? accountId : undefined))
+            if (apiTargetId) {
+              setBusy(true)
+              setError('')
+              try {
+                await submitReportApi({
+                  targetType: isShop ? 'SHOP' : 'ACCOUNT',
+                  targetId: apiTargetId,
+                  reason,
+                  details: note,
+                })
+                setSentMessage('Đã gửi báo cáo. Bạn sẽ nhận được kết quả trong Thông báo.')
+              } catch (cause) {
+                if (cause instanceof ModerationApiError && cause.status === 409) {
+                  setSentMessage(isShop ? 'Bạn đã báo cáo cửa hàng này.' : 'Bạn đã báo cáo tài khoản này.')
+                } else {
+                  setError(cause instanceof Error ? cause.message : 'Không thể gửi báo cáo. Vui lòng thử lại.')
+                }
+              } finally {
+                setBusy(false)
+              }
+              return
+            }
             try {
               const saved = sendReport(
                 {
@@ -118,7 +146,7 @@ function AccountReport({
             </div>
           </div>
           {error && <p role="alert" className="text-xs font-semibold text-booking-danger">{error}</p>}
-          <Button type="submit" size="compact" className="self-end !min-h-8 px-2.5 !text-[13px] max-lg:!min-h-10 max-lg:px-4">Xác nhận báo cáo</Button>
+          <Button type="submit" disabled={busy} size="compact" className="self-end !min-h-8 px-2.5 !text-[13px] max-lg:!min-h-10 max-lg:px-4">{busy ? 'Đang gửi…' : 'Xác nhận báo cáo'}</Button>
         </form>
       )}
     </ProfileDialog>

@@ -1,78 +1,87 @@
 package pawtner.features.chat.api;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import pawtner.common.ApiException;
 import pawtner.features.chat.model.ChatMessageItem;
-import pawtner.features.chat.store.ChatStore;
+import pawtner.features.chat.service.ChatService;
+import pawtner.notification.CurrentUserResolver;
 
 @RestController
 @RequestMapping("/api/chat")
 public class ChatController {
-    private final ChatStore store = new ChatStore();
+    private final ChatService chat;
+    private final ObjectProvider<CurrentUserResolver> resolvers;
 
-    @ExceptionHandler(ChatStore.ServiceException.class)
-    public ResponseEntity<Map<String, String>> handleServiceError(ChatStore.ServiceException ex) {
-        return ResponseEntity.status(ex.statusCode).body(Map.of("error", ex.getMessage()));
+    public ChatController(ChatService chat, ObjectProvider<CurrentUserResolver> resolvers) {
+        this.chat = chat;
+        this.resolvers = resolvers;
+    }
+
+    @GetMapping("/conversations")
+    public List<ChatService.ConversationSummary> listConversations(HttpServletRequest request) {
+        return chat.listConversations(requireUser(request));
     }
 
     @GetMapping("/messages")
-    public List<ChatMessageItem> getMessages(@RequestParam String conversationId) {
-        return store.getMessages(conversationId);
+    public List<ChatMessageItem> getMessages(HttpServletRequest request, @RequestParam String conversationId) {
+        return chat.getMessages(requireUser(request), conversationId);
     }
 
     @PostMapping("/messages")
     @ResponseStatus(HttpStatus.CREATED)
     public ChatMessageItem sendMessage(
+            HttpServletRequest request,
             @RequestParam(required = false) String conversationId,
-            @RequestHeader(value = "X-User-Email", required = false) String requesterEmail,
             @RequestBody Map<String, Object> body) {
         String targetConvId = conversationId != null && !conversationId.isBlank()
                 ? conversationId
                 : String.valueOf(body.getOrDefault("conversationId", ""));
         String text = String.valueOf(body.getOrDefault("text", ""));
-        String senderName = body.get("senderName") instanceof String s ? s : null;
-        return store.sendMessage(targetConvId, requesterEmail, senderName, text);
+        return chat.sendMessage(requireUser(request), targetConvId, text);
     }
 
     @PostMapping("/messages/recall")
-    public Map<String, Object> recallMessage(
-            @RequestHeader(value = "X-User-Email", required = false) String requesterEmail,
-            @RequestBody Map<String, Object> body) {
+    public Map<String, Object> recallMessage(HttpServletRequest request, @RequestBody Map<String, Object> body) {
         String convId = String.valueOf(body.getOrDefault("conversationId", ""));
         String messageId = String.valueOf(body.getOrDefault("messageId", ""));
-        return store.recallMessage(convId, messageId, requesterEmail);
+        return chat.recallMessage(requireUser(request), convId, messageId);
     }
 
     @PostMapping("/read")
-    public Map<String, Object> markRead(
-            @RequestHeader(value = "X-User-Email", required = false) String requesterEmail,
-            @RequestBody Map<String, Object> body) {
+    public Map<String, Object> markRead(HttpServletRequest request, @RequestBody Map<String, Object> body) {
         String convId = String.valueOf(body.getOrDefault("conversationId", ""));
-        return store.markRead(convId, requesterEmail);
+        return chat.markRead(requireUser(request), convId);
     }
 
     @PostMapping("/settings")
-    public Map<String, Object> updateSettings(
-            @RequestHeader(value = "X-User-Email", required = false) String requesterEmail,
-            @RequestBody Map<String, Object> body) {
+    public Map<String, Object> updateSettings(HttpServletRequest request, @RequestBody Map<String, Object> body) {
         String convId = String.valueOf(body.getOrDefault("conversationId", ""));
         String nickname = body.get("nickname") instanceof String s ? s : null;
         Boolean muted = body.get("muted") instanceof Boolean b ? b : null;
-        return store.updateSettings(convId, requesterEmail, nickname, muted);
+        return chat.updateSettings(requireUser(request), convId, nickname, muted);
     }
 
     @PostMapping("/report")
     @ResponseStatus(HttpStatus.CREATED)
-    public Map<String, Object> report(
-            @RequestHeader(value = "X-User-Email", required = false) String requesterEmail,
-            @RequestBody Map<String, Object> body) {
+    public Map<String, Object> report(HttpServletRequest request, @RequestBody Map<String, Object> body) {
         String convId = String.valueOf(body.getOrDefault("conversationId", ""));
         String targetName = String.valueOf(body.getOrDefault("targetName", ""));
         String reason = String.valueOf(body.getOrDefault("reason", ""));
         String note = body.get("note") instanceof String s ? s : "";
-        return store.reportConversation(convId, targetName, reason, note, requesterEmail);
+        return chat.reportConversation(requireUser(request), convId, targetName, reason, note);
+    }
+
+    private UUID requireUser(HttpServletRequest request) {
+        var resolver = resolvers.getIfAvailable();
+        if (resolver == null) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Vui lòng đăng nhập.");
+        }
+        return resolver.resolve(request, false);
     }
 }

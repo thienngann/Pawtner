@@ -15,6 +15,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pawtner.common.ApiException;
+import pawtner.moderation.ModerationVisibility;
 import pawtner.notification.NotificationService;
 import pawtner.notification.NotificationType;
 
@@ -25,10 +26,12 @@ public class SocialService {
 
     private final JdbcClient jdbc;
     private final NotificationService notifications;
+    private final ModerationVisibility moderation;
 
-    public SocialService(JdbcClient jdbc, NotificationService notifications) {
+    public SocialService(JdbcClient jdbc, NotificationService notifications, ModerationVisibility moderation) {
         this.jdbc = jdbc;
         this.notifications = notifications;
+        this.moderation = moderation;
     }
 
     public record Profile(UUID id, String username, String fullName, String avatarUrl, LocalDate birthday, String gender,
@@ -93,6 +96,7 @@ public class SocialService {
 
     public PublicProfile publicProfile(UUID viewerId, UUID targetId) {
         ensureAccount(targetId);
+        if (moderation.isAccountHidden(targetId) && !moderation.isAdmin(viewerId)) throw notFound();
         Privacy targetPrivacy = privacy(targetId);
         if (!canView(viewerId, targetId, targetPrivacy.profile())) throw notFound();
         boolean canViewPets = canView(viewerId, targetId, targetPrivacy.pets())
@@ -138,16 +142,17 @@ public class SocialService {
         var candidates = jdbc.sql("""
                 SELECT u.id, u.username, u.full_name, u.avatar_url, u.bio, u.profile_visibility,
                        (SELECT count(*) FROM friendships f WHERE f.user_low_id = u.id OR f.user_high_id = u.id) AS follower_count,
-                       (SELECT COALESCE(SUM(p.likes), 0) FROM posts p WHERE p.user_id = u.id) AS likes_count
+                       (SELECT COALESCE(SUM(p.likes), 0) FROM posts p WHERE p.user_id = u.id AND %3$s) AS likes_count
                 FROM users u
                 WHERE u.role <> 'ADMIN'
+                  AND %4$s
                   AND (CAST(:viewer AS uuid) IS NULL OR u.id <> CAST(:viewer AS uuid))
                   AND (strpos(translate(lower(u.full_name), '%1$s', '%2$s'), :q) > 0
                     OR strpos(lower(u.username), :q) > 0
                     OR strpos(translate(lower(u.bio), '%1$s', '%2$s'), :q) > 0)
                 ORDER BY strpos(translate(lower(u.full_name), '%1$s', '%2$s'), :q) > 0 DESC, u.full_name, u.id
                 LIMIT 50
-                """.formatted(VI_ACCENTS, VI_PLAIN)).param("viewer", viewerId).param("q", q)
+                """.formatted(VI_ACCENTS, VI_PLAIN, ModerationVisibility.POST_NOT_HIDDEN_SQL, ModerationVisibility.ACCOUNT_NOT_HIDDEN_SQL)).param("viewer", viewerId).param("q", q)
                 .query((row, n) -> new Candidate(row.getObject("id", UUID.class), row.getString("username"),
                         row.getString("full_name"), row.getString("avatar_url"), row.getString("bio"),
                         row.getString("profile_visibility"), row.getLong("follower_count"), row.getLong("likes_count")))

@@ -82,4 +82,30 @@ public class NotificationRepository {
                 """ + COLUMNS).param("userId", userId).param("type", type.name())
                 .param("title", title).param("body", body).param("url", url).query(mapper()).single();
     }
+
+    public Item insertIdempotent(
+            UUID userId,
+            NotificationType type,
+            String title,
+            String body,
+            String url,
+            String dataJson,
+            String eventKey) {
+        return jdbc.sql("""
+                INSERT INTO notifications (user_id, type, title, body, url, data, event_key)
+                VALUES (:userId, :type, :title, :body, :url, CAST(:data AS jsonb), :eventKey)
+                ON CONFLICT (user_id, event_key) WHERE event_key IS NOT NULL DO NOTHING
+                RETURNING
+                """ + COLUMNS)
+                .param("userId", userId)
+                .param("type", type.name())
+                .param("title", title)
+                .param("body", body)
+                .param("url", url)
+                .param("data", dataJson)
+                .param("eventKey", eventKey)
+                .query(mapper())
+                .optional()
+                .orElse(null);
+    }
 }

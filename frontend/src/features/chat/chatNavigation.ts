@@ -1,19 +1,13 @@
 import { useEffect, useState } from 'react'
-import { thuHaBooking } from '../booking/shopBookingSample'
+import { useAuthSession } from '../auth/authSession'
+import { appointmentChangeEvent } from '../booking/appointmentEvents'
+import { signedInEmail } from '../moderation/session'
+import { fetchRemoteConversations } from './chatMessages'
 
-const readChatsKey = 'pawtner:read-chats:v2'
 const changeEvent = 'pawtner:chat-read-state-changed'
-const customerUnreadConversations = ['mai-chi']
-const ownerUnreadConversations = [thuHaBooking.customerConversationId, 'customer-duc-nam']
 
-export function readUnreadChatConversationCount(shopOwner: boolean) {
-  try {
-    const readIds = new Set((localStorage.getItem(readChatsKey) ?? '').split(',').filter(Boolean))
-    const unreadIds = shopOwner ? ownerUnreadConversations : customerUnreadConversations
-    return unreadIds.filter((id) => !readIds.has(id)).length
-  } catch {
-    return 0
-  }
+export function readUnreadChatConversationCount() {
+  return 0
 }
 
 export function notifyChatReadStateChanged() {
@@ -21,17 +15,39 @@ export function notifyChatReadStateChanged() {
 }
 
 export function useUnreadChatConversationCount(shopOwner: boolean) {
-  const [count, setCount] = useState(() => readUnreadChatConversationCount(shopOwner))
+  const session = useAuthSession()
+  const sessionUserId = session?.user?.id
+  const account = session?.user?.email ?? signedInEmail()
+  const [count, setCount] = useState(0)
 
   useEffect(() => {
-    const refresh = () => setCount(readUnreadChatConversationCount(shopOwner))
-    window.addEventListener(changeEvent, refresh)
-    window.addEventListener('storage', refresh)
-    return () => {
-      window.removeEventListener(changeEvent, refresh)
-      window.removeEventListener('storage', refresh)
+    let cancelled = false
+    const refresh = async () => {
+      const list = await fetchRemoteConversations(account)
+      if (cancelled) return
+      const unread = list.filter((rc) => {
+        if (rc.unreadCount <= 0) return false
+        if (shopOwner) {
+          return rc.kind === 'SHOP_CUSTOMER' && (!sessionUserId || rc.customerId !== sessionUserId)
+        }
+        return rc.kind === 'DIRECT' || (rc.kind === 'SHOP_CUSTOMER' && (!sessionUserId || rc.customerId === sessionUserId))
+      }).length
+      setCount(unread)
     }
-  }, [shopOwner])
+    void refresh()
+    const onRefresh = () => { void refresh() }
+    window.addEventListener(changeEvent, onRefresh)
+    window.addEventListener(appointmentChangeEvent, onRefresh)
+    window.addEventListener('storage', onRefresh)
+    const timer = window.setInterval(onRefresh, 10000)
+    return () => {
+      cancelled = true
+      window.removeEventListener(changeEvent, onRefresh)
+      window.removeEventListener(appointmentChangeEvent, onRefresh)
+      window.removeEventListener('storage', onRefresh)
+      window.clearInterval(timer)
+    }
+  }, [account, sessionUserId, shopOwner])
 
   return count
 }

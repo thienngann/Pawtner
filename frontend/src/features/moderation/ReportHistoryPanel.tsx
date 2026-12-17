@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Button from '../../shared/ui/Button'
 import {
-  decisions,
+  decisionLabel,
   moderationChangedEvent,
   moderationStorageKey,
   readModeration,
@@ -13,6 +13,8 @@ import {
   type EntityReportCriteria,
   type EntityReportGroup,
 } from './moderation'
+import { fetchEntityReportHistoryApi } from './moderationApi'
+import { isUuid } from '../profile/socialApi'
 
 const filterTabs = [
   ['all', 'Tất cả'],
@@ -36,11 +38,16 @@ export function ReportHistoryPanel({
   onNavigate?: () => void
 }) {
   const [moderation, setModeration] = useState(readModeration)
+  const [apiGroups, setApiGroups] = useState<EntityReportGroup[]>([])
+  const [version, setVersion] = useState(0)
   const [filter, setFilter] = useState<'all' | 'pending' | 'resolved'>('all')
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({})
 
   useEffect(() => {
-    const refresh = () => setModeration(readModeration())
+    const refresh = () => {
+      setModeration(readModeration())
+      setVersion((v) => v + 1)
+    }
     const onStorage = (event: StorageEvent) => {
       if (event.key === moderationStorageKey || event.key === null) refresh()
     }
@@ -52,7 +59,23 @@ export function ReportHistoryPanel({
     }
   }, [])
 
-  const { groups, totalReports, pendingTargets, resolvedTargets } = reportsForEntity(moderation, criteria)
+  useEffect(() => {
+    const userId = criteria.id && isUuid(criteria.id) ? criteria.id : undefined
+    const shopId = criteria.shopId && isUuid(criteria.shopId) ? criteria.shopId : undefined
+    if (!userId && !shopId) return
+    const controller = new AbortController()
+    void fetchEntityReportHistoryApi({ userId, shopId }, controller.signal)
+      .then((rows) => { if (!controller.signal.aborted) setApiGroups(rows) })
+      .catch(() => { /* keep local fallback */ })
+    return () => controller.abort()
+  }, [criteria.id, criteria.shopId, version])
+
+  const localSummary = reportsForEntity(moderation, criteria)
+  const apiTargetIds = new Set(apiGroups.map((g) => g.target.id))
+  const groups = [...apiGroups, ...localSummary.groups.filter((g) => !apiTargetIds.has(g.target.id))]
+  const totalReports = groups.reduce((sum, g) => sum + g.reports.length, 0)
+  const resolvedTargets = groups.filter((g) => Boolean(g.resolution)).length
+  const pendingTargets = groups.length - resolvedTargets
   const visibleGroups = groups.filter((group) => {
     if (filter === 'pending') return !group.resolution
     if (filter === 'resolved') return Boolean(group.resolution)
@@ -120,9 +143,9 @@ export function ReportHistoryPanel({
             const statusText = resolution
               ? resolution.revised
                 ? 'Đã chỉnh sửa'
-                : decisions[resolution.decision]
+                : decisionLabel(resolution.decision, target.kind)
               : 'Chờ xử lý'
-            const statusClass = resolution?.decision === 'remove'
+            const statusClass = resolution?.decision === 'remove' || resolution?.decision === 'lock'
               ? 'bg-[#fcece7] text-[#a53124]'
               : resolution?.decision === 'keep' || resolution?.revised
                 ? 'bg-[#e7f3ec] text-[#21634d]'
@@ -165,7 +188,7 @@ export function ReportHistoryPanel({
                     </span>
                   </div>
                   <span className={`inline-flex items-center gap-1 rounded-pill px-2.5 py-1 text-[11px] font-bold ${statusClass}`}>
-                    {resolution?.decision === 'remove' ? <AlertTriangle size={12} aria-hidden="true" /> : resolution ? <CheckCircle2 size={12} aria-hidden="true" /> : <Clock3 size={12} aria-hidden="true" />}
+                    {resolution?.decision === 'remove' || resolution?.decision === 'lock' ? <AlertTriangle size={12} aria-hidden="true" /> : resolution && resolution.decision !== 'warn' ? <CheckCircle2 size={12} aria-hidden="true" /> : <Clock3 size={12} aria-hidden="true" />}
                     {statusText}
                   </span>
                 </div>
@@ -178,6 +201,12 @@ export function ReportHistoryPanel({
                   <div className="mt-3 rounded-xl border border-[#dfad58]/50 bg-[#fff8eb] p-3 text-xs">
                     <strong className="text-cocoa">Kết quả xử lý: {statusText}</strong>
                     <p className="mt-1 text-ink">{resolution.note}</p>
+                    {(resolution.lockDurationLabel || resolution.lockUntil) && (
+                      <p className="mt-1 text-muted">
+                        Thời gian khóa: {resolution.lockDurationLabel ?? 'Tùy chỉnh'}
+                        {resolution.lockUntil ? ` (đến ${new Date(resolution.lockUntil).toLocaleString('vi-VN')})` : ''}
+                      </p>
+                    )}
                     {resolution.deadline && (
                       <p className="mt-1 text-muted">Hạn chỉnh sửa: {new Date(resolution.deadline).toLocaleString('vi-VN')}</p>
                     )}

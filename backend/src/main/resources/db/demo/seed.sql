@@ -27,11 +27,11 @@ ON CONFLICT (id) DO NOTHING;
 INSERT INTO shops (id, owner_id, name, address, phone, opening_hours, image_url, category, description) VALUES
     ('00000000-0000-4000-8000-000000000301', '00000000-0000-4000-8000-000000000102', 'Nhà Của Cún Mèo', '123 Nguyễn Đình Chiểu, Phường Xuân Hòa, TP. Hồ Chí Minh', '028 3822 4567', '08:00 - 20:00', '/demo/shops/shorthair.jpg', 'Pet shop', 'Cửa hàng thú cưng và dịch vụ chăm sóc lông cho chó, mèo.'),
     ('00000000-0000-4000-8000-000000000302', '00000000-0000-4000-8000-000000000102', 'PetLovers Store', '111, Tố Hữu, Quận 1', '0123456789', '08:00 - 21:00', '/demo/shops/shorthair.jpg', 'Pet shop', 'Cửa hàng thú cưng'),
-    ('00000000-0000-4000-8000-000000000303', '00000000-0000-4000-8000-000000000102', 'Bệnh viện thú y PetPro', '18, Nguyễn Cơ Thạch, TP. Thủ Đức', '0000000001', '08:00 - 20:00', '/demo/shops/pets.jpg', 'Thú y', 'Bệnh viện thú y'),
-    ('00000000-0000-4000-8000-000000000304', '00000000-0000-4000-8000-000000000102', 'PetCare PawPaw', '35, Nguyễn Thị Thập, Quận 7', '0000000002', '09:00 - 20:30', '/demo/shops/window-pets.jpg', 'Pet shop', 'Cửa hàng thú cưng'),
+    ('00000000-0000-4000-8000-000000000303', '00000000-0000-4000-8000-000000000114', 'Bệnh viện thú y PetPro', '18, Nguyễn Cơ Thạch, TP. Thủ Đức', '0000000001', '08:00 - 20:00', '/demo/shops/pets.jpg', 'Thú y', 'Bệnh viện thú y'),
+    ('00000000-0000-4000-8000-000000000304', '00000000-0000-4000-8000-000000000115', 'PetCare PawPaw', '35, Nguyễn Thị Thập, Quận 7', '0000000002', '09:00 - 20:30', '/demo/shops/window-pets.jpg', 'Pet shop', 'Cửa hàng thú cưng'),
     ('00000000-0000-4000-8000-000000000305', '00000000-0000-4000-8000-000000000102', 'PawCare Clinic', '42, Nguyễn Duy Trinh, TP. Thủ Đức', '0000000003', '08:00 - 20:00', '/demo/shops/shorthair.jpg', 'Thú y', 'Phòng khám thú y'),
     ('00000000-0000-4000-8000-000000000306', '00000000-0000-4000-8000-000000000102', 'Milu Pet Spa', '27, Nguyễn Gia Trí, Bình Thạnh', '0000000004', '09:00 - 20:00', '/demo/shops/window-pets.jpg', 'Pet shop', 'Spa thú cưng'),
-    ('00000000-0000-4000-8000-000000000307', '00000000-0000-4000-8000-000000000102', 'Happy Paws Hotel', '15, Xuân Thủy, TP. Thủ Đức', '0000000005', '07:00 - 22:00', '/demo/shops/pets.jpg', 'Khách sạn thú cưng', 'Khách sạn thú cưng')
+    ('00000000-0000-4000-8000-000000000307', '00000000-0000-4000-8000-000000000116', 'Happy Paws Hotel', '15, Xuân Thủy, TP. Thủ Đức', '0000000005', '07:00 - 22:00', '/demo/shops/pets.jpg', 'Khách sạn thú cưng', 'Khách sạn thú cưng')
 ON CONFLICT (id) DO NOTHING;
 
 -- Publish five demo shops and fill missing map coordinates on existing demo databases.
@@ -49,7 +49,12 @@ FROM (VALUES
     ('00000000-0000-4000-8000-000000000307'::uuid, 10.8051, 106.7327)
 ) AS demo(id, latitude, longitude)
 WHERE shop.id = demo.id
-  AND shop.owner_id = '00000000-0000-4000-8000-000000000102'
+  AND shop.owner_id IN (
+      '00000000-0000-4000-8000-000000000102',
+      '00000000-0000-4000-8000-000000000114',
+      '00000000-0000-4000-8000-000000000115',
+      '00000000-0000-4000-8000-000000000116'
+  )
   AND (shop.approved_at IS NULL OR shop.activated_at IS NULL OR shop.latitude IS NULL);
 
 INSERT INTO services (id, shop_id, name, price, description, duration_minutes) VALUES

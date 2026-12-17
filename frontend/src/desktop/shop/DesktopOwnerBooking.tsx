@@ -1,4 +1,5 @@
 import { changeOwnerAppointment, saveAppointmentResult } from '../../features/booking/appointmentApi'
+import { bookingNotificationEvent } from '../../features/booking/appointmentEvents'
 import useOwnerServerAppointments from '../../features/booking/useOwnerServerAppointments'
 import { CalendarDays, Check, ChevronLeft, ChevronRight, ClipboardCheck, Download, Play, Plus, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -63,8 +64,16 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
 
   useEffect(() => {
     const reload = () => setItems(readOwnerAppointments(false))
+    const onBookingNotice = (event: Event) => {
+      const detail = (event as CustomEvent<{ body?: string }>).detail
+      if (detail?.body) setNotice(detail.body)
+    }
     window.addEventListener('storage', reload)
-    return () => window.removeEventListener('storage', reload)
+    window.addEventListener(bookingNotificationEvent, onBookingNotice)
+    return () => {
+      window.removeEventListener('storage', reload)
+      window.removeEventListener(bookingNotificationEvent, onBookingNotice)
+    }
   }, [])
 
   const server = useOwnerServerAppointments()

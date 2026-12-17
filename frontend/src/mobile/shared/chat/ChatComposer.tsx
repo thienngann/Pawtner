@@ -9,11 +9,22 @@ import Button from '../../../shared/ui/Button'
 import SendButton from '../../../shared/ui/SendButton'
 import { ChatAttachmentImage } from './ChatAttachments'
 
-export default function ChatComposer({ shopOwner, desktop, ready, busy, onSend }: {
+export type ComposerQuotedAppointment = {
+  id: string
+  reference?: string
+  pet: string
+  date: string
+  service: string
+}
+
+export default function ChatComposer({ shopOwner, desktop, ready, busy, quotedAppointment, focusSeq, onClearQuotedAppointment, onSend }: {
   shopOwner: boolean
   desktop: boolean
   ready: boolean
   busy: boolean
+  quotedAppointment?: ComposerQuotedAppointment
+  focusSeq?: number
+  onClearQuotedAppointment?: () => void
   onSend: (text: string, attachments: ChatAttachment[]) => Promise<boolean>
 }) {
   const [draft, setDraft] = useState('')
@@ -29,6 +40,10 @@ export default function ChatComposer({ shopOwner, desktop, ready, busy, onSend }
   useEffect(() => {
     if (busy) setPickerOpen(false)
   }, [busy])
+
+  useEffect(() => {
+    if (focusSeq) textInput.current?.focus()
+  }, [focusSeq])
 
   useEffect(() => {
     if (!pickerOpen) return
@@ -123,6 +138,27 @@ export default function ChatComposer({ shopOwner, desktop, ready, busy, onSend }
   return (
     <form onSubmit={submit} className={`relative flex shrink-0 flex-col gap-2 px-2 py-2.5 text-cocoa ${desktop ? 'pt-4' : 'border-t border-auth-line'}`}>
       {shopOwner && <p className="text-xs font-medium text-muted">Đang trả lời với tư cách {readPublishedShop().name}</p>}
+      {quotedAppointment && (
+        <div className="flex items-center justify-between gap-2 rounded-field border border-amber/50 bg-auth-cream/70 px-3 py-1.5 text-xs">
+          <div className="min-w-0">
+            <p className="truncate font-bold text-cocoa">
+              Đang hỏi về lịch #{quotedAppointment.reference ?? quotedAppointment.id.slice(-6).toUpperCase()} · {quotedAppointment.pet}
+            </p>
+            <p className="truncate text-[11px] font-medium text-muted">
+              {quotedAppointment.date} · {quotedAppointment.service}
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={busy}
+            aria-label="Bỏ đính kèm lịch hẹn"
+            onClick={onClearQuotedAppointment}
+            className="grid size-6 shrink-0 place-items-center rounded-full text-cocoa hover:bg-amber/20 focus-visible:outline-amber"
+          >
+            <X size={14} aria-hidden="true" />
+          </button>
+        </div>
+      )}
       {attachments.length > 0 && (
         <ul aria-label="Tệp chờ gửi" className="flex gap-2 overflow-x-auto px-1 py-1">
           {attachments.map(({ id, kind, file }) => (

@@ -1,4 +1,5 @@
 import { cancelMyAppointment, customerBookingItem, getAppointmentReview, getMyAppointments, saveAppointmentReview } from '../../../features/booking/appointmentApi'
+import { appointmentChangeEvent, bookingNotificationEvent } from '../../../features/booking/appointmentEvents'
 import type { ServerAppointment } from '../../../features/booking/appointmentApi'
 import { errorMessage } from '../../../features/shops/shopManagementApi'
 import { getShop, shopBookingServices } from '../../../features/shops/shopApi'
@@ -199,6 +200,20 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
   const rebookPlace = !rebookShopId && active?.mode === 'rebook' && (activeAppointment?.shopId === shopPlace.id
     ? currentShopBookingPlace()
     : places.find(({ id }) => id === activeAppointment?.shopId))
+
+  useEffect(() => {
+    const refresh = () => retry((current) => current + 1)
+    const onBookingNotice = (event: Event) => {
+      const detail = (event as CustomEvent<{ body?: string }>).detail
+      if (detail?.body) setNotice(detail.body)
+    }
+    window.addEventListener(appointmentChangeEvent, refresh)
+    window.addEventListener(bookingNotificationEvent, onBookingNotice)
+    return () => {
+      window.removeEventListener(appointmentChangeEvent, refresh)
+      window.removeEventListener(bookingNotificationEvent, onBookingNotice)
+    }
+  }, [])
 
   useEffect(() => {
     const request = new AbortController()

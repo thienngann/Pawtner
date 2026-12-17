@@ -13,12 +13,13 @@ import { initialsFromName } from '../../features/profile/socialApi'
 import VietmapCanvas from '../../features/places/VietmapCanvas'
 import { reviewShopRequest, shopStatuses } from '../../features/profile/shop/shopRegistration'
 import type { ShopRegistration, ShopReview } from '../../features/profile/shop/shopRegistration'
-import { decisions, demoPost, readModeration, reportKindLabels, resolveReportLinks, resolveReports } from '../../features/moderation/moderation'
+import { decisionLabel, decisionOptionsForKind, demoPost, reportKindLabels, resolveReportLinks, resolveReports } from '../../features/moderation/moderation'
+import { decideAdminReportApi, ModerationApiError } from '../../features/moderation/moderationApi'
 import { authApi, AuthError, authMessage, type AccountSummary } from '../../features/auth/authApi'
-import type { Decision, EntityReportCriteria, EntityReportGroup, Report, ReportTarget } from '../../features/moderation/moderation'
+import type { Decision, EntityReportCriteria, EntityReportGroup } from '../../features/moderation/moderation'
 import { ReportHistoryPanel } from '../../features/moderation/ReportHistoryPanel'
 
-export type ReportGroup = { target: ReportTarget; reports: Report[]; resolution?: ReturnType<typeof readModeration>['resolutions'][string] }
+export type ReportGroup = EntityReportGroup
 
 export function AdminDialog({ title, children, onClose, wide = false, busy = false, className = '' }: {
   title: string; children: ReactNode; onClose: () => void; wide?: boolean; busy?: boolean; className?: string
@@ -167,38 +168,103 @@ export function ShopReviewDialog({ item, action, onClose, onSaved, onOpenHistory
 
 const reportsPerBatch = 5
 
-export function ReportDecision({ group, onClose, onOpenHistory }: {
+export function ReportDecision({ group, onClose, onSaved, onOpenHistory }: {
   group: ReportGroup
   onClose: () => void
+  onSaved?: () => void
   onOpenHistory?: () => void
 }) {
   const decisionId = useId()
-  const { target, reports, resolution } = group
+  const lockDurationId = useId()
+  const { target, reports, resolution, moderationId } = group
   const links = resolveReportLinks(target)
   const previewMedia = target.media || (target.id === demoPost.id ? postImage : undefined)
-  const [decision, setDecision] = useState<Decision>(resolution?.decision ?? 'keep')
+  const decisionOptions = decisionOptionsForKind(target.kind)
+  const defaultDecision = resolution?.decision && decisionOptions.some((option) => option.value === resolution.decision)
+    ? resolution.decision
+    : decisionOptions[0].value
+  const [decision, setDecision] = useState<Decision>(defaultDecision)
+  const [lockDuration, setLockDuration] = useState<LockDurationKey>(() => inferLockDurationKey(resolution))
   const [visibleReportCount, setVisibleReportCount] = useState(reportsPerBatch)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
     const fields = new FormData(event.currentTarget)
     const note = String(fields.get('note') ?? '').trim()
     if (!note) { setError('Nhập lý do xử lý.'); return }
-    const deadline = fields.get('deadline')
-    if (decision === 'revise' && !deadline) { setError('Chọn hạn tác giả chỉnh sửa.'); return }
-    const deadlineAt = deadline ? new Date(String(deadline)).toISOString() : undefined
-    if (deadlineAt && Date.parse(deadlineAt) <= Date.now()) { setError('Hạn chỉnh sửa phải ở tương lai.'); return }
-    const lock = decision !== 'revise' && fields.has('lock')
+
+    let deadlineAt: string | undefined
+    if (decision === 'revise') {
+      const deadline = String(fields.get('deadline') ?? '').trim()
+      if (!deadline) { setError('Chọn hạn tác giả chỉnh sửa.'); return }
+      const parsed = new Date(deadline)
+      if (Number.isNaN(parsed.getTime()) || parsed.getTime() <= Date.now()) {
+        setError('Hạn chỉnh sửa phải ở tương lai.')
+        return
+      }
+      deadlineAt = parsed.toISOString()
+    }
+
+    let lockUntil: string | undefined
+    let lockDurationLabel: string | undefined
+    if (decision === 'lock') {
+      const selectedPreset = lockDurationOptions.find((option) => option.value === lockDuration)
+      if (!selectedPreset) { setError('Chọn thời gian khóa tài khoản.'); return }
+      if (selectedPreset.value === 'custom') {
+        const rawUntil = String(fields.get('lock-until') ?? '').trim()
+        if (!rawUntil) { setError('Chọn ngày giờ mở khóa tài khoản.'); return }
+        const parsedUntil = new Date(rawUntil)
+        if (Number.isNaN(parsedUntil.getTime()) || parsedUntil.getTime() <= Date.now()) {
+          setError('Thời gian mở khóa phải ở tương lai.')
+          return
+        }
+        lockUntil = parsedUntil.toISOString()
+        lockDurationLabel = 'Tùy chỉnh'
+      } else {
+        lockDurationLabel = selectedPreset.label
+        if ('days' in selectedPreset) {
+          lockUntil = new Date(Date.now() + selectedPreset.days * 86_400_000).toISOString()
+        }
+      }
+    }
+
     setBusy(true)
+    setError('')
     try {
-      if (lock && target.email) await authApi.setAccountLock(target.email, true, note)
-      resolveReports(target, decision, note, deadlineAt, lock)
+      const shouldLock = decision === 'lock'
+      if (moderationId) {
+        await decideAdminReportApi(moderationId, {
+          decision,
+          note,
+          reviseDeadline: deadlineAt,
+          lockAccount: shouldLock,
+          lockUntil,
+          lockDurationLabel,
+        })
+        onSaved?.()
+        onClose()
+        return
+      }
+      if (shouldLock && target.email) {
+        const backendReason = lockDurationLabel
+          ? `${note} (${lockDurationLabel}${lockUntil ? ` · đến ${new Date(lockUntil).toLocaleString('vi-VN')}` : ''})`
+          : note
+        try {
+          await authApi.setAccountLock(target.email, true, backendReason, lockUntil)
+        } catch (cause) {
+          if (!(cause instanceof AuthError && cause.status === 404)) throw cause
+        }
+      }
+      resolveReports(target, decision, note, { deadline: deadlineAt, lock: shouldLock, lockUntil, lockDurationLabel })
+      onSaved?.()
       onClose()
     } catch (error) {
       setError(error instanceof TypeError || error instanceof AuthError ? authMessage(error) :
-        error instanceof Error ? error.message : 'Không thể lưu quyết định.')
+        error instanceof ModerationApiError ? error.message :
+          error instanceof Error ? error.message : 'Không thể lưu quyết định.')
     } finally {
       setBusy(false)
     }
@@ -286,24 +352,77 @@ export function ReportDecision({ group, onClose, onOpenHistory }: {
           label="Quyết định  *"
           required={false}
           value={decision}
-          onChange={(value) => setDecision(value as Decision)}
-          options={Object.entries(decisions)
-            .filter(([value]) => value !== 'revise' || target.kind === 'post')
-            .map(([value, label]) => ({ value, label }))}
+          onChange={(value) => {
+            setDecision(value as Decision)
+            setError('')
+          }}
+          options={decisionOptions}
         />
-        {decision === 'revise' && <ReportDeadlineField />}
+        {decision === 'revise' && (
+          <ReportDateTimeField legend="Hạn tác giả chỉnh sửa *" name="deadline" />
+        )}
+        {decision === 'lock' && (
+          <div className="space-y-3 rounded-xl border border-[#dfad58]/60 bg-[#fffaf0] p-3.5">
+            <FormSelect
+              id={lockDurationId}
+              name="lock-duration"
+              label="Thời gian khóa tài khoản  *"
+              required={false}
+              value={lockDuration}
+              onChange={(value) => {
+                setLockDuration(value as LockDurationKey)
+                setError('')
+              }}
+              options={lockDurationOptions.map(({ value, label }) => ({ value, label }))}
+            />
+            {lockDuration === 'custom' ? (
+              <ReportDateTimeField legend="Thời điểm mở khóa" name="lock-until" />
+            ) : (
+              <p className="text-xs text-[#703800]">
+                {lockDuration === 'permanent'
+                  ? 'Tài khoản sẽ bị khóa vô thời hạn cho đến khi quản trị viên mở khóa.'
+                  : 'Thời gian khóa được tính từ lúc lưu quyết định.'}
+              </p>
+            )}
+          </div>
+        )}
         <Notes />
-        {target.email && <label className="flex items-center gap-2"><input name="lock" type="checkbox" disabled={decision === 'revise'} className="accent-amber" />Khóa tài khoản tác giả</label>}
         {error && <p role="alert" className="admin-error">{error}</p>}
         {resolution && <div className="admin-note admin-resolution">
-          <strong className="text-cocoa">{resolution.revised ? 'Tác giả đã chỉnh sửa' : decisions[resolution.decision]}</strong>
+          <strong className="text-cocoa">{resolution.revised ? 'Tác giả đã chỉnh sửa' : decisionLabel(resolution.decision, target.kind)}</strong>
           <p>{resolution.note}</p>
-          {resolution.deadline && <small>Hạn chỉnh sửa {new Date(resolution.deadline).toLocaleString('vi-VN')}</small>}
+          {(resolution.lockDurationLabel || resolution.lockUntil) && (
+            <small className="block">
+              Thời gian khóa: {resolution.lockDurationLabel ?? 'Tùy chỉnh'}
+              {resolution.lockUntil ? ` (đến ${new Date(resolution.lockUntil).toLocaleString('vi-VN')})` : ''}
+            </small>
+          )}
+          {resolution.deadline && <small className="block">Hạn chỉnh sửa {new Date(resolution.deadline).toLocaleString('vi-VN')}</small>}
         </div>}
       </div>
       <Actions onClose={onClose} label="Lưu quyết định" busy={busy} />
     </form>
   </AdminDialog>
+}
+
+const lockDurationOptions = [
+  { value: '1d', label: '1 ngày', days: 1 },
+  { value: '3d', label: '3 ngày', days: 3 },
+  { value: '7d', label: '7 ngày', days: 7 },
+  { value: '14d', label: '14 ngày', days: 14 },
+  { value: '30d', label: '30 ngày', days: 30 },
+  { value: 'permanent', label: 'Vĩnh viễn' },
+  { value: 'custom', label: 'Chọn ngày giờ mở khóa' },
+] as const
+
+type LockDurationKey = (typeof lockDurationOptions)[number]['value']
+
+function inferLockDurationKey(resolution?: ReportGroup['resolution']): LockDurationKey {
+  if (!resolution || resolution.decision !== 'lock') return '7d'
+  if (resolution.lockDurationLabel === 'Vĩnh viễn') return 'permanent'
+  if (resolution.lockDurationLabel === 'Tùy chỉnh') return 'custom'
+  const matched = lockDurationOptions.find((option) => option.label === resolution.lockDurationLabel)
+  return matched ? matched.value : '7d'
 }
 
 const timeOptions = (count: number) => Array.from({ length: count }, (_, index) => {
@@ -313,7 +432,7 @@ const timeOptions = (count: number) => Array.from({ length: count }, (_, index) 
 const hourOptions = timeOptions(24)
 const minuteOptions = timeOptions(60)
 
-function ReportDeadlineField() {
+function ReportDateTimeField({ legend, name }: { legend: string; name: string }) {
   const id = useId()
   const triggerRef = useRef<HTMLButtonElement>(null)
   const [today] = useState(() => new Intl.DateTimeFormat('sv-SE').format(new Date()))
@@ -324,8 +443,8 @@ function ReportDeadlineField() {
   const [open, setOpen] = useState(false)
 
   return <fieldset>
-    <legend className="mb-2 text-sm font-bold">Hạn tác giả chỉnh sửa</legend>
-    <input type="hidden" name="deadline" value={date ? `${date}T${hour}:${minute}` : ''} />
+    <legend className="mb-2 text-sm font-bold">{legend}</legend>
+    <input type="hidden" name={name} value={date ? `${date}T${hour}:${minute}` : ''} />
     <div className="grid grid-cols-2 gap-2">
       <div className="col-span-2 flex flex-col gap-field-gap">
         <label htmlFor={id} className="text-sm font-bold">Ngày</label>
@@ -343,8 +462,8 @@ function ReportDeadlineField() {
           }} />
         </FieldPopover>
       </div>
-      <FormSelect id={`${id}-hour`} name="deadline-hour" label="Giờ" options={hourOptions} value={hour} onChange={setHour} required={false} />
-      <FormSelect id={`${id}-minute`} name="deadline-minute" label="Phút" options={minuteOptions} value={minute} onChange={setMinute} required={false} />
+      <FormSelect id={`${id}-hour`} name={`${name}-hour`} label="Giờ" options={hourOptions} value={hour} onChange={setHour} required={false} />
+      <FormSelect id={`${id}-minute`} name={`${name}-minute`} label="Phút" options={minuteOptions} value={minute} onChange={setMinute} required={false} />
     </div>
   </fieldset>
 }
@@ -352,8 +471,10 @@ function ReportDeadlineField() {
 export function AccountDecision({ account, onClose, onSaved }: {
   account: AccountSummary
   onClose: () => void
-  onSaved: (lockReason: string | null) => void
+  onSaved: (lockReason: string | null, lockUntil?: string | null) => void
 }) {
+  const lockDurationId = useId()
+  const [lockDuration, setLockDuration] = useState<LockDurationKey>('7d')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const label = account.lockReason ? 'Mở khóa tài khoản' : 'Khóa tài khoản'
@@ -361,13 +482,45 @@ export function AccountDecision({ account, onClose, onSaved }: {
     <form onSubmit={async (event) => {
       event.preventDefault()
       if (busy) return
-      const note = String(new FormData(event.currentTarget).get('note') ?? '').trim()
+      const fields = new FormData(event.currentTarget)
+      const note = String(fields.get('note') ?? '').trim()
       if (!account.lockReason && !note) { setError('Nhập lý do khóa tài khoản.'); return }
+
+      let lockUntil: string | undefined
+      let finalReason = note
+      if (!account.lockReason) {
+        const selectedPreset = lockDurationOptions.find((option) => option.value === lockDuration)
+        if (!selectedPreset) { setError('Chọn thời gian khóa tài khoản.'); return }
+        if (selectedPreset.value === 'custom') {
+          const rawUntil = String(fields.get('account-lock-until') ?? '').trim()
+          if (!rawUntil) { setError('Chọn ngày giờ mở khóa tài khoản.'); return }
+          const parsedUntil = new Date(rawUntil)
+          if (Number.isNaN(parsedUntil.getTime()) || parsedUntil.getTime() <= Date.now()) {
+            setError('Thời gian mở khóa phải ở tương lai.')
+            return
+          }
+          lockUntil = parsedUntil.toISOString()
+          finalReason = `${note} (Tùy chỉnh · đến ${parsedUntil.toLocaleString('vi-VN')})`
+        } else {
+          if ('days' in selectedPreset) {
+            lockUntil = new Date(Date.now() + selectedPreset.days * 86_400_000).toISOString()
+            finalReason = `${note} (${selectedPreset.label} · đến ${new Date(lockUntil).toLocaleString('vi-VN')})`
+          } else {
+            finalReason = `${note} (${selectedPreset.label})`
+          }
+        }
+      }
+
       setBusy(true)
       setError('')
       try {
-        await authApi.setAccountLock(account.email, !account.lockReason, note || undefined)
-        onSaved(account.lockReason ? null : note)
+        await authApi.setAccountLock(
+          account.email,
+          !account.lockReason,
+          account.lockReason ? undefined : finalReason,
+          account.lockReason ? undefined : lockUntil,
+        )
+        onSaved(account.lockReason ? null : finalReason, account.lockReason ? null : (lockUntil ?? null))
       } catch (cause) {
         setError(authMessage(cause))
       } finally {
@@ -376,7 +529,33 @@ export function AccountDecision({ account, onClose, onSaved }: {
     }}>
       <div className="admin-dialog-body space-y-4">
         <p className="break-words"><strong>{account.fullName}</strong> · {account.email}</p>
-        {account.lockReason ? <p className="admin-note">{account.lockReason}</p> : <Notes label="Lý do khóa tài khoản *" />}
+        {account.lockReason ? (
+          <div className="admin-note space-y-1">
+            <p>{account.lockReason}</p>
+            {account.lockUntil && <small className="block">Tự động mở khóa: {new Date(account.lockUntil).toLocaleString('vi-VN')}</small>}
+          </div>
+        ) : (
+          <>
+            <div className="space-y-3 rounded-xl border border-[#dfad58]/60 bg-[#fffaf0] p-3.5">
+              <FormSelect
+                id={lockDurationId}
+                name="account-lock-duration"
+                label="Thời gian khóa tài khoản  *"
+                required={false}
+                value={lockDuration}
+                onChange={(value) => {
+                  setLockDuration(value as LockDurationKey)
+                  setError('')
+                }}
+                options={lockDurationOptions.map(({ value, label }) => ({ value, label }))}
+              />
+              {lockDuration === 'custom' && (
+                <ReportDateTimeField legend="Thời điểm mở khóa" name="account-lock-until" />
+              )}
+            </div>
+            <Notes label="Lý do khóa tài khoản *" />
+          </>
+        )}
         {error && <p role="alert" className="admin-error">{error}</p>}
       </div>
       <Actions onClose={onClose} label={label} busy={busy} />

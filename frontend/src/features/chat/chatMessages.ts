@@ -37,11 +37,31 @@ export type ChatHistory = {
 export type RemoteChatMessage = {
   id: string
   conversationId: string
-  senderEmail?: string
-  senderName?: string
+  senderId?: string | null
+  senderEmail?: string | null
+  senderName?: string | null
+  messageType?: 'TEXT' | 'SYSTEM'
+  appointmentId?: string | null
+  metadata?: Record<string, unknown> | null
   text: string
   sentAt: string
   removedForEveryone?: boolean
+}
+
+export type RemoteChatConversation = {
+  id: string
+  kind: 'SHOP_CUSTOMER' | 'DIRECT' | 'CUSTOM'
+  shopId: string | null
+  shopName: string | null
+  customerId: string | null
+  customerName: string | null
+  peerId: string
+  peerName: string
+  unreadCount: number
+  lastMessage: RemoteChatMessage | null
+  latestAppointmentId: string | null
+  muted: boolean
+  nickname: string | null
 }
 
 const imageTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif']
@@ -75,6 +95,17 @@ function authHeaders(userEmail?: string): Record<string, string> {
   const headers: Record<string, string> = {}
   if (userEmail?.trim()) headers['X-User-Email'] = userEmail.trim()
   return headers
+}
+
+export async function fetchRemoteConversations(userEmail?: string): Promise<RemoteChatConversation[]> {
+  try {
+    const res = await fetch(`${CHAT_API_BASE}/api/chat/conversations`, { headers: authHeaders(userEmail) })
+    if (!res.ok) return []
+    const data = await res.json()
+    return Array.isArray(data) ? (data as RemoteChatConversation[]) : []
+  } catch {
+    return []
+  }
 }
 
 export async function fetchRemoteMessages(conversationId: string, userEmail?: string): Promise<RemoteChatMessage[]> {

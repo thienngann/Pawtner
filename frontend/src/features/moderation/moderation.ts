@@ -28,17 +28,76 @@ export const reportKindLabels: Record<ReportTarget['kind'], string> = {
   account: 'Trang cá nhân',
   shop: 'Cửa hàng',
 }
-export const decisions = { keep: 'Giữ lại', remove: 'Gỡ bỏ', revise: 'Yêu cầu chỉnh sửa' } as const
+export const decisions = {
+  keep: 'Giữ lại',
+  warn: 'Cảnh cáo',
+  remove: 'Gỡ bỏ',
+  lock: 'Khóa tài khoản',
+  revise: 'Yêu cầu chỉnh sửa',
+} as const
 export type Decision = keyof typeof decisions
 export type Report = { id: string; target: ReportTarget; reporter: string; reason: string; details: string; created: string }
-export type Resolution = { revised?: boolean; decision: Decision; note: string; date: string; deadline?: string }
+export type Resolution = {
+  revised?: boolean
+  decision: Decision
+  note: string
+  date: string
+  deadline?: string
+  lockUntil?: string
+  lockDurationLabel?: string
+}
+
+export function decisionLabel(decision: Decision, kind?: ReportTarget['kind']) {
+  if (decision === 'warn' && (kind === 'account' || kind === 'shop')) return 'Cảnh cáo tài khoản'
+  return decisions[decision]
+}
+
+export function decisionOptionsForKind(kind: ReportTarget['kind']) {
+  if (kind === 'account' || kind === 'shop') {
+    return [
+      { value: 'lock', label: 'Khóa tài khoản' },
+      { value: 'warn', label: 'Cảnh cáo tài khoản' },
+    ] satisfies { value: Decision; label: string }[]
+  }
+  return [
+    { value: 'keep', label: 'Giữ lại' },
+    { value: 'warn', label: 'Cảnh cáo' },
+    { value: 'remove', label: 'Gỡ bỏ' },
+    { value: 'lock', label: 'Khóa tài khoản' },
+  ] satisfies { value: Decision; label: string }[]
+}
+
+export function broadcastModerationChanged() {
+  window.dispatchEvent(new Event(moderationChangedEvent))
+}
+
+export function reportStatusAttr(decision?: Decision) {
+  if (decision === 'remove' || decision === 'lock') return 'rejected'
+  if (decision === 'keep') return 'approved'
+  return 'pending'
+}
 export type Account = { email: string; name: string; role: 'Chủ cửa hàng' | 'Thành viên'; joined?: string; lockReason?: string }
 type Notice = { id: string; email: string; message: string; time: string; unread: boolean }
+export type UserWarning = {
+  id: string
+  targetId: string
+  targetKind: ReportTarget['kind']
+  targetText: string
+  email?: string
+  authorId?: string
+  authorUsername?: string
+  author?: string
+  reason?: string
+  note: string
+  createdAt: string
+  acknowledgedAt?: string
+}
 export type ModerationState = {
   reports: Report[]
   resolutions: Record<string, Resolution>
   accounts: Record<string, Account>
   notices: Notice[]
+  warnings?: UserWarning[]
   captions: Record<string, string>
   samplesAdded?: boolean
   highVolumeSampleAdded?: boolean
@@ -134,6 +193,8 @@ export type EntityReportCriteria = {
 }
 
 export type EntityReportGroup = {
+  moderationId?: string
+  hidden?: boolean
   target: ReportTarget
   reports: Report[]
   resolution?: Resolution
@@ -244,17 +305,92 @@ function updateLock(state: ModerationState, email: string, reason?: string) {
   addNotice(state, email, reason ? `Tài khoản đã bị khóa. Lý do: ${reason}` : 'Tài khoản đã được mở khóa.')
 }
 
-export function resolveReports(target: ReportTarget, decision: Decision, note: string, deadline?: string, lock?: boolean) {
+export function resolveReports(
+  target: ReportTarget,
+  decision: Decision,
+  note: string,
+  options?: { deadline?: string; lock?: boolean; lockUntil?: string; lockDurationLabel?: string },
+) {
   const state = readModeration()
   const date = new Date().toISOString()
+  const deadline = options?.deadline
+  const lock = options?.lock ?? decision === 'lock'
+  const lockUntil = decision === 'lock' ? options?.lockUntil : undefined
+  const lockDurationLabel = decision === 'lock' ? options?.lockDurationLabel : undefined
   if (deadline && deadline <= date) throw new Error('Hạn chỉnh sửa phải ở tương lai.')
-  state.resolutions[target.id] = { decision, note, deadline, date }
-  const message = `${decisions[decision]} “${state.captions[target.id] ?? target.text}”. ${note}${deadline ? ` Hạn chỉnh sửa: ${new Date(deadline).toLocaleString('vi-VN')}.` : ''}`
+  if (lockUntil && lockUntil <= date) throw new Error('Thời gian mở khóa phải ở tương lai.')
+  state.resolutions[target.id] = { decision, note, deadline, date, lockUntil, lockDurationLabel }
+  const targetText = state.captions[target.id] ?? target.text
+  const latestReason = state.reports.find((report) => report.target.id === target.id)?.reason
+  const remainingWarnings = (state.warnings ?? []).filter(
+    (warning) => !(warning.targetId === target.id && !warning.acknowledgedAt),
+  )
+  if (decision === 'warn') {
+    remainingWarnings.unshift({
+      id: crypto.randomUUID(),
+      targetId: target.id,
+      targetKind: target.kind,
+      targetText,
+      email: target.email,
+      authorId: target.authorId,
+      authorUsername: target.authorUsername,
+      author: target.author,
+      reason: latestReason,
+      note,
+      createdAt: date,
+    })
+  }
+  state.warnings = remainingWarnings
+  const label = decisionLabel(decision, target.kind)
+  const lockDetail = decision === 'lock' && lockDurationLabel
+    ? ` Thời gian khóa: ${lockDurationLabel}${lockUntil ? ` (đến ${new Date(lockUntil).toLocaleString('vi-VN')})` : ''}.`
+    : ''
+  const message = `${label} “${targetText}”. ${note}${lockDetail}${deadline ? ` Hạn chỉnh sửa: ${new Date(deadline).toLocaleString('vi-VN')}.` : ''}`
   const recipients = new Set(state.reports.filter((report) => report.target.id === target.id).map(({ reporter }) => reporter))
   if (target.email) recipients.add(target.email)
   for (const recipient of recipients) addNotice(state, recipient, message)
-  if (lock && target.email) updateLock(state, target.email, note)
+  if (lock && target.email) {
+    const reasonText = lockDurationLabel
+      ? `${note} (${lockDurationLabel}${lockUntil ? ` · đến ${new Date(lockUntil).toLocaleString('vi-VN')}` : ''})`
+      : note
+    updateLock(state, target.email, reasonText)
+  }
   save(state)
+}
+
+export function pendingWarningsForUser(
+  state: ModerationState,
+  user: { id?: string; email?: string; username?: string; fullName?: string },
+) {
+  const email = user.email?.trim().toLowerCase()
+  const id = user.id?.trim().toLowerCase()
+  const username = user.username?.trim().replace(/^@/, '').toLowerCase()
+  const fullName = normalizeSearch(user.fullName?.trim() ?? '')
+  if (!email && !id && !username && !fullName) return []
+  return (state.warnings ?? []).filter((warning) => {
+    if (warning.acknowledgedAt) return false
+    const warningEmail = warning.email?.trim().toLowerCase()
+    const warningAuthorId = warning.authorId?.trim().toLowerCase()
+    const warningUsername = warning.authorUsername?.trim().replace(/^@/, '').toLowerCase()
+    const warningAuthor = normalizeSearch(warning.author?.trim() ?? '')
+    return Boolean(
+      (email && warningEmail && email === warningEmail)
+      || (id && warningAuthorId && id === warningAuthorId)
+      || (username && warningUsername && username === warningUsername)
+      || (!warningEmail && !warningAuthorId && !warningUsername && fullName && warningAuthor && fullName === warningAuthor),
+    )
+  })
+}
+
+export function acknowledgeUserWarning(warningId: string) {
+  const state = readModeration()
+  let changed = false
+  state.warnings = (state.warnings ?? []).map((warning) => {
+    if (warning.id !== warningId || warning.acknowledgedAt) return warning
+    changed = true
+    return { ...warning, acknowledgedAt: new Date().toISOString() }
+  })
+  if (changed) save(state)
 }
 
 export function contentHidden(id: string) {
