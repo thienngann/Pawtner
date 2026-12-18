@@ -94,7 +94,7 @@ const ASSET_FALLBACKS: Record<string, string> = {
   '/assets/feed-videos/pugs.webm': pugsVideo,
 }
 
-function resolveAssetUrl(url: string | undefined, fallback: string): string {
+export function resolveAssetUrl(url: string | null | undefined, fallback: string): string {
   if (!url || !url.trim()) return fallback
   const trimmed = url.trim()
   if (ASSET_FALLBACKS[trimmed]) return ASSET_FALLBACKS[trimmed]
@@ -468,6 +468,7 @@ export async function sharePostApi(
 }
 
 export async function fetchPostCommentsApi(postId: string, userEmail?: string): Promise<FeedCommentItem[] | null> {
+  if (MOCK_DESKTOP_POSTS.some((post) => post.id === postId)) return null
   try {
     const headers: Record<string, string> = {}
     const email = resolveUserEmail(userEmail)
