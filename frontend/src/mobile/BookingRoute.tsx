@@ -12,7 +12,7 @@ export default function BookingRoute() {
   const requestedId = searchParams.get('appointment')
 
   const session = useAuthSession()
-  const isShopOwnerMode = session?.user.role === 'SHOP_OWNER' && (!desktop || readPreference('shop-owner', false))
+  const isShopOwnerMode = session?.user.role === 'SHOP_OWNER' && readPreference('shop-owner', false)
   if (!isShopOwnerMode) return <CustomerBooking key={session?.user.id} requestedId={requestedId} />
   return desktop ? <DesktopOwnerBooking key={session.user.id} requestedId={requestedId} /> : <ShopBooking key={session.user.id} requestedId={requestedId} />
 }

@@ -63,11 +63,13 @@ public class ShopController {
                 .param("id", shopId)
                 .query(ShopService.class).list();
         var reviews = CustomerReviewController.page(jdbc, shopId, page, size);
+        UUID ownerId = jdbc.sql("SELECT owner_id FROM shops WHERE id = :id")
+                .param("id", shopId).query(UUID.class).single();
         return new ShopDetails(shop.id(), shop.name(), shop.address(), shop.phone(), shop.openingHours(),
                 shop.imageUrl(), shop.category(), shop.description(), shop.averageRating(), shop.reviewCount(),
                 shop.openNow(), shop.acceptingBookings(), shop.isSaved(), shop.latitude(), shop.longitude(), shop.contactEmail(),
                 media.shop(shopId).stream().map(ShopMedia.Reference::url).toList(), OwnedShopService.weeklyHours(jdbc, shopId),
-                services, reviews.subList(0, Math.min(size, reviews.size())), page, reviews.size() > size);
+                services, reviews.subList(0, Math.min(size, reviews.size())), page, reviews.size() > size, ownerId);
     }
 
     private static UUID parseId(String id) {
@@ -95,7 +97,7 @@ public class ShopController {
             String imageUrl, String category, String description, BigDecimal averageRating, long reviewCount,
             boolean openNow, boolean acceptingBookings, boolean isSaved, Double latitude, Double longitude, String contactEmail,
             List<String> photos, List<OwnedShopService.DayHours> weeklyHours, List<ShopService> services,
-            List<CustomerReviewController.DisplayReview> reviews, int reviewPage, boolean hasMoreReviews) {}
+            List<CustomerReviewController.DisplayReview> reviews, int reviewPage, boolean hasMoreReviews, UUID ownerId) {}
 
     public record ShopService(UUID id, String name, BigDecimal price, String description, Integer durationMinutes) {}
 

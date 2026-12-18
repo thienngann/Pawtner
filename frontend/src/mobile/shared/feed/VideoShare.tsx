@@ -36,7 +36,12 @@ function RecipientAvatar({ recipient }: { recipient: ShareRecipient }) {
   return <span aria-hidden="true" className="grid size-[35px] shrink-0 place-items-center rounded-full bg-post-cream text-sm font-semibold text-cocoa">{recipient.initials}</span>
 }
 
-export default function VideoShare({ onClose, desktop = false }: { onClose: () => void, desktop?: boolean }) {
+export default function VideoShare({ postId, onClose, onShared, desktop = false }: {
+  postId: string
+  onClose: () => void
+  onShared: () => void
+  desktop?: boolean
+}) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [searching, setSearching] = useState(false)
   const [query, setQuery] = useState('')
@@ -76,11 +81,14 @@ export default function VideoShare({ onClose, desktop = false }: { onClose: () =
 
   async function copyLink() {
     try {
-      await navigator.clipboard.writeText(window.location.href)
+      const url = new URL(`/posts/${encodeURIComponent(postId)}`, window.location.origin)
+      await navigator.clipboard.writeText(url.href)
       setFeedback('Đã sao chép liên kết.')
     } catch {
       setFeedback('Không thể sao chép liên kết.')
+      return
     }
+    onShared()
   }
 
   return (

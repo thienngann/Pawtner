@@ -123,7 +123,7 @@ function ReplyForm({ initialValue, onCancel, onSave }: { initialValue: string; o
       <p id="shop-review-reply-hint" className="text-settings-copy">Phản hồi sẽ hiển thị công khai.</p>
       <div className="flex flex-wrap gap-2">
         <Button size="social" variant="cancel" className="h-11 !text-xs" onClick={onCancel}>Hủy</Button>
-        <Button type="submit" size="social" disabled={!value.trim()} className="h-11 gap-2 !text-xs !font-bold disabled:opacity-60"><Send size={16} className="text-cocoa" aria-hidden="true" />Gửi phản hồi</Button>
+        <Button type="submit" size="social" disabled={!value.trim()} className="h-11 gap-2 !text-xs !font-bold disabled:opacity-60"><Send size={16} aria-hidden="true" />Gửi phản hồi</Button>
       </div>
     </form>
   )

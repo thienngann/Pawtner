@@ -1,11 +1,20 @@
 import { normalizeSearch } from '../../shared/utils/normalizeSearch'
 import { readPreference } from '../settings/accountPreferences'
 
-export type ChatAttachment = {
+export type LocalChatAttachment = {
   id: string
   kind: 'image' | 'file'
   file: File
 }
+
+export type RemoteChatAttachment = {
+  id: string
+  kind: 'image' | 'file'
+  name: string
+  size: number
+}
+
+export type ChatAttachment = LocalChatAttachment | RemoteChatAttachment
 
 export type SentChatMessage = {
   id: number | string
@@ -42,7 +51,7 @@ export type RemoteChatMessage = {
   senderName?: string | null
   messageType?: 'TEXT' | 'SYSTEM'
   appointmentId?: string | null
-  metadata?: Record<string, unknown> | null
+  metadata?: (Record<string, unknown> & { attachments?: RemoteChatAttachment[] }) | null
   text: string
   sentAt: string
   removedForEveryone?: boolean
@@ -78,10 +87,18 @@ export function isChatImage(file: File) {
   return file.type ? imageTypes.includes(file.type) : /\.(jpe?g|png|webp|gif|avif)$/i.test(file.name)
 }
 
+export function chatAttachmentName(attachment: ChatAttachment) {
+  return 'file' in attachment ? attachment.file.name : attachment.name
+}
+
+export function chatAttachmentUrl(id: string) {
+  return `${CHAT_API_BASE}/api/chat/attachments/${encodeURIComponent(id)}`
+}
+
 export function findChatMessageMatch({ text, attachments }: { text: string; attachments?: ChatAttachment[] }, keyword: string) {
   if (text && normalizeSearch(text).includes(keyword)) return { text }
-  const attachment = attachments?.find(({ file }) => normalizeSearch(file.name).includes(keyword))
-  if (attachment) return { text: attachment.file.name, attachmentId: attachment.id }
+  const attachment = attachments?.find((item) => normalizeSearch(chatAttachmentName(item)).includes(keyword))
+  if (attachment) return { text: chatAttachmentName(attachment), attachmentId: attachment.id }
 }
 
 export function formatChatMessageTime(sentAt: string) {
@@ -108,34 +125,43 @@ export async function fetchRemoteConversations(userEmail?: string): Promise<Remo
   }
 }
 
-export async function fetchRemoteMessages(conversationId: string, userEmail?: string): Promise<RemoteChatMessage[]> {
+export async function fetchRemoteMessages(conversationId: string, userEmail?: string): Promise<RemoteChatMessage[] | null> {
   try {
     const res = await fetch(
       `${CHAT_API_BASE}/api/chat/messages?conversationId=${encodeURIComponent(conversationId)}`,
       { headers: authHeaders(userEmail) },
     )
-    if (!res.ok) return []
+    if (!res.ok) return null
     const data = await res.json()
-    return Array.isArray(data) ? (data as RemoteChatMessage[]) : []
+    return Array.isArray(data) ? (data as RemoteChatMessage[]) : null
   } catch {
-    return []
+    return null
   }
 }
 
 export async function sendRemoteMessage(
   conversationId: string,
   text: string,
+  attachments: LocalChatAttachment[],
   userEmail?: string,
-  senderName?: string,
 ): Promise<RemoteChatMessage | null> {
+  const headers = authHeaders(userEmail)
+  let body: FormData | string
+  if (attachments.length) {
+    const form = new FormData()
+    form.append('conversationId', conversationId)
+    form.append('text', text)
+    attachments.forEach(({ file }) => form.append('attachments', file))
+    body = form
+  } else {
+    headers['Content-Type'] = 'application/json'
+    body = JSON.stringify({ conversationId, text })
+  }
   try {
     const res = await fetch(`${CHAT_API_BASE}/api/chat/messages`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...authHeaders(userEmail),
-      },
-      body: JSON.stringify({ conversationId, text, senderName }),
+      headers,
+      body,
     })
     if (!res.ok) return null
     return (await res.json()) as RemoteChatMessage

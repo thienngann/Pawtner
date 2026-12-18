@@ -113,7 +113,7 @@ export default function ShopServiceDialog({ service, categories, onClose, onSave
       </form>
       <footer className="flex justify-end gap-2 border-t border-auth-line p-4">
         <Button variant="cancel" size="large" onClick={close} disabled={busy} className="px-4 !text-sm">Hủy</Button>
-        <Button type="submit" form={formId} size="large" disabled={busy} className="gap-2 !bg-[#dfa643] px-4 !text-sm !text-cocoa">
+        <Button type="submit" form={formId} size="large" disabled={busy} className="gap-2 !bg-[#dfa643] px-4 !text-sm">
           <Check size={17} aria-hidden="true" />{busy ? 'Đang lưu…' : service ? 'Lưu thay đổi' : 'Thêm gói'}
         </Button>
       </footer>

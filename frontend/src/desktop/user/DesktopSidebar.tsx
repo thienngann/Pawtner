@@ -57,7 +57,7 @@ export default function DesktopSidebar({ compact = false }: {
   return (
     <>
     <aside className="desktop-home-sidebar" data-compact={isCompact || undefined} data-notifications-open={notificationsOpen || undefined} data-search-open={searchOpen || undefined}>
-      <Link to="/home" className="desktop-home-brand"><img src={brandIcon} alt="" /><span>Pawtner</span></Link>
+      <Link to="/home" state={{ refreshVideoFeed: true }} className="desktop-home-brand"><img src={brandIcon} alt="" /><span>Pawtner</span></Link>
       <button ref={searchTrigger} type="button" className="desktop-home-search" aria-haspopup="dialog" aria-expanded={searchOpen} aria-controls={searchOpen ? 'desktop-search-panel' : undefined}
         onClick={() => setActivePanel(searchOpen ? null : { kind: 'search', locationKey: location.key })}>
         <Search size={21} aria-hidden="true" /><span className="truncate">{searchLabel}</span>
@@ -75,7 +75,7 @@ export default function DesktopSidebar({ compact = false }: {
             : 'ml-auto rounded-full bg-amber px-1.5 text-xs text-white'
           const content = <><Icon size={24} color={selected ? 'black' : undefined} fill={selected ? 'black' : 'none'} className={selected ? activeIconClass : undefined} aria-hidden="true" /><span>{label}</span>{badgeCount > 0 && <small aria-label={badgeLabel} className={badgeClass}>{badgeCount}</small>}</>
           return to ? (
-            <Link key={label} to={to} state={uploads ? { composerBackground: location } : undefined} aria-haspopup={uploads ? 'dialog' : undefined} aria-current={active ? 'page' : undefined} className="relative">{content}</Link>
+            <Link key={label} to={to} state={to === '/home' ? { refreshVideoFeed: true } : uploads ? { composerBackground: location } : undefined} aria-haspopup={uploads ? 'dialog' : undefined} aria-current={active ? 'page' : undefined} className="relative">{content}</Link>
           ) : (
             <button key={label} ref={trigger} type="button" className="relative" onClick={() => {
               if (!notificationsOpen) retry()

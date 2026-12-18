@@ -28,7 +28,7 @@
 
 .desktop-profile-identity h1 { font-size: 28px; line-height: 1.2; }
 .desktop-profile-identity p { font-size: 14px; }
-.desktop-profile-identity div:has(> a > strong) { margin-top: 12px; column-gap: 22px; font-size: 15px; }
+.desktop-profile-identity [data-profile-stats] { margin-top: 12px; column-gap: 22px; font-size: 15px; }
 .desktop-profile-identity strong { display: inline; margin-right: 6px; font-size: inherit; }
 
 .desktop-profile-actions,

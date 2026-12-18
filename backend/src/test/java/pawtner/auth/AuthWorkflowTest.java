@@ -239,10 +239,14 @@ class AuthWorkflowTest {
                 .andExpect(jsonPath("$.liked").value(false))
                 .andExpect(jsonPath("$.likes").value(711));
 
+        var parent = TestSessions.demoLogin(mvc, "minh-khang@pawtner.demo");
+        String rootId = json.readTree(mvc.perform(post("/api/posts/{id}/comments", seededPostId).cookie(parent)
+                        .contentType("application/json").content("{\"text\":\"Bình luận gốc\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("id").asText();
         var commentJson = json.readTree(mvc.perform(post("/api/posts/{id}/comments", seededPostId).cookie(viewer)
                         .contentType("application/json").content("""
-                                {"text":"Bình luận mới","parentAuthorId":"00000000-0000-4000-8000-000000000105","threadId":"00000000-0000-4000-8000-000000000801"}
-                                """))
+                                {"text":"Bình luận mới","parentAuthorId":"00000000-0000-4000-8000-000000000105","threadId":"%s"}
+                                """.formatted(rootId)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.authorUsername").value("nguyenminhanh"))
                 .andExpect(jsonPath("$.parentAuthorUsername").value("nguyenminhkhang"))

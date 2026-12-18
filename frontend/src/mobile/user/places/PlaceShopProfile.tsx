@@ -35,7 +35,7 @@ export default function PlaceShopProfile({ showProfile = false, showReviews = fa
   const desktop = useDesktopViewport()
   const { state } = useLocation()
   const informationPath = useMatch('/shops/:placeId/information')
-  const place = placesForViewport(desktop).find(({ id }) => id === placeId)
+  const place = placesForViewport().find(({ id }) => id === placeId)
   if (!place) return placeId ? <ApiShopPage id={placeId} desktop={desktop} showProfile={showProfile} showReviews={showReviews} /> : <Navigate to="/map" replace />
   const hasPetCareReviews = place.id === 'petcare-pawpaw'
 

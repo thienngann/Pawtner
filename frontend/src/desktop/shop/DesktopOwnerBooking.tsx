@@ -35,8 +35,9 @@ const messages: Record<AppointmentAction['type'], string> = {
   cancel: 'Đã hủy lịch hẹn.', move: 'Đã cập nhật lịch hẹn.',
 }
 const actionIcons = { confirm: Check, start: Play, finish: ClipboardCheck, move: CalendarDays, cancel: X }
-const statusRank: Record<ShopAppointment['status'], number> = {
-  'Chờ xác nhận': 0, 'Đã xác nhận': 1, 'Đang thực hiện': 2, 'Hoàn thành': 3, 'Đã hủy': 4,
+function appointmentSortKey(date: string) {
+  const slot = appointmentSlot(date)
+  return slot ? `${slot.day} ${slot.time}` : ''
 }
 
 function RowActions({ item, open }: { item: ShopAppointment; open: (mode: BookingMode) => void }) {
@@ -88,7 +89,7 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
     && matches(`${item.pet} ${item.breed ?? ''}`, filters.pet)
     && (!filters.day || appointmentSlot(item.date)?.day === filters.day)
     && (!filters.service || (item.services?.some(({ name }) => name === filters.service) ?? item.service === filters.service)),
-  ).sort((a, b) => statusRank[a.status] - statusRank[b.status])
+  ).sort((a, b) => appointmentSortKey(b.date).localeCompare(appointmentSortKey(a.date)))
   const pages = Math.max(1, Math.ceil(visible.length / pageSize))
   const displayedPage = Math.min(page, pages)
   const pageItems = visible.slice((displayedPage - 1) * pageSize, displayedPage * pageSize)
@@ -201,7 +202,7 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
           <h2>Tất cả lịch hẹn</h2>
           <span className="text-xs owner-muted">{visible.length} lịch hẹn</span>
         </div>
-        <span className="text-xs owner-muted">Ưu tiên theo trạng thái</span>
+        <span className="text-xs owner-muted">Sắp xếp theo thời gian, mới nhất lên trước</span>
       </div>
       <div className="owner-table-scroll">
         <table className="owner-table">

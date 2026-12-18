@@ -1,7 +1,8 @@
 import { FileText, Image as ImageIcon, Paperclip } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import DialogHeader from '../../../shared/ui/DialogHeader'
-import type { ChatAttachment } from '../../../features/chat/chatMessages'
+import { chatAttachmentName, chatAttachmentUrl } from '../../../features/chat/chatMessages'
+import type { ChatAttachment, RemoteChatAttachment } from '../../../features/chat/chatMessages'
 
 const fileNumber = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 })
 
@@ -11,9 +12,10 @@ function formatFileSize(size: number) {
   return `${fileNumber.format(size / 1_000_000)} MB`
 }
 
-function useBlobUrl<T extends HTMLElement>(file: File, attribute: 'href' | 'src') {
+function useBlobUrl<T extends HTMLElement>(file: File | undefined, attribute: 'href' | 'src') {
   const ref = useRef<T>(null)
   useEffect(() => {
+    if (!file) return
     const url = URL.createObjectURL(file)
     ref.current?.setAttribute(attribute, url)
     return () => URL.revokeObjectURL(url)
@@ -21,27 +23,31 @@ function useBlobUrl<T extends HTMLElement>(file: File, attribute: 'href' | 'src'
   return ref
 }
 
-export function ChatAttachmentImage({ file, className, decorative = false }: { file: File; className: string; decorative?: boolean }) {
-  const ref = useBlobUrl<HTMLImageElement>(file, 'src')
+export function ChatAttachmentImage({ source, className, decorative = false }: { source: File | RemoteChatAttachment; className: string; decorative?: boolean }) {
+  const remote = 'id' in source
+  const ref = useBlobUrl<HTMLImageElement>(remote ? undefined : source, 'src')
 
-  return <img ref={ref} alt={decorative ? '' : file.name} className={className} />
+  return <img ref={ref} src={remote ? chatAttachmentUrl(source.id) : undefined} loading={remote ? 'lazy' : undefined} alt={decorative ? '' : source.name} className={className} />
 }
 
-function ChatAttachmentDownload({ file }: { file: File }) {
-  const ref = useBlobUrl<HTMLAnchorElement>(file, 'href')
+function ChatAttachmentDownload({ attachment }: { attachment: ChatAttachment }) {
+  const local = 'file' in attachment
+  const ref = useBlobUrl<HTMLAnchorElement>(local ? attachment.file : undefined, 'href')
+  const name = chatAttachmentName(attachment)
+  const size = local ? attachment.file.size : attachment.size
 
   return (
-    <a ref={ref} download={file.name} aria-label={`Tải xuống ${file.name}`} className="flex min-w-0 items-center gap-2 rounded-field bg-search-surface px-3 py-2.5 text-sm text-cocoa focus-visible:outline-amber">
+    <a ref={ref} href={local ? undefined : chatAttachmentUrl(attachment.id)} download={name} aria-label={`Tải xuống ${name}`} className="flex min-w-0 items-center gap-2 rounded-field bg-search-surface px-3 py-2.5 text-sm text-cocoa focus-visible:outline-amber">
       <FileText size={20} className="shrink-0" aria-hidden="true" />
       <span className="min-w-0">
-        <span className="block break-words font-bold">{file.name}</span>
-        <span className="block text-xs text-muted">{formatFileSize(file.size)}</span>
+        <span className="block break-words font-bold">{name}</span>
+        <span className="block text-xs text-muted">{formatFileSize(size)}</span>
       </span>
     </a>
   )
 }
 
-function ChatImageDialog({ file, onClose }: { file: File; onClose: () => void }) {
+function ChatImageDialog({ attachment, onClose }: { attachment: ChatAttachment; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
 
@@ -53,10 +59,10 @@ function ChatImageDialog({ file, onClose }: { file: File; onClose: () => void })
 
   return (
     <dialog ref={ref} aria-labelledby={titleId} onCancel={(event) => { event.preventDefault(); onClose() }} className="m-auto w-[calc(100%-2rem)] max-w-[720px] rounded-hero bg-white text-cocoa backdrop:bg-black/60">
-      <DialogHeader title={file.name} titleId={titleId} titleSizeClass="break-words text-sm" onClose={onClose} autoFocus />
+      <DialogHeader title={chatAttachmentName(attachment)} titleId={titleId} titleSizeClass="break-words text-sm" onClose={onClose} autoFocus />
       <div className="grid gap-2 p-4 pt-2">
-        <ChatAttachmentImage file={file} className="mx-auto max-h-[65dvh] w-auto max-w-full object-contain" />
-        <ChatAttachmentDownload file={file} />
+        <ChatAttachmentImage source={'file' in attachment ? attachment.file : attachment} className="mx-auto max-h-[65dvh] w-auto max-w-full object-contain" />
+        <ChatAttachmentDownload attachment={attachment} />
       </div>
     </dialog>
   )
@@ -64,16 +70,14 @@ function ChatImageDialog({ file, onClose }: { file: File; onClose: () => void })
 
 export function ChatAttachmentItem({ attachment, thumbnail = false }: { attachment: ChatAttachment; thumbnail?: boolean }) {
   const [open, setOpen] = useState(false)
-  const { file, kind } = attachment
-
-  if (kind === 'file') return <ChatAttachmentDownload file={file} />
+  if (attachment.kind === 'file') return <ChatAttachmentDownload attachment={attachment} />
 
   return (
     <>
-      <button type="button" aria-label={`Xem ảnh ${file.name}`} onClick={() => setOpen(true)} className={`${thumbnail ? 'w-full' : 'w-[240px] max-w-full'} block overflow-hidden rounded-field bg-search-surface focus-visible:outline-amber`}>
-        <ChatAttachmentImage file={file} decorative className={`aspect-[4/3] w-full ${thumbnail ? 'object-cover' : 'object-contain'}`} />
+      <button type="button" aria-label={`Xem ảnh ${chatAttachmentName(attachment)}`} onClick={() => setOpen(true)} className={`${thumbnail ? 'w-full' : 'w-[240px] max-w-full'} block overflow-hidden rounded-field bg-search-surface focus-visible:outline-amber`}>
+        <ChatAttachmentImage source={'file' in attachment ? attachment.file : attachment} decorative className={`aspect-[4/3] w-full ${thumbnail ? 'object-cover' : 'object-contain'}`} />
       </button>
-      {open && <ChatImageDialog file={file} onClose={() => setOpen(false)} />}
+      {open && <ChatImageDialog attachment={attachment} onClose={() => setOpen(false)} />}
     </>
   )
 }

@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuthSession } from '../../../features/auth/authSession'
+import { socialApi, type ProfileDto } from '../../../features/profile/socialApi'
 import { addScheduledAppointment } from '../../../features/booking/scheduledAppointments'
 import { durationForService, readOwnerAppointments, slotAvailable } from '../../../features/booking/shopBookingWorkflow'
 import BookingDateField from './BookingDateField'
@@ -68,6 +69,8 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const sessionUser = useAuthSession()?.user
+  const userId = sessionUser?.id
+  const [contactProfile, setContactProfile] = useState<ProfileDto>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [bookingPets, setBookingPets] = useState<{ id: string; name: string }[]>()
@@ -75,8 +78,11 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
   const [petAttempt, retryPets] = useState(0)
   const [selectedPlace, setSelectedPlace] = useState<MapPlace>()
   const [shopQuery, setShopQuery] = useState('')
-  const [customer, setCustomer] = useState(() => sessionUser?.fullName || 'Đỗ Mỹ Diệu')
-  const [phone, setPhone] = useState('')
+  const [customerOverride, setCustomer] = useState<string>()
+  const [phoneOverride, setPhone] = useState<string>()
+  const profile = contactProfile?.id === userId ? contactProfile : undefined
+  const customer = customerOverride ?? profile?.fullName ?? sessionUser?.fullName ?? ''
+  const phone = phoneOverride ?? profile?.phone ?? ''
   const [selectedPet, setSelectedPet] = useState(() => initialPet ?? (initialPlace?.serverBooking ? '' : pets[0]))
   const [serviceIds, setServiceIds] = useState(initialServiceNames ?? (initialService ? [initialPlace?.serverBooking ? (initialService.id ?? initialService.name) : initialService.name] : undefined))
   const [bookingDate, setBookingDate] = useState(shopToday)
@@ -169,6 +175,17 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
     dialog?.showModal()
     return () => dialog?.close()
   }, [])
+
+  useEffect(() => {
+    if (!userId) return
+    const request = new AbortController()
+    socialApi.getOwnProfile(userId, request.signal).then((profile) => {
+      if (!request.signal.aborted) setContactProfile(profile)
+    }).catch(() => {
+      // The contact fields remain editable if the profile cannot be loaded.
+    })
+    return () => request.abort()
+  }, [userId])
 
   useEffect(() => {
     if (!real) return

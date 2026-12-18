@@ -146,7 +146,7 @@ function OwnerReviewRow({ review, shopName, editing, busy, replyError, onEdit, o
         {replyError && <p role="alert" className="text-xs text-booking-danger">{replyError}</p>}
         <div className="flex flex-wrap justify-end gap-2">
           <Button size="compact" variant="outline" className={buttonClass} disabled={busy} onClick={onCancel}>Hủy</Button>
-          <Button size="compact" type="submit" className={`${buttonClass} !bg-[#F5A623] !text-[#302b23] disabled:opacity-60`} disabled={busy}>
+          <Button size="compact" type="submit" className={`${buttonClass} disabled:opacity-60`} disabled={busy}>
             <Send size={14} aria-hidden="true" />{busy ? 'Đang gửi…' : review.replyContent ? 'Lưu phản hồi' : 'Gửi phản hồi'}
           </Button>
         </div>
@@ -282,7 +282,7 @@ export default function OwnerReviewDashboard({ shopId, shopName }: { shopId: str
           <div role="group" aria-label="Trạng thái phản hồi" className="flex flex-wrap items-center gap-1 rounded-pill bg-[#f5f1eb]">
             {replyFilters.map(({ value, label }) => (
               <button key={value} type="button" aria-pressed={replyFilter === value}
-                className="whitespace-nowrap rounded-pill px-3 py-2 text-xs font-bold text-settings-copy hover:bg-[#f9efd5] focus-visible:outline-amber aria-pressed:bg-[#F5A623] aria-pressed:text-[#302b23]"
+                className="whitespace-nowrap rounded-pill px-3 py-2 text-xs font-bold text-settings-copy hover:bg-[#f9efd5] focus-visible:outline-amber aria-pressed:bg-[#F5A623] aria-pressed:text-white"
                 onClick={() => { setReplyFilter(value); setPage(0) }}>{label}{summary && ` · ${numberFormat.format(counts[value])}`}</button>
             ))}
           </div>

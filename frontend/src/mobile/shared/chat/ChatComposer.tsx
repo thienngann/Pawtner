@@ -3,7 +3,7 @@ import { FileText, Image as ImageIcon, Mic, Paperclip, Smile, X } from 'lucide-r
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { chatImageAccept, isChatImage, maxChatAttachments, maxChatAttachmentSize } from '../../../features/chat/chatMessages'
-import type { ChatAttachment } from '../../../features/chat/chatMessages'
+import type { LocalChatAttachment } from '../../../features/chat/chatMessages'
 import { readPublishedShop } from '../../../features/profile/shop/shopProfileData'
 import Button from '../../../shared/ui/Button'
 import SendButton from '../../../shared/ui/SendButton'
@@ -25,10 +25,10 @@ export default function ChatComposer({ shopOwner, desktop, ready, busy, quotedAp
   quotedAppointment?: ComposerQuotedAppointment
   focusSeq?: number
   onClearQuotedAppointment?: () => void
-  onSend: (text: string, attachments: ChatAttachment[]) => Promise<boolean>
+  onSend: (text: string, attachments: LocalChatAttachment[]) => Promise<boolean>
 }) {
   const [draft, setDraft] = useState('')
-  const [attachments, setAttachments] = useState<ChatAttachment[]>([])
+  const [attachments, setAttachments] = useState<LocalChatAttachment[]>([])
   const [error, setError] = useState('')
   const [pickerOpen, setPickerOpen] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
@@ -114,7 +114,7 @@ export default function ChatComposer({ shopOwner, desktop, ready, busy, quotedAp
       return
     }
 
-    const selected = files.map((file): ChatAttachment => ({
+    const selected = files.map((file): LocalChatAttachment => ({
       id: crypto.randomUUID(), kind: isChatImage(file) ? 'image' : 'file', file,
     }))
     setAttachments((current) => [...current, ...selected])
@@ -164,7 +164,7 @@ export default function ChatComposer({ shopOwner, desktop, ready, busy, quotedAp
           {attachments.map(({ id, kind, file }) => (
             <li key={id} className="relative flex w-24 shrink-0 flex-col gap-1 rounded-field bg-search-surface p-1.5">
               {kind === 'image'
-                ? <ChatAttachmentImage file={file} decorative className="h-12 w-full rounded-lg object-cover" />
+                ? <ChatAttachmentImage source={file} decorative className="h-12 w-full rounded-lg object-cover" />
                 : <FileText aria-hidden="true" size={24} className="m-auto h-12" />}
               <span title={file.name} className="truncate text-xs font-semibold">{file.name}</span>
               <button type="button" disabled={busy} aria-label={`Bỏ ${file.name}`} onClick={() => {

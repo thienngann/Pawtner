@@ -106,17 +106,6 @@ export function searchPostsApi(q: string, filters: Record<string, string>, signa
   return fetchJson<PostSearchItem[]>(`/api/posts/search?${params}`, signal)
 }
 
-export async function sendFriendRequestApi(recipientId: string) {
-  const devUserId = getDevSocialUser()
-  if (!devUserId) return false
-  const response = await fetch('/api/friend-requests', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Dev-User-Id': devUserId },
-    body: JSON.stringify({ recipientId, note: null }),
-  })
-  return response.ok || response.status === 409
-}
-
 export function toFeedItem(item: PostSearchItem): DesktopFeedItem {
   return {
     id: item.id,

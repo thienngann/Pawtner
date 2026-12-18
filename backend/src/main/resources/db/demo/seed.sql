@@ -2,7 +2,8 @@ INSERT INTO users (id, email, username, password_hash, full_name, role) VALUES
     ('00000000-0000-4000-8000-000000000101', 'user@pawtner.demo', 'nguyenminhanh', '$2b$12$JpuR4hcd7aZITYdXf4oBruudnwRp359uHi67/f.Y2YRXBU3ZBiTLy', 'Nguyễn Minh Anh', 'USER'),
     ('00000000-0000-4000-8000-000000000102', 'owner@pawtner.demo', 'tranhoangnam', '$2b$12$yEqDrka.ba5BCTpwpcpeF.adp1aigVubqyQaHuWh81IIo57HRN5I.', 'Trần Hoàng Nam', 'SHOP_OWNER'),
     ('00000000-0000-4000-8000-000000000103', 'admin@pawtner.demo', 'lethaovy', '$2b$12$T26HX5nJrPYKpUrEgABqDuUQ92xPbZIHhjb7qJNAp6khQQKlJhoea', 'Lê Thảo Vy', 'ADMIN')
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE SET password_hash = EXCLUDED.password_hash
+WHERE users.password_hash = '!legacy-video-seed-disabled' AND users.email = EXCLUDED.email;
 
 INSERT INTO users (id, email, username, password_hash, full_name, role) VALUES
     ('00000000-0000-4000-8000-000000000104', 'bao-tram@pawtner.demo', 'phambaotram', '$2b$12$JpuR4hcd7aZITYdXf4oBruudnwRp359uHi67/f.Y2YRXBU3ZBiTLy', 'Phạm Bảo Trâm', 'USER'),
@@ -11,7 +12,8 @@ INSERT INTO users (id, email, username, password_hash, full_name, role) VALUES
     ('00000000-0000-4000-8000-000000000107', 'thien-ngan@pawtner.demo', 'dothienngan', '$2b$12$JpuR4hcd7aZITYdXf4oBruudnwRp359uHi67/f.Y2YRXBU3ZBiTLy', 'Đỗ Thiên Ngân', 'USER'),
     ('00000000-0000-4000-8000-000000000108', 'mai-chi@pawtner.demo', 'lemaichi', '$2b$12$JpuR4hcd7aZITYdXf4oBruudnwRp359uHi67/f.Y2YRXBU3ZBiTLy', 'Lê Mai Chi', 'USER'),
     ('00000000-0000-4000-8000-000000000109', 'minh-tuan@pawtner.demo', 'vuminhtuan', '$2b$12$JpuR4hcd7aZITYdXf4oBruudnwRp359uHi67/f.Y2YRXBU3ZBiTLy', 'Vũ Minh Tuấn', 'USER')
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE SET password_hash = EXCLUDED.password_hash
+WHERE users.password_hash = '!legacy-video-seed-disabled' AND users.email = EXCLUDED.email;
 
 INSERT INTO pets (id, user_id, name, profile) VALUES
     ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000101', 'Bánh Bao', '{"species":"Chó","breed":"Corgi","sex":"Đực","weightKg":8.5,"age":"2 tuổi"}'),

@@ -8,9 +8,10 @@ import FieldPopover from '../../../shared/forms/FieldPopover'
 import Button from '../../../shared/ui/Button'
 import DialogHeader from '../../../shared/ui/DialogHeader'
 import InitialAvatar from '../../../shared/ui/InitialAvatar'
-import { accountProfile, ownProfile } from '../../../features/profile/user/profileData'
-import { getDevSocialUser, socialApi, type ProfileDto, type Visibility } from '../../../features/profile/socialApi'
-import { readPublishedShop, shopProfile } from '../../../features/profile/shop/shopProfileData'
+import { useAuthSession } from '../../../features/auth/authSession'
+import { accountProfile } from '../../../features/profile/user/profileData'
+import { getDevSocialUser, initialsFromName, socialApi, type ProfileDto, type Visibility } from '../../../features/profile/socialApi'
+import { ownerIdentity, useOwnedShop } from '../../../features/profile/shop/ownedShop'
 import { readPreference } from '../../../features/settings/accountPreferences'
 import SearchBar from '../../../shared/ui/SearchBar'
 import { normalizeSearch } from '../../../shared/utils/normalizeSearch'
@@ -124,13 +125,6 @@ function PostPicker({ desktop, tags, selectedTags, onToggleTag, onSelectLocation
       </div>
     </div>
   )
-}
-
-function authorInitials(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean)
-  if (!parts.length) return ownProfile.initials
-  if (parts.length === 1) return parts[0][0].toLocaleUpperCase('vi-VN')
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toLocaleUpperCase('vi-VN')
 }
 
 const visibilityOptions = [
@@ -281,9 +275,11 @@ async function readImageAsThumbnail(file: File): Promise<string | null> {
 export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
   const navigate = useNavigate()
   const { state } = useLocation()
-  const userEmail = resolveUserEmail()
+  const sessionUser = useAuthSession()?.user
+  const userEmail = sessionUser?.email ?? resolveUserEmail()
   const shopOwner = readPreference('shop-owner', false)
-  const devUser = getDevSocialUser()
+  const devUser = sessionUser?.id ?? getDevSocialUser()
+  const ownedShop = useOwnedShop()?.profiles?.[0]
   const [apiProfile, setApiProfile] = useState<ProfileDto | null>(null)
   const [visibility, setVisibility] = useState<PostVisibilityOption>(() =>
     labelToOption(readPreference<{ posts?: string } | null>('privacy', null)?.posts),
@@ -293,13 +289,11 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
   useEffect(() => {
     if (!devUser) return
     const controller = new AbortController()
-    if (!shopOwner) {
-      socialApi.getOwnProfile(devUser, controller.signal)
-        .then((profile) => {
-          if (!controller.signal.aborted) setApiProfile(profile)
-        })
-        .catch(() => {})
-    }
+    socialApi.getOwnProfile(devUser, controller.signal)
+      .then((profile) => {
+        if (!controller.signal.aborted) setApiProfile(profile)
+      })
+      .catch(() => {})
     socialApi.getPrivacy(devUser, controller.signal)
       .then((privacy) => {
         if (!controller.signal.aborted && !visibilityChangedRef.current) {
@@ -308,16 +302,16 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
       })
       .catch(() => {})
     return () => controller.abort()
-  }, [devUser, shopOwner])
+  }, [devUser])
 
-  const savedProfile = readPreference<{ name?: string; avatar?: string } | null>('profile', null)
-  const userName = apiProfile?.fullName?.trim() || savedProfile?.name?.trim() || ownProfile.name
-  const author = shopOwner
-    ? { ...shopProfile, name: readPublishedShop().name }
+  const currentProfile = apiProfile?.id === devUser ? apiProfile : null
+  const userName = currentProfile?.fullName?.trim() || sessionUser?.fullName?.trim() || 'Người dùng Pawtner'
+  const author = shopOwner && ownedShop
+    ? ownerIdentity(ownedShop)
     : {
         name: userName,
-        initials: authorInitials(userName),
-        image: apiProfile ? (apiProfile.avatarUrl || ownProfile.image) : (savedProfile?.avatar ?? ownProfile.image),
+        initials: initialsFromName(userName),
+        image: currentProfile?.avatarUrl || undefined,
       }
   const pickingTags = Boolean(useMatch(`${composerPath}/tags`))
   const pickingLocation = Boolean(useMatch(`${composerPath}/location`))
