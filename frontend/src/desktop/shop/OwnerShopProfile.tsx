@@ -1,5 +1,5 @@
 import { OwnerServicePreview } from '../../mobile/shop/profile/OwnerServices'
-import { ArrowLeft, Bookmark, Grid2X2, Heart, Menu, MessageCircle, Pencil, Settings, Star, Store, UserRoundCheck, UserRoundPlus } from 'lucide-react'
+import { ArrowLeft, Bookmark, Flag, Grid2X2, Heart, Menu, MessageCircle, Pencil, Settings, Star, Store, UserRoundCheck, UserRoundPlus } from 'lucide-react'
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { getShopHours, ownShopInformationPath, ownShopManagementPath, ownShopProfilePath, ownShopReviewsPath, publicShopInformationPath, publicShopLocationPath, publicShopProfilePath, publicShopReviewsPath, publicShopServicesPath, readPublishedShop, readShopServices, shopPlace, shopWeekdays } from '../../features/profile/shop/shopProfileData'
@@ -112,6 +112,7 @@ function OwnProfile({ showFriends, owned }: { showFriends: boolean; owned: Owned
         <div className="desktop-profile-actions">
           <ProfileShortcut icon={Store} title="Thông tin cửa hàng" to={ownShopInformationPath} />
           <ProfileShortcut icon={Star} title="Đánh giá" to={ownShopReviewsPath} filled />
+          <ProfileShortcut icon={Flag} title="Lịch sử bị tố cáo" to={`${shopSettingsPath}/report-history`} />
           <Button size="icon" variant="outline" aria-label="Cài đặt tài khoản" onClick={() => navigate(shopSettingsPath)}>
             <Settings size={19} aria-hidden="true" />
           </Button>

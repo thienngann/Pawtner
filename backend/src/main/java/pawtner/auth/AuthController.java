@@ -7,6 +7,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.Duration;
+import java.time.OffsetDateTime;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
@@ -98,7 +99,8 @@ class AuthController {
         if (body.locked() == null || (body.locked() && (body.reason() == null || body.reason().isBlank()))) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_LOCK", "Nhập lý do khóa tài khoản.");
         }
-        auth.setAccountLock(token(request), body.email(), body.locked() ? body.reason().strip() : null);
+        auth.setAccountLock(token(request), body.email(), body.locked() ? body.reason().strip() : null,
+                body.locked() ? body.lockUntil() : null);
     }
 
     private ResponseEntity<Void> clearCookie(HttpServletRequest request) {
@@ -132,7 +134,8 @@ class AuthController {
         ResetPassword { email = trim(email); }
     }
     record ChangePassword(@NotBlank @Size(max = 256) String currentPassword, @NotBlank @Size(max = 256) String password) {}
-    record ChangeLock(@NotBlank @Email @Size(max = 254) String email, Boolean locked, @Size(max = 500) String reason) {
+    record ChangeLock(@NotBlank @Email @Size(max = 254) String email, Boolean locked,
+            @Size(max = 500) String reason, OffsetDateTime lockUntil) {
         ChangeLock { email = trim(email); }
     }
     record ResetGrant(String resetToken) {}

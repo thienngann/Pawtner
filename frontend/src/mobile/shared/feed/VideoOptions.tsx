@@ -1,6 +1,11 @@
-import { demoPost, sendReport } from '../../../features/moderation/moderation'
+import { cleanCommentTargetId, demoPost, sendReport } from '../../../features/moderation/moderation'
 import type { ReportTarget } from '../../../features/moderation/moderation'
+import { ModerationApiError, submitReportApi } from '../../../features/moderation/moderationApi'
 import { signedInEmail } from '../../../features/moderation/session'
+import { resolveUserEmail } from '../../../features/feed/feedData'
+import { getDevSocialUser, isUuid, resolveBackendUserId, socialApi } from '../../../features/profile/socialApi'
+import { accountId } from '../../../features/profile/user/profileData'
+import { setAccountBlocked } from '../../../features/settings/accountPreferences'
 import { useEffect, useRef, useState } from 'react'
 import { AuthButton } from '../auth/AuthControls'
 import DialogHeader from '../../../shared/ui/DialogHeader'
@@ -32,15 +37,27 @@ const commentReasons = [
   'Cổ xúy hành vi ngược đãi, bạo hành động vật',
 ]
 
-export default function VideoOptions({ onClose, onBlock, target = demoPost, desktop = false, anchor }: {
+export type VideoReportTarget = ReportTarget & { authorId?: string }
+
+export default function VideoOptions({
+  onClose,
+  onBlock,
+  onHideComment,
+  target = demoPost,
+  desktop = false,
+  anchor,
+}: {
   onClose: () => void
   onBlock: () => void
-  target?: ReportTarget
+  onHideComment?: () => void
+  target?: VideoReportTarget
   desktop?: boolean
   anchor?: DOMRect
 }) {
   const comment = target.kind === 'comment'
   const [feedback, setFeedback] = useState('')
+  const [blocking, setBlocking] = useState(false)
+  const [submittingReport, setSubmittingReport] = useState(false)
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [view, setView] = useState<'options' | 'report' | 'sent' | 'block'>('options')
   const [reason, setReason] = useState('')
@@ -56,6 +73,30 @@ export default function VideoOptions({ onClose, onBlock, target = demoPost, desk
     if (dialog && !dialog.open) dialog.showModal()
   }, [view])
 
+  async function confirmBlockUser() {
+    if (blocking) return
+    setBlocking(true)
+    setFeedback('')
+    const slug = accountId(target.author)
+    const targetUuid = (target.authorId && isUuid(target.authorId) ? target.authorId : undefined)
+      ?? resolveBackendUserId(slug)
+    const devUser = getDevSocialUser()
+
+    try {
+      if (devUser && targetUuid && devUser !== targetUuid) {
+        await socialApi.blockUser(devUser, targetUuid)
+        setAccountBlocked(targetUuid, true)
+      }
+      if (slug) setAccountBlocked(slug, true)
+      onBlock()
+      dialogRef.current?.close()
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : 'Không thể chặn người dùng lúc này.')
+    } finally {
+      setBlocking(false)
+    }
+  }
+
   if (view === 'options') {
     const placement = !desktop
       ? 'bottom-24 right-4 top-auto'
@@ -63,13 +104,14 @@ export default function VideoOptions({ onClose, onBlock, target = demoPost, desk
         ? 'bottom-auto'
         : comment ? 'bottom-auto right-[35px] top-[92px]' : 'bottom-[63px] right-[30px] top-auto'
 
-    // Tính tọa độ neo sát ngay bên dưới nút 3 chấm vừa bấm trên Desktop
     const anchorStyle = desktop && anchor
       ? (() => {
           const popupHeight = 104
           const openAbove = anchor.bottom + 8 + popupHeight > window.innerHeight - 16
-          const top = openAbove ? Math.max(12, anchor.top - popupHeight - 8) : anchor.bottom + 8
-          const right = Math.max(12, window.innerWidth - anchor.right)
+          const top = openAbove
+            ? Math.max(12, anchor.top - popupHeight - 8)
+            : Math.min(window.innerHeight - popupHeight - 12, anchor.bottom + 8)
+          const right = Math.max(12, Math.min(window.innerWidth - 228, window.innerWidth - anchor.right))
           return { top: `${top}px`, right: `${right}px` }
         })()
       : undefined
@@ -85,7 +127,11 @@ export default function VideoOptions({ onClose, onBlock, target = demoPost, desk
           <img src={reportIcon} alt="" className="size-4 shrink-0" />
           Báo cáo {subject}
         </button>
-        <button type="button" onClick={comment ? onBlock : () => setView('block')} className={optionRowClass}>
+        <button
+          type="button"
+          onClick={comment ? (onHideComment ?? onBlock) : () => setView('block')}
+          className={optionRowClass}
+        >
           <img src={comment ? hideIcon : blockIcon} alt="" className="size-4 shrink-0" />
           {comment ? 'Ẩn bình luận' : 'Chặn người dùng này'}
         </button>
@@ -114,13 +160,39 @@ export default function VideoOptions({ onClose, onBlock, target = demoPost, desk
       )}
 
       {view === 'report' && (
-        <form onSubmit={(event) => {
+        <form onSubmit={async (event) => {
           event.preventDefault()
-          const email = signedInEmail()
+          if (submittingReport) return
+          const email = signedInEmail() || resolveUserEmail()
           if (!email) { setFeedback('Đăng nhập để gửi báo cáo.'); return }
           if (!reason) return
+          const details = String(new FormData(event.currentTarget).get('report-details') ?? '').trim().slice(0, 500)
+          const rawTargetId = comment ? cleanCommentTargetId(target) : target.id
+          if (isUuid(rawTargetId)) {
+            setSubmittingReport(true)
+            setFeedback('')
+            try {
+              await submitReportApi({
+                targetType: comment ? 'COMMENT' : 'POST',
+                targetId: rawTargetId,
+                reason,
+                details,
+              })
+              setFeedback('Đã gửi báo cáo. Bạn sẽ nhận được kết quả trong Thông báo.')
+              setView('sent')
+            } catch (cause) {
+              if (cause instanceof ModerationApiError && cause.status === 409) {
+                setFeedback('Bạn đã báo cáo nội dung này.')
+                setView('sent')
+              } else {
+                setFeedback(cause instanceof Error ? cause.message : 'Không thể gửi báo cáo. Vui lòng thử lại.')
+              }
+            } finally {
+              setSubmittingReport(false)
+            }
+            return
+          }
           try {
-            const details = String(new FormData(event.currentTarget).get('report-details') ?? '').trim()
             const saved = sendReport(target, email, reason, details)
             setFeedback(saved ? 'Đã gửi báo cáo. Bạn sẽ nhận được kết quả trong Thông báo.' : 'Bạn đã báo cáo nội dung này.')
             setView('sent')
@@ -152,7 +224,7 @@ export default function VideoOptions({ onClose, onBlock, target = demoPost, desk
           </label>
           {feedback && <p role="alert" className="mb-2 text-sm text-booking-danger">{feedback}</p>}
           <div className="flex justify-end border-t border-auth-line pt-1.5">
-            <SendButton label="Gửi báo cáo" disabled={!reason} />
+            <SendButton label={submittingReport ? 'Đang gửi…' : 'Gửi báo cáo'} disabled={!reason || submittingReport} />
           </div>
         </form>
       )}
@@ -162,7 +234,11 @@ export default function VideoOptions({ onClose, onBlock, target = demoPost, desk
       {view === 'block' && (
         <div className="space-y-3">
           <p className="text-sm font-bold">Chặn {target.author}?</p>
-          <AuthButton type="button" onClick={onBlock}>Chặn người dùng</AuthButton>
+          <p className="text-xs text-muted">Bạn và {target.author} sẽ không thể xem bài viết hoặc nhắn tin cho nhau nữa.</p>
+          {feedback && <p role="alert" className="text-xs font-semibold text-booking-danger">{feedback}</p>}
+          <AuthButton type="button" disabled={blocking} onClick={() => void confirmBlockUser()}>
+            {blocking ? 'Đang chặn…' : 'Chặn người dùng'}
+          </AuthButton>
         </div>
       )}
       {!desktop && <GestureBar />}

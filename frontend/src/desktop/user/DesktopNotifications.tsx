@@ -8,6 +8,20 @@ import UnderlineTabs from '../../shared/layout/UnderlineTabs'
 
 const filters = ['Tất cả', 'Chưa đọc'] as const
 
+const statusLabels: [RegExp, string][] = [
+  [/\bpending\b/gi, 'chờ xác nhận'],
+  [/\bapproved\b/gi, 'đã phê duyệt'],
+  [/\brejected\b/gi, 'đã từ chối'],
+  [/\bconfirmed\b/gi, 'đã xác nhận'],
+  [/\bin[_ ]progress\b/gi, 'đang thực hiện'],
+  [/\bcompleted\b/gi, 'đã hoàn thành'],
+  [/\bcancell?ed\b/gi, 'đã hủy'],
+]
+
+function formatNotificationText(text: string) {
+  return statusLabels.reduce((acc, [pattern, label]) => acc.replace(pattern, label), text)
+}
+
 export default function DesktopNotifications({ trigger, onClose }: {
   trigger: RefObject<HTMLButtonElement | null>
   onClose: () => void
@@ -74,7 +88,7 @@ export default function DesktopNotifications({ trigger, onClose }: {
                     if (to) { onClose(); navigate(to) }
                   }}>
                     <img src={avatar} alt="" />
-                    <span>{message}{body && <span className="block text-sm font-normal">{body}</span>}<small>{time}</small></span>
+                    <span>{formatNotificationText(message)}{body && <span className="block text-sm font-normal">{formatNotificationText(body)}</span>}<small>{time}</small></span>
                     {unread && <span className="desktop-notifications-dot"><span className="sr-only">Chưa đọc</span></span>}
                   </button>
                 </li>

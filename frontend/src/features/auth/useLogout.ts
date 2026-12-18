@@ -17,7 +17,7 @@ export function useLogout(onLogout?: () => void) {
       onLogout?.()
       setResetGrant()
       setAuthSession(null)
-      navigate('/login', { replace: true })
+      navigate('/', { replace: true })
     } catch (cause) {
       setError(authMessage(cause))
     } finally {

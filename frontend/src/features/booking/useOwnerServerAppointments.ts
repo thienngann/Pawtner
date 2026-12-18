@@ -3,6 +3,7 @@ import { useOwnedShop } from '../profile/shop/ownedShop'
 import { errorMessage } from '../shops/shopManagementApi'
 import { getOwnerAppointments, ownerBookingItem } from './appointmentApi'
 import type { ServerAppointment } from './appointmentApi'
+import { appointmentChangeEvent } from './appointmentEvents'
 
 export default function useOwnerServerAppointments() {
   const profile = useOwnedShop()
@@ -10,6 +11,11 @@ export default function useOwnerServerAppointments() {
   const [data, setData] = useState<{ shopId: string; items: ServerAppointment[] }>()
   const [failure, setFailure] = useState<{ shopId: string; message: string }>()
   const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    const refresh = () => setAttempt((value) => value + 1)
+    window.addEventListener(appointmentChangeEvent, refresh)
+    return () => window.removeEventListener(appointmentChangeEvent, refresh)
+  }, [])
   useEffect(() => {
     if (!shopId) return
     const request = new AbortController()

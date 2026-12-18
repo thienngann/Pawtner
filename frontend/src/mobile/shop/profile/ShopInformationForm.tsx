@@ -36,7 +36,11 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
     description: '', email: '', ...profile?.shop, ...profile?.hours, ...pending?.proposed, ...previousRegistration?.details,
   }))
   const [location, setLocation] = useState<Coordinates | undefined>(() => draft.lat == null || draft.lng == null ? undefined : { lat: draft.lat, lng: draft.lng })
+  const [name, setName] = useState(draft.name)
+  const [phone, setPhone] = useState(draft.phone ?? '')
+  const [category, setCategory] = useState(draft.category)
   const [address, setAddress] = useState(draft.address)
+  const [hasLicense, setHasLicense] = useState(false)
   const [hours, setHours] = useState(() => shortHours(draft))
   const [dailyHours, setDailyHours] = useState(() => shopWeekdays.map((_, index) => {
     const entry = profile?.weeklyHours.find(({ isoDay }) => isoDay === index + 1)
@@ -50,6 +54,17 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const fullWidthSubmit = !desktop && !onRegister
+  const locationChanged = (location?.lat ?? null) !== savedDraft.lat || (location?.lng ?? null) !== savedDraft.lng
+  const importantChanged = locationChanged || name.trim() !== savedDraft.name || category.trim() !== savedDraft.category || address.trim() !== savedDraft.address
+  const hasHours = (daily ? dailyHours : [hours]).every(({ opensAt, closesAt }) => Boolean(opensAt && closesAt))
+  const hasRequiredFields = Boolean(
+    name.trim()
+    && phone.trim()
+    && address.trim()
+    && hasHours
+    && (!(onRegister || importantChanged) || location)
+    && (!onRegister || hasLicense),
+  )
 
   function updateHours(field: keyof typeof hours, value: string) {
     setHours(current => ({ ...current, [field]: value }))
@@ -110,6 +125,7 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
           description: direct.description, ...hours, lat: location?.lat ?? null, lng: location?.lng ?? null })
         setSavedSchedule(schedule)
         if (licenseInput) licenseInput.value = ''
+        setHasLicense(false)
         setStatus(findPendingShopUpdate(saved) ? 'Đã lưu. Yêu cầu thay đổi đang chờ duyệt.' : 'Đã lưu thông tin cửa hàng.')
       }
       setError('')
@@ -127,7 +143,7 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
       <label className="grid gap-2 text-xs font-bold">
         {onRegister ? 'Tải giấy phép kinh doanh *' : 'Đề xuất thay giấy phép kinh doanh'}
         <input type="file" name="business-license" form={formId} accept={licenseTypes.join(',')} aria-describedby="shop-license-hint" required={Boolean(onRegister)}
-          onChange={() => setError('')}
+          onChange={(event) => { setHasLicense(Boolean(event.currentTarget.files?.[0]?.size)); setError('') }}
           className="w-full rounded-field border border-auth-line p-2 font-medium file:mr-2 file:rounded-pill file:border-0 file:bg-auth-cream file:px-3 file:py-1.5 file:font-bold file:text-cocoa focus-visible:outline-amber" />
       </label>
       {currentLicense && <a href={currentLicense.url} className="text-xs text-cocoa underline">Tải {currentLicense.filename}</a>}
@@ -138,7 +154,7 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
   return (
     <>
       {desktop && renderDesktopHeader?.(
-        <button type="submit" form={formId} disabled={busy} className="owner-button owner-button-primary whitespace-nowrap">
+        <button type="submit" form={formId} disabled={busy || !hasRequiredFields} className="owner-button owner-button-primary whitespace-nowrap">
           <Send size={17} aria-hidden="true" />{busy ? 'Đang lưu hồ sơ…' : 'Lưu thay đổi'}
         </button>
       )}
@@ -150,14 +166,14 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
         </div>
 
         <div className={`space-y-4 [&>div]:flex-row [&>div]:items-center [&>div>label]:w-24 [&>div>label]:shrink-0 [&>div>label]:text-xs [&_input]:min-w-0 ${onRegister ? 'owner-registration-contact' : ''}`}>
-          <FormField id="shop-name" name="name" label="Tên Shop" defaultValue={draft.name} className={inputClass} maxLength={150} required />
-          <FormField id="shop-phone" name="phone" type="tel" label="Số điện thoại" defaultValue={draft.phone ?? ''} className={inputClass} required />
+          <FormField id="shop-name" name="name" label="Tên Shop" value={name} onChange={(event) => setName(event.target.value)} className={inputClass} maxLength={150} required />
+          <FormField id="shop-phone" name="phone" type="tel" label="Số điện thoại" value={phone} onChange={(event) => setPhone(event.target.value)} className={inputClass} required />
           <FormField id="shop-email" name="email" type="email" label="Email liên hệ" defaultValue={draft.email ?? ''} className={inputClass} maxLength={254} required={false} />
 
           <FormSelect id="shop-category" name="category" label="Loại hình" inline required={false} className={inputClass}
             labelClassName="!w-20" popoverMinWidth={260}
-            initialValue={draft.category} onChange={() => { setStatus(''); setError('') }}
-            options={[...new Set([shopInformation.category, ...placeTypes, draft.category])].map((category) => ({ value: category, label: category }))} />
+            value={category} onChange={(value) => { setCategory(value); setStatus(''); setError('') }}
+            options={[...new Set([shopInformation.category, ...placeTypes, draft.category])].map((entry) => ({ value: entry, label: entry }))} />
         </div>
 
         {'description' in draft && (
@@ -225,8 +241,8 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
       </div>
       <div className={desktop && renderDesktopHeader ? undefined : 'space-y-2 pt-1'}>
         {(!desktop || !renderDesktopHeader) && (
-        <Button type="submit" form={formId} size="large" disabled={busy}
-          className={`${fullWidthSubmit ? 'w-full px-4' : `${onRegister ? 'ml-auto' : 'mx-auto'} px-5`} gap-2 !text-sm disabled:opacity-60`}>
+        <Button type="submit" form={formId} size="large" disabled={busy || !hasRequiredFields}
+          className={`${fullWidthSubmit ? 'w-full px-4' : `${onRegister ? 'ml-auto' : 'mx-auto'} px-5`} gap-2 !text-sm disabled:cursor-not-allowed disabled:opacity-45`}>
           <Send size={17} aria-hidden="true" />{busy ? 'Đang lưu hồ sơ…' : onRegister ? 'Gửi hồ sơ đăng ký' : 'Lưu thay đổi'}
         </Button>
         )}

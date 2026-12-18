@@ -95,6 +95,13 @@ cố định. Lệnh khởi động mặc định không chạy seed.
 | `00000000-0000-4000-8000-000000000107` | `dothienngan` | Đỗ Thiên Ngân | `thien-ngan@pawtner.demo` | `PawtnerDemo2026!` | `USER` |
 | `00000000-0000-4000-8000-000000000108` | `lemaichi` | Lê Mai Chi | `mai-chi@pawtner.demo` | `PawtnerDemo2026!` | `USER` |
 | `00000000-0000-4000-8000-000000000109` | `vuminhtuan` | Vũ Minh Tuấn | `minh-tuan@pawtner.demo` | `PawtnerDemo2026!` | `USER` |
+| `00000000-0000-4000-8000-000000000110` | `phamlinh` | Phạm Khánh Linh | `linh.pham@pawtner.demo` | `PawtnerDemo2026!` | `USER` |
+| `00000000-0000-4000-8000-000000000111` | `hophuc` | Hồ Gia Phúc | `phuc.ho@pawtner.demo` | `PawtnerDemo2026!` | `USER` |
+| `00000000-0000-4000-8000-000000000112` | `vovy` | Võ Thảo Vy | `vy.vo@pawtner.demo` | `PawtnerDemo2026!` | `USER` |
+| `00000000-0000-4000-8000-000000000113` | `phanlong` | Phan Hoàng Long | `long.phan@pawtner.demo` | `PawtnerDemo2026!` | `USER` |
+| `00000000-0000-4000-8000-000000000114` | `petproowner` | Bác sĩ Minh Quân | `petpro.owner@pawtner.demo` | `PawtnerDemo2026!` | `SHOP_OWNER` |
+| `00000000-0000-4000-8000-000000000115` | `pawpawowner` | Ngọc Diệp Spa | `pawpaw.owner@pawtner.demo` | `PawtnerDemo2026!` | `SHOP_OWNER` |
+| `00000000-0000-4000-8000-000000000116` | `happypawsowner` | Tuấn Kiệt Hotel | `happypaws.owner@pawtner.demo` | `PawtnerDemo2026!` | `SHOP_OWNER` |
 
 | Cửa hàng demo | Dịch vụ | Đánh giá |
 | --- | ---: | ---: |
@@ -107,7 +114,7 @@ cố định. Lệnh khởi động mặc định không chạy seed.
 | Happy Paws Hotel | 3 | 1 |
 | **Tổng** | **20** | **11** |
 
-Seed có 9 tài khoản (gồm 6 tài khoản người đánh giá), 2 thú cưng và 3 lịch hẹn.
+Tổng cộng có 16 tài khoản demo (11 `USER`, 4 `SHOP_OWNER`, 1 `ADMIN`): 9 tài khoản (`...0101`–`...0109`, gồm 6 tài khoản người đánh giá) được nạp từ `db/demo/seed.sql` khi chạy với profile `dev`, và 7 tài khoản (`...0110`–`...0116`) được thêm sẵn qua Flyway migration `V16__seed_user_shop_accounts_and_20_videos.sql` (cùng thú cưng, bài đăng và lịch hẹn ở các migration `V16`–`V21`).
 API tính điểm trung bình và số lượt từ bảng đánh giá. Ảnh demo được Vite phục vụ
 từ `frontend/public/demo/shops/`. Dùng mục **Tìm kiếm** để mở trang chi tiết và đánh giá của từng cửa hàng.
 

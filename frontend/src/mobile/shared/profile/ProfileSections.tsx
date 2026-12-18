@@ -91,7 +91,7 @@ export function ProfileShortcut({ icon: Icon, title, filled = false, ...action }
 }
 
 export function VideoGrid({ videos, desktop = false, onSelect, onSelectVideo }: {
-  videos: { image: string; alt?: string; views?: string; label?: string }[]
+  videos: { id?: string; image: string; alt?: string; views?: string | number; label?: string }[]
   desktop?: boolean
   onSelect?: (index: number) => void
   onSelectVideo?: (index: number) => void
@@ -99,15 +99,19 @@ export function VideoGrid({ videos, desktop = false, onSelect, onSelectVideo }: 
   const selectVideo = onSelect ?? onSelectVideo
   return (
     <ul aria-label="Video" className={desktop ? 'desktop-profile-videos' : 'grid grid-cols-3 gap-0.5'}>
-      {videos.map(({ image, alt, views = '0', label }, index) => {
+      {videos.map(({ id, image, alt, views = '0', label }, index) => {
         const preview = <>
-          <img src={image} alt={alt ?? (selectVideo ? '' : 'Thú cưng')} className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover" />
+          {image ? (
+            <img src={image} alt={alt ?? (selectVideo ? '' : 'Thú cưng')} className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover" />
+          ) : (
+            <div aria-hidden="true" className="col-start-1 row-start-1 h-full w-full bg-auth-cream/60" />
+          )}
           <span className="col-start-1 row-start-1 flex items-center gap-1 self-end bg-gradient-to-t from-black/70 to-transparent px-2 pb-2 pt-4 text-xs font-bold text-white">
             <Play size={11} fill="currentColor" aria-hidden="true" />
             {views}
           </span>
         </>
-        return <li key={index} className="grid aspect-[133/183] grid-cols-1 grid-rows-1 overflow-hidden">
+        return <li key={id ?? index} className="grid aspect-[133/183] grid-cols-1 grid-rows-1 overflow-hidden">
           {selectVideo ? <button
             type="button"
             aria-label={label || `Xem video ${index + 1}`}

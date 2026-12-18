@@ -38,6 +38,26 @@ public class NotificationService {
         deliver(userId, NotificationType.SYSTEM, title, body, url, preferences.get(userId).inAppEnabled());
     }
 
+    @Transactional
+    public void sendBookingIdempotent(
+            UUID userId,
+            String title,
+            String body,
+            String url,
+            String dataJson,
+            String eventKey) {
+        var settings = preferences.get(userId);
+        var item = notifications.insertIdempotent(userId, NotificationType.BOOKING, title, body, url, dataJson, eventKey);
+        if (item != null && settings.inAppEnabled() && settings.bookingEnabled()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    streams.publish(userId, item);
+                }
+            });
+        }
+    }
+
     public void shopReviewQueueChanged() {
         var admins = notifications.adminIds();
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
