@@ -162,6 +162,11 @@ backend ở cổng 8080. Nếu Vite dùng cổng mặc định, kiểm tra proxy
 `curl.exe http://localhost:5173/api/health` trên Windows hoặc
 `curl http://localhost:5173/api/health` trên macOS/Linux.
 
+PostgreSQL lưu bài đăng demo cùng URL video và ảnh bìa. Spring Boot phục vụ
+các file demo tại `/assets/feed-videos/`. Vite chuyển tiếp đường dẫn này trong
+môi trường dev. Khi triển khai frontend và backend riêng, cấu hình reverse proxy
+chuyển `/assets/feed-videos/` đến backend giống như `/api/`.
+
 ## Chuẩn bị VIETMAP cho Issue #15
 
 | Khóa | File cục bộ | Biến môi trường |

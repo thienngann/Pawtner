@@ -1,7 +1,10 @@
 package pawtner.features.chat.service;
 
+import java.io.IOException;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Matcher;
@@ -10,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 import pawtner.common.ApiException;
 import pawtner.features.chat.model.ChatMessageItem;
 import tools.jackson.databind.JsonNode;
@@ -19,6 +23,9 @@ import tools.jackson.databind.ObjectMapper;
 public class ChatService {
     private static final Pattern SHOP_CONVERSATION = Pattern.compile("^shop:([0-9a-fA-F-]{36}):([0-9a-fA-F-]{36})$");
     private static final Pattern DM_CONVERSATION = Pattern.compile("^dm:([0-9a-fA-F-]{36}):([0-9a-fA-F-]{36})$");
+    private static final Map<String, String> IMAGE_TYPES = Map.of(
+            "jpg", "image/jpeg", "jpeg", "image/jpeg", "png", "image/png",
+            "webp", "image/webp", "gif", "image/gif", "avif", "image/avif");
 
     private final JdbcClient db;
     private final ObjectMapper json;
@@ -42,6 +49,10 @@ public class ChatService {
             UUID latestAppointmentId,
             boolean muted,
             String nickname) {}
+
+    public record AttachmentContent(String filename, String contentType, byte[] content) {}
+
+    private record AttachmentReference(UUID id, String name, String kind, int size) {}
 
     private record ResolvedConversation(
             String canonicalId,
@@ -220,9 +231,17 @@ public class ChatService {
 
     @Transactional
     public ChatMessageItem sendMessage(UUID currentUser, String rawConversationId, String text) {
+        return sendMessage(currentUser, rawConversationId, text, List.of());
+    }
+
+    @Transactional
+    public ChatMessageItem sendMessage(UUID currentUser, String rawConversationId, String text, List<MultipartFile> attachments) {
         String cleanText = text == null ? "" : text.strip();
-        if (cleanText.isEmpty()) {
+        if (cleanText.isEmpty() && attachments.isEmpty()) {
             throw badRequest("Nội dung tin nhắn không được để trống.");
+        }
+        if (attachments.size() > 5 || attachments.stream().anyMatch(file -> file.getSize() > 10_000_000)) {
+            throw badRequest("Mỗi tin nhắn có thể đính kèm tối đa 5 tệp, mỗi tệp tối đa 10 MB.");
         }
         if (cleanText.length() > 4000) {
             throw badRequest("Tin nhắn tối đa 4000 ký tự.");
@@ -243,9 +262,65 @@ public class ChatService {
                 """).param("conv", resolved.canonicalId()).param("senderId", sender.id())
                 .param("email", sender.email()).param("name", sender.fullName()).param("text", cleanText)
                 .query(MessageRow.class).single();
+        ChatMessageItem item = mapItem(inserted);
+        if (!attachments.isEmpty()) {
+            List<AttachmentReference> references = new ArrayList<>(attachments.size());
+            for (MultipartFile attachment : attachments) {
+                references.add(saveAttachment(inserted.id(), attachment));
+            }
+            item.metadata = json.valueToTree(Map.of("attachments", references));
+            db.sql("UPDATE chat_messages SET metadata = CAST(:metadata AS jsonb) WHERE id = :id")
+                    .param("metadata", item.metadata.toString()).param("id", inserted.id()).update();
+        }
         db.sql("UPDATE chat_conversations SET updated_at = now() WHERE id = :id")
                 .param("id", resolved.canonicalId()).update();
-        return mapItem(inserted);
+        return item;
+    }
+
+    private AttachmentReference saveAttachment(UUID messageId, MultipartFile file) {
+        String filename = file.getOriginalFilename();
+        filename = filename == null ? "" : filename.replace('\\', '/');
+        filename = filename.substring(filename.lastIndexOf('/') + 1).replaceAll("[\\p{Cntrl}]", "").strip();
+        if (filename.isEmpty()) filename = "tep-dinh-kem";
+        if (filename.length() > 255) filename = filename.substring(0, 255);
+
+        String type = file.getContentType();
+        if (type == null || type.equals("application/octet-stream")) {
+            int dot = filename.lastIndexOf('.');
+            type = dot < 0 ? "" : IMAGE_TYPES.get(filename.substring(dot + 1).toLowerCase(Locale.ROOT));
+        }
+        boolean image = type != null && IMAGE_TYPES.containsValue(type);
+
+        byte[] content;
+        try {
+            content = file.getBytes();
+        } catch (IOException exception) {
+            throw badRequest("Không thể đọc tệp đính kèm.");
+        }
+        UUID id = db.sql("""
+                INSERT INTO chat_attachments (message_id, filename, content_type, content)
+                VALUES (:message, :filename, :type, :content) RETURNING id
+                """).param("message", messageId).param("filename", filename)
+                .param("type", image ? type : "application/octet-stream").param("content", content)
+                .query(UUID.class).single();
+        return new AttachmentReference(id, filename, image ? "image" : "file", content.length);
+    }
+
+    @Transactional(readOnly = true)
+    public AttachmentContent getAttachment(UUID currentUser, UUID id) {
+        return db.sql("""
+                SELECT a.filename, a.content_type, a.content
+                FROM chat_attachments a
+                JOIN chat_messages m ON m.id = a.message_id
+                JOIN chat_conversations c ON c.id = m.conversation_id
+                LEFT JOIN shops s ON s.id = c.shop_id
+                WHERE a.id = :id AND NOT m.removed_for_everyone AND (
+                    (c.kind = 'SHOP_CUSTOMER' AND (c.customer_id = :user OR s.owner_id = :user))
+                    OR (c.kind = 'DIRECT' AND (c.participant_a = :user OR c.participant_b = :user))
+                    OR (c.kind = 'CUSTOM' AND c.participant_a = :user)
+                )
+                """).param("id", id).param("user", currentUser).query(AttachmentContent.class).optional()
+                .orElseThrow(() -> notFound("Không tìm thấy tệp đính kèm."));
     }
 
     @Transactional
@@ -298,7 +373,8 @@ public class ChatService {
             if (!currentUser.equals(existing.senderId())) {
                 throw forbidden("Bạn chỉ có thể thu hồi tin nhắn của chính mình.");
             }
-            db.sql("UPDATE chat_messages SET text = '', removed_for_everyone = true WHERE id = :id")
+            db.sql("DELETE FROM chat_attachments WHERE message_id = :id").param("id", msgUuid).update();
+            db.sql("UPDATE chat_messages SET text = '', metadata = NULL, removed_for_everyone = true WHERE id = :id")
                     .param("id", msgUuid).update();
         }
         return Map.of(

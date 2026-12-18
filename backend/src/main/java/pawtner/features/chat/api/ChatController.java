@@ -1,12 +1,19 @@
 package pawtner.features.chat.api;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import pawtner.common.ApiException;
 import pawtner.features.chat.model.ChatMessageItem;
 import pawtner.features.chat.service.ChatService;
@@ -33,7 +40,7 @@ public class ChatController {
         return chat.getMessages(requireUser(request), conversationId);
     }
 
-    @PostMapping("/messages")
+    @PostMapping(path = "/messages", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     public ChatMessageItem sendMessage(
             HttpServletRequest request,
@@ -44,6 +51,29 @@ public class ChatController {
                 : String.valueOf(body.getOrDefault("conversationId", ""));
         String text = String.valueOf(body.getOrDefault("text", ""));
         return chat.sendMessage(requireUser(request), targetConvId, text);
+    }
+
+    @PostMapping(path = "/messages", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    public ChatMessageItem sendMessageWithAttachments(
+            HttpServletRequest request,
+            @RequestParam String conversationId,
+            @RequestParam(defaultValue = "") String text,
+            @RequestParam("attachments") List<MultipartFile> attachments) {
+        return chat.sendMessage(requireUser(request), conversationId, text, attachments);
+    }
+
+    @GetMapping("/attachments/{id}")
+    public ResponseEntity<byte[]> downloadAttachment(HttpServletRequest request, @PathVariable UUID id) {
+        var asset = chat.getAttachment(requireUser(request), id);
+        var disposition = asset.contentType().startsWith("image/")
+                ? ContentDisposition.inline() : ContentDisposition.attachment();
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .header("X-Content-Type-Options", "nosniff")
+                .header("Content-Security-Policy", "sandbox")
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.filename(asset.filename(), StandardCharsets.UTF_8).build().toString())
+                .contentType(MediaType.parseMediaType(asset.contentType()))
+                .body(asset.content());
     }
 
     @PostMapping("/messages/recall")

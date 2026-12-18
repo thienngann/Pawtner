@@ -11,15 +11,13 @@ import { useAuthorFriendState } from '../../features/profile/useAuthorFriendStat
 import { petCarePawPawId } from '../../features/places/mapPlaces'
 import { demoPost } from '../../features/moderation/moderation'
 import {
-  fetchFeedPosts,
   formatTime,
-  MOCK_DESKTOP_POSTS,
   resolveUserEmail,
-  sharePostApi,
   togglePostLikeApi,
   togglePostSaveApi,
 } from '../../features/feed/feedData'
 import type { DesktopFeedItem } from '../../features/feed/feedData'
+import type { WatchSample } from '../../features/feed/useVideoFeed'
 import petsIcon from '../../assets/desktop-home/pets.png'
 import locationIcon from '../../assets/desktop-home/location.svg'
 import progressTrackIcon from '../../assets/desktop-home/progress-track.svg'
@@ -47,20 +45,23 @@ type DesktopHomeProps = {
   expanded: boolean
   commentCount: number
   comments?: ReactNode
-  onCurrentPostChange?: (postId: string) => void
+  posts: DesktopFeedItem[]
+  setPosts: (update: (posts: DesktopFeedItem[]) => DesktopFeedItem[]) => void
+  currentIndex: number
+  onIndexChange: (index: number) => void
+  onNextPage?: () => void
+  modalOpen: boolean
+  mediaAllowed: boolean
+  notice?: ReactNode
+  onQualified?: (sample: WatchSample) => void
+  watchKey?: string
   onFollow: () => void
   onLike: () => void
   onSave: () => void
   onExpand: () => void
-  onShare: () => void
+  onShare: (postId: string) => void
   onOptions: (anchor: DOMRect) => void
   onUnblock: () => void
-}
-
-function mergeFeedWithMocks(apiPosts: DesktopFeedItem[]): DesktopFeedItem[] {
-  const seenIds = new Set(apiPosts.map((item) => item.id))
-  const remainingMocks = MOCK_DESKTOP_POSTS.filter((item) => !seenIds.has(item.id))
-  return [...apiPosts, ...remainingMocks]
 }
 
 export default function DesktopHome({
@@ -74,7 +75,16 @@ export default function DesktopHome({
   expanded,
   commentCount,
   comments,
-  onCurrentPostChange,
+  posts,
+  setPosts,
+  currentIndex,
+  onIndexChange,
+  onNextPage,
+  modalOpen,
+  mediaAllowed,
+  notice,
+  onQualified,
+  watchKey,
   onLike,
   onSave,
   onExpand,
@@ -82,8 +92,6 @@ export default function DesktopHome({
   onOptions,
   onUnblock,
 }: DesktopHomeProps) {
-  const [posts, setPosts] = useState<DesktopFeedItem[]>(MOCK_DESKTOP_POSTS)
-  const [currentIndex, setCurrentIndex] = useState(0)
   const [transition, setTransition] = useState<{ from: DesktopFeedItem; dir: 'next' | 'prev' } | null>(null)
 
   const [reactionStates, setReactionStates] = useState<
@@ -94,41 +102,18 @@ export default function DesktopHome({
   const [paused, setPaused] = useState(false)
   const wheelLock = useRef(0)
 
-  useEffect(() => {
-    const reloadFeed = () => {
-      void fetchFeedPosts().then((data) => {
-        if (data && data.length > 0) {
-          setPosts(mergeFeedWithMocks(data))
-        }
-      })
-    }
-    reloadFeed()
-    const onCommentAdded = (event: Event) => {
-      const postId = (event as CustomEvent<{ postId?: string }>).detail?.postId
-      if (!postId) return
-      setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, comments: p.comments + 1 } : p)))
-    }
-    window.addEventListener('pawtner:feed-updated', reloadFeed)
-    window.addEventListener('pawtner:post-comment-added', onCommentAdded)
-    return () => {
-      window.removeEventListener('pawtner:feed-updated', reloadFeed)
-      window.removeEventListener('pawtner:post-comment-added', onCommentAdded)
-    }
-  }, [])
-
-  const currentPost = posts[currentIndex] ?? MOCK_DESKTOP_POSTS[0]
+  const currentPost = posts[currentIndex]
   const isDemoPost = currentPost?.id === demoPost.id
 
   useEffect(() => {
     setPaused(false)
-    if (currentPost?.id) {
-      onCurrentPostChange?.(currentPost.id)
-    }
-  }, [currentIndex, currentPost?.id, onCurrentPostChange])
+  }, [currentPost?.id])
 
   const { elapsed, duration, progress: videoProgress, buffering, networkError, offline, retry, seek, videoProps } = useFeedPlayback(
     currentPost?.id ?? '',
-    Boolean(currentPost) && !paused && !comments && !(isDemoPost && (blocked || unavailable)),
+    Boolean(currentPost?.videoSrc) && mediaAllowed && !paused && !comments && !modalOpen && !(isDemoPost && (blocked || unavailable)),
+    onQualified,
+    watchKey,
   )
 
   useEffect(() => {
@@ -138,22 +123,20 @@ export default function DesktopHome({
   }, [transition])
 
   const goPrev = useCallback(() => {
-    setCurrentIndex((i) => {
-      if (i <= 0) return i
-      const prevPost = posts[i - 1]
-      if (prevPost) setTransition({ from: prevPost, dir: 'prev' })
-      return i - 1
-    })
-  }, [posts])
+    if (modalOpen || comments || currentIndex <= 0) return
+    if (currentPost) setTransition({ from: currentPost, dir: 'prev' })
+    onIndexChange(currentIndex - 1)
+  }, [currentIndex, currentPost, onIndexChange, modalOpen, comments])
 
   const goNext = useCallback(() => {
-    setCurrentIndex((i) => {
-      if (i >= posts.length - 1) return i
-      const nextPost = posts[i + 1]
-      if (nextPost) setTransition({ from: nextPost, dir: 'next' })
-      return i + 1
-    })
-  }, [posts])
+    if (modalOpen || comments) return
+    if (currentIndex >= posts.length - 1) {
+      onNextPage?.()
+      return
+    }
+    if (currentPost) setTransition({ from: currentPost, dir: 'next' })
+    onIndexChange(currentIndex + 1)
+  }, [currentIndex, currentPost, posts.length, onIndexChange, onNextPage, modalOpen, comments])
 
   function handleWheel(event: WheelEvent<HTMLElement>) {
     if (Math.abs(event.deltaY) < 25) return
@@ -260,19 +243,6 @@ export default function DesktopHome({
     if (isDemoPost) onSave()
   }
 
-  function handleShareClick() {
-    const postId = currentPost.id
-    setPosts((prev) =>
-      prev.map((p) => (p.id === postId ? { ...p, shares: p.shares + 1 } : p)),
-    )
-    void sharePostApi(postId, resolveUserEmail()).then((res) => {
-      if (res && typeof res.shares === 'number') {
-        setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, shares: res.shares } : p)))
-      }
-    })
-    onShare()
-  }
-
   const { hearts, handleVideoTap } = useDoubleTapLike({
     onSingleTap: () => setPaused((p) => !p),
     onDoubleTapLike: () => {
@@ -287,7 +257,9 @@ export default function DesktopHome({
   const feed = (
     <main className="desktop-home-main" data-comments={Boolean(comments)} onWheel={handleWheel}>
       {!currentPost ? (
-        <p className="m-auto text-center text-sm text-muted">Chưa có bài đăng nào.</p>
+        <div role="status" className="m-auto flex gap-2 text-center text-sm text-muted [&_button]:underline">
+          {notice ?? 'Chưa có bài đăng nào.'}
+        </div>
       ) : isDemoPost && unavailable ? (
         <p className="m-auto text-center">Bài đăng hiện không khả dụng.</p>
       ) : isDemoPost && blocked ? (
@@ -323,7 +295,8 @@ export default function DesktopHome({
                 {...videoProps}
                 crossOrigin="anonymous"
                 className="desktop-home-media cursor-pointer"
-                src={currentPost.videoSrc}
+                src={mediaAllowed && currentPost.videoSrc ? currentPost.videoSrc : undefined}
+                preload="metadata"
                 poster={currentPost.media || petsIcon}
                 aria-label={currentPost.mediaAlt}
                 onClick={handleVideoTap}
@@ -409,7 +382,7 @@ export default function DesktopHome({
                 <button disabled={currentIndex === 0} type="button" onClick={goPrev} aria-label="Bài đăng trước">
                   <img src={upIcon} alt="" />
                 </button>
-                <button disabled={currentIndex >= posts.length - 1} type="button" onClick={goNext} aria-label="Bài đăng tiếp theo">
+                <button disabled={currentIndex >= posts.length - 1 && !onNextPage} type="button" onClick={goNext} aria-label="Bài đăng tiếp theo">
                   <img src={downIcon} alt="" />
                 </button>
               </div>
@@ -427,7 +400,7 @@ export default function DesktopHome({
                   <img src={commentIcon} alt="" />
                   {activeCommentCount}
                 </Link>
-                <button type="button" aria-label="Chia sẻ" aria-haspopup="dialog" onClick={handleShareClick}>
+                <button type="button" aria-label="Chia sẻ" aria-haspopup="dialog" onClick={() => onShare(currentPost.id)}>
                   <img src={sendIcon} alt="" />
                   {currentPost.shares}
                 </button>
@@ -473,6 +446,11 @@ export default function DesktopHome({
                 </button>
               </div>
             </footer>
+            {notice && (
+              <div className="absolute left-1/2 top-4 z-10 flex max-w-[70%] -translate-x-1/2 flex-wrap justify-center gap-2 rounded-xl bg-black/80 px-3 py-2 text-center text-xs text-white [&_button]:font-bold [&_button]:underline">
+                {notice}
+              </div>
+            )}
           </article>
           {comments && <div className="desktop-home-comments">{comments}</div>}
         </>

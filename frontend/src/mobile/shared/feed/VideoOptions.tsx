@@ -4,6 +4,7 @@ import { ModerationApiError, submitReportApi } from '../../../features/moderatio
 import { signedInEmail } from '../../../features/moderation/session'
 import { resolveUserEmail } from '../../../features/feed/feedData'
 import { getDevSocialUser, isUuid, resolveBackendUserId, socialApi } from '../../../features/profile/socialApi'
+import { getAuthSession } from '../../../features/auth/authSession'
 import { accountId } from '../../../features/profile/user/profileData'
 import { setAccountBlocked } from '../../../features/settings/accountPreferences'
 import { useEffect, useRef, useState } from 'react'
@@ -80,11 +81,11 @@ export default function VideoOptions({
     const slug = accountId(target.author)
     const targetUuid = (target.authorId && isUuid(target.authorId) ? target.authorId : undefined)
       ?? resolveBackendUserId(slug)
-    const devUser = getDevSocialUser()
+    const actorId = getAuthSession()?.user.id ?? getDevSocialUser()
 
     try {
-      if (devUser && targetUuid && devUser !== targetUuid) {
-        await socialApi.blockUser(devUser, targetUuid)
+      if (actorId && targetUuid && actorId !== targetUuid) {
+        await socialApi.blockUser(actorId, targetUuid)
         setAccountBlocked(targetUuid, true)
       }
       if (slug) setAccountBlocked(slug, true)

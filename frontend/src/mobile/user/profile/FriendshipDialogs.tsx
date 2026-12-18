@@ -1,16 +1,19 @@
 import { Check, Lock, X } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
+import { useAuthSession } from '../../../features/auth/authSession'
 import { ownProfile } from '../../../features/profile/user/profileData'
 import { readPreference } from '../../../features/settings/accountPreferences'
 import Button from '../../../shared/ui/Button'
 import ProfileDialog from '../../shared/profile/ProfileDialog'
 
-export function FriendInviteDialog({ onClose, onSend }: {
+export function FriendInviteDialog({ busy = false, error, onClose, onSend }: {
+  busy?: boolean
+  error?: string
   onClose: () => void
   onSend: (note: string) => void
 }) {
   const noteId = useId()
-  const sender = readPreference<{ name: string } | null>('profile', null)?.name ?? ownProfile.name
+  const sender = useAuthSession()?.user.fullName ?? readPreference<{ name: string } | null>('profile', null)?.name ?? ownProfile.name
   const defaultNote = `Xin chào, mình là ${sender}. Kết bạn với mình nhé!`.slice(0, 100)
   const [note, setNote] = useState('')
 
@@ -18,16 +21,17 @@ export function FriendInviteDialog({ onClose, onSend }: {
     <ProfileDialog title="Gửi lời mời kết bạn" onClose={onClose}>
       <form className="flex flex-col px-5 pb-3 pt-5" onSubmit={(event) => {
         event.preventDefault()
-        onSend(note.trim() || defaultNote)
+        if (!busy) onSend(note.trim() || defaultNote)
       }}>
         <label htmlFor={noteId} className="mb-2 text-xs font-bold">Mô tả lời mời kết bạn *</label>
         <div className="flex min-h-[138px] flex-col rounded-field border border-filter-border bg-booking-surface px-4 py-3.5 focus-within:outline focus-within:outline-amber">
-          <textarea id={noteId} value={note} onChange={(event) => setNote(event.target.value)} maxLength={100}
+          <textarea id={noteId} value={note} onChange={(event) => setNote(event.target.value)} maxLength={100} readOnly={busy}
             placeholder={defaultNote} aria-describedby={`${noteId}-hint`}
             className="min-h-[74px] w-full flex-1 resize-none bg-transparent text-xs font-medium leading-5 placeholder:text-muted focus:outline-none" />
           <p id={`${noteId}-hint`} className="mt-2 text-[10px] text-muted">Tối đa 100 ký tự</p>
         </div>
-        <Button type="submit" size="compact" className="mt-3 w-16 self-end !rounded-field !text-[13px] drop-shadow-login">Gửi</Button>
+        {error && <p role="alert" className="mt-2 text-xs text-booking-danger">{error}</p>}
+        <Button type="submit" size="compact" disabled={busy} className="mt-3 w-16 self-end !rounded-field !text-[13px] drop-shadow-login">Gửi</Button>
       </form>
     </ProfileDialog>
   )

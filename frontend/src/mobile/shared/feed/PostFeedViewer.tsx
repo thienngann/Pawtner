@@ -88,7 +88,8 @@ export default function PostFeedViewer({
   const { isOwnAuthor, isAuthorFriendOrSent, toggleAuthorFriend } = useAuthorFriendState()
   const [commentsByPost, setCommentsByPost] = useState<Record<string, Comment[]>>({})
   const [commentsOpen, setCommentsOpen] = useState(initialCommentsOpen)
-  const [shareOpen, setShareOpen] = useState(false)
+  const [sharePostId, setSharePostId] = useState<string | null>(null)
+  const shareOpen = sharePostId !== null
   const [optionsAnchor, setOptionsAnchor] = useState<DOMRect | null>(null)
   const [blockedAuthors, setBlockedAuthors] = useState<string[]>([])
 
@@ -246,19 +247,19 @@ export default function PostFeedViewer({
 
   const { elapsed, duration, progress: videoProgress, buffering, networkError, offline, retry, seek, videoProps } = useFeedPlayback(
     activePost?.id,
-    Boolean(activePost && !paused && (desktop || !commentsOpen) && !shareOpen && !optionsAnchor
+    Boolean(activePost?.videoSrc && !paused && (desktop || !commentsOpen) && !shareOpen && !optionsAnchor
       && !blockedAuthors.includes(activePost.author)),
   )
 
   useEffect(() => {
-    if (!desktop || commentsOpen) return
+    if (desktop || commentsOpen) return
     const container = streamRef.current
     if (!container) return
 
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (entry.isIntersecting) {
+          if (entry.intersectionRatio >= 0.6) {
             const idx = Number((entry.target as HTMLElement).dataset.index)
             if (!Number.isNaN(idx)) setActiveIndex(idx)
           }
@@ -385,17 +386,12 @@ export default function PostFeedViewer({
     }
   }
 
-  function triggerShare() {
-    const targetId = activePost.id
-    setPosts((prev) =>
-      prev.map((p) => (p.id === targetId ? { ...p, shares: p.shares + 1 } : p)),
-    )
+  function recordShare(targetId: string) {
     void sharePostApi(targetId, email || resolveUserEmail()).then((res) => {
       if (res && typeof res.shares === 'number') {
-        setPosts((prev) => prev.map((p) => (p.id === targetId ? { ...p, shares: res.shares } : p)))
+        setPosts((prev) => prev.map((p) => (p.id === targetId ? { ...p, shares: Math.max(p.shares, res.shares) } : p)))
       }
     })
-    setShareOpen(true)
   }
 
   function getComments(postId: string) {
@@ -518,7 +514,7 @@ export default function PostFeedViewer({
             <video
               {...videoProps}
               className="desktop-home-media cursor-pointer"
-              src={activePost.videoSrc}
+              src={activePost.videoSrc || undefined}
               poster={activePost.media}
               aria-label={activePost.mediaAlt}
               onClick={handleVideoTap}
@@ -661,7 +657,7 @@ export default function PostFeedViewer({
                   type="button"
                   aria-label="Chia sẻ"
                   aria-haspopup="dialog"
-                  onClick={triggerShare}
+                  onClick={() => setSharePostId(activePost.id)}
                   className="inline-flex items-center gap-1.5"
                 >
                   <img src={sendIcon} alt="" className="size-5 brightness-0" />
@@ -716,7 +712,7 @@ export default function PostFeedViewer({
           )}
         </aside>
 
-        {shareOpen && <VideoShare desktop onClose={() => setShareOpen(false)} />}
+        {sharePostId && <VideoShare postId={sharePostId} desktop onClose={() => setSharePostId(null)} onShared={() => recordShare(sharePostId)} />}
         {optionsAnchor && (
           <VideoOptions
             desktop
@@ -847,7 +843,7 @@ export default function PostFeedViewer({
                   >
                     {isCurrent ? (
                       <>
-                        <video {...videoProps} src={post.videoSrc} poster={post.media} aria-label={post.mediaAlt} className="col-start-1 row-start-1 h-0 min-h-full w-full bg-black object-contain" />
+                        <video {...videoProps} src={post.videoSrc || undefined} poster={post.media} aria-label={post.mediaAlt} className="col-start-1 row-start-1 h-0 min-h-full w-full bg-black object-contain" />
                         <VideoLoadingOverlay
                           buffering={buffering}
                           networkError={networkError}
@@ -999,7 +995,7 @@ export default function PostFeedViewer({
                           count={post.shares}
                           onClick={() => {
                             setActiveIndex(index)
-                            triggerShare()
+                            setSharePostId(post.id)
                           }}
                         >
                           <Send size={24} fill="currentColor" />
@@ -1054,7 +1050,7 @@ export default function PostFeedViewer({
         )}
       </main>
 
-      {shareOpen && <VideoShare desktop={false} onClose={() => setShareOpen(false)} />}
+      {sharePostId && <VideoShare postId={sharePostId} onClose={() => setSharePostId(null)} onShared={() => recordShare(sharePostId)} />}
       {optionsAnchor && (
         <VideoOptions
           desktop={false}

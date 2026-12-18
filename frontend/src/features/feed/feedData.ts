@@ -1,19 +1,3 @@
-import catVideo from '../../assets/feed-videos/cat-plays.webm'
-import catPoster from '../../assets/feed-videos/cat-plays.jpg'
-import corgiVideo from '../../assets/feed-videos/corgi.webm'
-import corgiPoster from '../../assets/feed-videos/corgi.jpg'
-import clawsVideo from '../../assets/feed-videos/cat-claws.webm'
-import clawsPoster from '../../assets/feed-videos/cat-claws.jpg'
-import pugsVideo from '../../assets/feed-videos/pugs.webm'
-import pugsPoster from '../../assets/feed-videos/pugs.jpg'
-import kittenVideo from '../../assets/feed-videos/kitten.webm'
-import kittenPoster from '../../assets/feed-videos/kitten.jpg'
-import rainVideo from '../../assets/feed-videos/dog-rain.webm'
-import rainPoster from '../../assets/feed-videos/dog-rain.jpg'
-import catBodyVideo from '../../assets/feed-videos/cat-body.webm'
-import catBodyPoster from '../../assets/feed-videos/cat-body.jpg'
-import puppiesVideo from '../../assets/feed-videos/puppies.webm'
-import puppiesPoster from '../../assets/feed-videos/puppies.jpg'
 import petsIcon from '../../assets/desktop-home/pets.png'
 import corgiImg from '../../assets/pets/corgi.jpg'
 import pugImg from '../../assets/pets/pug.jpg'
@@ -85,25 +69,9 @@ const ASSET_FALLBACKS: Record<string, string> = {
   '/assets/pets/corgi.jpg': corgiImg,
   '/assets/pets/pug.jpg': pugImg,
   '/assets/search/shorthair.jpg': shorthairImg,
-  '/assets/feed-videos/cat-plays.jpg': catPoster,
-  '/assets/feed-videos/cat-plays.webm': catVideo,
-  '/assets/feed-videos/corgi.jpg': corgiPoster,
-  '/assets/feed-videos/corgi.webm': corgiVideo,
-  '/assets/feed-videos/cat-claws.jpg': clawsPoster,
-  '/assets/feed-videos/cat-claws.webm': clawsVideo,
-  '/assets/feed-videos/pugs.jpg': pugsPoster,
-  '/assets/feed-videos/pugs.webm': pugsVideo,
-  '/assets/feed-videos/kitten.jpg': kittenPoster,
-  '/assets/feed-videos/kitten.webm': kittenVideo,
-  '/assets/feed-videos/dog-rain.jpg': rainPoster,
-  '/assets/feed-videos/dog-rain.webm': rainVideo,
-  '/assets/feed-videos/cat-body.jpg': catBodyPoster,
-  '/assets/feed-videos/cat-body.webm': catBodyVideo,
-  '/assets/feed-videos/puppies.jpg': puppiesPoster,
-  '/assets/feed-videos/puppies.webm': puppiesVideo,
 }
 
-export function resolveAssetUrl(url: string | undefined, fallback: string): string {
+export function resolveAssetUrl(url: string | null | undefined, fallback: string): string {
   if (!url || !url.trim()) return fallback
   const trimmed = url.trim()
   if (ASSET_FALLBACKS[trimmed]) return ASSET_FALLBACKS[trimmed]
@@ -209,7 +177,7 @@ export function mapApiPost(raw: Record<string, unknown>, index: number): Desktop
     authorUsername: typeof raw.authorUsername === 'string' && raw.authorUsername ? raw.authorUsername : undefined,
     author: typeof raw.author === 'string' && raw.author ? raw.author : 'Người dùng Pawtner',
     avatar: resolveAssetUrl(typeof raw.avatar === 'string' ? raw.avatar : undefined, petsIcon),
-    media: resolveAssetUrl(typeof raw.media === 'string' ? raw.media : undefined, catPoster),
+    media: resolveAssetUrl(typeof raw.media === 'string' ? raw.media : undefined, petsIcon),
     mediaAlt: typeof raw.mediaAlt === 'string' && raw.mediaAlt ? raw.mediaAlt : '',
     placeId: typeof raw.placeId === 'string' && raw.placeId ? (raw.placeId as MapPlace['id']) : undefined,
     placeName: typeof raw.placeName === 'string' && raw.placeName ? raw.placeName : undefined,
@@ -222,7 +190,7 @@ export function mapApiPost(raw: Record<string, unknown>, index: number): Desktop
     shares: typeof raw.shares === 'number' ? raw.shares : 0,
     saves: typeof raw.saves === 'number' ? raw.saves : 0,
     views: typeof raw.views === 'number' ? raw.views : 0,
-    videoSrc: resolveAssetUrl(typeof raw.videoSrc === 'string' ? raw.videoSrc : undefined, catVideo),
+    videoSrc: resolveAssetUrl(typeof raw.videoSrc === 'string' ? raw.videoSrc : undefined, ''),
     tags: Array.isArray(raw.tags) ? raw.tags.filter((t): t is string => typeof t === 'string') : [],
     createdAt: typeof raw.createdAt === 'string' && raw.createdAt ? raw.createdAt : undefined,
     liked: typeof raw.liked === 'boolean' ? raw.liked : false,
@@ -377,7 +345,7 @@ export async function createPostApi(
       ?? (payload.tags?.length ? payload.tags.map((tag) => `#${tag.replace(/\s+/g, '')}`).join(' ') : '')
     const body = {
       caption: payload.caption,
-      mediaUrl: payload.media || '/assets/feed-videos/cat-plays.jpg',
+      mediaUrl: payload.media,
       mediaAlt: payload.mediaAlt || payload.caption || '',
       videoUrl: payload.videoSrc ?? null,
       placeId: payload.placeId ?? null,

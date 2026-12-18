@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -138,6 +140,54 @@ class BookingWorkflowIntegrationTest {
             mvc.perform(jsonBody(post("/api/me/appointments").cookie(customerCookie),
                     bookingBody(shopId, CUSTOMER_PET_ID, activeServiceId, slot(2, "15:00"))))
                     .andExpect(status().isCreated());
+        } finally {
+            cleanupShop(shopId);
+        }
+    }
+
+    @Test
+    void deliversImageOnlyChatMessagesAndRestrictsAttachmentAccess() throws Exception {
+        UUID shopId = UUID.randomUUID();
+        try {
+            jdbc.update("""
+                    INSERT INTO shops (id, owner_id, name, approved_at, activated_at, opening_hours)
+                    VALUES (?, ?, 'Shop Kiểm Thử Ảnh Chat', now(), now(), '08:00 - 20:00')
+                    """, shopId, OWNER_ID);
+            String convId = "shop:" + shopId + ":" + CUSTOMER_ID;
+            byte[] image = Base64.getDecoder().decode(
+                    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9LsAAAAASUVORK5CYII=");
+            var upload = new MockMultipartFile("attachments", "pet.png", "image/png", image);
+
+            var sent = readJson(mvc.perform(multipart("/api/chat/messages").file(upload)
+                            .param("conversationId", shopId.toString()).cookie(customerCookie))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.text").value(""))
+                    .andExpect(jsonPath("$.metadata.attachments[0].kind").value("image"))
+                    .andReturn());
+            String messageId = sent.get("id").asString();
+            String attachmentId = sent.at("/metadata/attachments/0/id").asString();
+            String attachmentPath = "/api/chat/attachments/" + attachmentId;
+
+            mvc.perform(get("/api/chat/conversations").cookie(ownerCookie))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[?(@.id == '%s')].lastMessage.metadata.attachments[0].id", convId)
+                            .value(org.hamcrest.Matchers.contains(attachmentId)));
+            mvc.perform(get("/api/chat/messages").param("conversationId", convId).cookie(ownerCookie))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[0].metadata.attachments[0].id").value(attachmentId));
+            mvc.perform(get(attachmentPath).cookie(ownerCookie))
+                    .andExpect(status().isOk()).andExpect(content().contentType("image/png"))
+                    .andExpect(content().bytes(image));
+            mvc.perform(get(attachmentPath).cookie(otherCustomerCookie)).andExpect(status().isNotFound());
+
+            mvc.perform(jsonBody(post("/api/chat/messages/recall").cookie(customerCookie),
+                            Map.of("conversationId", convId, "messageId", messageId)))
+                    .andExpect(status().isOk());
+            mvc.perform(get("/api/chat/messages").param("conversationId", convId).cookie(ownerCookie))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[0].removedForEveryone").value(true))
+                    .andExpect(jsonPath("$[0].metadata.attachments").doesNotExist());
+            mvc.perform(get(attachmentPath).cookie(ownerCookie)).andExpect(status().isNotFound());
         } finally {
             cleanupShop(shopId);
         }

@@ -585,7 +585,8 @@ public class ModerationService {
                     row.getObject("id", UUID.class), TargetType.POST, row.getObject("author_id", UUID.class),
                     row.getString("author_name"), row.getString("author_username"), row.getString("author_email"),
                     row.getString("avatar"), row.getString("text"), row.getString("media"),
-                    row.getString("video_src"), row.getObject("id", UUID.class), null,
+                    pawtner.social.VideoIdentity.protectedUrl(targetId, row.getString("video_src")),
+                    row.getObject("id", UUID.class), null,
                     row.getObject("created_at", OffsetDateTime.class))).optional().orElse(missingSnapshot(type, targetId));
             case COMMENT -> jdbc.sql("""
                     SELECT c.id, c.user_id AS author_id, u.full_name AS author_name, u.username AS author_username,

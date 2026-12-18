@@ -18,7 +18,22 @@ export type ShopSummary = {
   isSaved: boolean
 }
 
+export type SavedShop = {
+  shopId: string
+  available: boolean
+  name: string | null
+  imageUrl: string | null
+  address: string | null
+  phone: string | null
+  openingHours: string | null
+  category: string | null
+  averageRating: number | null
+  reviewCount: number | null
+  acceptingBookings: boolean | null
+}
+
 export type ShopDetails = ShopSummary & {
+  ownerId: string
   photos: string[]
   weeklyHours: DayHours[]
   services: { id: string; name: string; price: number | null; description: string | null; durationMinutes: number | null }[]
@@ -55,6 +70,18 @@ async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
 
 export function getShops(signal: AbortSignal) {
   return get<ShopSummary[]>('/api/shops', signal)
+}
+
+export async function getSavedShops(signal: AbortSignal, accountId?: string) {
+  const path = accountId ? `/api/users/${encodeURIComponent(accountId)}/saved-places` : '/api/me/saved-places'
+  const items: SavedShop[] = []
+  for (let page = 0; ; page++) {
+    const response = await fetch(`${path}?page=${page}&size=100`, { signal, cache: 'no-store' })
+    if (!response.ok) throw new Error('Không thể tải địa điểm đã lưu.')
+    const result: { items: SavedShop[]; hasMore: boolean } = await response.json()
+    items.push(...result.items)
+    if (!result.hasMore) return items
+  }
 }
 
 export function getShop(id: string, signal?: AbortSignal, page = 0) {

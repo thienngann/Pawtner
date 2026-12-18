@@ -12,7 +12,7 @@ import ScheduleBookingDialog from '../booking/ScheduleBookingDialog'
 type BookingButtonProps = Pick<ComponentPropsWithoutRef<'button'>, 'aria-haspopup' | 'disabled' | 'onClick'> & { children: string }
 
 export default function ShopVisitActions({ shop, details: loadedDetails, desktop, loadOnBook = false, initialService, onClearService, renderBookingButton }: {
-  shop: ShopSummary
+  shop: Pick<ShopSummary, 'id' | 'acceptingBookings'>
   details?: ShopDetails
   desktop: boolean
   loadOnBook?: boolean

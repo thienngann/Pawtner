@@ -148,12 +148,14 @@ export default function PostComments({
   desktop = false,
   onClose,
   embedded = false,
+  requireSavedComment = false,
 }: {
   postId?: string
   comments: Comment[]
   highlightCommentId?: string
   desktop?: boolean
   embedded?: boolean
+  requireSavedComment?: boolean
   onClose?: () => void
   onAdd: (text: string, parent?: Comment) => void
   onLike: (id: string) => void
@@ -167,6 +169,7 @@ export default function PostComments({
   const [optionsState, setOptionsState] = useState<{ id: string; anchor?: DOMRect }>()
   const [apiComments, setApiComments] = useState<Comment[] | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -322,6 +325,7 @@ export default function PostComments({
         event.preventDefault()
         const message = draft.trim()
         if (!message || submitting) return
+        setSubmitError(false)
         setSubmitting(true)
         const currentParent = replying
         const nextThreadId = currentParent
@@ -340,6 +344,10 @@ export default function PostComments({
             },
             resolveUserEmail(),
           )
+          if (!created && requireSavedComment) {
+            setSubmitError(true)
+            return
+          }
           if (created) {
             setApiComments((prev) => {
               const base = prev ?? []
@@ -377,6 +385,7 @@ export default function PostComments({
           setSubmitting(false)
         }
       }} className="shrink-0 border-t border-auth-line py-2">
+        {submitError && <p role="alert" className="mb-1 text-xs">Không gửi được bình luận. Vui lòng thử lại.</p>}
         {replying && (
           <div className="mb-1 flex items-center justify-between gap-2 text-xs">
             <span>Đang trả lời {replying.author}</span>

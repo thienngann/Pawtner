@@ -41,6 +41,7 @@ import { blockedAccountsKey, readBlockedAccounts, readPreference, setAccountBloc
 import { signedInEmail } from '../../../features/moderation/session'
 import { useAuthSession } from '../../../features/auth/authSession'
 import {
+  chatAttachmentName,
   deleteChatConversation,
   fetchRemoteConversations,
   fetchRemoteMessages,
@@ -55,7 +56,7 @@ import {
   sendRemoteMessage,
   syncRemoteConversationSettings,
 } from '../../../features/chat/chatMessages'
-import type { ChatAttachment, ChatHistory, ChatMessageId, ChatMessageRemoval, ChatMessageRemovalScope, RemoteChatConversation, RemoteChatMessage } from '../../../features/chat/chatMessages'
+import type { ChatAttachment, ChatHistory, ChatMessageId, ChatMessageRemoval, ChatMessageRemovalScope, LocalChatAttachment, RemoteChatConversation, RemoteChatMessage } from '../../../features/chat/chatMessages'
 import { notifyChatReadStateChanged } from '../../../features/chat/chatNavigation'
 import ChatComposer from './ChatComposer'
 import type { ComposerQuotedAppointment } from './ChatComposer'
@@ -242,6 +243,7 @@ function mapRemoteChatMessage(m: RemoteChatMessage, account: string, sessionUser
     text: m.text,
     outgoing,
     sentAt: m.sentAt,
+    attachments: m.removedForEveryone ? undefined : m.metadata?.attachments,
     removedForEveryone: m.removedForEveryone ? true : undefined,
     messageType: m.messageType ?? 'TEXT',
     appointmentId: m.appointmentId ?? null,
@@ -305,7 +307,7 @@ function messagePreview(message?: Message) {
   const attachments = message?.attachments
   if (!attachments?.length) return ''
   if (attachments.some(({ kind }) => kind === 'image')) return '[Hình ảnh]'
-  return attachments.length === 1 ? attachments[0].file.name : `${attachments.length} tệp đính kèm`
+  return attachments.length === 1 ? chatAttachmentName(attachments[0]) : `${attachments.length} tệp đính kèm`
 }
 
 function visibleMessages(messages: Message[], removals: ChatMessageRemoval[]) {
@@ -977,7 +979,7 @@ function ChatThread({
   searchTarget?: SearchTarget
   quotedAppointment?: ComposerQuotedAppointment
   composerFocusSeq?: number
-  onSend: (text: string, attachments: ChatAttachment[]) => Promise<boolean>
+  onSend: (text: string, attachments: LocalChatAttachment[]) => Promise<boolean>
   onRead: (id: string) => void
   onRemove: (id: ChatMessageId, scope: ChatMessageRemovalScope) => Promise<boolean>
   onUnblock: () => void
@@ -1583,8 +1585,7 @@ export default function Chat() {
   const [account] = useState(() => signedInEmail() || 'guest')
   const [chatHistory, setChatHistory] = useState<ChatHistory>()
   const [remoteConversations, setRemoteConversations] = useState<RemoteChatConversation[]>([])
-  const [remoteMessages, setRemoteMessages] = useState<Message[]>([])
-  const [hasRemoteData, setHasRemoteData] = useState(false)
+  const [remoteStream, setRemoteStream] = useState<{ conversationId: string; messages: Message[] }>()
   const [blockedIds, setBlockedIds] = useState(readBlockedAccounts)
   const [nicknames, setNicknames] = useState<Record<string, string>>(() => {
     try {
@@ -1810,7 +1811,8 @@ export default function Chat() {
     const replies = chatHistory?.messages.filter((message) => message.conversationId === item.id) ?? []
     const removals = chatHistory?.removals.filter((removal) => removal.conversationId === item.id) ?? []
     const isCurrentConv = item.id === conversationId
-    const useServerStream = isCurrentConv && hasRemoteData && remoteMessages.length > 0
+    const remoteMessages = remoteStream?.conversationId === item.id ? remoteStream.messages : []
+    const useServerStream = isCurrentConv && remoteMessages.length > 0
     const baseSample = useServerStream || !chatHistory || deleted.has(item.id) ? [] : item.messages
     const localWithAttachments = replies.map((message) => ({ ...message, outgoing: true }))
     const combined = useServerStream
@@ -1845,17 +1847,13 @@ export default function Chat() {
   const activeId = conversation?.id
 
   useEffect(() => {
-    setHasRemoteData(false)
-    if (!activeId) {
-      setRemoteMessages([])
-      return
-    }
+    if (!activeId) return
+    setRemoteStream((current) => current?.conversationId === activeId ? current : { conversationId: activeId, messages: [] })
     let cancelled = false
     const pull = async () => {
       const list = await fetchRemoteMessages(activeId, account)
-      if (cancelled) return
-      setHasRemoteData(true)
-      setRemoteMessages(list.map((m) => mapRemoteChatMessage(m, account, sessionUserId)))
+      if (cancelled || !list) return
+      setRemoteStream({ conversationId: activeId, messages: list.map((m) => mapRemoteChatMessage(m, account, sessionUserId)) })
     }
     void pull()
     const onRefresh = () => { void pull() }
@@ -2032,7 +2030,7 @@ export default function Chat() {
     setComposerFocusSeq((prev) => prev + 1)
   }
 
-  async function send(text: string, attachments: ChatAttachment[]) {
+  async function send(text: string, attachments: LocalChatAttachment[]) {
     if (!activeId || !peerId || !chatHistory || busy || readBlockedAccounts().includes(peerId)) return false
     const quote = activeQuotedAppointment
     const wireText = text && quote
@@ -2041,25 +2039,22 @@ export default function Chat() {
     setBusy(true)
     setStorageError('')
     try {
-      const sentAt = new Date().toISOString()
-      const remoteCreated = wireText ? await sendRemoteMessage(activeId, wireText, account, account.split('@')[0] || 'Bạn') : null
-      const messageId = remoteCreated?.id ?? crypto.randomUUID()
-      const finalSentAt = remoteCreated?.sentAt || sentAt
-      const message = await saveSentChatMessage({
-        id: messageId,
-        account,
-        conversationId: activeId,
-        text: wireText,
-        attachments,
-        sentAt: finalSentAt,
-      })
-      setChatHistory((current) => current && { ...current, messages: [...current.messages, message] })
+      const remoteCreated = await sendRemoteMessage(activeId, wireText, attachments, account)
       if (remoteCreated) {
-        setHasRemoteData(true)
-        setRemoteMessages((prev) => [
-          ...prev,
-          { id: remoteCreated.id, text: remoteCreated.text, outgoing: true, sentAt: remoteCreated.sentAt },
-        ])
+        const created = mapRemoteChatMessage(remoteCreated, account, sessionUserId)
+        setRemoteStream((current) => {
+          if (current?.conversationId !== activeId || current.messages.some(({ id }) => id === created.id)) return current
+          return { conversationId: activeId, messages: [...current.messages, created] }
+        })
+      } else if (attachments.length || /^(?:dm:|shop:|[0-9a-f-]{36}$)/i.test(activeId)) {
+        setStorageError('Không thể gửi tin nhắn. Vui lòng thử lại.')
+        return false
+      } else {
+        const message = await saveSentChatMessage({
+          id: crypto.randomUUID(), account, conversationId: activeId, text: wireText,
+          attachments: [], sentAt: new Date().toISOString(),
+        })
+        setChatHistory((current) => current && { ...current, messages: [...current.messages, message] })
       }
       if (quote) setQuotedAppointment(undefined)
       return true
@@ -2083,9 +2078,12 @@ export default function Chat() {
       await removeChatMessage(removal)
       if (scope === 'everyone') {
         void recallRemoteMessage(conversation.id, messageId, account)
-        setRemoteMessages((prev) =>
-          prev.map((item) => (String(item.id) === String(messageId) ? { ...item, text: '', removedForEveryone: true } : item)),
-        )
+        setRemoteStream((current) => current?.conversationId === conversation.id ? {
+          ...current,
+          messages: current.messages.map((item) => String(item.id) === String(messageId)
+            ? { ...item, text: '', attachments: [], removedForEveryone: true }
+            : item),
+        } : current)
       }
       setChatHistory((current) => {
         if (!current) return current
