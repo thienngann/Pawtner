@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import petsIcon from '../../../assets/desktop-home/pets.png'
 import postImage from '../../../assets/desktop-home/pets.png'
-import catVideo from '../../../assets/feed-videos/cat-plays.webm'
 import { useAuthSession } from '../../../features/auth/authSession'
 import { fetchFeedPosts, fetchPostByIdApi, resolveUserEmail, type DesktopFeedItem } from '../../../features/feed/feedData'
 import { cleanCommentTargetId, contentHidden, decisions, demoPost, readModeration, reportKindLabels, type ReportTarget } from '../../../features/moderation/moderation'
@@ -87,7 +86,7 @@ export default function PostDetailPage() {
           shares: 0,
           saves: 0,
           views: 0,
-          videoSrc: target.videoSrc || catVideo,
+          videoSrc: target.videoSrc || '',
           createdAt: target.createdAt ?? report?.created,
         })
         setLoading(false)

@@ -106,23 +106,12 @@ export function searchPostsApi(q: string, filters: Record<string, string>, signa
   return fetchJson<PostSearchItem[]>(`/api/posts/search?${params}`, signal)
 }
 
-export async function sendFriendRequestApi(recipientId: string) {
-  const devUserId = getDevSocialUser()
-  if (!devUserId) return false
-  const response = await fetch('/api/friend-requests', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Dev-User-Id': devUserId },
-    body: JSON.stringify({ recipientId, note: null }),
-  })
-  return response.ok || response.status === 409
-}
-
 export function toFeedItem(item: PostSearchItem): DesktopFeedItem {
   return {
     id: item.id,
     author: item.author,
-    avatar: item.avatar || petsIcon,
-    media: resolveAssetUrl(item.media || undefined, shorthairImg),
+    avatar: resolveAssetUrl(item.avatar, petsIcon),
+    media: resolveAssetUrl(item.media, shorthairImg),
     mediaAlt: item.mediaAlt || item.caption || item.author,
     placeId: item.placeId ? (item.placeId as MapPlace['id']) : undefined,
     placeName: item.placeName ?? undefined,
@@ -133,7 +122,7 @@ export function toFeedItem(item: PostSearchItem): DesktopFeedItem {
     comments: item.comments,
     shares: item.shares,
     saves: item.saves,
-    videoSrc: resolveAssetUrl(item.videoSrc || undefined, ''),
+    videoSrc: resolveAssetUrl(item.videoSrc, ''),
     createdAt: item.createdAt,
   }
 }

@@ -147,20 +147,22 @@ export function PetDateField({ defaultValue = '', value, onChange, placeholder =
   )
 }
 
-export function PetFormActions({ backTo, label, add = false }: { backTo: string; label: string; add?: boolean }) {
+export function PetFormActions({ backTo, label, add = false, busy = false }: { backTo: string; label: string; add?: boolean; busy?: boolean }) {
   const navigate = useNavigate()
   return (
     <div className="desktop-pet-form-actions mt-auto grid grid-cols-[2fr_5fr] gap-3 pt-4">
-      <Button variant="cancel" className="w-full lg:!h-12" onClick={() => navigate(backTo)}>Hủy</Button>
-      <Button type="submit" className="w-full gap-1 lg:!h-12">{add && <Plus size={16} />}{label}</Button>
+      <Button variant="cancel" className="w-full lg:!h-12" disabled={busy} onClick={() => navigate(backTo)}>Hủy</Button>
+      <Button type="submit" className="w-full gap-1 lg:!h-12" disabled={busy}>{add && <Plus size={16} />}{busy ? 'Đang lưu…' : label}</Button>
     </div>
   )
 }
 
-export function PetUpload({ type, file, preview, onChange }: {
+export function PetUpload({ type, file, preview, attachmentName, requiredPhoto = true, onChange }: {
   type: 'photo' | 'attachment'
   file?: File
   preview?: string
+  attachmentName?: string
+  requiredPhoto?: boolean
   onChange: (file: File) => void
 }) {
   const [error, setError] = useState('')
@@ -169,7 +171,7 @@ export function PetUpload({ type, file, preview, onChange }: {
   const uploadClass = 'flex cursor-pointer items-center rounded-xl border border-dashed border-booking-accent/50 bg-post-cream text-cocoa peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-amber'
   return (
     <div className="flex flex-col gap-field-gap">
-      <label id={`${id}-label`} htmlFor={id} className="text-sm font-bold">{photo ? 'Ảnh đại diện của bé *' : 'Ảnh chụp đơn / Hóa đơn đính kèm'}</label>
+      <label id={`${id}-label`} htmlFor={id} className="text-sm font-bold">{photo ? `Ảnh đại diện của bé${requiredPhoto ? ' *' : ''}` : 'Ảnh chụp đơn / Hóa đơn đính kèm'}</label>
       <div className="grid items-center">
         <input
           aria-labelledby={`${id}-label`}
@@ -177,7 +179,7 @@ export function PetUpload({ type, file, preview, onChange }: {
           id={id}
           type="file"
           accept={photo ? 'image/png,image/jpeg' : 'image/*,application/pdf,.pdf'}
-          required={photo && !preview}
+          required={photo && requiredPhoto && !preview}
           className="peer sr-only"
           onInvalid={() => { if (!error) setError('Chọn ảnh đại diện của bé.') }}
           onChange={(event) => {
@@ -205,7 +207,7 @@ export function PetUpload({ type, file, preview, onChange }: {
           <label htmlFor={id} className={`${uploadClass} ${photo ? 'min-h-[120px] flex-col justify-center gap-2.5 text-center' : 'min-h-[88px] gap-3 px-4'}`}>
             {photo ? <Upload size={21} /> : <FileText size={24} className="shrink-0" />}
             <span className="min-w-0">
-              <span className="block break-words text-[15px] font-bold">{photo ? 'Tải ảnh lên' : file?.name || 'Chọn tệp đính kèm'}</span>
+              <span className="block break-words text-[15px] font-bold">{photo ? 'Tải ảnh lên' : file?.name || attachmentName || 'Chọn tệp đính kèm'}</span>
               <span className="mt-1 block text-xs text-muted">{photo ? 'PNG, JPG tối đa 10MB' : 'Ảnh hoặc PDF, tối đa 10MB'}</span>
             </span>
           </label>

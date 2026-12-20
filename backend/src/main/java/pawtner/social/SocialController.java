@@ -66,6 +66,11 @@ public class SocialController {
         return social.publicProfile(currentUser.require(request), idOrUsername);
     }
 
+    @GetMapping("/api/users/{userId}/profile/stats")
+    public SocialService.ProfileStats profileStats(HttpServletRequest request, @PathVariable UUID userId) {
+        return social.profileStats(currentUser.require(request), userId);
+    }
+
     @GetMapping("/api/users/search")
     public List<SocialService.UserSearchResult> searchUsers(HttpServletRequest request,
             @RequestParam(defaultValue = "") String q) {
@@ -100,6 +105,11 @@ public class SocialController {
     @GetMapping("/api/friends")
     public List<SocialService.Account> friends(HttpServletRequest request) {
         return social.friends(currentUser.require(request));
+    }
+
+    @GetMapping("/api/users/{idOrUsername}/friends")
+    public List<SocialService.Account> publicFriends(HttpServletRequest request, @PathVariable String idOrUsername) {
+        return social.publicFriends(currentUser.require(request), idOrUsername);
     }
 
     @DeleteMapping("/api/friends/{userId}")

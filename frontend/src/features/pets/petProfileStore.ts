@@ -16,6 +16,7 @@ export type HealthRecord = {
   doctor?: string
   notes?: string
   attachment?: File
+  attachmentName?: string
 }
 
 export type PetProfile = {

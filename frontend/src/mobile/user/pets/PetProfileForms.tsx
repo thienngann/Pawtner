@@ -6,8 +6,9 @@ import { FormField } from '../../../shared/forms/FormField'
 import { formControlClass, petInputClass } from '../../../shared/forms/formControlClass'
 import { PetDateField, PetField, PetFormActions, PetSelect, PetUpload } from './PetProfileFields'
 import { PetPhoto, PetProfileLayout } from './PetProfileLayout'
-import { emptyPet, healthCategories, petAge, petsPath, readPets, savePet } from '../../../features/pets/petProfileStore'
+import { emptyPet, healthCategories, petAge, petsPath } from '../../../features/pets/petProfileStore'
 import type { HealthRecord, PetProfile } from '../../../features/pets/petProfileStore'
+import { petPhotoDataUrl, savePetHealthRecord, savePetProfile, usePetDetails } from '../../../features/pets/petApi'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import BottomSheet from '../../shared/ui/BottomSheet'
 import PetProfiles, { PetProfileDetails } from './PetProfiles'
@@ -44,6 +45,8 @@ function PetProfileForm({ pet }: { pet?: PetProfile }) {
   const desktop = useDesktopViewport()
   const [preview, setPreview] = useState('')
   const [photo, setPhoto] = useState<File>()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
   const draft = pet ?? emptyPet
 
   useEffect(() => {
@@ -51,31 +54,41 @@ function PetProfileForm({ pet }: { pet?: PetProfile }) {
     return () => URL.revokeObjectURL(preview)
   }, [preview])
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (busy) return
     const data = new FormData(event.currentTarget)
-    savePet({
-      ...draft,
-      id: pet?.id ?? crypto.randomUUID(),
-      photo: photo ? URL.createObjectURL(photo) : draft.photo,
-      name: formText(data, 'name'),
-      species: formText(data, 'species'),
-      breed: formText(data, 'breed'),
-      weight: formText(data, 'weight').replace('.', ','),
-      sex: formText(data, 'sex'),
-      date: formText(data, 'date'),
-      neutered: pet && !desktop ? pet.neutered : formText(data, 'neutered'),
-      personality: formText(data, 'personality'),
-      history: formText(data, 'history'),
-    })
-    navigate(petsPath)
+    setBusy(true)
+    setError('')
+    try {
+      await savePetProfile({
+        ...draft,
+        id: pet?.id ?? '',
+        photo: photo ? await petPhotoDataUrl(photo) : draft.photo,
+        name: formText(data, 'name'),
+        species: formText(data, 'species'),
+        breed: formText(data, 'breed'),
+        coat: formText(data, 'coat'),
+        weight: formText(data, 'weight').replace('.', ','),
+        sex: formText(data, 'sex'),
+        date: formText(data, 'date'),
+        neutered: pet && !desktop ? pet.neutered : formText(data, 'neutered'),
+        personality: formText(data, 'personality'),
+        history: formText(data, 'history'),
+      })
+      navigate(petsPath)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Không thể lưu hồ sơ thú cưng.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
     <PetFormLayout title={pet ? 'Chỉnh sửa hồ sơ thú cưng' : 'Thêm hồ sơ thú cưng'}
       desktopTitle={pet ? 'Sửa hồ sơ thú cưng' : 'Thêm hồ sơ thú cưng mới'} backTo={petsPath}>
       <form onSubmit={submit} className="desktop-pet-form flex min-h-full flex-col gap-4">
-        <PetUpload type="photo" preview={preview || draft.photo} onChange={(file) => {
+        <PetUpload type="photo" requiredPhoto={!pet} preview={preview || draft.photo} onChange={(file) => {
           setPhoto(file)
           setPreview(URL.createObjectURL(file))
         }} />
@@ -94,8 +107,9 @@ function PetProfileForm({ pet }: { pet?: PetProfile }) {
             </PetField>
             <PetSelect name="sex" label="Giới tính" placeholder="Chọn giới tính" defaultValue={draft.sex} options={['Đực', 'Cái']} />
           </div>
-          <PetDateField name="date" label="Ngày sinh / Ngày nhận nuôi" defaultValue={draft.date} />
+          <PetDateField name="date" label="Ngày sinh" defaultValue={draft.date} />
           {(!pet || desktop) && <PetSelect name="neutered" label="Đã triệt sản" placeholder="Chọn tình trạng triệt sản" defaultValue={draft.neutered} options={['Đã triệt sản', 'Chưa triệt sản']} />}
+          <FormField id="pet-coat" name="coat" label="Màu lông" placeholder="Ví dụ: Nâu trắng" defaultValue={draft.coat} maxLength={100} className={petInputClass} />
         </div>
         <PetField label="Đặc điểm tính cách và hành vi đặc biệt">
           <textarea name="personality" defaultValue={draft.personality} placeholder="Mô tả tính cách, thói quen của bé..." className={`min-h-20 py-3 !border-filter-border !px-3 !font-normal placeholder:!text-muted ${formControlClass}`} />
@@ -103,7 +117,8 @@ function PetProfileForm({ pet }: { pet?: PetProfile }) {
         <PetField label="Tiền sử bệnh lý / Dị ứng (nếu có)">
           <textarea name="history" defaultValue={draft.history} placeholder="Ghi chú thông tin cần lưu ý..." className={`min-h-20 py-3 !border-filter-border !px-3 !font-normal placeholder:!text-muted ${formControlClass}`} />
         </PetField>
-        <PetFormActions backTo={petsPath} label={pet ? 'Lưu thay đổi' : 'Thêm hồ sơ'} add={!pet} />
+        {error && <p role="alert" className="text-sm text-booking-danger">{error}</p>}
+        <PetFormActions backTo={petsPath} label={pet ? 'Lưu thay đổi' : 'Thêm hồ sơ'} add={!pet} busy={busy} />
       </form>
     </PetFormLayout>
   )
@@ -111,23 +126,29 @@ function PetProfileForm({ pet }: { pet?: PetProfile }) {
 
 export function PetProfileFormPage() {
   const { petId } = useParams()
-  const pet = readPets().find(({ id }) => id === petId)
-  if (petId && !pet) return <Navigate to={petsPath} replace />
+  const state = usePetDetails(petId, false)
+  const pet = state?.pet
+  if (petId && !pet) return <PetProfileLayout title="Chỉnh sửa hồ sơ thú cưng" backTo={petsPath}>
+    <p role={state?.error ? 'alert' : 'status'} className="text-sm text-muted">{state?.error ?? 'Đang tải hồ sơ thú cưng…'}</p>
+  </PetProfileLayout>
   return <PetProfileForm key={petId ?? 'new'} pet={pet} />
 }
 
 function HealthRecordForm({ pet, record }: { pet: PetProfile; record?: HealthRecord }) {
   const navigate = useNavigate()
   const [attachment, setAttachment] = useState(record?.attachment)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
   const age = petAge(pet)
   const backTo = `${petsPath}/${pet.id}`
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (busy) return
     const data = new FormData(event.currentTarget)
 
     const updated: HealthRecord = {
-      id: record?.id ?? crypto.randomUUID(),
+      id: record?.id ?? '',
       category: formText(data, 'category'),
       title: formText(data, 'title'),
       date: formText(data, 'date'),
@@ -136,12 +157,18 @@ function HealthRecordForm({ pet, record }: { pet: PetProfile; record?: HealthRec
       doctor: formText(data, 'doctor'),
       notes: formText(data, 'notes'),
       attachment,
+      attachmentName: attachment?.name ?? record?.attachmentName,
     }
-    savePet({
-      ...pet,
-      records: record ? pet.records.map((item) => item.id === record.id ? updated : item) : [updated, ...pet.records],
-    })
-    navigate(backTo)
+    setBusy(true)
+    setError('')
+    try {
+      await savePetHealthRecord(pet.id, updated)
+      navigate(backTo)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Không thể lưu ghi chép sức khỏe.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -175,8 +202,9 @@ function HealthRecordForm({ pet, record }: { pet: PetProfile; record?: HealthRec
         <PetField label="Ghi chú">
           <textarea name="notes" defaultValue={record?.notes} placeholder="Kết quả khám hoặc thông tin cần lưu ý..." className={`min-h-20 py-3 !border-filter-border !px-3 !font-normal placeholder:!text-muted ${formControlClass}`} />
         </PetField>
-        <PetUpload type="attachment" file={attachment} onChange={setAttachment} />
-        <PetFormActions backTo={backTo} label="Lưu ghi chép" />
+        <PetUpload type="attachment" file={attachment} attachmentName={record?.attachmentName} onChange={setAttachment} />
+        {error && <p role="alert" className="text-sm text-booking-danger">{error}</p>}
+        <PetFormActions backTo={backTo} label="Lưu ghi chép" busy={busy} />
       </form>
     </PetFormLayout>
   )
@@ -184,8 +212,11 @@ function HealthRecordForm({ pet, record }: { pet: PetProfile; record?: HealthRec
 
 export function HealthRecordFormPage() {
   const { petId, recordId } = useParams()
-  const pet = readPets().find(({ id }) => id === petId)
-  if (!pet) return <Navigate to={petsPath} replace />
+  const state = usePetDetails(petId)
+  const pet = state?.pet
+  if (!pet) return <PetProfileLayout title="Hồ sơ sức khỏe" backTo={petsPath}>
+    <p role={state?.error ? 'alert' : 'status'} className="text-sm text-muted">{state?.error ?? 'Đang tải hồ sơ thú cưng…'}</p>
+  </PetProfileLayout>
   const record = pet.records.find(({ id }) => id === recordId)
   if (recordId && !record) return <Navigate to={`${petsPath}/${pet.id}`} replace />
   return <HealthRecordForm key={`${pet.id}/${recordId ?? 'new'}`} pet={pet} record={record} />
