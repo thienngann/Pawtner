@@ -28,6 +28,16 @@ class PlaceDiscoveryTest {
         var user = TestSessions.demoLogin(mvc, "user@pawtner.demo");
         db.update("UPDATE shops SET approved_at=now(),activated_at=now(),latitude=10,longitude=106,bookings_paused=true WHERE id=?::uuid",SHOP);
         db.update("UPDATE services SET category='spa',species=ARRAY['cat'] WHERE shop_id=?::uuid AND price=150000",SHOP);
+        db.update("UPDATE shops SET name='Miu Spa',category='Grooming' WHERE id=?::uuid",SHOP);
+        mvc.perform(get("/api/shops/search/options"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.shopTypes[0]").value("Grooming"))
+            .andExpect(jsonPath("$.species[0]").value("cat"));
+        mvc.perform(get("/api/shops/search").param("name","MIU").param("shopType","grooming").param("species","cat"))
+            .andExpect(jsonPath("$.items[0].id").value(SHOP)).andExpect(jsonPath("$.items[0].distanceKm").isEmpty());
+        mvc.perform(get("/api/shops/search").param("name","Miu").param("shopType","Grooming").param("species","dog"))
+            .andExpect(jsonPath("$.items.length()").value(0));
+        mvc.perform(get("/api/shops/search").param("name","Miu").param("lat","10").param("lng","106").param("sort","nearest"))
+            .andExpect(jsonPath("$.items[0].distanceKm").value(0.0));
         mvc.perform(get("/api/shops/search").param("category","spa").param("species","cat").param("maxPrice","140000"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0));
         mvc.perform(get("/api/shops/search").param("category","spa").param("species","cat").param("maxPrice","150000"))

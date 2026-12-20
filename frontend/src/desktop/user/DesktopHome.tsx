@@ -92,9 +92,11 @@ export default function DesktopHome({
   const currentPost = posts[currentIndex] ?? MOCK_DESKTOP_POSTS[0]
   const isFirstPost = currentIndex === 0
 
-  useEffect(() => {
+  const [previousIndex, setPreviousIndex] = useState(currentIndex)
+  if (previousIndex !== currentIndex) {
+    setPreviousIndex(currentIndex)
     setPaused(false)
-  }, [currentIndex])
+  }
 
   const { elapsed, duration, progress: videoProgress, seek, videoProps } = useFeedPlayback(
     currentPost.id,

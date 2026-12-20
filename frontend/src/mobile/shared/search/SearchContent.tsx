@@ -11,6 +11,7 @@ import pawPrint from '../../../assets/paw-print.svg'
 import { AuthLayout } from '../layout/AuthLayout'
 import InitialAvatar from '../../../shared/ui/InitialAvatar'
 import SearchFilter from './SearchFilter'
+import ShopFinder from './ShopFinder'
 import SearchBar from '../../../shared/ui/SearchBar'
 import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
 import { normalizeSearch } from '../../../shared/utils/normalizeSearch'
@@ -225,6 +226,7 @@ export default function SearchContent({ desktop, autoFocus = false, panel = fals
   )
   const content = (
     <>
+      <div className="px-3.5 py-2"><ShopFinder initialName={draft.trim()} desktop={desktop} /></div>
       {query ? (
         <>
           {desktop && <h1 className="sr-only">Kết quả tìm kiếm cho {query}</h1>}

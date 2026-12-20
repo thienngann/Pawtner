@@ -22,7 +22,7 @@ public class PlaceDiscoveryController {
         this.social = social;
     }
 
-    public record Filters(String q, String category, String species, BigDecimal minPrice, BigDecimal maxPrice,
+    public record Filters(String q, String name, String shopType, String category, String species, BigDecimal minPrice, BigDecimal maxPrice,
             BigDecimal minRating, Boolean openNow, Boolean acceptingBookings, String sort,
             Double lat, Double lng, Double radiusKm, Double neLat, Double neLng, Double swLat, Double swLng) {}
     public record Place(UUID id, String name, String imageUrl, String address, Double latitude, Double longitude,
@@ -78,6 +78,19 @@ public class PlaceDiscoveryController {
         return new Page<>(rows.subList(0, Math.min(size, rows.size())), page, rows.size()>size);
     }
 
+    public record SearchOptions(List<String> shopTypes, List<String> species) {}
+
+    @GetMapping("/shops/search/options")
+    public SearchOptions options() {
+        var types = jdbc.sql("SELECT DISTINCT category FROM public_shops WHERE trim(category) <> '' ORDER BY category")
+            .query(String.class).list();
+        var species = jdbc.sql("""
+            SELECT DISTINCT pet FROM services v JOIN public_shops s ON s.id=v.shop_id
+            CROSS JOIN LATERAL unnest(v.species) pet WHERE v.active AND trim(pet) <> '' ORDER BY pet
+            """).query(String.class).list();
+        return new SearchOptions(types, species);
+    }
+
     @GetMapping("/shops/search")
     public Page<Place> search(HttpServletRequest request, @ModelAttribute Filters filters,
             @RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size) {
@@ -106,6 +119,14 @@ public class PlaceDiscoveryController {
         if (f.maxPrice()!=null) { services.append(" AND v.price<=:max"); args.put("max",f.maxPrice()); }
 
         var where=new StringBuilder(" WHERE true");
+        if (f.name()!=null && !f.name().isBlank()) {
+            where.append(" AND strpos(lower(s.name),lower(:shopName))>0");
+            args.put("shopName",f.name().strip());
+        }
+        if (f.shopType()!=null && !f.shopType().isBlank()) {
+            where.append(" AND lower(s.category)=lower(:shopType)");
+            args.put("shopType",f.shopType().strip());
+        }
         if (f.category()!=null || f.species()!=null || f.minPrice()!=null || f.maxPrice()!=null) where.append(" AND matches.amount>0");
         if (map) where.append(" AND s.latitude IS NOT NULL");
         if (f.openNow()!=null) { where.append(" AND s.open_now=:open"); args.put("open",f.openNow()); }
@@ -177,19 +198,23 @@ public class PlaceDiscoveryController {
     @GetMapping("/users/{accountId}/saved-places")
     public Page<Saved> sharedSaved(HttpServletRequest request, @PathVariable String accountId,
             @RequestParam(defaultValue="0") int page, @RequestParam(defaultValue="20") int size) {
-        UUID viewerId = viewer.optional(request);
-        UUID target = social.resolveSavedCollectionOwner(viewerId, accountId, "places");
-        return saved(target, page, size, false);
+        UUID user = viewer.required(request);
+        var profile = social.publicProfile(user, accountId);
+        if (!profile.canViewSavedPlaces()) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Không tìm thấy danh sách đã lưu.");
+        }
+        return saved(profile.id(), page, size, user.equals(profile.id()));
     }
 
     private Page<Saved> saved(UUID user, int page, int size, boolean includeUnavailable) {
         pageBounds(page,size);
         var rows=jdbc.sql("""
                 SELECT sp.shop_id, s.id IS NOT NULL AS available,s.name,s.image_url,s.open_now,
-                       s.accepting_bookings,s.average_rating,s.review_count
+                       s.accepting_bookings,s.average_rating,s.review_count,s.description,s.address,s.opening_hours,s.phone
                 FROM saved_places sp LEFT JOIN public_shops s ON s.id=sp.shop_id
-                WHERE sp.user_id=? ORDER BY sp.created_at DESC,sp.shop_id LIMIT ? OFFSET ?
-                """).params(user,size+1,(long)page*size).query(Saved.class).list();
+                WHERE sp.user_id=? AND (? OR s.id IS NOT NULL)
+                ORDER BY sp.created_at DESC,sp.shop_id LIMIT ? OFFSET ?
+                """).params(user,includeUnavailable,size+1,(long)page*size).query(Saved.class).list();
         return page(rows,page,size);
     }
 }

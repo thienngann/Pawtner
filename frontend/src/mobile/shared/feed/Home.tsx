@@ -141,9 +141,11 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
   const streamRef = useRef<HTMLDivElement>(null)
   const slideRefs = useRef<(HTMLElement | null)[]>([])
 
-  useEffect(() => {
+  const [previousIndex, setPreviousIndex] = useState(activeIndex)
+  if (previousIndex !== activeIndex) {
+    setPreviousIndex(activeIndex)
     setPaused(false)
-  }, [activeIndex])
+  }
 
   const { progress: videoProgress, seek, videoProps } = useFeedPlayback(
     activePost.id,

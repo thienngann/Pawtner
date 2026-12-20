@@ -17,6 +17,7 @@ export type UserSearchItem = {
 }
 
 export type ShopSearchItem = {
+  distanceKm: number | null
   id: string
   name: string
   imageUrl: string | null
@@ -96,6 +97,14 @@ export async function searchShopsApi(q: string, signal?: AbortSignal) {
   const params = new URLSearchParams({ q, size: '20' })
   const page = await fetchJson<{ items: ShopSearchItem[] }>(`/api/shops/search?${params}`, signal)
   return page.items
+}
+
+export function getShopSearchOptions(signal: AbortSignal) {
+  return fetchJson<{ shopTypes: string[]; species: string[] }>('/api/shops/search/options', signal)
+}
+
+export function findShops(params: URLSearchParams, signal: AbortSignal) {
+  return fetchJson<{ items: ShopSearchItem[]; hasMore: boolean }>(`/api/shops/search?${params}`, signal)
 }
 
 export function searchPostsApi(q: string, filters: Record<string, string>, signal?: AbortSignal) {

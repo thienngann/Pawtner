@@ -63,9 +63,11 @@ export default function PostFeedViewer({
   onClose: () => void
 }) {
   const [posts, setPosts] = useState<DesktopFeedItem[]>(initialPosts)
-  useEffect(() => {
+  const [previousPosts, setPreviousPosts] = useState(initialPosts)
+  if (previousPosts !== initialPosts) {
+    setPreviousPosts(initialPosts)
     setPosts(initialPosts)
-  }, [initialPosts])
+  }
 
   const safeInitial = Math.min(Math.max(0, initialIndex), Math.max(0, posts.length - 1))
   const [activeIndex, setActiveIndex] = useState(safeInitial)
@@ -102,9 +104,11 @@ export default function PostFeedViewer({
     }
   }, [desktop, safeInitial])
 
-  useEffect(() => {
+  const [previousIndex, setPreviousIndex] = useState(activeIndex)
+  if (previousIndex !== activeIndex) {
+    setPreviousIndex(activeIndex)
     setPaused(false)
-  }, [activeIndex])
+  }
 
   const { elapsed, duration, progress: videoProgress, seek, videoProps } = useFeedPlayback(
     activePost?.id,
