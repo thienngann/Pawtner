@@ -1,13 +1,14 @@
 import { ChevronLeft, ChevronRight, Clock, Heart, Phone, Pin, Star } from 'lucide-react'
-import { useCallback, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import DesktopSidebar from '../../../desktop/user/DesktopSidebar'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import { AuthLayout } from '../../shared/layout/AuthLayout'
 import Button from '../../../shared/ui/Button'
 import { useAuthSession } from '../../../features/auth/authSession'
-import { getSavedShops, setShopSaved, shopDetailsPath, type SavedShop } from '../../../features/shops/shopApi'
-import { useShopRequest } from '../../../features/shops/useShopRequest'
+import { setShopSaved, shopDetailsPath, type SavedShop } from '../../../features/shops/shopApi'
+import { useSavedPlaces } from '../../../features/places/savedPlaces'
+import { ownShopProfilePath } from '../../../features/profile/shop/shopProfileData'
 import ShopVisitActions from './ShopVisitActions'
 import '../../../desktop/user/desktopProfile.css'
 
@@ -75,14 +76,13 @@ export default function SavedPlaces() {
 
 function SavedPlacesPage({ accountId }: { accountId?: string }) {
   const desktop = useDesktopViewport()
-  const [removed, setRemoved] = useState<string[]>([])
   const [removing, setRemoving] = useState<string>()
   const [error, setError] = useState('')
-  const load = useCallback((signal: AbortSignal) => getSavedShops(signal, accountId), [accountId])
-  const request = useShopRequest(load)
-  const items = request.status === 'ready' ? request.data.filter((shop) => !removed.includes(shop.shopId)) : []
+  const session = useAuthSession()
+  const saved = useSavedPlaces(accountId)
+  const items = saved.items ?? []
   const count = items.length
-  const backTo = accountId ? `/profile/${accountId}` : '/profile'
+  const backTo = accountId ? `/profile/${accountId}` : session?.user.role === 'SHOP_OWNER' ? ownShopProfilePath : '/profile'
 
   async function removeShop(id: string) {
     if (removing || accountId) return
@@ -90,7 +90,6 @@ function SavedPlacesPage({ accountId }: { accountId?: string }) {
     setError('')
     try {
       await setShopSaved(id, false)
-      setRemoved((current) => [...current, id])
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Không thể bỏ lưu địa điểm.')
     } finally {
@@ -104,13 +103,13 @@ function SavedPlacesPage({ accountId }: { accountId?: string }) {
         <Link to={backTo} aria-label="Quay lại hồ sơ" className="grid size-7 shrink-0 place-items-center rounded-full focus-visible:outline-amber lg:size-8">
           <ChevronLeft size={24} />
         </Link>
-        <h1 id="saved-places-title" className="text-lg font-bold lg:text-xl">Địa điểm đã lưu{!desktop && request.status === 'ready' && ` (${count})`}</h1>
+        <h1 id="saved-places-title" className="text-lg font-bold lg:text-xl">Địa điểm đã lưu{!desktop && Boolean(saved.items) && ` (${count})`}</h1>
       </header>
       <section aria-labelledby="saved-places-title" className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-5 lg:mt-4 lg:px-1 lg:pb-6 lg:pt-1">
-        {request.status === 'ready' && <h2 className="sr-only font-bold text-cocoa lg:not-sr-only lg:mb-1 lg:text-base" aria-live="polite">{count} địa điểm yêu thích</h2>}
+        {Boolean(saved.items) && <h2 className="sr-only font-bold text-cocoa lg:not-sr-only lg:mb-1 lg:text-base" aria-live="polite">{count} địa điểm yêu thích</h2>}
         {error && <p role="alert" className="text-sm text-booking-danger">{error}</p>}
-        {request.status === 'loading' ? <p role="status" className="text-sm text-muted">Đang tải địa điểm đã lưu…</p>
-        : request.status === 'error' ? <p role="alert" className="text-sm text-booking-danger">Không thể tải địa điểm đã lưu.</p>
+        {saved.loading && !saved.items ? <p role="status" className="text-sm text-muted">Đang tải địa điểm đã lưu…</p>
+        : saved.error ? <p role="alert" className="text-sm text-booking-danger">Không thể tải địa điểm đã lưu.</p>
         : count ? (
           <>
             <p className="text-[13px] text-muted lg:text-xs">{accountId ? 'Những địa điểm người dùng này đã chia sẻ.' : 'Những địa điểm bạn muốn ghé lại cùng bé.'}</p>

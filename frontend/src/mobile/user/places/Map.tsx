@@ -1,3 +1,5 @@
+import { useSavedPlaces } from '../../../features/places/savedPlaces'
+import ShopFinder from '../../shared/search/ShopFinder'
 import { ChevronDown, ChevronUp, Funnel, Heart, Menu, Star } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { PointerEvent, ReactNode } from 'react'
@@ -169,7 +171,7 @@ function ShopMap({ user }: { user?: string }) {
   const [menu, setMenu] = useState(false)
   const [panel, setPanel] = useState<Panel | null>(null)
   const [filters, setFilters] = useState(initialFilters)
-  const [saved, setSaved] = useState<{ user: string; flags: Record<string, boolean> }>()
+  const saved = useSavedPlaces()
   const [saveError, setSaveError] = useState('')
   const [saving, setSaving] = useState(false)
   const [resultsSnap, setResultsSnap] = useState<'peek' | 'half' | 'full'>('half')
@@ -187,7 +189,7 @@ function ShopMap({ user }: { user?: string }) {
     && (filters.rating === 0 || (shop.averageRating ?? 0) >= filters.rating)
     && (filters.distance === 4 || distanceFromCenter(shop) <= distanceLimits[filters.distance]),
   )
-  const isSaved = (shop: ShopSummary) => (saved?.user === user ? saved?.flags[shop.id] : undefined) ?? shop.isSaved
+  const isSaved = (shop: ShopSummary) => saved.items ? saved.items.some(item => item.shopId === shop.id) : shop.isSaved
   const points = visible.flatMap((shop) => {
     const point = coordinates(shop)
     return point ? [{ ...point, id: shop.id, name: shop.name, image: getShopMapPin(shop.category), selected: selected?.id === shop.id }] : []
@@ -212,7 +214,6 @@ function ShopMap({ user }: { user?: string }) {
     setSaveError('')
     try {
       await setShopSaved(shop.id, next)
-      setSaved((current) => ({ user, flags: { ...(current?.user === user ? current.flags : {}), [shop.id]: next } }))
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : 'Không thể cập nhật địa điểm đã lưu.')
     } finally {
@@ -222,8 +223,8 @@ function ShopMap({ user }: { user?: string }) {
 
   const savedPlaces = user ? <MapShopList shops={shops.filter(isSaved)} onSelect={(shop) => { select(shop); setPanel(null) }} onRemove={(shop) => void toggleSave(shop)} />
     : <p className="px-4 py-3 text-sm text-muted">Đăng nhập để lưu địa điểm.</p>
-  const searchBar = <SearchBar value={query} onChange={search} placeholder="Tìm địa điểm" onClear={() => search('')} compact={!desktop}
-    onSubmit={(event) => { event.preventDefault(); setFocusRequest((current) => current + 1) }} />
+  const searchBar = <><SearchBar value={query} onChange={search} placeholder="Tìm địa điểm" onClear={() => search('')} compact={!desktop}
+    onSubmit={(event) => { event.preventDefault(); setFocusRequest((current) => current + 1) }} /><ShopFinder initialName={query} desktop={desktop} /></>
   const controls = <>
     <Button size="compact" variant="outline"
       className={`gap-1.5 px-3.5 shadow-sm ${panel === 'filter' || hasActiveFilters ? '!border-amber !bg-auth-cream !text-cocoa' : ''}`}

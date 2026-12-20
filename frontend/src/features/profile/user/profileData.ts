@@ -80,7 +80,6 @@ export const profileVideos = MOCK_DESKTOP_POSTS.map((post, index) => ({
 }))
 
 export const publicProfileVideos = [...profileVideos.slice(4), ...profileVideos.slice(0, 4)]
-export const savedProfileVideos = profileVideos.slice(1, 4)
 export const likedProfileVideos = profileVideos.slice(4, 7)
 
 const friendshipStorageKey = 'pawtner:demo-friends'

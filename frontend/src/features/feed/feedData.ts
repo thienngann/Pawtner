@@ -1,3 +1,4 @@
+import { savedCollectionChanged } from '../profile/savedCollections'
 import petsIcon from '../../assets/desktop-home/pets.png'
 import corgiImg from '../../assets/pets/corgi.jpg'
 import pugImg from '../../assets/pets/pug.jpg'
@@ -289,6 +290,13 @@ export async function fetchUserLikedPostsApi(
   return fetchPostListApi(`/api/posts/user/${encodeURIComponent(userIdOrUsername.trim())}/liked`, userEmail, signal)
 }
 
+export async function fetchSavedPosts(owner: string | undefined, signal: AbortSignal): Promise<DesktopFeedItem[]> {
+  const path = owner ? `/api/posts/user/${encodeURIComponent(owner)}/saved` : '/api/posts/saved'
+  const posts = await fetchPostListApi(path, undefined, signal)
+  if (!posts) throw new Error('Không thể tải bài đăng đã lưu.')
+  return posts
+}
+
 export async function fetchUserSavedPostsApi(
   userIdOrUsername: string,
   userEmail?: string,
@@ -455,6 +463,7 @@ export async function togglePostSaveApi(
     const data = (await res.json()) as { postId: string; saved: boolean; saves: number }
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('pawtner:post-reactions-updated', { detail: data }))
+      savedCollectionChanged('posts')
     }
     return data
   } catch {

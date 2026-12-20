@@ -1,3 +1,4 @@
+import { usePostSaves } from '../../../features/feed/usePostSaves'
 import { useFeedPlayback } from '../../../features/feed/useFeedPlayback'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { VideoLoadingOverlay } from '../../../features/feed/VideoLoadingOverlay'
@@ -17,7 +18,6 @@ import {
   resolveUserEmail,
   sharePostApi,
   togglePostLikeApi,
-  togglePostSaveApi,
   updatePostApi,
 } from '../../../features/feed/feedData'
 import { RelativeTime } from '../../../features/feed/RelativeTime'
@@ -72,9 +72,11 @@ export default function PostFeedViewer({
   onClose: () => void
 }) {
   const [posts, setPosts] = useState<DesktopFeedItem[]>(initialPosts)
-  useEffect(() => {
+  const [previousPosts, setPreviousPosts] = useState(initialPosts)
+  if (previousPosts !== initialPosts) {
+    setPreviousPosts(initialPosts)
     setPosts(initialPosts)
-  }, [initialPosts])
+  }
 
   const safeInitial = Math.min(Math.max(0, initialIndex), Math.max(0, posts.length - 1))
   const [activeIndex, setActiveIndex] = useState(safeInitial)
@@ -93,6 +95,7 @@ export default function PostFeedViewer({
   const [optionsAnchor, setOptionsAnchor] = useState<DOMRect | null>(null)
   const [blockedAuthors, setBlockedAuthors] = useState<string[]>([])
 
+  const postSaves = usePostSaves()
   const [paused, setPaused] = useState(false)
   const [editingPost, setEditingPost] = useState<DesktopFeedItem | null>(null)
   const [editCaption, setEditCaption] = useState('')
@@ -241,9 +244,11 @@ export default function PostFeedViewer({
     }
   }, [desktop, safeInitial])
 
-  useEffect(() => {
+  const [previousPlaybackKey, setPreviousPlaybackKey] = useState(activeIndex)
+  if (previousPlaybackKey !== activeIndex) {
+    setPreviousPlaybackKey(activeIndex)
     setPaused(false)
-  }, [activeIndex])
+  }
 
   const { elapsed, duration, progress: videoProgress, buffering, networkError, offline, retry, seek, videoProps } = useFeedPlayback(
     activePost?.id,
@@ -335,15 +340,20 @@ export default function PostFeedViewer({
 
   function getPostState(postId: string) {
     const foundPost = posts.find((p) => p.id === postId)
-    return states[postId] ?? {
-      liked: Boolean(foundPost?.liked),
-      saved: Boolean(foundPost?.saved),
-      following: false,
-      expanded: false,
+    return {
+      ...(states[postId] ?? { liked: Boolean(foundPost?.liked), following: false, expanded: false }),
+      saved: foundPost ? postSaves.isSaved(foundPost) : false,
     }
   }
 
   function toggleField(postId: string, field: 'liked' | 'saved' | 'following' | 'expanded') {
+    if (field === 'saved') {
+      void postSaves.toggle(postId).then(result => {
+        if (result) setPosts(posts => posts.map(post => post.id === postId
+          ? { ...post, saves: result.saves, saved: result.saved } : post))
+      })
+      return
+    }
     const current = getPostState(postId)
     const nextValue = !current[field]
     setStates((prev) => ({
@@ -365,22 +375,6 @@ export default function PostFeedViewer({
             [postId]: { ...(prev[postId] ?? current), liked: syncedLiked },
           }))
           setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, likes: res.likes, liked: syncedLiked } : p)))
-        }
-      })
-    } else if (field === 'saved') {
-      setPosts((prev) =>
-        prev.map((p) =>
-          p.id === postId ? { ...p, saves: Math.max(0, p.saves + (nextValue ? 1 : -1)), saved: nextValue } : p,
-        ),
-      )
-      void togglePostSaveApi(postId, userEmail).then((res) => {
-        if (res && typeof res.saves === 'number') {
-          const syncedSaved = Boolean(res.saved)
-          setStates((prev) => ({
-            ...prev,
-            [postId]: { ...(prev[postId] ?? current), saved: syncedSaved },
-          }))
-          setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, saves: res.saves, saved: syncedSaved } : p)))
         }
       })
     }
@@ -667,6 +661,7 @@ export default function PostFeedViewer({
                   type="button"
                   aria-label="Lưu bài đăng"
                   aria-pressed={activeState.saved}
+                  disabled={!postSaves.canSave(activePost.id)}
                   onClick={() => toggleField(activePost.id, 'saved')}
                   className="inline-flex items-center gap-1.5"
                 >
@@ -678,6 +673,7 @@ export default function PostFeedViewer({
                 </button>
               </div>
 
+              {postSaves.error && <p role="alert" className="text-sm">{postSaves.error}</p>}
               <PostComments
                 postId={activePost.id}
                 desktop
@@ -779,6 +775,7 @@ export default function PostFeedViewer({
 
   return (
     <div role="dialog" aria-modal="true" aria-label={`Bài đăng của ${activePost.author}`} className="fixed inset-0 z-40 bg-white">
+      {postSaves.error && <p role="alert" className="absolute inset-x-4 top-14 z-30 rounded-field bg-white p-3 text-sm text-cocoa">{postSaves.error}</p>}
       <main className="flex h-dvh w-full flex-col">
         {commentsOpen ? (
           commentsPanel
@@ -1004,7 +1001,7 @@ export default function PostFeedViewer({
                           label="Lưu bài đăng"
                           count={post.saves}
                           pressed={state.saved}
-                          onClick={() => toggleField(post.id, 'saved')}
+                          onClick={postSaves.canSave(post.id) ? () => toggleField(post.id, 'saved') : undefined}
                         >
                           <Bookmark size={26} className={state.saved ? 'fill-amber text-amber' : 'fill-current'} />
                         </PostAction>

@@ -156,10 +156,16 @@ public class PostController {
         return userReactionPosts(viewer, userId, "post_likes", social.privacy(userId).likedVideos());
     }
 
+    @GetMapping("/saved")
+    public List<Post> savedPosts(HttpServletRequest request) {
+        UUID viewer = currentUser.require(request);
+        return userSavedPosts(request, viewer);
+    }
+
     @GetMapping("/user/{userId}/saved")
     public List<Post> userSavedPosts(HttpServletRequest request, @PathVariable UUID userId) {
         UUID viewer = currentUser.require(request);
-        social.ensureAccount(userId);
+        if (!social.publicProfile(viewer, userId).canViewSavedVideos()) return List.of();
         return userReactionPosts(viewer, userId, "post_saves", social.privacy(userId).savedVideos());
     }
 
@@ -168,7 +174,8 @@ public class PostController {
         return jdbc.sql(columns()
                         + " JOIN " + joinTable + " rel ON rel.post_id = p.id"
                         + " WHERE rel.user_id = :userId AND " + ModerationVisibility.POST_NOT_HIDDEN_SQL
-                        + " ORDER BY rel.created_at DESC, p.created_at DESC, p.id DESC LIMIT 100")
+                        + " ORDER BY rel.created_at DESC, p.created_at DESC, p.id DESC"
+                          + ("post_saves".equals(joinTable) ? "" : " LIMIT 100"))
                 .param("viewer", viewer).param("userId", userId).query(PostController::map).list().stream()
                 .filter(post -> social.canView(viewer, post.authorId(), post.visibility())).toList();
     }
@@ -202,6 +209,8 @@ public class PostController {
     public SaveResult toggleSave(HttpServletRequest request, @PathVariable UUID id) {
         UUID viewer = currentUser.require(request);
         Post post = loadVisiblePost(viewer, id);
+        jdbc.sql("SELECT id FROM posts WHERE id = :id FOR UPDATE").param("id", id)
+                .query(UUID.class).optional().orElseThrow(PostController::notFound);
         int deleted = jdbc.sql("DELETE FROM post_saves WHERE post_id = :postId AND user_id = :userId")
                 .param("postId", id).param("userId", viewer).update();
         boolean saved = deleted == 0;

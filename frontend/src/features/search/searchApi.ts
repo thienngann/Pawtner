@@ -17,6 +17,7 @@ export type UserSearchItem = {
 }
 
 export type ShopSearchItem = {
+  distanceKm: number | null
   id: string
   name: string
   imageUrl: string | null
@@ -46,6 +47,8 @@ export type PostSearchItem = {
   shares: number
   saves: number
   videoSrc: string | null
+  liked: boolean
+  saved: boolean
   visibility: string
   createdAt: string
 }
@@ -96,6 +99,14 @@ export async function searchShopsApi(q: string, signal?: AbortSignal) {
   return page.items
 }
 
+export function getShopSearchOptions(signal: AbortSignal) {
+  return fetchJson<{ shopTypes: string[]; species: string[] }>('/api/shops/search/options', signal)
+}
+
+export function findShops(params: URLSearchParams, signal: AbortSignal) {
+  return fetchJson<{ items: ShopSearchItem[]; hasMore: boolean }>(`/api/shops/search?${params}`, signal)
+}
+
 export function searchPostsApi(q: string, filters: Record<string, string>, signal?: AbortSignal) {
   const params = new URLSearchParams({
     q,
@@ -109,6 +120,9 @@ export function searchPostsApi(q: string, filters: Record<string, string>, signa
 export function toFeedItem(item: PostSearchItem): DesktopFeedItem {
   return {
     id: item.id,
+    authorId: item.authorId,
+    liked: item.liked,
+    saved: item.saved,
     author: item.author,
     avatar: resolveAssetUrl(item.avatar, petsIcon),
     media: resolveAssetUrl(item.media, shorthairImg),

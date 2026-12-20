@@ -1,3 +1,4 @@
+import { savedCollectionChanged } from '../profile/savedCollections'
 import type { DayHours } from '../profile/shop/shopRegistration'
 
 export type ShopSummary = {
@@ -20,6 +21,7 @@ export type ShopSummary = {
 
 export type SavedShop = {
   shopId: string
+  description: string | null
   available: boolean
   name: string | null
   imageUrl: string | null
@@ -99,4 +101,5 @@ export function shopProfilePath(id: string) {
 export async function setShopSaved(id: string, saved: boolean) {
   const response = await fetch(`/api/me/saved-places/${encodeURIComponent(id)}`, { method: saved ? 'PUT' : 'DELETE' })
   if (!response.ok) throw new Error('Không thể cập nhật địa điểm đã lưu.')
+  savedCollectionChanged('places')
 }

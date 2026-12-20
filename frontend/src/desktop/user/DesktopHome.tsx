@@ -1,3 +1,4 @@
+import { usePostSaves } from '../../features/feed/usePostSaves'
 import { useFeedPlayback } from '../../features/feed/useFeedPlayback'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { VideoLoadingOverlay } from '../../features/feed/VideoLoadingOverlay'
@@ -14,7 +15,6 @@ import {
   formatTime,
   resolveUserEmail,
   togglePostLikeApi,
-  togglePostSaveApi,
 } from '../../features/feed/feedData'
 import type { DesktopFeedItem } from '../../features/feed/feedData'
 import type { WatchSample } from '../../features/feed/useVideoFeed'
@@ -41,7 +41,6 @@ type DesktopHomeProps = {
   revision?: ReactNode
   following: boolean
   liked: boolean
-  saved: boolean
   expanded: boolean
   commentCount: number
   comments?: ReactNode
@@ -57,7 +56,6 @@ type DesktopHomeProps = {
   watchKey?: string
   onFollow: () => void
   onLike: () => void
-  onSave: () => void
   onExpand: () => void
   onShare: (postId: string) => void
   onOptions: (anchor: DOMRect) => void
@@ -71,7 +69,6 @@ export default function DesktopHome({
   caption,
   revision,
   liked,
-  saved,
   expanded,
   commentCount,
   comments,
@@ -86,7 +83,6 @@ export default function DesktopHome({
   onQualified,
   watchKey,
   onLike,
-  onSave,
   onExpand,
   onShare,
   onOptions,
@@ -99,15 +95,18 @@ export default function DesktopHome({
   >({})
   const { isOwnAuthor, isAuthorFriendOrSent, toggleAuthorFriend } = useAuthorFriendState()
 
+  const postSaves = usePostSaves()
   const [paused, setPaused] = useState(false)
   const wheelLock = useRef(0)
 
   const currentPost = posts[currentIndex]
   const isDemoPost = currentPost?.id === demoPost.id
 
-  useEffect(() => {
+  const [previousPlaybackKey, setPreviousPlaybackKey] = useState(currentPost?.id)
+  if (previousPlaybackKey !== currentPost?.id) {
+    setPreviousPlaybackKey(currentPost?.id)
     setPaused(false)
-  }, [currentPost?.id])
+  }
 
   const { elapsed, duration, progress: videoProgress, buffering, networkError, offline, retry, seek, videoProps } = useFeedPlayback(
     currentPost?.id ?? '',
@@ -165,7 +164,7 @@ export default function DesktopHome({
 
   const state = reactionStates[currentPost?.id ?? ''] ?? {
     liked: Boolean(currentPost?.liked ?? (isDemoPost ? liked : false)),
-    saved: Boolean(currentPost?.saved ?? (isDemoPost ? saved : false)),
+    saved: Boolean(currentPost?.saved),
     following: false,
     expanded: isDemoPost ? expanded : false,
   }
@@ -216,31 +215,10 @@ export default function DesktopHome({
 
   function handleSaveClick() {
     const postId = currentPost.id
-    const nextSaved = !state.saved
-    setReactionStates((prev) => ({
-      ...prev,
-      [postId]: { ...(prev[postId] ?? state), saved: nextSaved },
-    }))
-    setPosts((prev) =>
-      prev.map((p) =>
-        p.id === postId
-          ? { ...p, saves: Math.max(0, p.saves + (nextSaved ? 1 : -1)), saved: nextSaved }
-          : p,
-      ),
-    )
-    void togglePostSaveApi(postId, resolveUserEmail()).then((res) => {
-      if (res && typeof res.saves === 'number') {
-        const syncedSaved = Boolean(res.saved)
-        setReactionStates((prev) => ({
-          ...prev,
-          [postId]: { ...(prev[postId] ?? state), saved: syncedSaved },
-        }))
-        setPosts((prev) =>
-          prev.map((p) => (p.id === postId ? { ...p, saves: res.saves, saved: syncedSaved } : p)),
-        )
-      }
+    void postSaves.toggle(postId).then(result => {
+      if (result) setPosts(posts => posts.map(post => post.id === postId
+        ? { ...post, saves: result.saves, saved: result.saved } : post))
     })
-    if (isDemoPost) onSave()
   }
 
   const { hearts, handleVideoTap } = useDoubleTapLike({
@@ -407,7 +385,8 @@ export default function DesktopHome({
                 <button
                   type="button"
                   aria-label="Lưu bài đăng"
-                  aria-pressed={state.saved}
+                  aria-pressed={postSaves.isSaved(currentPost)}
+                  disabled={!postSaves.canSave(currentPost.id)}
                   onClick={handleSaveClick}
                 >
                   <img src={bookmarkIcon} alt="" />
@@ -415,6 +394,7 @@ export default function DesktopHome({
                 </button>
               </div>
             </div>
+            {postSaves.error && <p role="alert" className="text-sm">{postSaves.error}</p>}
             <footer className="desktop-home-player">
               <div
                 className="desktop-home-progress"

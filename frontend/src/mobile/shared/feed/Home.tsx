@@ -1,3 +1,4 @@
+import { usePostSaves } from '../../../features/feed/usePostSaves'
 import { releaseVideoOnDetach, useFeedPlayback } from '../../../features/feed/useFeedPlayback'
 import { useVideoFeed } from '../../../features/feed/useVideoFeed'
 import { useAuthSession } from '../../../features/auth/authSession'
@@ -30,7 +31,6 @@ import {
   resolveUserEmail,
   sharePostApi,
   togglePostLikeApi,
-  togglePostSaveApi,
 } from '../../../features/feed/feedData'
 import { RelativeTime } from '../../../features/feed/RelativeTime'
 import type { DesktopFeedItem } from '../../../features/feed/feedData'
@@ -122,7 +122,7 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
   const [following, setFollowing] = useState(false)
   const { isOwnAuthor, isAuthorFriendOrSent, toggleAuthorFriend } = useAuthorFriendState()
   const [reactions, setReactions] = useState(readSamplePostReactions)
-  const { liked, saved } = reactions
+  const { liked } = reactions
   const [captionExpanded, setCaptionExpanded] = useState(false)
   const [extraStates, setExtraStates] = useState<
     Record<string, { liked: boolean; saved: boolean; following: boolean; expanded: boolean }>
@@ -163,6 +163,7 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
   const { unreadCount, retry: refreshNotifications } = useNotifications()
   const [blockedAuthors, setBlockedAuthors] = useState<string[]>([])
 
+  const postSaves = usePostSaves()
   const [paused, setPaused] = useState(false)
   const hold = useRef<{ timer: number; x: number; y: number } | null>(null)
   const didLongPress = useRef(false)
@@ -172,9 +173,11 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
   selectIndex.current = setActiveIndex
   const lastScrollLayout = useRef({ rendered: false, first: '', length: 0, sessionId: feed.sessionId })
 
-  useEffect(() => {
+  const [previousPlaybackKey, setPreviousPlaybackKey] = useState(activePost?.id)
+  if (previousPlaybackKey !== activePost?.id) {
+    setPreviousPlaybackKey(activePost?.id)
     setPaused(false)
-  }, [activePost?.id])
+  }
 
   useLayoutEffect(() => {
     const container = streamRef.current
@@ -234,7 +237,7 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
 
   const demoCommentCount = 36 + comments.length - sampleComments.length
 
-  function toggleReaction(reaction: keyof typeof reactions) {
+  function toggleReaction(reaction: 'liked') {
     const current = readSamplePostReactions()
     const nextValue = !current[reaction]
     const next = { ...current, [reaction]: nextValue }
@@ -256,21 +259,10 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
           setPosts((prev) => prev.map((p) => (p.id === targetId ? { ...p, likes: res.likes, liked: res.liked } : p)))
         }
       })
-    } else if (reaction === 'saved') {
-      setPosts((prev) =>
-        prev.map((p) =>
-          p.id === targetId ? { ...p, saves: Math.max(0, p.saves + (nextValue ? 1 : -1)), saved: nextValue } : p,
-        ),
-      )
-      void togglePostSaveApi(targetId, userEmail).then((res) => {
-        if (res && typeof res.saves === 'number') {
-          setPosts((prev) => prev.map((p) => (p.id === targetId ? { ...p, saves: res.saves, saved: res.saved } : p)))
-        }
-      })
     }
   }
 
-  function toggleExtra(postId: string, field: 'liked' | 'saved' | 'following' | 'expanded') {
+  function toggleExtra(postId: string, field: 'liked' | 'following' | 'expanded') {
     const target = posts.find((p) => p.id === postId)
     const current = extraStates[postId] ?? {
       liked: Boolean(target?.liked),
@@ -294,18 +286,6 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
         if (res && typeof res.likes === 'number') {
           setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, likes: res.likes, liked: res.liked } : p)))
           setExtraStates((prev) => ({ ...prev, [postId]: { ...(prev[postId] ?? current), liked: res.liked } }))
-        }
-      })
-    } else if (field === 'saved') {
-      setPosts((prev) =>
-        prev.map((p) =>
-          p.id === postId ? { ...p, saves: Math.max(0, p.saves + (nextValue ? 1 : -1)), saved: nextValue } : p,
-        ),
-      )
-      void togglePostSaveApi(postId, userEmail).then((res) => {
-        if (res && typeof res.saves === 'number') {
-          setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, saves: res.saves, saved: res.saved } : p)))
-          setExtraStates((prev) => ({ ...prev, [postId]: { ...(prev[postId] ?? current), saved: res.saved } }))
         }
       })
     }
@@ -454,7 +434,7 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
               expanded: false,
             }
             const postLiked = extraStates[post.id] ? extra.liked : (post.liked ?? (isDemo ? liked : false))
-            const postSaved = extraStates[post.id] ? extra.saved : (post.saved ?? (isDemo ? saved : false))
+            const postSaved = postSaves.isSaved(post)
             const postFollowing = isAuthorFriendOrSent(post.author, post.authorId)
             const postExpanded = isDemo ? captionExpanded : extra.expanded
             const postCaption = isDemo ? caption : post.caption
@@ -693,7 +673,12 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
                       label="Lưu bài đăng"
                       count={post.saves}
                       pressed={postSaved}
-                      onClick={() => (isDemo ? toggleReaction('saved') : toggleExtra(post.id, 'saved'))}
+                      onClick={postSaves.canSave(post.id) ? () => {
+                        void postSaves.toggle(post.id).then(result => {
+                          if (result) setPosts(posts => posts.map(item => item.id === post.id
+                            ? { ...item, saves: result.saves, saved: result.saved } : item))
+                        })
+                      } : undefined}
                     >
                       <Bookmark size={26} className={postSaved ? 'fill-amber text-amber' : 'fill-current'} />
                     </PostAction>
@@ -723,6 +708,7 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
 
   return (
     <>
+      {!desktop && postSaves.error && <p role="alert" className="fixed inset-x-4 top-4 z-50 rounded-field bg-white p-3 text-sm text-cocoa">{postSaves.error}</p>}
       {desktop ? (
         <DesktopHome
           insideOwnerLayout={insideOwnerLayout}
@@ -732,7 +718,7 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
           revision={revision}
           following={following}
           liked={liked}
-          saved={saved}
+
           expanded={captionExpanded}
           commentCount={demoCommentCount}
           comments={commentsPanel}
@@ -748,7 +734,7 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
           notice={feedNotice}
           onFollow={() => setFollowing(!following)}
           onLike={() => toggleReaction('liked')}
-          onSave={() => toggleReaction('saved')}
+
           onExpand={() => setCaptionExpanded(!captionExpanded)}
           onShare={setSharePostId}
           onOptions={openOptions}

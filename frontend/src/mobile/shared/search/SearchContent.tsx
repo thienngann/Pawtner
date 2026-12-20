@@ -1,3 +1,6 @@
+import { useSavedPlaces } from '../../../features/places/savedPlaces'
+import { PlaceSaveButton } from '../profile/SavedPlaceList'
+import ShopFinder from './ShopFinder'
 import PostFeedViewer from '../feed/PostFeedViewer'
 import { BookmarkPlus, Check, ChevronLeft, Funnel, Heart, Play, Search as SearchIcon, Star, UserRoundCheck, UserRoundPlus, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -29,7 +32,7 @@ function formatDaysAgo(isoDate: string) {
   return Number.isNaN(diffDays) || diffDays === 0 ? 'Hôm nay' : `${diffDays} ngày trước`
 }
 
-function ResultProfile({ name, image, initials, shopId, userId, desktop, to, searchBackTo, usePlaceholder = false, requestSent = false, alreadyFriend = false, children }: {
+function ResultProfile({ name, image, initials, shopId, userId, desktop, to, searchBackTo, usePlaceholder = false, requestSent = false, alreadyFriend = false, saved, children }: {
   name: string
   image?: string
   initials?: string
@@ -41,6 +44,7 @@ function ResultProfile({ name, image, initials, shopId, userId, desktop, to, sea
   usePlaceholder?: boolean
   requestSent?: boolean
   alreadyFriend?: boolean
+  saved?: boolean
   children?: ReactNode
 }) {
   const isShop = Boolean(shopId)
@@ -120,6 +124,7 @@ function ResultProfile({ name, image, initials, shopId, userId, desktop, to, sea
           {actionIcon}
           {isShop ? (active ? 'Đang theo dõi' : 'Theo dõi') : alreadyFriend ? 'Bạn bè' : pending ? 'Đã gửi lời mời' : 'Kết bạn'}
         </button>
+        {shopId && <PlaceSaveButton id={shopId} name={name} saved={saved} />}
       </div>
       {inviteOpen && (
         <FriendInviteDialog
@@ -146,6 +151,7 @@ export default function SearchContent({ desktop, autoFocus = false, panel = fals
   const inputRef = useRef<HTMLInputElement>(null)
   const [draft, setDraft] = useState(initialQuery)
   const [query, setQuery] = useState(panel ? '' : initialQuery)
+  const savedPlaces = useSavedPlaces()
   const [recent, setRecent] = useState(readRecentSearches)
   const [category, setCategory] = useState(categories[0])
   const [filterOpen, setFilterOpen] = useState(false)
@@ -262,6 +268,7 @@ export default function SearchContent({ desktop, autoFocus = false, panel = fals
   )
   const content = (
     <>
+      <div className="px-3.5 py-2"><ShopFinder initialName={draft.trim()} desktop={desktop} /></div>
       {query ? (
         <>
           {desktop && <h1 className="sr-only">Kết quả tìm kiếm cho {query}</h1>}
@@ -301,6 +308,7 @@ export default function SearchContent({ desktop, autoFocus = false, panel = fals
                   {matchingShops.map((shop) => (
                     <ResultProfile key={shop.id} desktop={desktop} name={shop.name} image={shop.imageUrl ?? (desktop ? searchShop : pawPrint)}
                       usePlaceholder={!shop.imageUrl} to={shopProfilePath(shop.id)} shopId={shop.id}
+                      saved={savedPlaces.items && !savedPlaces.loading ? savedPlaces.items.some(item => item.shopId === shop.id) : undefined}
                       searchBackTo={`/search?${new URLSearchParams({ q: query })}`}>
                       {typeof shop.averageRating === 'number' && (
                         <span className="flex items-center gap-1">

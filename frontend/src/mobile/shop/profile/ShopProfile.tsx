@@ -1,5 +1,5 @@
 import PostFeedViewer from '../../shared/feed/PostFeedViewer'
-import { MessageCircle, Star, Store, UserRoundCheck, UserRoundPlus } from 'lucide-react'
+import { MapPin, MessageCircle, Star, Store, UserRoundCheck, UserRoundPlus } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
@@ -112,6 +112,7 @@ export default function ShopProfile({ visitor = false, showSettings = false, sho
         )}
         {followError && <p role="status" className="mx-5 mt-2 text-sm text-muted">{followError}</p>}
         <ProfileShortcuts compact={visitor}>
+          {!visitor && <ProfileShortcut icon={MapPin} title="Địa điểm đã lưu" to="/profile/saved-places" />}
           <ProfileShortcut icon={Store} title="Thông tin cửa hàng" to={placeId ? shopDetailsPath(placeId) : visitor ? publicShopInformationPath : ownShopInformationPath} state={visitor ? { fromProfile: true } : undefined} />
           <ProfileShortcut icon={Star} title="Đánh giá" to={placeId ? `/shops/${encodeURIComponent(placeId)}/reviews` : visitor ? publicShopReviewsPath : ownShopReviewsPath} state={visitor ? { fromProfile: true } : undefined} filled />
         </ProfileShortcuts>

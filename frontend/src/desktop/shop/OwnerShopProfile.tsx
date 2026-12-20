@@ -1,5 +1,5 @@
 import { OwnerServicePreview } from '../../mobile/shop/profile/OwnerServices'
-import { ArrowLeft, Bookmark, Flag, Grid2X2, Heart, Menu, MessageCircle, Pencil, Settings, Star, Store, UserRoundCheck, UserRoundPlus } from 'lucide-react'
+import { MapPin, ArrowLeft, Bookmark, Flag, Grid2X2, Heart, Menu, MessageCircle, Pencil, Settings, Star, Store, UserRoundCheck, UserRoundPlus } from 'lucide-react'
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { getShopHours, ownShopInformationPath, ownShopManagementPath, ownShopProfilePath, ownShopReviewsPath, publicShopInformationPath, publicShopLocationPath, publicShopProfilePath, publicShopReviewsPath, publicShopServicesPath, readPublishedShop, readShopServices, shopPlace, shopWeekdays } from '../../features/profile/shop/shopProfileData'
@@ -114,6 +114,7 @@ function OwnProfile({ showFriends, owned }: { showFriends: boolean; owned: Owned
         <ProfileIdentity desktop profile={profile} subtitle={email}
           friendsPath={`${ownShopProfilePath}/friends`} friendCount={data.friendCount} views={data.views} likes={data.likes} />
         <div className="desktop-profile-actions">
+          <ProfileShortcut icon={MapPin} title="Địa điểm đã lưu" to="/profile/saved-places" />
           <ProfileShortcut icon={Store} title="Thông tin cửa hàng" to={ownShopInformationPath} />
           <ProfileShortcut icon={Star} title="Đánh giá" to={ownShopReviewsPath} filled />
           <ProfileShortcut icon={Flag} title="Lịch sử bị tố cáo" to={`${shopSettingsPath}/report-history`} />

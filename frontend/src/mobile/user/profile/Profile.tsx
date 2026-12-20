@@ -1,3 +1,4 @@
+import SavedPosts from '../../shared/profile/SavedPosts'
 import PostFeedViewer from '../../shared/feed/PostFeedViewer'
 import { Bookmark, Check, Flag, Grid2X2, Heart, MapPin, Menu, PawPrint, Settings, UserRoundMinus, UserRoundPlus, X } from 'lucide-react'
 import { useCallback, useEffect, useState, type MouseEvent, type ReactNode } from 'react'
@@ -26,7 +27,7 @@ import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
 import { petsPath } from '../../../features/pets/petProfileStore'
 import { readSamplePostReactions, samplePostPreview } from '../../../features/feed/samplePostReactions'
 import { fetchFeedPosts, fetchUserLikedPostsApi, fetchUserPostsApi, fetchUserSavedPostsApi, type DesktopFeedItem } from '../../../features/feed/feedData'
-import { accountId as getAccountId, findProfile, friends, incomingFriendRequests, isFriend, likedProfileVideos, ownAccountId, ownProfile, profileVideos, readFriendshipChanges, savedProfileVideos, saveFriendshipChanges, withFriendInvite, withoutFriend, withoutFriendInvite } from '../../../features/profile/user/profileData'
+import { accountId as getAccountId, findProfile, friends, incomingFriendRequests, isFriend, likedProfileVideos, ownAccountId, ownProfile, profileVideos, readFriendshipChanges, saveFriendshipChanges, withFriendInvite, withoutFriend, withoutFriendInvite } from '../../../features/profile/user/profileData'
 import { getDevSocialUser, initialsFromName, isUuid, resolveBackendUserId, socialApi, SocialApiError, type FriendRequestDto, type ProfileDto, type PublicProfileDto } from '../../../features/profile/socialApi'
 
 const desktopTabs = ['Bài đăng', 'Đã lưu', 'Đã thích'] as const
@@ -385,7 +386,7 @@ function UserProfile({ showSettings, showFriends, desktop, devUser }: {
   const activeTab = isVideoTabSelected ? primaryTabLabel : tab
   const activeTabLocked = lockedTabs.some((item) => item === activeTab)
   const isSavedTab = activeTab === 'Đã lưu'
-  const reactionVideos = isSavedTab ? savedProfileVideos : likedProfileVideos
+  const reactionVideos = likedProfileVideos
   const hasSamplePost = reactions[isSavedTab ? 'saved' : 'liked']
   const ownReactionVideos = useOwnApi
     ? (isSavedTab ? ownApiSavedPosts : ownApiLikedPosts).map(mapFeedPostToGridItem)
@@ -720,7 +721,7 @@ function UserProfile({ showSettings, showFriends, desktop, devUser }: {
       ) : (
         <UnderlineTabs label="Nội dung hồ sơ" items={mobileTabs} selected={activeTab} onChange={setTab} lockedItems={lockedTabs} variant="profile" className="mt-2.5 border-b border-auth-line" />
       )}
-      {videos.length ? <VideoGrid desktop={desktop} videos={videos} onSelectVideo={setViewerIndex} /> : (
+      {isSavedTab && !activeTabLocked && (!accountId || targetUuid) ? <SavedPosts key={targetUuid} desktop={desktop} owner={accountId ? targetUuid : undefined} /> : videos.length ? <VideoGrid desktop={desktop} videos={videos} onSelectVideo={setViewerIndex} /> : (
         <p role="status" className="px-4 py-8 text-sm text-muted">
           {isVideoTabSelected ? 'Chưa có bài đăng nào.' : loadingApi ? 'Đang tải video…' : activeTabLocked
             ? isSavedTab ? 'Danh sách video đã lưu là riêng tư.' : 'Danh sách video đã thích là riêng tư.'
