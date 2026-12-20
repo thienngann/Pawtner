@@ -1,9 +1,10 @@
-import { Heart, Clock, MapPin, PawPrint, Phone, Star } from 'lucide-react'
+import { Clock, MapPin, PawPrint, Phone, Star } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import type { PointerEvent } from 'react'
 import coverPhoto from '../../../assets/desktop-home/search-chow.png'
-import { formatServicePrice } from '../../../features/places/mapPlaces'
+import { PlaceSaveButton } from '../../shared/profile/SavedPlaceList'
+import { formatServicePrice, mapShopIds } from '../../../features/places/mapPlaces'
 import type { MapPlace, PlaceService } from '../../../features/places/mapPlaces'
 import Button from '../../../shared/ui/Button'
 import GestureBar from '../../shared/layout/GestureBar'
@@ -12,11 +13,10 @@ import PlaceReview from './PlaceReview'
 
 const peekHeight = 'min(500px, 74dvh)'
 
-export default function PlaceDetails({ place, desktop, saved, onToggleSave, onClose }: {
+export default function PlaceDetails({ place, desktop, saved, onClose }: {
   place: MapPlace
   desktop: boolean
-  saved: boolean
-  onToggleSave: () => void
+  saved?: boolean
   onClose: (outside?: boolean) => void
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -119,9 +119,7 @@ export default function PlaceDetails({ place, desktop, saved, onToggleSave, onCl
                 </p>
               )}
             </div>
-            <button type="button" className="grid size-9 place-items-center focus-visible:outline-amber" aria-label="Lưu địa điểm" aria-pressed={saved} onClick={onToggleSave}>
-              <Heart size={16} className="text-cocoa" fill={saved ? 'currentColor' : 'none'} aria-hidden="true" />
-            </button>
+            <PlaceSaveButton id={mapShopIds[place.id]} name={place.name} saved={saved} />
           </header>
           <div className="space-y-4 border-t border-auth-line px-3 py-3 text-sm lg:[&_section>h3]:text-base">
             <ul className="space-y-3">

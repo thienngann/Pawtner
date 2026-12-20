@@ -1,8 +1,8 @@
-import { ArrowLeft, Bookmark, Calendar, ExternalLink, Grid2X2, Heart, Menu, MessageCircle, Pencil, Settings, Star, Store, UserRoundPlus } from 'lucide-react'
+import { ArrowLeft, Bookmark, Calendar, ExternalLink, Grid2X2, Heart, MapPin, Menu, MessageCircle, Pencil, Settings, Star, Store, UserRoundPlus } from 'lucide-react'
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { getShopHours, ownShopInformationPath, ownShopManagementPath, ownShopProfilePath, ownShopReviewsPath, publicShopInformationPath, publicShopLocationPath, publicShopProfilePath, publicShopReviewsPath, publicShopServicesPath, readPublishedShop, readShopServices, shopPlace, shopWeekdays } from '../../features/profile/shop/shopProfileData'
-import { likedShopVideos, savedShopVideos, shopAccountId, shopProfile } from '../../features/profile/shop/shopProfileData'
+import { likedShopVideos, shopAccountId, shopProfile } from '../../features/profile/shop/shopProfileData'
 import { readAccountEmail } from '../../features/profile/accountEmail'
 import { shopSettingsPath } from '../../features/settings/accountPreferences'
 import type { MapPlace } from '../../features/places/mapPlaces'
@@ -11,6 +11,7 @@ import { accountId, otherAccountFriends } from '../../features/profile/user/prof
 import ScheduleBookingDialog from '../../mobile/user/booking/ScheduleBookingDialog'
 import UnderlineTabs from '../../shared/layout/UnderlineTabs'
 import Button from '../../shared/ui/Button'
+import SavedPosts from '../../mobile/shared/profile/SavedPosts'
 import PostFeedViewer from '../../mobile/shared/feed/PostFeedViewer'
 import { ProfileIdentity, ProfileShortcut, VideoGrid } from '../../mobile/shared/profile/ProfileSections'
 import ProfileAccountActions from '../../mobile/shared/profile/ProfileAccountActions'
@@ -80,13 +81,12 @@ function ShopAbout({ visitor }: { visitor: boolean }) {
 function ShopProfilePosts() {
   const [tab, setTab] = useState<(typeof profileTabs)[number]>('Bài đăng')
   const [viewerIndex, setViewerIndex] = useState<number | null>(null)
-  const videos = tab === 'Đã lưu' ? savedShopVideos : likedShopVideos
   return (
     <div>
       <UnderlineTabs label="Nội dung hồ sơ" items={profileTabs} selected={tab} onChange={setTab}
         icons={profileTabIcons} variant="profile" className="desktop-profile-tabs" />
-      {tab === 'Bài đăng' ? <OwnerProfileVideos /> : <VideoGrid desktop videos={videos} onSelectVideo={setViewerIndex} />}
-      {viewerIndex !== null && <PostFeedViewer desktop initialIndex={viewerIndex} posts={videos.map(({ post }) => post)}
+      {tab === 'Bài đăng' ? <OwnerProfileVideos /> : tab === 'Đã lưu' ? <SavedPosts desktop /> : <VideoGrid desktop videos={likedShopVideos} onSelectVideo={setViewerIndex} />}
+      {viewerIndex !== null && <PostFeedViewer desktop initialIndex={viewerIndex} posts={likedShopVideos.map(({ post }) => post)}
         onClose={() => setViewerIndex(null)} />}
     </div>
   )
@@ -101,6 +101,7 @@ function OwnProfile({ showFriends }: { showFriends: boolean }) {
         <ProfileIdentity desktop profile={profile} subtitle={readAccountEmail() || shopProfile.email}
           friendsPath={`${ownShopProfilePath}/friends`} friendCount={56} views="1,2M" likes="8,6K" />
         <div className="desktop-profile-actions">
+          <ProfileShortcut icon={MapPin} title="Địa điểm đã lưu" to="/profile/saved-places" />
           <ProfileShortcut icon={Store} title="Thông tin cửa hàng" to={ownShopInformationPath} />
           <ProfileShortcut icon={Star} title="Đánh giá" to={ownShopReviewsPath} filled />
           <Button size="icon" variant="outline" aria-label="Cài đặt tài khoản" onClick={() => navigate(shopSettingsPath)}>

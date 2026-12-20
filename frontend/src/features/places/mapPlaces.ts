@@ -108,34 +108,12 @@ export function placesForViewport(desktop: boolean) {
   return desktop ? places.filter(({ id }) => id !== petCarePawPawId) : places
 }
 
-const savedKey = 'pawtner-saved-places'
-const additionalSavedIds = ['milu-pet-spa', 'happy-paws-hotel']
-const savedVersionKey = 'pawtner-saved-places-version'
-const savedVersion = '3'
-export const defaultSavedId = 'petlovers'
-const previousDemoSavedIds = [defaultSavedId, ...additionalSavedIds]
-const defaultSavedIds = [...previousDemoSavedIds, 'petpro', 'petcare-pawpaw', 'pawcare-clinic']
-
-export function readSavedPlaces() {
-  const storedIds = localStorage.getItem(savedKey)
-  if (storedIds === null) return [...defaultSavedIds]
-
-  const storedVersion = localStorage.getItem(savedVersionKey)
-  const stored = storedIds.split(',').filter(Boolean)
-  const ids = storedVersion === null ? [...new Set([...stored, ...additionalSavedIds])] : stored
-
-  if (storedVersion !== savedVersion && ids.length === previousDemoSavedIds.length
-    && previousDemoSavedIds.every((id) => ids.includes(id))) {
-    return [...defaultSavedIds]
-  }
-
-  return ids
-}
-
-export function toggleSavedPlace(id: string) {
-  const current = readSavedPlaces()
-  const next = current.includes(id) ? current.filter((savedId) => savedId !== id) : [...current, id]
-  localStorage.setItem(savedKey, next.join(','))
-  localStorage.setItem(savedVersionKey, savedVersion)
-  return next
+// IDs of the demo shops represented by the fixed map markers.
+export const mapShopIds: Record<MapPlace['id'], string> = {
+  petlovers: '00000000-0000-4000-8000-000000000302',
+  petpro: '00000000-0000-4000-8000-000000000303',
+  'petcare-pawpaw': '00000000-0000-4000-8000-000000000304',
+  'pawcare-clinic': '00000000-0000-4000-8000-000000000305',
+  'milu-pet-spa': '00000000-0000-4000-8000-000000000306',
+  'happy-paws-hotel': '00000000-0000-4000-8000-000000000307',
 }

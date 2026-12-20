@@ -46,6 +46,8 @@ export type PostSearchItem = {
   shares: number
   saves: number
   videoSrc: string | null
+  liked: boolean
+  saved: boolean
   visibility: string
   createdAt: string
 }
@@ -120,6 +122,9 @@ export async function sendFriendRequestApi(recipientId: string) {
 export function toFeedItem(item: PostSearchItem): DesktopFeedItem {
   return {
     id: item.id,
+    authorId: item.authorId,
+    liked: item.liked,
+    saved: item.saved,
     author: item.author,
     avatar: item.avatar || petsIcon,
     media: item.media || shorthairImg,

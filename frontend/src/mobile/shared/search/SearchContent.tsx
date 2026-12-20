@@ -1,5 +1,5 @@
 import PostFeedViewer from '../feed/PostFeedViewer'
-import { BookmarkPlus, Check, ChevronLeft, Heart, Play, Search as SearchIcon, SlidersHorizontal, Star, UserRoundCheck, UserRoundPlus, X } from 'lucide-react'
+import { Check, ChevronLeft, Heart, Play, Search as SearchIcon, SlidersHorizontal, Star, UserRoundCheck, UserRoundPlus, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
@@ -14,6 +14,8 @@ import SearchFilter from './SearchFilter'
 import SearchBar from '../../../shared/ui/SearchBar'
 import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
 import { normalizeSearch } from '../../../shared/utils/normalizeSearch'
+import { PlaceSaveButton } from '../profile/SavedPlaceList'
+import { useSavedPlaces } from '../../../features/places/savedPlaces'
 import { shopDetailsPath } from '../../../features/shops/shopApi'
 import { searchPostsApi, searchShopsApi, searchUsersApi, sendFriendRequestApi, toFeedItem, type PostSearchItem, type ShopSearchItem, type UserSearchItem } from '../../../features/search/searchApi'
 import { readRecentSearches, rememberSearch, saveRecentSearches } from './searchHistory'
@@ -26,7 +28,7 @@ function formatDaysAgo(isoDate: string) {
   return Number.isNaN(diffDays) || diffDays === 0 ? 'Hôm nay' : `${diffDays} ngày trước`
 }
 
-function ResultProfile({ name, image, initials, isShop = false, desktop, to, usePlaceholder = false, initialActive = false, friendLabel, onAction, children }: {
+function ResultProfile({ shopSave, name, image, initials, isShop = false, desktop, to, usePlaceholder = false, initialActive = false, friendLabel, onAction, children }: {
   name: string
   image?: string
   initials?: string
@@ -34,6 +36,7 @@ function ResultProfile({ name, image, initials, isShop = false, desktop, to, use
   desktop: boolean
   to?: string
   usePlaceholder?: boolean
+  shopSave?: ReactNode
   initialActive?: boolean
   friendLabel?: string
   onAction?: () => Promise<boolean> | void
@@ -51,9 +54,7 @@ function ResultProfile({ name, image, initials, isShop = false, desktop, to, use
     setActive((current) => !current)
   }
 
-  const actionIcon = isShop
-    ? active ? <Check size={17} aria-hidden="true" /> : <BookmarkPlus size={17} aria-hidden="true" />
-    : alreadyFriend
+  const actionIcon = alreadyFriend
       ? <UserRoundCheck size={18} aria-hidden="true" />
       : active
         ? <Check size={17} aria-hidden="true" />
@@ -75,17 +76,17 @@ function ResultProfile({ name, image, initials, isShop = false, desktop, to, use
           </h3>
           <div className={`text-xs font-medium ${isShop ? 'mt-0.5' : 'mt-1'}`}>{children}</div>
         </div>
-        <button
+        {isShop ? shopSave : <button
           type="button"
           disabled={alreadyFriend}
-          aria-label={isShop ? `Theo dõi ${name}` : `Kết bạn với ${name}`}
+          aria-label={`Kết bạn với ${name}`}
           aria-pressed={active || alreadyFriend}
           onClick={handleAction}
           className={`desktop-action inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-pill border border-transparent px-3.5 text-sm font-bold transition-colors hover:brightness-95 aria-pressed:border-amber aria-pressed:bg-auth-cream aria-pressed:text-cocoa disabled:opacity-80 ${isShop ? 'bg-cocoa text-white' : 'bg-amber text-ink'}`}
         >
           {actionIcon}
-          {isShop ? (active ? 'Đang theo dõi' : 'Theo dõi') : (friendLabel ?? (active ? 'Đã gửi lời mời' : 'Kết bạn'))}
-        </button>
+          {friendLabel ?? (active ? 'Đã gửi lời mời' : 'Kết bạn')}
+        </button>}
       </div>
     </section>
   )
@@ -104,6 +105,7 @@ export default function SearchContent({ desktop, autoFocus = false, panel = fals
   const inputRef = useRef<HTMLInputElement>(null)
   const [draft, setDraft] = useState(initialQuery)
   const [query, setQuery] = useState(panel ? '' : initialQuery)
+  const savedPlaces = useSavedPlaces()
   const [recent, setRecent] = useState(readRecentSearches)
   const [category, setCategory] = useState(categories[0])
   const [filterOpen, setFilterOpen] = useState(false)
@@ -261,7 +263,9 @@ export default function SearchContent({ desktop, autoFocus = false, panel = fals
                 <div className={desktop && !panel ? 'search-profile-list' : 'flex flex-col gap-2'}>
                   {matchingShops.map((shop) => (
                     <ResultProfile key={shop.id} desktop={desktop} name={shop.name} image={shop.imageUrl ?? (desktop ? searchShop : pawPrint)}
-                      usePlaceholder={!shop.imageUrl} to={shopDetailsPath(shop.id)} isShop>
+                      usePlaceholder={!shop.imageUrl} to={shopDetailsPath(shop.id)} isShop
+                      shopSave={<PlaceSaveButton id={shop.id} name={shop.name}
+                        saved={savedPlaces.items && !savedPlaces.loading ? savedPlaces.items.some(item => item.shopId === shop.id) : undefined} />}>
                       {typeof shop.averageRating === 'number' && (
                         <span className="flex items-center gap-1">
                           <Star size={12} className="fill-cocoa text-cocoa" aria-hidden="true" />

@@ -1,5 +1,6 @@
+import SavedPosts from '../../shared/profile/SavedPosts'
 import PostFeedViewer from '../../shared/feed/PostFeedViewer'
-import { Calendar, MessageCircle, Star, Store, UserRoundCheck, UserRoundPlus } from 'lucide-react'
+import { Calendar, MapPin, MessageCircle, Star, Store, UserRoundCheck, UserRoundPlus } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
@@ -17,11 +18,11 @@ import { bookingShops } from '../../../features/booking/bookingShops'
 import type { MapPlace } from '../../../features/places/mapPlaces'
 import { accountId, otherAccountFriends } from '../../../features/profile/user/profileData'
 import { ProfileHeader, ProfileIdentity, ProfileShortcut, ProfileShortcuts, VideoGrid } from '../../shared/profile/ProfileSections'
-import { likedShopVideos, ownShopInformationPath, ownShopProfilePath, ownShopReviewsPath, publicShopInformationPath, publicShopReviewsPath, publicShopServicesPath, readPublishedShop, savedShopVideos, setShopOwner, shopAccountId, shopPlace, shopProfile, shopVideos } from '../../../features/profile/shop/shopProfileData'
+import { likedShopVideos, ownShopInformationPath, ownShopProfilePath, ownShopReviewsPath, publicShopInformationPath, publicShopReviewsPath, publicShopServicesPath, readPublishedShop, setShopOwner, shopAccountId, shopPlace, shopProfile, shopVideos } from '../../../features/profile/shop/shopProfileData'
 
 const videoTab = `Video: ${shopVideos.length}` as const
 const tabs = [videoTab, 'Đã lưu', 'Đã thích'] as const
-const videosByTab = { [videoTab]: shopVideos, 'Đã lưu': savedShopVideos, 'Đã thích': likedShopVideos }
+const videosByTab = { [videoTab]: shopVideos, 'Đã lưu': [], 'Đã thích': likedShopVideos }
 
 function ShopAction({ icon: Icon, label, onClick, pressed }: {
   icon: LucideIcon
@@ -93,6 +94,7 @@ export default function ShopProfile({ visitor = false, showSettings = false, sho
           </div>
         )}
         <ProfileShortcuts compact={visitor}>
+          {!visitor && <ProfileShortcut icon={MapPin} title="Địa điểm đã lưu" to="/profile/saved-places" />}
           <ProfileShortcut icon={Store} title="Thông tin cửa hàng" to={place ? `/shops/${place.id}/information` : visitor ? publicShopInformationPath : ownShopInformationPath} />
           <ProfileShortcut icon={Star} title="Đánh giá" to={place ? `/shops/${place.id}/reviews` : visitor ? publicShopReviewsPath : ownShopReviewsPath} filled />
         </ProfileShortcuts>
@@ -101,8 +103,8 @@ export default function ShopProfile({ visitor = false, showSettings = false, sho
           <p className="mt-2.5 border-t border-auth-line px-4 py-6 text-sm text-muted">Cửa hàng chưa có video.</p>
         ) : (
           <>
-            <UnderlineTabs label="Nội dung hồ sơ" items={tabs} selected={tab} onChange={setTab} variant="profile" className="mt-2.5 border-b border-auth-line" />
-            <VideoGrid videos={videos} onSelectVideo={setViewerIndex} />
+            <UnderlineTabs label="Nội dung hồ sơ" items={visitor ? tabs.filter(item => item !== 'Đã lưu') : tabs} selected={tab} onChange={setTab} variant="profile" className="mt-2.5 border-b border-auth-line" />
+            {!visitor && tab === 'Đã lưu' ? <SavedPosts desktop={false} /> : <VideoGrid videos={videos} onSelectVideo={setViewerIndex} />}
           </>
         )}
       </div>

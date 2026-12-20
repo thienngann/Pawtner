@@ -1,4 +1,6 @@
 import PostFeedViewer from '../../shared/feed/PostFeedViewer'
+import { useAuthSession } from '../../../features/auth/authSession'
+import SavedPosts from '../../shared/profile/SavedPosts'
 import { Bookmark, Check, Grid2X2, Heart, MapPin, Menu, PawPrint, Settings, UserRoundMinus, UserRoundPlus, X } from 'lucide-react'
 import { useCallback, useEffect, useState, type MouseEvent, type ReactNode } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
@@ -22,7 +24,7 @@ import ProfileAccountActions from '../../shared/profile/ProfileAccountActions'
 import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
 import { petsPath } from '../../../features/pets/petProfileStore'
 import { readSamplePostReactions, samplePostPreview } from '../../../features/feed/samplePostReactions'
-import { accountId as getAccountId, findProfile, friends, incomingFriendRequests, isFriend, likedProfileVideos, otherAccountFriends, ownAccountId, ownProfile, profileVideos, publicProfileVideos, readFriendshipChanges, savedProfileVideos, saveFriendshipChanges, withFriendInvite, withoutFriend, withoutFriendInvite } from '../../../features/profile/user/profileData'
+import { accountId as getAccountId, findProfile, friends, incomingFriendRequests, isFriend, likedProfileVideos, otherAccountFriends, ownAccountId, ownProfile, profileVideos, publicProfileVideos, readFriendshipChanges, saveFriendshipChanges, withFriendInvite, withoutFriend, withoutFriendInvite } from '../../../features/profile/user/profileData'
 import { getDevSocialUser, initialsFromName, isUuid, resolveBackendUserId, socialApi, SocialApiError, type FriendRequestDto, type ProfileDto, type PublicProfileDto } from '../../../features/profile/socialApi'
 
 const videosTab = `Video: ${profileVideos.length}` as const
@@ -34,7 +36,7 @@ export default function Profile({ showSettings = false, showFriends = false }: {
   const { accountId } = useParams()
   const desktop = useDesktopViewport()
   const shopOwner = readPreference('shop-owner', false)
-  const devUser = getDevSocialUser()
+  const devUser = useAuthSession()?.user.id ?? getDevSocialUser()
   if (devUser && accountId === devUser) return <Navigate to={showFriends ? '/profile/friends' : '/profile'} replace />
   if (showFriends && accountId === ownAccountId) return <Navigate to="/profile/friends" replace />
   if (showFriends && !desktop) return <Friends />
@@ -57,7 +59,7 @@ export default function Profile({ showSettings = false, showFriends = false }: {
 function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boolean; showFriends: boolean; desktop: boolean }) {
   const { accountId } = useParams()
   const navigate = useNavigate()
-  const devUser = getDevSocialUser()
+  const devUser = useAuthSession()?.user.id ?? getDevSocialUser()
   const mappedUuid = resolveBackendUserId(accountId)
   const useOwnApi = Boolean(devUser && !accountId)
   const useOtherApi = Boolean(devUser && accountId && (Boolean(mappedUuid) || !findProfile(accountId)))
@@ -204,9 +206,7 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
   const visibleDesktopTabs = desktopTabs.filter((item) => (item !== 'Đã lưu' || canViewSavedVideos) && (item !== 'Đã thích' || canViewLikedVideos))
   const activeTab = visibleTabs.includes(tab) ? tab : videosTab
   const isSavedTab = activeTab === 'Đã lưu'
-  const reactionVideos = isSavedTab ? savedProfileVideos : likedProfileVideos
-  const hasSamplePost = reactions[isSavedTab ? 'saved' : 'liked']
-  const ownReactionVideos = hasSamplePost ? [samplePostPreview, ...reactionVideos] : reactionVideos
+  const ownReactionVideos = reactions.liked ? [samplePostPreview, ...likedProfileVideos] : likedProfileVideos
   const videos = activeTab === videosTab
     ? accountId ? publicProfileVideos : profileVideos
     : accountId ? [] : ownReactionVideos
@@ -484,8 +484,9 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
       ) : (
         <UnderlineTabs label="Nội dung hồ sơ" items={visibleTabs} selected={activeTab} onChange={setTab} variant="profile" className="mt-2.5 border-b border-auth-line" />
       )}
-      {videos.length ? <VideoGrid desktop={desktop} videos={videos} onSelectVideo={setViewerIndex} /> : (
-      <p role="status" className="px-4 py-8 text-sm text-muted">{activeTab === 'Đã lưu' ? 'Chưa có video đã lưu.' : 'Chưa có video đã thích.'}</p>
+      {isSavedTab ? <SavedPosts key={targetUuid} desktop={desktop} owner={targetUuid} /> :
+        videos.length ? <VideoGrid desktop={desktop} videos={videos} onSelectVideo={setViewerIndex} /> : (
+      <p role="status" className="px-4 py-8 text-sm text-muted">Chưa có video đã thích.</p>
       )}
     </>,
     <>

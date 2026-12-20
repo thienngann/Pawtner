@@ -4,6 +4,7 @@ import type { ReactNode, WheelEvent } from 'react'
 import { Bookmark, Check, ChevronLeft, Heart, MapPin, MessageSquare, Play, Plus, Send, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { accountProfile } from '../../../features/profile/user/profileData'
+import { usePostSaves } from '../../../features/feed/usePostSaves'
 import { useAuthorFriendState } from '../../../features/profile/useAuthorFriendState'
 import { petCarePawPawId } from '../../../features/places/mapPlaces'
 import { readPreference } from '../../../features/settings/accountPreferences'
@@ -14,7 +15,6 @@ import {
   resolveUserEmail,
   sharePostApi,
   togglePostLikeApi,
-  togglePostSaveApi,
 } from '../../../features/feed/feedData'
 import type { DesktopFeedItem } from '../../../features/feed/feedData'
 import PostComments from './PostComments'
@@ -76,6 +76,7 @@ export default function PostFeedViewer({
   const [states, setStates] = useState<
     Record<string, { liked: boolean; saved: boolean; following: boolean; expanded: boolean }>
   >({})
+  const postSaves = usePostSaves()
   const { isOwnAuthor, isAuthorFriendOrSent, toggleAuthorFriend } = useAuthorFriendState()
   const [commentsByPost, setCommentsByPost] = useState<Record<string, Comment[]>>({})
   const [commentsOpen, setCommentsOpen] = useState(false)
@@ -166,10 +167,19 @@ export default function PostFeedViewer({
   if (!activePost) return null
 
   function getPostState(postId: string) {
-    return states[postId] ?? { liked: false, saved: false, following: false, expanded: false }
+    const post = posts.find(item => item.id === postId)
+    return { ...(states[postId] ?? { liked: Boolean(post?.liked), following: false, expanded: false }),
+      saved: post ? postSaves.isSaved(post) : false }
   }
 
   function toggleField(postId: string, field: 'liked' | 'saved' | 'following' | 'expanded') {
+    if (field === 'saved') {
+      void postSaves.toggle(postId).then(result => {
+        if (result) setPosts(items => items.map(post => post.id === postId
+          ? { ...post, saves: result.saves, saved: result.saved } : post))
+      })
+      return
+    }
     const current = getPostState(postId)
     setStates((prev) => ({
       ...prev,
@@ -180,12 +190,6 @@ export default function PostFeedViewer({
       void togglePostLikeApi(postId, userEmail).then((res) => {
         if (res && typeof res.likes === 'number') {
           setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, likes: res.likes } : p)))
-        }
-      })
-    } else if (field === 'saved') {
-      void togglePostSaveApi(postId, userEmail).then((res) => {
-        if (res && typeof res.saves === 'number') {
-          setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, saves: res.saves } : p)))
         }
       })
     }
@@ -452,6 +456,7 @@ export default function PostFeedViewer({
                   type="button"
                   aria-label="Lưu bài đăng"
                   aria-pressed={activeState.saved}
+                  disabled={!postSaves.canSave(activePost.id)}
                   onClick={() => toggleField(activePost.id, 'saved')}
                   className="inline-flex items-center gap-1.5"
                 >
@@ -463,6 +468,7 @@ export default function PostFeedViewer({
                 </button>
               </div>
 
+              {postSaves.error && <p role="alert" className="text-sm">{postSaves.error}</p>}
               <PostComments
                 postId={activePost.id}
                 desktop
@@ -554,6 +560,7 @@ export default function PostFeedViewer({
 
   return (
     <div role="dialog" aria-modal="true" aria-label={`Bài đăng của ${activePost.author}`} className="fixed inset-0 z-40 bg-white">
+      {postSaves.error && <p role="alert" className="absolute inset-x-4 top-14 z-30 rounded-field bg-white p-3 text-sm text-cocoa">{postSaves.error}</p>}
       <main className="flex h-dvh w-full flex-col">
         {commentsOpen ? (
           commentsPanel
@@ -767,7 +774,7 @@ export default function PostFeedViewer({
                           label="Lưu bài đăng"
                           count={post.saves}
                           pressed={state.saved}
-                          onClick={() => toggleField(post.id, 'saved')}
+                          onClick={postSaves.canSave(post.id) ? () => toggleField(post.id, 'saved') : undefined}
                         >
                           <Bookmark size={26} className={state.saved ? 'fill-amber text-amber' : 'fill-current'} />
                         </PostAction>

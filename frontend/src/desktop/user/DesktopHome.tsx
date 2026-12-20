@@ -4,6 +4,7 @@ import type { ReactNode, WheelEvent } from 'react'
 import { Check, Play, Plus } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { accountProfile } from '../../features/profile/user/profileData'
+import { usePostSaves } from '../../features/feed/usePostSaves'
 import { useAuthorFriendState } from '../../features/profile/useAuthorFriendState'
 import { petCarePawPawId } from '../../features/places/mapPlaces'
 import {
@@ -13,7 +14,6 @@ import {
   resolveUserEmail,
   sharePostApi,
   togglePostLikeApi,
-  togglePostSaveApi,
 } from '../../features/feed/feedData'
 import type { DesktopFeedItem } from '../../features/feed/feedData'
 import petsIcon from '../../assets/desktop-home/pets.png'
@@ -39,13 +39,11 @@ type DesktopHomeProps = {
   revision?: ReactNode
   following: boolean
   liked: boolean
-  saved: boolean
   expanded: boolean
   commentCount: number
   comments?: ReactNode
   onFollow: () => void
   onLike: () => void
-  onSave: () => void
   onExpand: () => void
   onShare: () => void
   onOptions: (anchor: DOMRect) => void
@@ -54,8 +52,8 @@ type DesktopHomeProps = {
 
 export default function DesktopHome({
   insideOwnerLayout,
-  blocked, unavailable, caption, revision, liked, saved, expanded, commentCount, comments,
-  onLike, onSave, onExpand, onShare, onOptions, onUnblock,
+  blocked, unavailable, caption, revision, liked, expanded, commentCount, comments,
+  onLike, onExpand, onShare, onOptions, onUnblock,
 }: DesktopHomeProps) {
   const [posts, setPosts] = useState<DesktopFeedItem[]>(MOCK_DESKTOP_POSTS)
   const [currentIndex, setCurrentIndex] = useState(0)
@@ -64,6 +62,7 @@ export default function DesktopHome({
   const [extraStates, setExtraStates] = useState<
     Record<string, { liked: boolean; saved: boolean; following: boolean; expanded: boolean }>
   >({})
+  const postSaves = usePostSaves()
   const { isOwnAuthor, isAuthorFriendOrSent, toggleAuthorFriend } = useAuthorFriendState()
 
   const [paused, setPaused] = useState(false)
@@ -152,7 +151,7 @@ export default function DesktopHome({
     expanded: false,
   }
   const activeLiked = extraStates[currentPost.id] ? extra.liked : (currentPost.liked ?? (isFirstPost ? liked : false))
-  const activeSaved = extraStates[currentPost.id] ? extra.saved : (currentPost.saved ?? (isFirstPost ? saved : false))
+  const activeSaved = postSaves.isSaved(currentPost)
   const activeFollowing = isAuthorFriendOrSent(currentPost.author, currentPost.authorId)
   const activeExpanded = isFirstPost ? expanded : extra.expanded
   const activeCaption = isFirstPost ? caption : currentPost.caption
@@ -180,16 +179,10 @@ export default function DesktopHome({
   }
 
   function handleSaveClick() {
-    const nextSaved = !activeSaved
-    setPosts((prev) => prev.map((p) => (p.id === currentPost.id ? { ...p, saves: Math.max(0, p.saves + (nextSaved ? 1 : -1)), saved: nextSaved } : p)))
-    void togglePostSaveApi(currentPost.id, resolveUserEmail()).then((res) => {
-      if (res && typeof res.saves === 'number') {
-        setPosts((prev) => prev.map((p) => (p.id === currentPost.id ? { ...p, saves: res.saves, saved: res.saved } : p)))
-        setExtraStates((prev) => ({ ...prev, [currentPost.id]: { ...extra, saved: res.saved } }))
-      }
+    void postSaves.toggle(currentPost.id).then(result => {
+      if (result) setPosts(current => current.map(post => post.id === currentPost.id
+        ? { ...post, saves: result.saves, saved: result.saved } : post))
     })
-    if (isFirstPost) onSave()
-    else toggleExtra('saved')
   }
 
   function handleShareClick() {
@@ -328,12 +321,14 @@ export default function DesktopHome({
                   type="button"
                   aria-label="Lưu bài đăng"
                   aria-pressed={activeSaved}
+                  disabled={!postSaves.canSave(currentPost.id)}
                   onClick={handleSaveClick}
                 >
-                  <img src={bookmarkIcon} alt="" />{isFirstPost ? currentPost.saves + (activeSaved ? 1 : 0) : currentPost.saves}
+                  <img src={bookmarkIcon} alt="" />{currentPost.saves}
                 </button>
               </div>
             </div>
+            {postSaves.error && <p role="alert" className="text-sm">{postSaves.error}</p>}
             <footer className="desktop-home-player">
               <div
                 className="desktop-home-progress"

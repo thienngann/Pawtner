@@ -4,14 +4,12 @@ import type { ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import mapImage from '../../../assets/map-thu-thiem.png'
 import desktopMapImage from '../../../assets/map-desktop.png'
-import savedThumbnail from '../../../assets/map-saved-thumbnail.png'
 import coffeePin from '../../../assets/map-pins/pet-coffee.svg'
 import healthPin from '../../../assets/map-pins/pet-health.svg'
 import hotelPin from '../../../assets/map-pins/pet-hotel.svg'
 import shopPin from '../../../assets/map-pins/pet-shop.svg'
 import spaPin from '../../../assets/map-pins/pet-spa.svg'
 import DesktopSidebar from '../../../desktop/user/DesktopSidebar'
-import { bookingShops } from '../../../features/booking/bookingShops'
 import { AuthLayout } from '../../shared/layout/AuthLayout'
 import BottomSheet from '../../shared/ui/BottomSheet'
 import Button from '../../../shared/ui/Button'
@@ -22,7 +20,10 @@ import PageHeader from '../../../shared/layout/PageHeader'
 import OptionsDialog, { optionRowClass } from '../../../shared/ui/OptionsDialog'
 import PlaceDetails from './PlaceDetails'
 import MapViewport from './MapViewport'
-import { defaultSavedId, placesForViewport, readSavedPlaces, toggleSavedPlace } from '../../../features/places/mapPlaces'
+import ShopFinder from '../../shared/search/ShopFinder'
+import { mapShopIds, placesForViewport } from '../../../features/places/mapPlaces'
+import { useSavedPlaces } from '../../../features/places/savedPlaces'
+import SavedPlaceList from '../../shared/profile/SavedPlaceList'
 import type { MapPlace } from '../../../features/places/mapPlaces'
 import SearchBar from '../../../shared/ui/SearchBar'
 import { normalizeSearch } from '../../../shared/utils/normalizeSearch'
@@ -131,48 +132,6 @@ function MapFilters({ filters, query, desktop, savedPlaces, onApply, onClose }: 
   )
 }
 
-function SavedPlaceList({ items, onSelect, onRemove, onSaveDefault, enlarged }: {
-  items: MapPlace[]
-  onSelect: (place: MapPlace) => void
-  onRemove: (id: string) => void
-  onSaveDefault: () => void
-  enlarged: boolean
-}) {
-  return (
-    <div className={`flex flex-col ${enlarged ? 'gap-3 py-4' : 'gap-2.5 py-3'}`}>
-      {items.length === 0 && (
-        <div className="flex flex-col items-start gap-3 px-4">
-          <p className="text-sm text-muted">Bạn chưa lưu địa điểm nào.</p>
-          <Button size="compact" variant="outline" className="px-3" onClick={onSaveDefault}>
-            Lưu {bookingShops.petlovers.name}
-          </Button>
-        </div>
-      )}
-      {items.map((place) => (
-        <article key={place.id} className="flex items-center gap-2 px-3">
-          <button type="button" onClick={() => onSelect(place)} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-field text-left focus-visible:outline-amber">
-            <img src={place.id === defaultSavedId ? savedThumbnail : place.photos[0]} alt="" className={`shrink-0 rounded-field object-cover lg:size-[68px] ${enlarged ? 'size-16' : 'size-14'}`} />
-            <span className={`flex min-w-0 flex-col gap-0.5 lg:text-sm ${enlarged ? 'text-[13px]' : 'text-xs'}`}>
-              <span className="font-bold">{place.name}</span>
-              <span>{place.description}</span>
-              {place.rating !== undefined && (
-                <span className="flex items-center gap-1">
-                  <Star size={12} className="fill-cocoa text-cocoa" aria-hidden="true" />
-                  <strong>{place.rating.toFixed(1)}</strong>
-                  <span className="text-muted">({place.reviews})</span>
-                </span>
-              )}
-            </span>
-          </button>
-          <button type="button" aria-label={`Bỏ lưu ${place.name}`} onClick={() => onRemove(place.id)} className="grid size-9 shrink-0 place-items-center rounded-pill text-cocoa focus-visible:outline-amber">
-            <Heart size={enlarged ? 18 : 16} className="lg:size-[18px]" fill="currentColor" aria-hidden="true" />
-          </button>
-        </article>
-      ))}
-    </div>
-  )
-}
-
 export default function MapPage() {
   const desktop = useDesktopViewport()
   const places = placesForViewport(desktop)
@@ -186,7 +145,7 @@ export default function MapPage() {
   const details = openedDetails && places.some(({ id }) => id === openedDetails.place.id)
     ? openedDetails
     : linkedPlace ? { place: linkedPlace, returnPanel: null } : undefined
-  const [savedIds, setSavedIds] = useState(readSavedPlaces)
+  const saved = useSavedPlaces()
   const [filters, setFilters] = useState(initialFilters)
   const menuButton = useRef<HTMLButtonElement>(null)
   const filterButton = useRef<HTMLButtonElement>(null)
@@ -200,10 +159,6 @@ export default function MapPage() {
     && distanceLimits[filters.distance] >= place.distance,
   )
   const showResults = !details && !menuAnchor && (Boolean(keyword) || visiblePlaces.length === 0)
-
-  function toggleSaved(id: string) {
-    setSavedIds(toggleSavedPlace(id))
-  }
 
   function openDetails(place: MapPlace, returnPanel: Panel | null = null) {
     setPanel(null)
@@ -235,22 +190,16 @@ export default function MapPage() {
     if (details) closeDetails(true)
   }
 
-  const searchBar = (
-    <SearchBar value={query} onChange={updateQuery} placeholder="Tìm địa điểm" onClear={() => updateQuery('')} compact={!desktop}
-      onSubmit={(event) => {
-        event.preventDefault()
-        if (details) closeDetails(true)
-        if (keyword && visiblePlaces.length) setFocusRequest((request) => request + 1)
-      }}
-    />
-  )
+  const searchBar = <ShopFinder desktop={desktop} initialName={query} />
   const savedPlaces = (
     <SavedPlaceList
-      enlarged={!desktop && panel === 'saved'}
-      items={places.filter(({ id }) => savedIds.includes(id))}
-      onSelect={(place) => openDetails(place, panel)}
-      onRemove={toggleSaved}
-      onSaveDefault={() => toggleSaved(defaultSavedId)}
+      {...saved}
+      onSelect={shopId => {
+        const place = places.find(({ id }) => mapShopIds[id] === shopId)
+        if (!place) return false
+        openDetails(place, panel)
+        return true
+      }}
     />
   )
   const placeDetails = details && (
@@ -258,14 +207,13 @@ export default function MapPage() {
       key={details.place.id}
       desktop={desktop}
       place={details.place}
-      saved={savedIds.includes(details.place.id)}
-      onToggleSave={() => toggleSaved(details.place.id)}
+      saved={saved.items && !saved.loading ? saved.items.some(item => item.shopId === mapShopIds[details.place.id]) : undefined}
       onClose={closeDetails}
     />
   )
   const mapPanel = panel === 'filter' ? (
     <MapFilters filters={filters} query={query} desktop={desktop} savedPlaces={savedPlaces}
-      onApply={(next, nextQuery) => { setFilters(next); updateQuery(nextQuery); closePanel() }} onClose={closePanel} />
+      onApply={(next, nextQuery) => { setFilters(next); updateQuery(nextQuery); setFocusRequest(n => n + 1); closePanel() }} onClose={closePanel} />
   ) : panel === 'saved' ? (
     <BottomSheet title="Địa điểm đã lưu" desktop={desktop} nonModal={desktop}
       className={`${mapSheetClass} ${desktop ? desktopMapPanelClass : ''}`} onClose={closePanel}>

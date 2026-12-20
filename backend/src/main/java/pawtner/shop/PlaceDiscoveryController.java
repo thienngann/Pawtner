@@ -7,16 +7,19 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.*;
 import pawtner.common.ApiException;
+import pawtner.social.SocialService;
 
 @RestController
 @RequestMapping("/api")
 public class PlaceDiscoveryController {
     private final JdbcClient jdbc;
     private final ShopViewer viewer;
+    private final SocialService social;
 
-    public PlaceDiscoveryController(JdbcClient jdbc, ShopViewer viewer) {
+    public PlaceDiscoveryController(JdbcClient jdbc, ShopViewer viewer, SocialService social) {
         this.jdbc = jdbc;
         this.viewer = viewer;
+        this.social = social;
     }
 
     public record Filters(String q, String category, String species, BigDecimal minPrice, BigDecimal maxPrice,
@@ -27,7 +30,8 @@ public class PlaceDiscoveryController {
             boolean isSaved, BigDecimal minPrice, List<String> featuredServices) {}
     public record Page<T>(List<T> items, int page, boolean hasMore) {}
     public record Saved(UUID shopId, boolean available, String name, String imageUrl, Boolean openNow,
-            Boolean acceptingBookings, BigDecimal averageRating, Long reviewCount) {}
+            Boolean acceptingBookings, BigDecimal averageRating, Long reviewCount,
+            String description, String address, String openingHours, String phone) {}
 
     private static ApiException invalid(String message) {
         return new ApiException(HttpStatus.BAD_REQUEST, "BAD_REQUEST", message);
@@ -167,7 +171,18 @@ public class PlaceDiscoveryController {
 
     @GetMapping("/me/saved-places")
     public Page<Saved> saved(HttpServletRequest request,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size) {
-        UUID user=viewer.required(request);
+        return saved(viewer.required(request), page, size, true);
+    }
+
+    @GetMapping("/users/{accountId}/saved-places")
+    public Page<Saved> sharedSaved(HttpServletRequest request, @PathVariable String accountId,
+            @RequestParam(defaultValue="0") int page, @RequestParam(defaultValue="20") int size) {
+        UUID viewerId = viewer.optional(request);
+        UUID target = social.resolveSavedCollectionOwner(viewerId, accountId, "places");
+        return saved(target, page, size, false);
+    }
+
+    private Page<Saved> saved(UUID user, int page, int size, boolean includeUnavailable) {
         pageBounds(page,size);
         var rows=jdbc.sql("""
                 SELECT sp.shop_id, s.id IS NOT NULL AS available,s.name,s.image_url,s.open_now,

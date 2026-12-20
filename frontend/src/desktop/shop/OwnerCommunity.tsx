@@ -1,4 +1,4 @@
-import { Bookmark, ChevronDown, ChevronUp, Heart, MessageCircle, Search, Send, Store, Upload, Users } from 'lucide-react'
+import { ChevronDown, ChevronUp, Heart, MessageCircle, Search, Send, Store, Upload, Users } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -6,6 +6,9 @@ import { loadOwnerVideos, ownerVideoSamples, readVideoReactions, saveVideoReacti
 import type { OwnerVideo, VideoReaction, VideoReactions } from '../../features/feed/ownerVideos'
 import { ownShopProfilePath, publicShopProfilePath, readPublishedShop, shopVideos } from '../../features/profile/shop/shopProfileData'
 import { accountProfile } from '../../features/profile/user/profileData'
+import SavedPosts from '../../mobile/shared/profile/SavedPosts'
+import { fetchFeedPosts, type DesktopFeedItem } from '../../features/feed/feedData'
+import { isUuid } from '../../features/profile/socialApi'
 import { VideoGrid } from '../../mobile/shared/profile/ProfileSections'
 import PostFeedViewer from '../../mobile/shared/feed/PostFeedViewer'
 import BottomSheet from '../../mobile/shared/ui/BottomSheet'
@@ -166,9 +169,6 @@ function VideoStage({ item, reaction, onReactionChange, previous, next }: {
           <button type="button" aria-label="Bình luận" aria-expanded={commentsOpen} onClick={() => setCommentsOpen(!commentsOpen)}>
             <MessageCircle size={21} /><small>{comments.length}</small>
           </button>
-          <button type="button" aria-label="Lưu video" aria-pressed={Boolean(reaction.saved)} onClick={() => update({ ...reaction, saved: !reaction.saved })}>
-            <Bookmark size={21} fill={reaction.saved ? 'currentColor' : 'none'} />
-          </button>
         </div>
       </article>
       {commentsOpen && <section className="owner-card owner-video-comments">
@@ -191,6 +191,15 @@ const searchTabs = ['Tất cả', 'Người dùng', 'Cửa hàng', 'Video'] as c
 export default function OwnerCommunity({ search = false }: { search?: boolean }) {
   const [params, setParams] = useSearchParams()
   const { videos, loadError, addVideo } = useOwnerVideos()
+  const [communityPosts, setCommunityPosts] = useState<DesktopFeedItem[]>([])
+  const [viewer, setViewer] = useState<{ index: number; posts: DesktopFeedItem[] }>()
+  useEffect(() => {
+    let active = true
+    void fetchFeedPosts().then(posts => {
+      if (active) setCommunityPosts(posts.filter(post => isUuid(post.id)))
+    })
+    return () => { active = false }
+  }, [])
   const [uploadOpen, setUploadOpen] = useState(false)
   const [filter, setFilter] = useState<string>(search ? searchTabs[0] : communityTabs[0])
   const [reactions, setReactions] = useState(readVideoReactions)
@@ -204,11 +213,14 @@ export default function OwnerCommunity({ search = false }: { search?: boolean })
   const visible = videos.filter((item) => {
     if (search) return (filter === 'Tất cả' || filter === 'Video') && matches(`${item.caption} ${item.owned ? shop.name : 'Vitamin Mèo'}`)
     if (filter === 'Đang theo dõi') return !item.owned
-    if (filter === 'Đã lưu') return reactions[item.id]?.saved
+    if (filter === 'Đã lưu') return false
     return true
   })
   const selected = Math.max(0, visible.findIndex(({ id }) => id === params.get('video')))
   const item = visible[selected]
+  const browsePosts = filter === 'Đã lưu' || filter === 'Đang theo dõi' ? [] : communityPosts.filter(post =>
+    !search || ((filter === 'Tất cả' || filter === 'Video') && matches(post.caption + ' ' + post.author)),
+  )
 
   function selectVideo(video?: OwnerVideo) {
     const next = new URLSearchParams(params)
@@ -240,12 +252,17 @@ export default function OwnerCommunity({ search = false }: { search?: boolean })
         </div>
         {showPeople && <Link className="owner-card owner-person" to={accountProfile('Vitamin Mèo')}><Users size={20} /><span><strong>Vitamin Mèo</strong><small>Người dùng</small></span></Link>}
         {showShop && <Link className="owner-card owner-person" to={publicShopProfilePath}><Store size={20} /><span><strong>{shop.name}</strong><small>Cửa hàng</small></span></Link>}
-        {loadError && <p role="alert" className="owner-error">{loadError}</p>}
+        {filter === 'Đã lưu' && <SavedPosts desktop />}
+        {browsePosts.length > 0 && <VideoGrid desktop
+          videos={browsePosts.map(post => ({ image: post.media, alt: post.mediaAlt, label: post.caption }))}
+          onSelectVideo={index => setViewer({ index, posts: browsePosts })} />}
+        {loadError && filter !== 'Đã lưu' && <p role="alert" className="owner-error">{loadError}</p>}
         {item && <VideoStage key={item.id} item={item} reaction={reactions[item.id] ?? {}} onReactionChange={setReactions}
           previous={selected > 0 ? () => selectVideo(visible[selected - 1]) : undefined}
           next={selected < visible.length - 1 ? () => selectVideo(visible[selected + 1]) : undefined} />}
-        {!item && !showPeople && !showShop && <p className="owner-card" role="status">{filter === 'Đã lưu' ? 'Chưa có video đã lưu.' : 'Không tìm thấy nội dung phù hợp.'}</p>}
+        {filter !== 'Đã lưu' && !item && !showPeople && !showShop && !browsePosts.length && <p className="owner-card" role="status">Không tìm thấy nội dung phù hợp.</p>}
       </div>
+      {viewer && <PostFeedViewer desktop initialIndex={viewer.index} posts={viewer.posts} onClose={() => setViewer(undefined)} />}
       {uploadOpen && <VideoUpload close={() => setUploadOpen(false)} added={(video) => {
         addVideo(video)
         setFilter(communityTabs[0])

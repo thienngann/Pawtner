@@ -17,6 +17,7 @@ import VideoOptions from './VideoOptions'
 import { readSamplePostReactions, saveSamplePostReactions } from '../../../features/feed/samplePostReactions'
 import { readPreference } from '../../../features/settings/accountPreferences'
 import { accountProfile } from '../../../features/profile/user/profileData'
+import { usePostSaves } from '../../../features/feed/usePostSaves'
 import { useAuthorFriendState } from '../../../features/profile/useAuthorFriendState'
 import DesktopHome from '../../../desktop/user/DesktopHome'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
@@ -27,7 +28,6 @@ import {
   resolveUserEmail,
   sharePostApi,
   togglePostLikeApi,
-  togglePostSaveApi,
 } from '../../../features/feed/feedData'
 import type { DesktopFeedItem } from '../../../features/feed/feedData'
 
@@ -100,7 +100,8 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
   const [following, setFollowing] = useState(false)
   const { isOwnAuthor, isAuthorFriendOrSent, toggleAuthorFriend } = useAuthorFriendState()
   const [reactions, setReactions] = useState(readSamplePostReactions)
-  const { liked, saved } = reactions
+  const { liked } = reactions
+  const postSaves = usePostSaves()
   const [captionExpanded, setCaptionExpanded] = useState(false)
   const [extraStates, setExtraStates] = useState<
     Record<string, { liked: boolean; saved: boolean; following: boolean; expanded: boolean }>
@@ -176,7 +177,7 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
 
   const demoCommentCount = 36 + comments.length - sampleComments.length
 
-  function toggleReaction(reaction: keyof typeof reactions) {
+  function toggleReaction(reaction: 'liked') {
     const current = readSamplePostReactions()
     const nextValue = !current[reaction]
     const next = { ...current, [reaction]: nextValue }
@@ -190,17 +191,10 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
           setPosts((prev) => prev.map((p) => (p.id === activePost.id ? { ...p, likes: res.likes, liked: res.liked } : p)))
         }
       })
-    } else if (reaction === 'saved') {
-      setPosts((prev) => prev.map((p) => (p.id === activePost.id ? { ...p, saves: Math.max(0, p.saves + (nextValue ? 1 : -1)), saved: nextValue } : p)))
-      void togglePostSaveApi(activePost.id, userEmail).then((res) => {
-        if (res && typeof res.saves === 'number') {
-          setPosts((prev) => prev.map((p) => (p.id === activePost.id ? { ...p, saves: res.saves, saved: res.saved } : p)))
-        }
-      })
     }
   }
 
-  function toggleExtra(postId: string, field: 'liked' | 'saved' | 'following' | 'expanded') {
+  function toggleExtra(postId: string, field: 'liked' | 'following' | 'expanded') {
     const target = posts.find((p) => p.id === postId)
     const current = extraStates[postId] ?? {
       liked: Boolean(target?.liked),
@@ -220,14 +214,6 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
         if (res && typeof res.likes === 'number') {
           setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, likes: res.likes, liked: res.liked } : p)))
           setExtraStates((prev) => ({ ...prev, [postId]: { ...current, liked: res.liked } }))
-        }
-      })
-    } else if (field === 'saved') {
-      setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, saves: Math.max(0, p.saves + (nextValue ? 1 : -1)), saved: nextValue } : p)))
-      void togglePostSaveApi(postId, userEmail).then((res) => {
-        if (res && typeof res.saves === 'number') {
-          setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, saves: res.saves, saved: res.saved } : p)))
-          setExtraStates((prev) => ({ ...prev, [postId]: { ...current, saved: res.saved } }))
         }
       })
     }
@@ -356,7 +342,7 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
               expanded: false,
             }
             const postLiked = extraStates[post.id] ? extra.liked : (post.liked ?? (isDemo ? liked : false))
-            const postSaved = extraStates[post.id] ? extra.saved : (post.saved ?? (isDemo ? saved : false))
+            const postSaved = postSaves.isSaved(post)
             const postFollowing = isAuthorFriendOrSent(post.author, post.authorId)
             const postExpanded = isDemo ? captionExpanded : extra.expanded
             const postCaption = isDemo ? caption : post.caption
@@ -581,9 +567,14 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
                     </PostAction>
                     <PostAction
                       label="Lưu bài đăng"
-                      count={isDemo ? post.saves + (postSaved ? 1 : 0) : post.saves}
+                      count={post.saves}
                       pressed={postSaved}
-                      onClick={() => (isDemo ? toggleReaction('saved') : toggleExtra(post.id, 'saved'))}
+                      onClick={postSaves.canSave(post.id) ? () => {
+                        void postSaves.toggle(post.id).then(result => {
+                          if (result) setPosts(current => current.map(item => item.id === post.id
+                            ? { ...item, saves: result.saves, saved: result.saved } : item))
+                        })
+                      } : undefined}
                     >
                       <Bookmark size={26} className={postSaved ? 'fill-amber text-amber' : 'fill-current'} />
                     </PostAction>
@@ -611,6 +602,7 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
 
   return (
     <>
+      {!desktop && postSaves.error && <p role="alert" className="fixed inset-x-4 top-4 z-50 rounded-field bg-white p-3 text-sm text-cocoa">{postSaves.error}</p>}
       {desktop ? (
         <DesktopHome
           insideOwnerLayout={insideOwnerLayout}
@@ -620,13 +612,11 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
           revision={revision}
           following={following}
           liked={liked}
-          saved={saved}
           expanded={captionExpanded}
           commentCount={demoCommentCount}
           comments={commentsPanel}
           onFollow={() => setFollowing(!following)}
           onLike={() => toggleReaction('liked')}
-          onSave={() => toggleReaction('saved')}
           onExpand={() => setCaptionExpanded(!captionExpanded)}
           onShare={triggerShare}
           onOptions={setOptionsOpen}

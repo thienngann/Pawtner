@@ -19,6 +19,7 @@ import corgiImg from '../../assets/pets/corgi.jpg'
 import pugImg from '../../assets/pets/pug.jpg'
 import shorthairImg from '../../assets/search/shorthair.jpg'
 import type { MapPlace } from '../places/mapPlaces'
+import { savedCollectionChanged, savedRequestHeaders } from '../profile/savedCollections'
 import { getDevSocialUser } from '../profile/socialApi'
 
 export interface DesktopFeedItem {
@@ -302,7 +303,7 @@ function mapApiPost(raw: Record<string, unknown>, index: number): DesktopFeedIte
     comments: typeof raw.comments === 'number' ? raw.comments : fallback.comments,
     shares: typeof raw.shares === 'number' ? raw.shares : fallback.shares,
     saves: typeof raw.saves === 'number' ? raw.saves : fallback.saves,
-    videoSrc: resolveAssetUrl(typeof raw.videoSrc === 'string' ? raw.videoSrc : undefined, fallback.videoSrc),
+    videoSrc: typeof raw.videoSrc === 'string' && raw.videoSrc ? resolveAssetUrl(raw.videoSrc, '') : '',
     tags: Array.isArray(raw.tags) ? raw.tags.filter((t): t is string => typeof t === 'string') : fallback.tags,
     createdAt: typeof raw.createdAt === 'string' && raw.createdAt ? raw.createdAt : undefined,
     liked: typeof raw.liked === 'boolean' ? raw.liked : false,
@@ -310,9 +311,17 @@ function mapApiPost(raw: Record<string, unknown>, index: number): DesktopFeedIte
   }
 }
 
+export async function fetchSavedPosts(owner: string | undefined, signal: AbortSignal): Promise<DesktopFeedItem[]> {
+  const path = owner ? `/api/posts/user/${encodeURIComponent(owner)}/saved` : '/api/posts/saved'
+  const response = await fetch(path, { signal, headers: savedRequestHeaders() })
+  if (!response.ok) throw new Error('Không thể tải bài đăng đã lưu.')
+  const items: Record<string, unknown>[] = await response.json()
+  return items.map(mapApiPost)
+}
+
 export async function fetchFeedPosts(page = 1, size = 20, userEmail?: string): Promise<DesktopFeedItem[]> {
   try {
-    const headers: Record<string, string> = {}
+    const headers = savedRequestHeaders()
     if (userEmail && userEmail.trim()) {
       headers['X-User-Email'] = userEmail.trim()
     }
@@ -432,15 +441,16 @@ export async function togglePostLikeApi(
 
 export async function togglePostSaveApi(
   postId: string,
-  userEmail?: string,
 ): Promise<{ postId: string; saved: boolean; saves: number } | null> {
   try {
     const res = await fetch(`${API_BASE_URL}/api/posts/${encodeURIComponent(postId)}/save`, {
       method: 'POST',
-      headers: { 'X-User-Email': resolveUserEmail(userEmail) },
+      headers: savedRequestHeaders(),
     })
     if (!res.ok) return null
-    return (await res.json()) as { postId: string; saved: boolean; saves: number }
+    const result = (await res.json()) as { postId: string; saved: boolean; saves: number }
+    savedCollectionChanged('posts')
+    return result
   } catch {
     return null
   }

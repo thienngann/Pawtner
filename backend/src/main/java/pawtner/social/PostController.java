@@ -130,6 +130,28 @@ public class PostController {
                 .filter(post -> social.canView(viewer, post.authorId(), post.visibility())).toList();
     }
 
+    @GetMapping("/saved")
+    public List<Post> savedPosts(HttpServletRequest request) {
+        UUID viewer = currentUser.require(request);
+        return savedPosts(viewer, viewer);
+    }
+
+    @GetMapping("/user/{userId}/saved")
+    public List<Post> sharedSavedPosts(HttpServletRequest request, @PathVariable UUID userId) {
+        UUID viewer = currentUser.require(request);
+        if (!social.publicProfile(viewer, userId).canViewSavedVideos()) throw notFound();
+        return savedPosts(viewer, userId);
+    }
+
+    private List<Post> savedPosts(UUID viewer, UUID owner) {
+        return jdbc.sql(columns(viewer) + """
+                JOIN post_saves collection ON collection.post_id = p.id
+                WHERE collection.user_id = :owner
+                ORDER BY collection.created_at DESC, p.id DESC
+                """).param("viewer", viewer).param("owner", owner).query(PostController::map).list().stream()
+                .filter(post -> social.canView(viewer, post.authorId(), post.visibility())).toList();
+    }
+
     @GetMapping("/{id}")
     public Post detail(HttpServletRequest request, @PathVariable UUID id) {
         UUID viewer = currentUser.require(request);
@@ -160,6 +182,8 @@ public class PostController {
     public SaveResult toggleSave(HttpServletRequest request, @PathVariable UUID id) {
         UUID viewer = currentUser.require(request);
         loadVisiblePost(viewer, id);
+        jdbc.sql("SELECT id FROM posts WHERE id = :id FOR UPDATE").param("id", id)
+                .query(UUID.class).optional().orElseThrow(PostController::notFound);
         int deleted = jdbc.sql("DELETE FROM post_saves WHERE post_id = :postId AND user_id = :userId")
                 .param("postId", id).param("userId", viewer).update();
         boolean saved = deleted == 0;

@@ -21,6 +21,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.WebApplicationContext;
 import pawtner.dev.DevDataSeeder;
+import pawtner.auth.TestSessions;
 import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest
@@ -39,6 +40,50 @@ class SocialControllerTest {
     @Autowired WebApplicationContext context;
     @Autowired SocialService social;
     @Autowired JsonMapper json;
+
+    @Test
+    void readsSavedCollectionsForTheSignedInAccountAndHonorsSharingPrivacy() {
+        runInIsolatedSchema(mvc -> {
+            var user = TestSessions.demoLogin(mvc, "user@pawtner.demo");
+            var other = TestSessions.demoLogin(mvc, "owner@pawtner.demo");
+            String shop = "00000000-0000-4000-8000-000000000301";
+            UUID postId = jdbc.queryForObject("""
+                    INSERT INTO posts (user_id, caption, media_url, media_alt, visibility)
+                    VALUES (CAST(? AS uuid), 'Saved collection test', '/test.jpg', '', 'PUBLIC')
+                    RETURNING id
+                    """, UUID.class, U1);
+            String postSave = "/api/posts/" + postId + "/save";
+            String ownPosts = "/api/posts/saved";
+            String sharedPosts = "/api/posts/user/" + U1 + "/saved";
+            String ownPlaces = "/api/me/saved-places";
+            String sharedPlaces = "/api/users/" + U1 + "/saved-places";
+            jdbc.update("UPDATE shops SET approved_at=now(), activated_at=now() WHERE id=CAST(? AS uuid)", shop);
+
+            mvc.perform(get(ownPosts)).andExpect(status().isUnauthorized());
+            mvc.perform(post(postSave).cookie(user)).andExpect(jsonPath("$.saved").value(true));
+            mvc.perform(put(ownPlaces + "/" + shop).cookie(user)).andExpect(status().isNoContent());
+            mvc.perform(get(ownPosts).cookie(user)).andExpect(jsonPath("$[0].id").value(postId.toString()));
+            mvc.perform(get(ownPosts).cookie(other)).andExpect(jsonPath("$", hasSize(0)));
+            mvc.perform(get(ownPlaces).cookie(other)).andExpect(jsonPath("$.items", hasSize(0)));
+            mvc.perform(get(sharedPosts).cookie(other)).andExpect(status().isNotFound());
+            mvc.perform(get(sharedPlaces).cookie(other)).andExpect(status().isNotFound());
+
+            jdbc.update("""
+                    UPDATE users SET profile_visibility='PUBLIC',
+                    saved_videos_visibility='PUBLIC', saved_places_visibility='PUBLIC' WHERE id=CAST(? AS uuid)
+                    """, U1);
+            mvc.perform(get(sharedPosts).cookie(other))
+                    .andExpect(jsonPath("$[0].id").value(postId.toString())).andExpect(jsonPath("$[0].saved").value(false));
+            mvc.perform(get(sharedPlaces).cookie(other)).andExpect(jsonPath("$.items[0].shopId").value(shop));
+            jdbc.update("UPDATE posts SET visibility='PRIVATE' WHERE id=?", postId);
+            mvc.perform(get(sharedPosts).cookie(other)).andExpect(jsonPath("$", hasSize(0)));
+
+            mvc.perform(post(postSave).cookie(user)).andExpect(jsonPath("$.saved").value(false));
+            mvc.perform(delete(ownPlaces + "/" + shop).cookie(user)).andExpect(status().isNoContent());
+            mvc.perform(get(ownPosts).cookie(user)).andExpect(jsonPath("$", hasSize(0)));
+            mvc.perform(get(ownPlaces).cookie(user)).andExpect(jsonPath("$.items", hasSize(0)));
+        });
+    }
 
     @Test
     void managesProfilePrivacyFriendshipsBlocksAndSharedChecks() {

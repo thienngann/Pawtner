@@ -4,6 +4,8 @@ import { useCallback } from 'react'
 import type { ReactNode } from 'react'
 import type { ShopDetails } from '../../../features/shops/shopApi'
 import { getShop, shopDetailsPath } from '../../../features/shops/shopApi'
+import { PlaceSaveButton } from '../../shared/profile/SavedPlaceList'
+import { useSavedPlaces } from '../../../features/places/savedPlaces'
 import { useShopRequest } from '../../../features/shops/useShopRequest'
 import OwnerShopProfile from '../../../desktop/shop/OwnerShopProfile'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
@@ -227,6 +229,7 @@ function ApiShopInformation({ shop }: { shop: ShopDetails }) {
 function ApiShopProfile({ id, desktop, showReviews }: { id: string; desktop: boolean; showReviews: boolean }) {
   const load = useCallback((signal: AbortSignal) => getShop(id, signal), [id])
   const shop = useShopRequest(load)
+  const saved = useSavedPlaces()
 
   return (
     <PlaceShopPageLayout desktop={desktop}>
@@ -235,7 +238,14 @@ function ApiShopProfile({ id, desktop, showReviews }: { id: string; desktop: boo
       <div className="flex flex-1 flex-col gap-4 px-4 pb-6 pt-5 text-sm font-medium leading-5 text-[#302b23] lg:text-[15px]">
         {shop.status === 'loading' && <p role="status">Đang tải thông tin cửa hàng…</p>}
         {shop.status === 'error' && <p role="alert">{shop.message}</p>}
-        {shop.status === 'ready' && (showReviews ? <ApiShopReviews shop={shop.data} /> : <ApiShopInformation shop={shop.data} />)}
+        {shop.status === 'ready' && (showReviews ? <ApiShopReviews shop={shop.data} /> : <>
+          <div className="flex items-center justify-between">
+            <h1 className="text-lg font-bold">{shop.data.name}</h1>
+            <PlaceSaveButton id={id} name={shop.data.name}
+              saved={saved.items && !saved.loading ? saved.items.some(item => item.shopId === id) : undefined} />
+          </div>
+          <ApiShopInformation shop={shop.data} />
+        </>)}
       </div>
     </PlaceShopPageLayout>
   )
