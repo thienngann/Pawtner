@@ -1,19 +1,25 @@
-import { Link, Navigate, useLocation, useMatch, useParams } from 'react-router-dom'
+import { useSavedPlaces } from '../../../features/places/savedPlaces'
+import { PlaceSaveButton } from '../../shared/profile/SavedPlaceList'
+import { useAuthSession } from '../../../features/auth/authSession'
+import type { PlaceService } from '../../../features/places/mapPlaces'
+import ShopVisitActions from './ShopVisitActions'
+import { Link, Navigate, useLocation, useMatch, useNavigate, useParams } from 'react-router-dom'
 import { Star } from 'lucide-react'
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { ShopDetails } from '../../../features/shops/shopApi'
-import { getShop, shopDetailsPath } from '../../../features/shops/shopApi'
-import { PlaceSaveButton } from '../../shared/profile/SavedPlaceList'
-import { useSavedPlaces } from '../../../features/places/savedPlaces'
+import { getShop, shopBookingServices, shopDetailsPath, shopProfilePath } from '../../../features/shops/shopApi'
 import { useShopRequest } from '../../../features/shops/useShopRequest'
+import VietmapCanvas from '../../../features/places/VietmapCanvas'
+import { getShopMapPin } from '../../../features/places/shopMapPins'
 import OwnerShopProfile from '../../../desktop/shop/OwnerShopProfile'
+import DesktopSidebar from '../../../desktop/user/DesktopSidebar'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import { formatServicePrice, placesForViewport } from '../../../features/places/mapPlaces'
 import { AuthLayout } from '../../shared/layout/AuthLayout'
 import ShopProfile from '../../shop/profile/ShopProfile'
-import { RatingBreakdown, RatingSummary, ShopReviewCard } from '../../shop/profile/ShopReviews'
-import { InformationCard, LocationPreview, ShopInformationHeader } from '../../shop/profile/ShopInformationSections'
+import { RatingBreakdown, RatingSummary, ReviewWithReply, ShopReviewCard } from '../../shop/profile/ShopReviews'
+import { InformationCard, LocationPreview, ShopInformationHeader, WeeklyShopHours } from '../../shop/profile/ShopInformationSections'
 
 const petCareRatings = [25, 13, 6, 3, 1]
 const petCareReviews = [
@@ -31,8 +37,8 @@ export default function PlaceShopProfile({ showProfile = false, showReviews = fa
   const desktop = useDesktopViewport()
   const { state } = useLocation()
   const informationPath = useMatch('/shops/:placeId/information')
-  const place = placesForViewport(desktop).find(({ id }) => id === placeId)
-  if (!place) return placeId ? <ApiShopProfile id={placeId} desktop={desktop} showReviews={showReviews} /> : <Navigate to="/map" replace />
+  const place = placesForViewport().find(({ id }) => id === placeId)
+  if (!place) return placeId ? <ApiShopPage id={placeId} desktop={desktop} showProfile={showProfile} showReviews={showReviews} /> : <Navigate to="/map" replace />
   const hasPetCareReviews = place.id === 'petcare-pawpaw'
 
   if (showProfile) return desktop
@@ -105,7 +111,7 @@ export default function PlaceShopProfile({ showProfile = false, showReviews = fa
         {place.address && (
           <Link to={`/map?place=${place.id}`} className="block rounded-hero focus-visible:outline-amber">
             <InformationCard title="Vị trí cửa hàng">
-              <LocationPreview shopName={place.name} />
+              <LocationPreview shopName={place.name} category={place.serviceCategory ?? place.type} />
               <p className="text-settings-copy">{place.address}</p>
             </InformationCard>
           </Link>
@@ -123,13 +129,6 @@ export default function PlaceShopProfile({ showProfile = false, showReviews = fa
   )
 }
 
-const reviewDateFormat = new Intl.DateTimeFormat('vi-VN', {
-  dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh',
-})
-const reviewMonthFormat = new Intl.DateTimeFormat('vi-VN', {
-  month: 'numeric', year: 'numeric', timeZone: 'Asia/Ho_Chi_Minh',
-})
-
 function formatDuration(minutes: number) {
   const hours = Math.floor(minutes / 60)
   const remainder = minutes % 60
@@ -140,35 +139,50 @@ function formatDuration(minutes: number) {
 }
 
 function ApiShopReviews({ shop }: { shop: ShopDetails }) {
-  if (typeof shop.averageRating !== 'number') {
+  const [nextPages, setNextPages] = useState<ShopDetails[]>([])
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const latest = nextPages.at(-1) ?? shop
+  const reviews = [...new Map([shop, ...nextPages].flatMap(({ reviews }) => reviews).map((review) => [review.id, review])).values()]
+
+  async function more() {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      const next = await getShop(shop.id, undefined, latest.reviewPage + 1)
+      setNextPages((previous) => [...previous, next])
+    } catch (issue) {
+      setError(issue instanceof Error ? issue.message : 'Không thể tải đánh giá.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (latest.averageRating === null) {
     return <InformationCard><p className="text-settings-copy">Chưa có đánh giá.</p></InformationCard>
   }
 
-  const currentMonth = reviewMonthFormat.format(new Date())
-  const counts = [5, 4, 3, 2, 1].map((score) => shop.reviews.filter(({ rating }) => rating === score).length)
-  const recentCount = shop.reviews.filter(({ createdAt }) => reviewMonthFormat.format(new Date(createdAt)) === currentMonth).length
-  return (
-    <>
-      <RatingSummary score={shop.averageRating} count={shop.reviewCount}>
-        <RatingBreakdown counts={counts} total={shop.reviewCount} recentCount={recentCount} />
-      </RatingSummary>
-      <h2 className="px-1 text-base font-bold">Đánh giá gần đây</h2>
-      <ul aria-label="Danh sách đánh giá" className="space-y-3 lg:space-y-4">
-        {shop.reviews.map(({ id, reviewerName, createdAt, rating, comment }) => (
-          <ShopReviewCard key={id} review={{
-            name: reviewerName,
-            initials: reviewerName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase(),
-            date: reviewDateFormat.format(new Date(createdAt)),
-            score: rating,
-            text: comment,
-          }} />
-        ))}
-      </ul>
-    </>
-  )
+  return <>
+    <RatingSummary score={latest.averageRating} count={latest.reviewCount} />
+    <h2 className="px-1 text-base font-bold">Đánh giá gần đây</h2>
+    <ul aria-label="Danh sách đánh giá" className="space-y-3 lg:space-y-4">
+      {reviews.map((review) => <ReviewWithReply key={review.id} review={review} />)}
+    </ul>
+    {error && <p role="alert">{error}</p>}
+    {latest.hasMoreReviews && <button className="font-bold text-cocoa" type="button" disabled={busy} onClick={() => void more()}>
+      {busy ? 'Đang tải…' : 'Xem thêm đánh giá'}
+    </button>}
+  </>
 }
 
-function ApiShopInformation({ shop }: { shop: ShopDetails }) {
+function ApiShopInformation({ shop, desktop }: { shop: ShopDetails; desktop: boolean }) {
+  const [selected, setSelected] = useState<PlaceService>()
+  const session = useAuthSession()
+  const navigate = useNavigate()
+  const bookable = shopBookingServices(shop)
+  const photos = shop.photos.length ? shop.photos : shop.imageUrl ? [shop.imageUrl] : []
+  const point = shop.latitude === null || shop.longitude === null ? undefined : { lat: shop.latitude, lng: shop.longitude }
   return (
     <>
       {shop.description && (
@@ -182,16 +196,19 @@ function ApiShopInformation({ shop }: { shop: ShopDetails }) {
           <div><dt>Tên cửa hàng</dt><dd>{shop.name}</dd></div>
           {shop.category && <div><dt>Loại hình</dt><dd>{shop.category}</dd></div>}
           {shop.phone && <div><dt>Điện thoại</dt><dd><a href={`tel:${shop.phone.replaceAll(' ', '')}`}>{shop.phone}</a></dd></div>}
+          {shop.contactEmail && <div><dt>Email liên hệ</dt><dd><a href={`mailto:${shop.contactEmail}`}>{shop.contactEmail}</a></dd></div>}
           {shop.address && <div><dt>Địa chỉ</dt><dd>{shop.address}</dd></div>}
         </dl>
       </InformationCard>
-      {shop.imageUrl && (
+      {photos.length > 0 && (
         <InformationCard title="Hình ảnh cửa hàng">
           <div className="grid gap-3 sm:grid-cols-2">
-            <img src={shop.imageUrl} alt={shop.name} className="aspect-video w-full rounded-field object-cover" />
+            {photos.map((photo) => <img key={photo} src={photo} alt={shop.name} className="aspect-video w-full rounded-field object-cover" />)}
           </div>
         </InformationCard>
       )}
+      {point && <InformationCard title="Vị trí cửa hàng"><VietmapCanvas className="h-48" center={point} hideBasePlaces
+        points={[{ ...point, id: shop.id, name: shop.name, image: getShopMapPin(shop.category) }]} /></InformationCard>}
       <section className="space-y-3">
         <h2 className="text-lg font-bold leading-7 lg:text-xl">Dịch vụ cửa hàng</h2>
         {shop.services.length === 0 ? <p>Chưa có dịch vụ.</p> : (
@@ -206,12 +223,20 @@ function ApiShopInformation({ shop }: { shop: ShopDetails }) {
                   )}
                 </div>
                 <p className="shrink-0 whitespace-nowrap text-[13px] font-bold">{formatServicePrice(service.price)}</p>
+                {shop.acceptingBookings && service.durationMinutes && <button className="shrink-0 font-bold text-cocoa" type="button" aria-haspopup="dialog" onClick={() => {
+                  if (!session) navigate('/login')
+                  else setSelected(bookable.find(({ id }) => id === service.id))
+                }}>Đặt lịch</button>}
               </li>
             ))}
           </ul>
         )}
       </section>
-      {shop.openingHours && <InformationCard title="Giờ mở cửa"><p className="text-settings-copy">{shop.openingHours}</p></InformationCard>}
+      {selected && <ShopVisitActions shop={shop} details={shop} desktop={desktop} initialService={selected}
+        onClearService={() => setSelected(undefined)} renderBookingButton={() => null} />}
+      {(shop.openingHours || shop.weeklyHours.length > 0) && <InformationCard title="Giờ mở cửa">
+        <WeeklyShopHours schedule={shop.weeklyHours} summary={shop.openingHours} />
+      </InformationCard>}
       <Link to={`/shops/${shop.id}/reviews`} className="block rounded-hero focus-visible:outline-amber">
         <InformationCard title="Đánh giá">
           {typeof shop.averageRating !== 'number' ? <p>Chưa có đánh giá.</p> : (
@@ -226,25 +251,48 @@ function ApiShopInformation({ shop }: { shop: ShopDetails }) {
   )
 }
 
-function ApiShopProfile({ id, desktop, showReviews }: { id: string; desktop: boolean; showReviews: boolean }) {
+function ApiShopPage({ id, desktop, showProfile, showReviews }: { id: string; desktop: boolean; showProfile: boolean; showReviews: boolean }) {
   const load = useCallback((signal: AbortSignal) => getShop(id, signal), [id])
   const shop = useShopRequest(load)
-  const saved = useSavedPlaces()
+  const savedPlaces = useSavedPlaces()
+  const { state } = useLocation()
+
+  if (showProfile) {
+    const backTo = state?.searchBackTo ?? '/map'
+    if (shop.status === 'ready') return desktop
+      ? <OwnerShopProfile visitor apiShop={shop.data} />
+      : <ShopProfile key={shop.data.id} visitor apiShop={shop.data} backTo={backTo} />
+
+    const content = shop.status === 'loading'
+      ? <p role="status" className="p-5">Đang tải hồ sơ cửa hàng…</p>
+      : <p role="alert" className="p-5">{shop.message}</p>
+
+    return desktop ? (
+      <div className="desktop-home desktop-profile">
+        <DesktopSidebar />
+        <main className="desktop-profile-main">{content}</main>
+      </div>
+    ) : (
+      <AuthLayout>
+        <ShopInformationHeader title="Hồ sơ cửa hàng" backTo={backTo} />
+        {content}
+      </AuthLayout>
+    )
+  }
+
+  const backTo = state?.fromProfile ? shopProfilePath(id) : showReviews ? shopDetailsPath(id) : `/map?place=${encodeURIComponent(id)}`
 
   return (
     <PlaceShopPageLayout desktop={desktop}>
-      <ShopInformationHeader title={showReviews ? 'Đánh giá cửa hàng' : 'Thông tin cửa hàng'}
-        backTo={showReviews ? shopDetailsPath(id) : desktop ? '/' : '/search'} />
+      <ShopInformationHeader title={showReviews ? 'Đánh giá cửa hàng' : shop.status === 'ready' ? shop.data.name : 'Thông tin cửa hàng'}
+        backTo={backTo} />
       <div className="flex flex-1 flex-col gap-4 px-4 pb-6 pt-5 text-sm font-medium leading-5 text-[#302b23] lg:text-[15px]">
         {shop.status === 'loading' && <p role="status">Đang tải thông tin cửa hàng…</p>}
         {shop.status === 'error' && <p role="alert">{shop.message}</p>}
-        {shop.status === 'ready' && (showReviews ? <ApiShopReviews shop={shop.data} /> : <>
-          <div className="flex items-center justify-between">
-            <h1 className="text-lg font-bold">{shop.data.name}</h1>
-            <PlaceSaveButton id={id} name={shop.data.name}
-              saved={saved.items && !saved.loading ? saved.items.some(item => item.shopId === id) : undefined} />
-          </div>
-          <ApiShopInformation shop={shop.data} />
+        {shop.status === 'ready' && (showReviews ? <ApiShopReviews key={shop.data.id} shop={shop.data} /> : <>
+          <PlaceSaveButton id={id} name={shop.data.name}
+            saved={savedPlaces.items && !savedPlaces.loading ? savedPlaces.items.some(item => item.shopId === id) : undefined} />
+          <ApiShopInformation key={shop.data.id} shop={shop.data} desktop={desktop} />
         </>)}
       </div>
     </PlaceShopPageLayout>

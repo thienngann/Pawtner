@@ -1,4 +1,4 @@
-import { ChevronLeft, Mars, Plus, Venus } from 'lucide-react'
+import { ChevronLeft, Mars, PawPrint, Plus, Venus } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { petAge } from '../../../features/pets/petProfileStore'
@@ -50,7 +50,13 @@ export function PetProfileLayout({ title, backTo, addTo, children }: {
 export function PetPhoto({ pet, className, children }: { pet: PetProfile; className: string; children?: ReactNode }) {
   return (
     <div className={`grid grid-cols-1 grid-rows-1 overflow-hidden ${className}`}>
-      <img src={pet.photo} alt={pet.name} className="col-start-1 row-start-1 h-full min-h-0 w-full object-cover" />
+      {pet.photo ? (
+        <img src={pet.photo} alt={pet.name} className="col-start-1 row-start-1 h-full min-h-0 w-full object-cover" />
+      ) : (
+        <div className="col-start-1 row-start-1 grid place-items-center bg-auth-cream text-cocoa">
+          <PawPrint size={36} aria-hidden="true" />
+        </div>
+      )}
       {children}
     </div>
   )

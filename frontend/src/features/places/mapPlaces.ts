@@ -104,16 +104,6 @@ export const places: (MapPlace & { pinClass: string })[] = [
 
 export const petCarePawPawId = 'petcare-pawpaw'
 
-export function placesForViewport(desktop: boolean) {
-  return desktop ? places.filter(({ id }) => id !== petCarePawPawId) : places
-}
-
-// IDs of the demo shops represented by the fixed map markers.
-export const mapShopIds: Record<MapPlace['id'], string> = {
-  petlovers: '00000000-0000-4000-8000-000000000302',
-  petpro: '00000000-0000-4000-8000-000000000303',
-  'petcare-pawpaw': '00000000-0000-4000-8000-000000000304',
-  'pawcare-clinic': '00000000-0000-4000-8000-000000000305',
-  'milu-pet-spa': '00000000-0000-4000-8000-000000000306',
-  'happy-paws-hotel': '00000000-0000-4000-8000-000000000307',
+export function placesForViewport() {
+  return places
 }

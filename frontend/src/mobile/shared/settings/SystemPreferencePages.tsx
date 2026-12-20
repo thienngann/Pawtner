@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { notificationPreferenceFields, readBlockedAccounts, readPreference, setAccountBlocked, settingsPath, shopSettingsPath } from '../../../features/settings/accountPreferences'
 import { useNotifications } from '../../../features/notifications/notificationContext'
+import { useAuthSession } from '../../../features/auth/authSession'
 import type { NotificationPreferences } from '../../../features/notifications/notificationApi'
 import Button from '../../../shared/ui/Button'
 import InitialAvatar from '../../../shared/ui/InitialAvatar'
@@ -39,7 +40,7 @@ function AudienceField({ name, label, description, value, onChange }: {
 
 export function PrivacySettings({ shop = false }: { shop?: boolean }) {
   const backTo = shop ? shopSettingsPath : settingsPath
-  const devUser = getDevSocialUser()
+  const devUser = useAuthSession()?.user.id ?? getDevSocialUser()
   const [privacy, setPrivacy] = useState(() => ({ ...privacyDefaults, ...readPreference('privacy', privacyDefaults) }))
   const [blockedCount, setBlockedCount] = useState(() => readBlockedAccounts().length)
   const [loading, setLoading] = useState(Boolean(devUser))

@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import pawtner.common.ApiException;
 import pawtner.notification.CurrentUserResolver;
+import pawtner.shop.AppointmentEventService;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.JsonNode;
 
@@ -25,12 +26,19 @@ public class PetController {
     private final ObjectMapper json;
     private final Validator validator;
     private final ObjectProvider<CurrentUserResolver> resolvers;
+    private final AppointmentEventService events;
 
-    public PetController(JdbcClient db, ObjectMapper json, Validator validator, ObjectProvider<CurrentUserResolver> resolvers) {
+    public PetController(
+            JdbcClient db,
+            ObjectMapper json,
+            Validator validator,
+            ObjectProvider<CurrentUserResolver> resolvers,
+            AppointmentEventService events) {
         this.db = db;
         this.json = json;
         this.validator = validator;
         this.resolvers = resolvers;
+        this.events = events;
     }
 
     public record Profile(@NotBlank String name, String species, String breed, String sex,
@@ -41,7 +49,8 @@ public class PetController {
     public record Entry(@NotNull Kind kind, @NotBlank String title, @NotNull @PastOrPresent LocalDate occurredOn,
             LocalDate reminderOn, String dose, @Positive BigDecimal weightKg, String clinic, String clinician,
             String notes, String medication, String instructions, Boolean active) {}
-    public record Result(@NotBlank String performed, String findings, String notes, String medication, String instructions) {}
+    public record Result(@NotBlank String performed, String findings, String notes, String medication, String instructions,
+            String weight, JsonNode health) {}
 
     private UUID user(HttpServletRequest request) {
         var resolver = resolvers.getIfAvailable();
@@ -178,7 +187,9 @@ public class PetController {
                 UNION ALL
                 SELECT (a.scheduled_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date,a.id,
                     a.care_result || jsonb_build_object('source','APPOINTMENT','appointmentId',a.id,
-                        'shopId',s.shop_id,'occurredOn',(a.scheduled_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date,'service',s.name)
+                        'shopId',s.shop_id,'occurredOn',(a.scheduled_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date,
+                        'service',coalesce((SELECT string_agg(i.name, ' · ' ORDER BY i.position)
+                            FROM appointment_services i WHERE i.appointment_id=a.id), s.name))
                 FROM appointments a JOIN services s ON s.id=a.service_id
                 WHERE a.pet_id=? AND a.status='COMPLETED' AND a.care_result IS NOT NULL
             ) timeline ORDER BY day DESC,id
@@ -220,22 +231,57 @@ public class PetController {
 
     @PutMapping("/shop/appointments/{id}/result")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void saveResult(HttpServletRequest request,@PathVariable UUID id,@Valid @RequestBody Result result) {
-        String status=db.sql("SELECT a.status "+VISIT+" FOR UPDATE OF a").params(id,user(request))
-            .query(String.class).optional().orElseThrow(PetController::missing);
+    public void saveResult(HttpServletRequest request,@PathVariable UUID id,@RequestBody JsonNode result) {
+        String status=db.sql("SELECT a.status "+VISIT+" FOR UPDATE OF a").params(id,user(request)).query(String.class).optional().orElseThrow(PetController::missing);
         if (!status.equals("IN_PROGRESS")) throw conflict("Chỉ nhập kết quả khi lịch đang thực hiện.");
-        db.sql("UPDATE appointments SET care_result=CAST(? AS jsonb) WHERE id=?")
-            .params(json.writeValueAsString(result),id).update();
+        if (result == null || result.isNull() || result.isEmpty()) throw conflict("Kết quả chăm sóc không được để trống.");
+        events.suppressDbTrigger();
+        db.sql("UPDATE appointments SET care_result=CAST(? AS jsonb) WHERE id=?").params(json.writeValueAsString(result),id).update();
     }
 
     @PostMapping("/shop/appointments/{id}/complete")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void complete(HttpServletRequest request,@PathVariable UUID id) {
-        var row=db.sql("SELECT a.status,a.care_result IS NOT NULL AS ready "+VISIT+" FOR UPDATE OF a")
-            .params(id,user(request)).query().listOfRows().stream().findFirst().orElseThrow(PetController::missing);
-        if ("COMPLETED".equals(row.get("status"))) return;
-        if (!"IN_PROGRESS".equals(row.get("status")) || !Boolean.TRUE.equals(row.get("ready")))
+    public void complete(HttpServletRequest request, @PathVariable UUID id, @RequestBody(required = false) JsonNode result) {
+        UUID ownerId = user(request);
+        var row = db.sql("""
+                SELECT a.status, a.care_result IS NOT NULL AS ready, p.name AS pet_name
+                """ + VISIT + " FOR UPDATE OF a")
+                .params(id, ownerId).query().listOfRows().stream().findFirst().orElseThrow(PetController::missing);
+        String status = (String) row.get("status");
+        String eventKey = "appointment:" + id + ":COMPLETED";
+        if ("COMPLETED".equals(status)) {
+            events.deliverIfPending(eventKey);
+            return;
+        }
+        if (!"IN_PROGRESS".equals(status)) {
             throw conflict("Cần hoàn tất kết quả chăm sóc trước khi kết thúc lịch.");
-        db.sql("UPDATE appointments SET status='COMPLETED' WHERE id=?").param(id).update();
+        }
+        boolean hasResultPayload = result != null && !result.isNull();
+        if (hasResultPayload) {
+            if (result.isEmpty()) {
+                throw conflict("Kết quả chăm sóc không được để trống.");
+            }
+            events.suppressDbTrigger();
+            db.sql("UPDATE appointments SET care_result=CAST(? AS jsonb), status='COMPLETED' WHERE id=?")
+                    .params(json.writeValueAsString(result), id).update();
+        } else {
+            if (!Boolean.TRUE.equals(row.get("ready"))) {
+                throw conflict("Cần hoàn tất kết quả chăm sóc trước khi kết thúc lịch.");
+            }
+            events.suppressDbTrigger();
+            db.sql("UPDATE appointments SET status='COMPLETED' WHERE id=?").param(id).update();
+        }
+        String petName = (String) row.get("pet_name");
+        String message = "Lịch #" + id + " cho " + petName + " đã hoàn tất (IN_PROGRESS → COMPLETED).";
+        events.recordAndDeliver(
+                id,
+                eventKey,
+                "COMPLETED",
+                ownerId,
+                "Lịch hẹn đã hoàn tất",
+                message,
+                message,
+                Map.of("fromStatus", "IN_PROGRESS", "toStatus", "COMPLETED"));
     }
+
 }

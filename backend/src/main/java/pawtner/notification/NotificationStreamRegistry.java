@@ -44,6 +44,12 @@ public class NotificationStreamRegistry {
                 send(userId, client, SseEmitter.event().name("notification").data(item, MediaType.APPLICATION_JSON)));
     }
 
+    void publishShopReviewQueueChange(UUID userId) {
+        var clients = streams.get(userId);
+        if (clients != null) clients.forEach(client ->
+                send(userId, client, SseEmitter.event().name("shop-review-queue").data("changed")));
+    }
+
     @Scheduled(fixedRate = 25_000)
     void heartbeat() {
         streams.forEach((user, clients) -> clients.forEach(client ->

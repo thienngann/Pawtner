@@ -1,13 +1,16 @@
-import { CalendarClock, Check, FileText, Pencil, Plus, Store, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { CalendarClock, Check, FileText, Lock, Pencil, Plus, Store, Trash2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import Button from '../../../shared/ui/Button'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import DeletePetDialog from './DeletePetDialog'
 import { PetIdentity, PetPhoto, PetProfileLayout, PetSex, PetStats } from './PetProfileLayout'
-import { displayPetDate, petsPath, publicPetProfiles, readPets, removePet } from '../../../features/pets/petProfileStore'
+import { displayPetDate, petsPath } from '../../../features/pets/petProfileStore'
 import type { HealthRecord, PetProfile } from '../../../features/pets/petProfileStore'
-import { findProfile, ownAccountId } from '../../../features/profile/user/profileData'
+import { ownAccountId } from '../../../features/profile/user/profileData'
+import { getDevSocialUser, resolveBackendUserId, socialApi } from '../../../features/profile/socialApi'
+import { useAuthSession } from '../../../features/auth/authSession'
+import { archivePetProfile, listPets, toPetProfile, usePetDetails } from '../../../features/pets/petApi'
 
 function PetCard({ pet, onRemove, desktop }: { pet: PetProfile; onRemove?: () => void; desktop: boolean }) {
   const detailPath = `${petsPath}/${pet.id}`
@@ -38,31 +41,129 @@ function PetCard({ pet, onRemove, desktop }: { pet: PetProfile; onRemove?: () =>
 
 export default function PetProfiles() {
   const { accountId } = useParams()
+  const userId = useAuthSession()?.user.id ?? getDevSocialUser()
+  const mappedId = resolveBackendUserId(accountId)
+  if (accountId === ownAccountId || (userId && mappedId === userId)) return <Navigate to={petsPath} replace />
+  if (accountId) {
+    if (!userId) {
+      return <Navigate to={`/profile/${encodeURIComponent(accountId)}`} replace />
+    }
+    return <VisitorPetProfiles key={`${accountId}:${userId}`} accountId={accountId} viewerId={userId} />
+  }
+  return <OwnPetProfiles key={userId ?? ''} />
+}
+
+function VisitorPetProfiles({ accountId, viewerId }: { accountId: string; viewerId: string }) {
   const desktop = useDesktopViewport()
-  const [pets, setPets] = useState(readPets)
+  const [result, setResult] = useState<
+    { status: 'loaded'; pets: PetProfile[] } | { status: 'locked' | 'error' | 'own' }
+  >()
+  const backTo = `/profile/${encodeURIComponent(accountId)}`
+
+  useEffect(() => {
+    if (!viewerId) return
+    const controller = new AbortController()
+    const { signal } = controller
+
+    async function loadPets(userId: string) {
+      try {
+        const profile = await socialApi.getPublicProfile(userId, resolveBackendUserId(accountId) ?? accountId, signal)
+        if (signal.aborted) return
+        if (profile.id === userId) {
+          setResult({ status: 'own' })
+          return
+        }
+        if (!profile.canViewPets) {
+          setResult({ status: 'locked' })
+          return
+        }
+        const pets = await socialApi.listProfilePets(userId, profile.id, signal)
+        if (signal.aborted) return
+        setResult({
+          status: 'loaded',
+          pets: pets.map(toPetProfile),
+        })
+      } catch {
+        if (!signal.aborted) setResult({ status: 'error' })
+      }
+    }
+
+    void loadPets(viewerId)
+    return () => controller.abort()
+  }, [accountId, viewerId])
+
+  if (viewerId && result?.status === 'own') return <Navigate to={petsPath} replace />
+  const pets = result?.status === 'loaded' ? result.pets : undefined
+
+  return (
+    <PetProfileLayout title="Xem hồ sơ thú cưng" backTo={backTo}>
+      {viewerId && !result && <p role="status" className="text-sm text-muted">Đang tải hồ sơ thú cưng…</p>}
+      {viewerId && result?.status === 'locked' && (
+        <p role="status" className="flex items-center gap-2 text-sm text-muted">
+          <Lock size={16} aria-hidden="true" /> Danh sách thú cưng là riêng tư.
+        </p>
+      )}
+      {viewerId && result?.status === 'error' && <p role="alert" className="text-sm text-muted">Không thể tải hồ sơ thú cưng.</p>}
+      {pets?.length === 0 && <p role="status" className="text-sm text-muted">Chưa có hồ sơ thú cưng.</p>}
+      {pets && pets.length > 0 && (
+        <div className={desktop ? 'desktop-pet-list grid grid-cols-2 gap-6' : 'flex flex-col gap-4'}>
+          {pets.map((pet) => <PetCard key={pet.id} pet={pet} desktop={desktop} />)}
+        </div>
+      )}
+    </PetProfileLayout>
+  )
+}
+
+function OwnPetProfiles() {
+  const desktop = useDesktopViewport()
+  const [pets, setPets] = useState<PetProfile[]>()
   const [petToRemove, setPetToRemove] = useState<PetProfile>()
+  const [error, setError] = useState('')
+  const [deleting, setDeleting] = useState(false)
+  const [attempt, retry] = useState(0)
 
-  if (accountId === ownAccountId) return <Navigate to={petsPath} replace />
-  if (accountId && !findProfile(accountId)) return <Navigate to="/profile" replace />
+  useEffect(() => {
+    const request = new AbortController()
+    void listPets(request.signal).then((items) => {
+      if (!request.signal.aborted) setPets(items)
+    }).catch((cause: unknown) => {
+      if (!request.signal.aborted) setError(cause instanceof Error ? cause.message : 'Không thể tải hồ sơ thú cưng.')
+    })
+    return () => request.abort()
+  }, [attempt])
 
-  function confirmRemove(pet: PetProfile) {
-    setPets(removePet(pet))
-    setPetToRemove(undefined)
+  async function confirmRemove(pet: PetProfile) {
+    if (deleting) return
+    setDeleting(true)
+    setError('')
+    try {
+      await archivePetProfile(pet.id)
+      setPets((current) => current?.filter(({ id }) => id !== pet.id))
+      setPetToRemove(undefined)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Không thể xóa hồ sơ thú cưng.')
+      setPetToRemove(undefined)
+    } finally {
+      setDeleting(false)
+    }
   }
 
   return (
     <PetProfileLayout
-      title={accountId ? 'Xem hồ sơ thú cưng' : 'Hồ sơ thú cưng của tôi'}
-      backTo={accountId ? `/profile/${accountId}` : '/profile'}
-      addTo={accountId ? undefined : `${petsPath}/new`}
+      title="Hồ sơ thú cưng của tôi"
+      backTo="/profile"
+      addTo={`${petsPath}/new`}
     >
-      {!accountId && <p className="mb-4 text-[13px] text-muted">Quản lý hồ sơ và theo dõi sức khỏe của bé.</p>}
+      <p className="mb-4 text-[13px] text-muted">Quản lý hồ sơ và theo dõi sức khỏe của bé.</p>
       {petToRemove && (
-        <DeletePetDialog name={petToRemove.name} onClose={() => setPetToRemove(undefined)} onConfirm={() => confirmRemove(petToRemove)} />
+        <DeletePetDialog name={petToRemove.name} busy={deleting} onClose={() => { if (!deleting) setPetToRemove(undefined) }} onConfirm={() => void confirmRemove(petToRemove)} />
       )}
+      {!pets && !error && <p role="status" className="text-sm text-muted">Đang tải hồ sơ thú cưng…</p>}
+      {error && <p role="alert" className="mb-4 text-sm text-booking-danger">{error} <button type="button" className="underline" onClick={() => { setError(''); retry(attempt + 1) }}>Thử lại</button></p>}
+      {pets?.length === 0 && <p role="status" className="text-sm text-muted">Chưa có hồ sơ thú cưng.</p>}
       <div className={desktop ? 'desktop-pet-list grid grid-cols-2 gap-6' : 'flex flex-col gap-4'}>
-        {(accountId ? publicPetProfiles : pets).map((pet) => (
-          <PetCard key={pet.id} pet={pet} desktop={desktop} onRemove={accountId ? undefined : () => setPetToRemove(pet)} />
+        {pets?.map((pet) => (
+          <PetCard key={pet.id} pet={pet} desktop={desktop} onRemove={() => setPetToRemove(pet)} />
         ))}
       </div>
     </PetProfileLayout>
@@ -90,7 +191,7 @@ function HealthRecordCard({ record, editTo, desktop }: { record: HealthRecord; e
           <Pencil size={16} />
         </Link>
       </div>
-      {(record.reminder || record.notes || record.attachment) && (
+      {(record.reminder || record.notes || record.attachmentName || record.attachment) && (
         <div className="pet-health-record-extra flex flex-col gap-2 border-t border-auth-line pt-2 text-xs text-ink">
           {record.reminder && (
             <div className="flex items-center gap-1.5 font-semibold text-cocoa">
@@ -103,7 +204,7 @@ function HealthRecordCard({ record, editTo, desktop }: { record: HealthRecord; e
               <strong className="mr-1.5 font-bold text-cocoa">Ghi chú:</strong>{record.notes.trim()}
             </p>
           )}
-          {record.attachment && <p className="flex items-center gap-1.5"><FileText size={15} className="shrink-0 text-cocoa" aria-hidden="true" /><span className="min-w-0 break-all">{record.attachment.name}</span></p>}
+          {(record.attachmentName || record.attachment) && <p className="flex items-center gap-1.5"><FileText size={15} className="shrink-0 text-cocoa" aria-hidden="true" /><span className="min-w-0 break-all">{record.attachmentName || record.attachment?.name}</span></p>}
         </div>
       )}
     </article>
@@ -114,8 +215,11 @@ export function PetProfileDetails() {
   const { petId } = useParams()
   const navigate = useNavigate()
   const desktop = useDesktopViewport()
-  const pet = readPets().find(({ id }) => id === petId)
-  if (!pet) return <Navigate to={petsPath} replace />
+  const state = usePetDetails(petId)
+  const pet = state?.pet
+  if (!pet) return <PetProfileLayout title="Chi tiết hồ sơ thú cưng" backTo={petsPath}>
+    <p role={state?.error ? 'alert' : 'status'} className="text-sm text-muted">{state?.error ?? 'Đang tải hồ sơ thú cưng…'}</p>
+  </PetProfileLayout>
   const healthPath = `${petsPath}/${pet.id}/health`
 
   return (

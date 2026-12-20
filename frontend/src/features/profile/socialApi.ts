@@ -1,3 +1,4 @@
+import { getAuthSession } from '../auth/authSession'
 import { signedInEmail } from '../moderation/session'
 
 export type Visibility = 'PUBLIC' | 'FRIENDS_ONLY' | 'PRIVATE'
@@ -34,6 +35,24 @@ export type PublicProfileDto = {
   canViewSavedVideos: boolean
   canViewLikedVideos: boolean
   canViewSavedPlaces: boolean
+}
+
+export type ProfileStats = { friendCount: number; views: number; likes: number }
+
+export type ProfilePetDto = {
+  id: string
+  name: string
+  species: string
+  breed: string
+  sex: string
+  weight: number | null
+  birthDate: string | null
+  photoUrl: string | null
+  neutered?: boolean | null
+  personality?: string | null
+  history?: string | null
+  age?: string | null
+  coat?: string | null
 }
 
 export type PrivacyDto = {
@@ -126,7 +145,10 @@ export function userProfilePath(usernameOrId: string) {
 }
 
 export function getDevSocialUser() {
-  return import.meta.env.DEV ? demoUsers.get(signedInEmail().trim().toLowerCase()) : undefined
+  if (!import.meta.env.DEV) return undefined
+  const sessionUserId = getAuthSession()?.user?.id?.trim()
+  if (sessionUserId) return sessionUserId
+  return demoUsers.get(signedInEmail().trim().toLowerCase())
 }
 
 export function resolveBackendUserId(accountId?: string) {
@@ -174,7 +196,7 @@ async function request<T>(userId: string, path: string, options: RequestInit = {
       error?.fieldErrors,
     )
   }
-  return response.status === 204 ? undefined as T : response.json()
+  return response.status === 204 ? (undefined as T) : response.json()
 }
 
 export const socialApi = {
@@ -188,10 +210,18 @@ export const socialApi = {
     request<PrivacyDto>(userId, '/api/profile/me/privacy', { method: 'PUT', body: JSON.stringify(body), signal }),
   getPublicProfile: (userId: string, targetId: string, signal?: AbortSignal) =>
     request<PublicProfileDto>(userId, `/api/users/${encodeURIComponent(targetId)}/profile`, { signal }),
+  getProfileStats: (userId: string, targetId: string, signal?: AbortSignal) =>
+    request<ProfileStats>(userId, `/api/users/${encodeURIComponent(targetId)}/profile/stats`, { signal }),
+  listProfilePets: (userId: string, ownerId: string, signal?: AbortSignal) =>
+    request<ProfilePetDto[]>(userId, `/api/pets/owner/${encodeURIComponent(ownerId)}`, { signal }),
   listFriends: (userId: string, signal?: AbortSignal) =>
     request<SocialAccountDto[]>(userId, '/api/friends', { signal }),
-  unfriend: (userId: string, targetId: string, signal?: AbortSignal) =>
-    request<void>(userId, `/api/friends/${encodeURIComponent(targetId)}`, { method: 'DELETE', signal }),
+  listProfileFriends: (userId: string, targetId: string, signal?: AbortSignal) =>
+    request<SocialAccountDto[]>(userId, `/api/users/${encodeURIComponent(targetId)}/friends`, { signal }),
+  unfriend: async (userId: string, targetId: string, signal?: AbortSignal) => {
+    await request<void>(userId, `/api/friends/${encodeURIComponent(targetId)}`, { method: 'DELETE', signal })
+    window.dispatchEvent(new Event('pawtner:video-access-changed'))
+  },
   listFriendRequests: (userId: string, direction: 'incoming' | 'outgoing', signal?: AbortSignal) =>
     request<FriendRequestDto[]>(userId, `/api/friend-requests?direction=${direction}`, { signal }),
   sendFriendRequest: (userId: string, recipientId: string, note: string, signal?: AbortSignal) =>
@@ -200,18 +230,25 @@ export const socialApi = {
       body: JSON.stringify({ recipientId, note }),
       signal,
     }),
-  resolveFriendRequest: (userId: string, requestId: string, action: 'ACCEPTED' | 'DECLINED', signal?: AbortSignal) =>
-    request<FriendRequestDto>(userId, `/api/friend-requests/${encodeURIComponent(requestId)}`, {
+  resolveFriendRequest: async (userId: string, requestId: string, action: 'ACCEPTED' | 'DECLINED', signal?: AbortSignal) => {
+    const resolved = await request<FriendRequestDto>(userId, `/api/friend-requests/${encodeURIComponent(requestId)}`, {
       method: 'PATCH',
       body: JSON.stringify({ action }),
       signal,
-    }),
+    })
+    if (action === 'ACCEPTED') window.dispatchEvent(new Event('pawtner:video-access-changed'))
+    return resolved
+  },
   cancelFriendRequest: (userId: string, requestId: string, signal?: AbortSignal) =>
     request<void>(userId, `/api/friend-requests/${encodeURIComponent(requestId)}`, { method: 'DELETE', signal }),
   listBlocks: (userId: string, signal?: AbortSignal) =>
     request<BlockedAccountDto[]>(userId, '/api/blocks', { signal }),
-  blockUser: (userId: string, targetId: string, signal?: AbortSignal) =>
-    request<void>(userId, `/api/blocks/${encodeURIComponent(targetId)}`, { method: 'PUT', signal }),
-  unblockUser: (userId: string, targetId: string, signal?: AbortSignal) =>
-    request<void>(userId, `/api/blocks/${encodeURIComponent(targetId)}`, { method: 'DELETE', signal }),
+  blockUser: async (userId: string, targetId: string, signal?: AbortSignal) => {
+    await request<void>(userId, `/api/blocks/${encodeURIComponent(targetId)}`, { method: 'PUT', signal })
+    window.dispatchEvent(new Event('pawtner:video-access-changed'))
+  },
+  unblockUser: async (userId: string, targetId: string, signal?: AbortSignal) => {
+    await request<void>(userId, `/api/blocks/${encodeURIComponent(targetId)}`, { method: 'DELETE', signal })
+    window.dispatchEvent(new Event('pawtner:video-access-changed'))
+  },
 }

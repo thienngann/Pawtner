@@ -95,6 +95,13 @@ cố định. Lệnh khởi động mặc định không chạy seed.
 | `00000000-0000-4000-8000-000000000107` | `dothienngan` | Đỗ Thiên Ngân | `thien-ngan@pawtner.demo` | `PawtnerDemo2026!` | `USER` |
 | `00000000-0000-4000-8000-000000000108` | `lemaichi` | Lê Mai Chi | `mai-chi@pawtner.demo` | `PawtnerDemo2026!` | `USER` |
 | `00000000-0000-4000-8000-000000000109` | `vuminhtuan` | Vũ Minh Tuấn | `minh-tuan@pawtner.demo` | `PawtnerDemo2026!` | `USER` |
+| `00000000-0000-4000-8000-000000000110` | `phamlinh` | Phạm Khánh Linh | `linh.pham@pawtner.demo` | `PawtnerDemo2026!` | `USER` |
+| `00000000-0000-4000-8000-000000000111` | `hophuc` | Hồ Gia Phúc | `phuc.ho@pawtner.demo` | `PawtnerDemo2026!` | `USER` |
+| `00000000-0000-4000-8000-000000000112` | `vovy` | Võ Thảo Vy | `vy.vo@pawtner.demo` | `PawtnerDemo2026!` | `USER` |
+| `00000000-0000-4000-8000-000000000113` | `phanlong` | Phan Hoàng Long | `long.phan@pawtner.demo` | `PawtnerDemo2026!` | `USER` |
+| `00000000-0000-4000-8000-000000000114` | `petproowner` | Bác sĩ Minh Quân | `petpro.owner@pawtner.demo` | `PawtnerDemo2026!` | `SHOP_OWNER` |
+| `00000000-0000-4000-8000-000000000115` | `pawpawowner` | Ngọc Diệp Spa | `pawpaw.owner@pawtner.demo` | `PawtnerDemo2026!` | `SHOP_OWNER` |
+| `00000000-0000-4000-8000-000000000116` | `happypawsowner` | Tuấn Kiệt Hotel | `happypaws.owner@pawtner.demo` | `PawtnerDemo2026!` | `SHOP_OWNER` |
 
 | Cửa hàng demo | Dịch vụ | Đánh giá |
 | --- | ---: | ---: |
@@ -107,7 +114,7 @@ cố định. Lệnh khởi động mặc định không chạy seed.
 | Happy Paws Hotel | 3 | 1 |
 | **Tổng** | **20** | **11** |
 
-Seed có 9 tài khoản (gồm 6 tài khoản người đánh giá), 2 thú cưng và 3 lịch hẹn.
+Tổng cộng có 16 tài khoản demo (11 `USER`, 4 `SHOP_OWNER`, 1 `ADMIN`): 9 tài khoản (`...0101`–`...0109`, gồm 6 tài khoản người đánh giá) được nạp từ `db/demo/seed.sql` khi chạy với profile `dev`, và 7 tài khoản (`...0110`–`...0116`) được thêm sẵn qua Flyway migration `V16__seed_user_shop_accounts_and_20_videos.sql` (cùng thú cưng, bài đăng và lịch hẹn ở các migration `V16`–`V21`).
 API tính điểm trung bình và số lượt từ bảng đánh giá. Ảnh demo được Vite phục vụ
 từ `frontend/public/demo/shops/`. Dùng mục **Tìm kiếm** để mở trang chi tiết và đánh giá của từng cửa hàng.
 
@@ -154,3 +161,58 @@ Mở địa chỉ Vite in ra trong terminal. Vite chuyển các yêu cầu `/api
 backend ở cổng 8080. Nếu Vite dùng cổng mặc định, kiểm tra proxy bằng
 `curl.exe http://localhost:5173/api/health` trên Windows hoặc
 `curl http://localhost:5173/api/health` trên macOS/Linux.
+
+PostgreSQL lưu bài đăng demo cùng URL video và ảnh bìa. Spring Boot phục vụ
+các file demo tại `/assets/feed-videos/`. Vite chuyển tiếp đường dẫn này trong
+môi trường dev. Khi triển khai frontend và backend riêng, cấu hình reverse proxy
+chuyển `/assets/feed-videos/` đến backend giống như `/api/`.
+
+## Chuẩn bị VIETMAP cho Issue #15
+
+| Khóa | File cục bộ | Biến môi trường |
+| --- | --- | --- |
+| Services Key | `.env` ở thư mục gốc | `VIETMAP_SERVICES_KEY` |
+| Tilemap Key | `frontend/.env.local` | `VITE_VIETMAP_TILEMAP_KEY` |
+
+Thêm `VIETMAP_SERVICES_KEY=<Services Key>` vào `.env` hiện có. Khi backend chạy
+từ `backend/`, Spring nạp file này và ánh xạ khóa vào `pawtner.vietmap.services-key`.
+Nếu chưa có `frontend/.env.local`, sao chép `frontend/.env.example` sang đó rồi
+điền giá trị Tilemap Key vào dòng `VITE_VIETMAP_TILEMAP_KEY=`. Giữ khóa thật trong
+hai file cục bộ đã được Git bỏ qua và để trống giá trị trong các file `.env.example`.
+
+Vite cung cấp Tilemap Key qua `import.meta.env.VITE_VIETMAP_TILEMAP_KEY` khi mã
+frontend sử dụng biến này. Khóa sẽ xuất hiện trong yêu cầu tải bản đồ của trình
+duyệt. Cấu hình HTTP referer được phép trên VIETMAP Console cho tên miền triển
+khai và địa chỉ dev dùng để kiểm thử. Backend gửi Services Key qua tham số
+`apikey` trong các yêu cầu tra cứu đến VIETMAP. [Quản lý khóa VIETMAP](https://maps.vietmap.vn/docs/map-api/console/manage-api-key/)
+
+| Nhu cầu | SDK hoặc API dự kiến |
+| --- | --- |
+| Bản đồ nền web | Dùng `@vietmap/vietmap-gl-js` và style `https://maps.vietmap.vn/maps/styles/tm/style.json?apikey=<Tilemap Key>`. [Web GL SDK](https://maps.vietmap.vn/docs/sdk-web-gl/overview/) |
+| Gợi ý khi nhập | Backend gọi `GET /api/autocomplete/v4` với `text` từ 2 ký tự, có thể thêm `focus=lat,lng` để ưu tiên kết quả gần vị trí người dùng. Hiển thị `display`, giữ `ref_id` của từng gợi ý và chờ khoảng 300 ms sau lần gõ cuối trước khi gửi. [Autocomplete v4](https://maps.vietmap.vn/docs/map-api/autocomplete-version/autocomplete-v4/) · [Hướng dẫn tích hợp ô địa chỉ](https://maps.vietmap.vn/docs/map-api/use-cases/checkout-address-guide/) |
+| Lấy tọa độ khi chọn gợi ý | Backend gọi `GET /api/place/v4` với `refid` là `ref_id` nguyên vẹn, gồm cả tiền tố. Dùng `lat` và `lng` trả về để đặt ghim. [Place v4](https://maps.vietmap.vn/docs/map-api/place-v4/) |
+| Kéo ghim và cập nhật địa chỉ | Bật `draggable` cho ghim chỉnh vị trí. Khi có `dragend`, đọc `getLngLat()` và gửi tọa độ về Pawtner để backend gọi `GET /api/reverse/v4` với `lat` và `lng`. Dùng địa chỉ gần nhất làm gợi ý và giữ tọa độ người dùng đã thả ghim. [Marker](https://maps.vietmap.vn/docs/sdk-web-gl/docs/classes/Marker/) · [Reverse v4](https://maps.vietmap.vn/docs/map-api/reverse-version/reverse-v4/) |
+| Ghim cửa hàng | Frontend gọi `GET /api/shops/map` của Pawtner với `neLat`, `neLng`, `swLat`, `swLng` từ khung nhìn hoặc `lat`, `lng`, `radiusKm`. Đặt ghim từ `items` theo `[longitude, latitude]`, cập nhật sau khi di chuyển hoặc thu phóng bản đồ và dùng `hasMore` để kiểm tra trang tiếp theo. |
+
+### Kiểm tra kết nối và chất lượng địa chỉ
+
+1. **Services Key.** Dùng HTTP client cục bộ với khóa lưu trong biến riêng để
+   thử `Autocomplete → Place → Reverse` trên `https://maps.vietmap.vn`. Bắt đầu
+   với `197 Trần Phú, TP.HCM`. Xác nhận HTTP `200`, có `ref_id`, có cặp `lat`/`lng`
+   và Reverse trả về địa chỉ gần điểm đã gửi. Nếu nhận `401`, kiểm tra khóa.
+   Nếu nhận `423`, kiểm tra quyền dùng API và hạn mức. Che `apikey` khi chia sẻ
+   request hoặc log. [VIETMAP Quickstart](https://maps.vietmap.vn/docs/map-api/quickstart/)
+2. **Tilemap Key.** Chạy ví dụ Web GL trong Quickstart bằng trang thử cục bộ
+   bên ngoài mã nguồn ứng dụng, phục vụ qua địa chỉ dev đã cho phép trên Console.
+   Kiểm tra style và các tile tải thành công trong Network, rồi thử phóng to và
+   thu nhỏ để xác nhận bản đồ nền hiển thị. [Ví dụ hiển thị bản đồ](https://maps.vietmap.vn/docs/map-api/quickstart/#4-show-it-on-a-map)
+3. **Ghim cửa hàng.** Khi backend chạy, thử
+   `GET /api/shops/map?neLat=11&neLng=107&swLat=10&swLng=106`. Kiểm tra `items`
+   với một cửa hàng công khai có tọa độ đã biết trong khung. Đối chiếu tọa độ
+   cửa hàng với vị trí ghim trên bản đồ thử.
+4. **Địa chỉ Việt Nam.** Chọn địa chỉ đã biết tọa độ ở cả thành phố và nông thôn.
+   Thử bản có dấu, không dấu, địa chỉ có hẻm, tên đường trùng ở nhiều tỉnh và
+   địa chỉ theo đơn vị hành chính cũ/mới. Dùng `display_type=5` ở Autocomplete và
+   Reverse để đối chiếu địa chỉ mới với `data_old` khi có. Ghi thứ hạng của gợi ý
+   đúng, độ lệch giữa ghim và vị trí thực, rồi kéo ghim sang số nhà lân cận để
+   kiểm tra địa chỉ Reverse. [Định dạng địa chỉ v4](https://maps.vietmap.vn/docs/map-api/autocomplete-version/autocomplete-v4/#display-type-options)

@@ -19,10 +19,18 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaTypeFactory;
+import org.springframework.http.ResponseEntity;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import pawtner.common.ApiException;
+import pawtner.moderation.ModerationVisibility;
+import pawtner.notification.NotificationService;
+import pawtner.notification.NotificationType;
 
 @RestController
 @RequestMapping("/api/posts")
@@ -30,9 +38,15 @@ public class PostController {
     private final JdbcClient jdbc;
     private final CurrentUserAccess currentUser;
     private final SocialService social;
+    private final ModerationVisibility moderation;
+    private final VideoIdentity videoIdentity;
+    private final NotificationService notifications;
 
-    public PostController(JdbcClient jdbc, CurrentUserAccess currentUser, SocialService social) {
-        this.jdbc = jdbc; this.currentUser = currentUser; this.social = social;
+    public PostController(JdbcClient jdbc, CurrentUserAccess currentUser, SocialService social,
+            ModerationVisibility moderation, VideoIdentity videoIdentity, NotificationService notifications) {
+        this.jdbc = jdbc; this.currentUser = currentUser; this.social = social; this.moderation = moderation;
+        this.videoIdentity = videoIdentity;
+        this.notifications = notifications;
     }
 
     private static final int MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
@@ -44,15 +58,18 @@ public class PostController {
             @Size(max = 100) String placeId, @Size(max = 200) String placeName,
             @Size(max = 500) String hashtags, @Size(max = 500) String extraHashtags,
             @Pattern(regexp = "PUBLIC|FRIENDS_ONLY|PRIVATE") String visibility) {}
+    public record UpdatePost(@Size(max = 5000) String caption, @Size(max = 500) String hashtags,
+            @Pattern(regexp = "PUBLIC|FRIENDS_ONLY|PRIVATE") String visibility) {}
     public record UploadResult(String videoUrl, int size) {}
     public record CreateComment(@NotBlank @Size(max = 1000) String text, UUID parentAuthorId, UUID threadId) {}
     public record Post(UUID id, UUID authorId, String authorUsername, String author, String avatar, String media, String mediaAlt,
             String placeId, String placeName, String caption, String hashtags, String extraHashtags,
-            int likes, int comments, int shares, int saves, String videoSrc, String visibility, OffsetDateTime createdAt,
+            int likes, int comments, int shares, int saves, int views, String videoSrc, String visibility, OffsetDateTime createdAt,
             boolean liked, boolean saved) {}
     public record LikeResult(UUID postId, boolean liked, int likes) {}
     public record SaveResult(UUID postId, boolean saved, int saves) {}
     public record ShareResult(UUID postId, int shares, String shareUrl) {}
+    public record ViewResult(UUID postId, int views) {}
     public record CommentItem(UUID id, UUID postId, UUID authorId, String authorUsername, String author, String avatar,
             String text, UUID parentAuthorId, String parentAuthorUsername, String parentAuthor, UUID threadId,
             int likes, boolean liked, OffsetDateTime createdAt) {}
@@ -61,7 +78,8 @@ public class PostController {
     @GetMapping
     public List<Post> feed(HttpServletRequest request) {
         UUID viewer = currentUser.optional(request);
-        return jdbc.sql(columns(viewer) + " ORDER BY p.created_at DESC, p.id DESC LIMIT 300")
+        return jdbc.sql(columns() + " WHERE " + ModerationVisibility.POST_NOT_HIDDEN_SQL
+                        + " ORDER BY p.created_at DESC, p.id DESC LIMIT 300")
                 .param("viewer", viewer).query(PostController::map).list().stream()
                 .filter(post -> viewer == null
                         ? "PUBLIC".equals(post.visibility())
@@ -83,7 +101,7 @@ public class PostController {
         args.put("q", term);
         var where = new StringBuilder("""
                  WHERE strpos(lower(concat_ws(' ', u.full_name, p.caption, p.media_alt, p.hashtags, p.extra_hashtags, p.place_name)), :q) > 0
-                """);
+                   AND\s""" + ModerationVisibility.POST_NOT_HIDDEN_SQL);
         OffsetDateTime cutoff = dateCutoff(date);
         if (cutoff != null) {
             where.append(" AND p.created_at >= :cutoff");
@@ -99,7 +117,7 @@ public class PostController {
             case "date" -> " ORDER BY p.created_at DESC, p.id DESC";
             default -> " ORDER BY (CASE WHEN strpos(lower(p.caption), :q) > 0 THEN 2 WHEN strpos(lower(p.hashtags), :q) > 0 THEN 1 ELSE 0 END) DESC, p.created_at DESC, p.id DESC";
         };
-        return jdbc.sql(columns(viewer) + where + orderBy + " LIMIT 200")
+        return jdbc.sql(columns() + where + orderBy + " LIMIT 200")
                 .param("viewer", viewer).params(args).query(PostController::map).list().stream()
                 .filter(post -> viewer == null
                         ? "PUBLIC".equals(post.visibility())
@@ -125,55 +143,64 @@ public class PostController {
     public List<Post> userPosts(HttpServletRequest request, @PathVariable UUID userId) {
         UUID viewer = currentUser.require(request);
         social.ensureAccount(userId);
-        return jdbc.sql(columns(viewer) + " WHERE p.user_id = :userId ORDER BY p.created_at DESC, p.id DESC LIMIT 100")
+        return jdbc.sql(columns() + " WHERE p.user_id = :userId AND "
+                        + ModerationVisibility.POST_NOT_HIDDEN_SQL + " ORDER BY p.created_at DESC, p.id DESC LIMIT 100")
                 .param("viewer", viewer).param("userId", userId).query(PostController::map).list().stream()
                 .filter(post -> social.canView(viewer, post.authorId(), post.visibility())).toList();
+    }
+
+    @GetMapping("/user/{userId}/liked")
+    public List<Post> userLikedPosts(HttpServletRequest request, @PathVariable UUID userId) {
+        UUID viewer = currentUser.require(request);
+        social.ensureAccount(userId);
+        return userReactionPosts(viewer, userId, "post_likes", social.privacy(userId).likedVideos());
     }
 
     @GetMapping("/saved")
     public List<Post> savedPosts(HttpServletRequest request) {
         UUID viewer = currentUser.require(request);
-        return savedPosts(viewer, viewer);
+        return userSavedPosts(request, viewer);
     }
 
     @GetMapping("/user/{userId}/saved")
-    public List<Post> sharedSavedPosts(HttpServletRequest request, @PathVariable UUID userId) {
+    public List<Post> userSavedPosts(HttpServletRequest request, @PathVariable UUID userId) {
         UUID viewer = currentUser.require(request);
-        if (!social.publicProfile(viewer, userId).canViewSavedVideos()) throw notFound();
-        return savedPosts(viewer, userId);
+        if (!social.publicProfile(viewer, userId).canViewSavedVideos()) return List.of();
+        return userReactionPosts(viewer, userId, "post_saves", social.privacy(userId).savedVideos());
     }
 
-    private List<Post> savedPosts(UUID viewer, UUID owner) {
-        return jdbc.sql(columns(viewer) + """
-                JOIN post_saves collection ON collection.post_id = p.id
-                WHERE collection.user_id = :owner
-                ORDER BY collection.created_at DESC, p.id DESC
-                """).param("viewer", viewer).param("owner", owner).query(PostController::map).list().stream()
+    private List<Post> userReactionPosts(UUID viewer, UUID userId, String joinTable, String visibility) {
+        if (!social.canView(viewer, userId, visibility)) return List.of();
+        return jdbc.sql(columns()
+                        + " JOIN " + joinTable + " rel ON rel.post_id = p.id"
+                        + " WHERE rel.user_id = :userId AND " + ModerationVisibility.POST_NOT_HIDDEN_SQL
+                        + " ORDER BY rel.created_at DESC, p.created_at DESC, p.id DESC"
+                          + ("post_saves".equals(joinTable) ? "" : " LIMIT 100"))
+                .param("viewer", viewer).param("userId", userId).query(PostController::map).list().stream()
                 .filter(post -> social.canView(viewer, post.authorId(), post.visibility())).toList();
     }
 
     @GetMapping("/{id}")
     public Post detail(HttpServletRequest request, @PathVariable UUID id) {
         UUID viewer = currentUser.require(request);
-        return loadVisiblePost(viewer, id);
+        return loadVisiblePost(viewer, id, true);
     }
 
     @PostMapping("/{id}/like")
     @Transactional
     public LikeResult toggleLike(HttpServletRequest request, @PathVariable UUID id) {
         UUID viewer = currentUser.require(request);
-        loadVisiblePost(viewer, id);
+        Post post = loadVisiblePost(viewer, id);
         int deleted = jdbc.sql("DELETE FROM post_likes WHERE post_id = :postId AND user_id = :userId")
                 .param("postId", id).param("userId", viewer).update();
         boolean liked = deleted == 0;
-        if (liked) {
-            jdbc.sql("INSERT INTO post_likes (post_id, user_id) VALUES (:postId, :userId) ON CONFLICT DO NOTHING")
-                    .param("postId", id).param("userId", viewer).update();
-        }
+        int added = liked ? jdbc.sql("INSERT INTO post_likes (post_id, user_id) VALUES (:postId, :userId) ON CONFLICT DO NOTHING")
+                .param("postId", id).param("userId", viewer).update() : 0;
         int likes = jdbc.sql("""
                 UPDATE posts SET likes = GREATEST(0, likes + :delta)
                 WHERE id = :postId RETURNING likes
-                """).param("delta", liked ? 1 : -1).param("postId", id).query(Integer.class).single();
+                """).param("delta", added - deleted).param("postId", id).query(Integer.class).single();
+        if (added > 0) notifyPostOwner(viewer, post, "Lượt thích mới", "đã thích bài viết của bạn.", null);
         return new LikeResult(id, liked, likes);
     }
 
@@ -181,20 +208,19 @@ public class PostController {
     @Transactional
     public SaveResult toggleSave(HttpServletRequest request, @PathVariable UUID id) {
         UUID viewer = currentUser.require(request);
-        loadVisiblePost(viewer, id);
+        Post post = loadVisiblePost(viewer, id);
         jdbc.sql("SELECT id FROM posts WHERE id = :id FOR UPDATE").param("id", id)
                 .query(UUID.class).optional().orElseThrow(PostController::notFound);
         int deleted = jdbc.sql("DELETE FROM post_saves WHERE post_id = :postId AND user_id = :userId")
                 .param("postId", id).param("userId", viewer).update();
         boolean saved = deleted == 0;
-        if (saved) {
-            jdbc.sql("INSERT INTO post_saves (post_id, user_id) VALUES (:postId, :userId) ON CONFLICT DO NOTHING")
-                    .param("postId", id).param("userId", viewer).update();
-        }
+        int added = saved ? jdbc.sql("INSERT INTO post_saves (post_id, user_id) VALUES (:postId, :userId) ON CONFLICT DO NOTHING")
+                .param("postId", id).param("userId", viewer).update() : 0;
         int saves = jdbc.sql("""
                 UPDATE posts SET saves = GREATEST(0, saves + :delta)
                 WHERE id = :postId RETURNING saves
-                """).param("delta", saved ? 1 : -1).param("postId", id).query(Integer.class).single();
+                """).param("delta", added - deleted).param("postId", id).query(Integer.class).single();
+        if (added > 0) notifyPostOwner(viewer, post, "Lượt lưu mới", "đã lưu bài viết của bạn.", null);
         return new SaveResult(id, saved, saves);
     }
 
@@ -205,14 +231,28 @@ public class PostController {
         Post post = loadVisiblePost(viewer, id);
         int shares = jdbc.sql("UPDATE posts SET shares = shares + 1 WHERE id = :postId RETURNING shares")
                 .param("postId", id).query(Integer.class).single();
+        notifyPostOwner(viewer, post, "Lượt chia sẻ mới", "đã chia sẻ bài viết của bạn.", null);
         return new ShareResult(id, shares, "/profile/" + post.authorUsername());
+    }
+
+    @PostMapping("/{id}/view")
+    @Transactional
+    public ViewResult recordView(HttpServletRequest request, @PathVariable UUID id) {
+        UUID viewer = currentUser.optional(request);
+        loadVisiblePost(viewer, id);
+        int views = jdbc.sql("UPDATE posts SET views = views + 1 WHERE id = :postId RETURNING views")
+                .param("postId", id).query(Integer.class).single();
+        return new ViewResult(id, views);
     }
 
     @GetMapping("/{id}/comments")
     public List<CommentItem> comments(HttpServletRequest request, @PathVariable UUID id) {
         UUID viewer = currentUser.optional(request);
-        loadVisiblePost(viewer, id);
-        return jdbc.sql(commentColumns() + " WHERE c.post_id = :postId ORDER BY c.created_at ASC, c.id ASC LIMIT 300")
+        boolean admin = moderation.isAdmin(viewer);
+        loadVisiblePost(viewer, id, admin);
+        String hiddenFilter = admin ? "" : " AND " + ModerationVisibility.COMMENT_NOT_HIDDEN_SQL;
+        return jdbc.sql(commentColumns() + " WHERE c.post_id = :postId" + hiddenFilter
+                        + " ORDER BY c.created_at ASC, c.id ASC LIMIT 300")
                 .param("viewer", viewer).param("postId", id).query(PostController::mapComment).list();
     }
 
@@ -221,10 +261,11 @@ public class PostController {
     @Transactional
     public CommentItem addComment(HttpServletRequest request, @PathVariable UUID id, @Valid @RequestBody CreateComment body) {
         UUID viewer = currentUser.require(request);
-        loadVisiblePost(viewer, id);
+        Post post = loadVisiblePost(viewer, id);
         if (body.parentAuthorId() != null) social.ensureAccount(body.parentAuthorId());
         if (body.threadId() != null) {
-            boolean samePost = jdbc.sql("SELECT EXISTS(SELECT 1 FROM post_comments WHERE id = :tid AND post_id = :postId)")
+            boolean samePost = jdbc.sql("SELECT EXISTS(SELECT 1 FROM post_comments c WHERE c.id = :tid AND c.post_id = :postId AND "
+                            + ModerationVisibility.COMMENT_NOT_HIDDEN_SQL + ")")
                     .param("tid", body.threadId()).param("postId", id).query(Boolean.class).single();
             if (!samePost) throw new ApiException(HttpStatus.BAD_REQUEST, "BAD_REQUEST", "Bình luận gốc không hợp lệ.");
         }
@@ -236,8 +277,17 @@ public class PostController {
                 .param("parentAuthorId", body.parentAuthorId()).param("threadId", body.threadId())
                 .param("text", body.text().trim()).query(UUID.class).single();
         jdbc.sql("UPDATE posts SET comments = comments + 1 WHERE id = :postId").param("postId", id).update();
+        notifyPostOwner(viewer, post, "Bình luận mới", "đã bình luận về bài viết của bạn.", commentId);
         return jdbc.sql(commentColumns() + " WHERE c.id = :commentId")
                 .param("viewer", viewer).param("commentId", commentId).query(PostController::mapComment).single();
+    }
+
+    private void notifyPostOwner(UUID actor, Post post, String title, String action, UUID commentId) {
+        if (actor == null || actor.equals(post.authorId())) return;
+        String name = jdbc.sql("SELECT full_name FROM users WHERE id = :id")
+                .param("id", actor).query(String.class).single();
+        String url = "/posts/" + post.id() + (commentId == null ? "" : "?comment=" + commentId);
+        notifications.send(post.authorId(), NotificationType.COMMUNITY, title, name + " " + action, url);
     }
 
     @PostMapping("/{postId}/comments/{commentId}/like")
@@ -245,7 +295,8 @@ public class PostController {
     public CommentLikeResult toggleCommentLike(HttpServletRequest request, @PathVariable UUID postId, @PathVariable UUID commentId) {
         UUID viewer = currentUser.require(request);
         loadVisiblePost(viewer, postId);
-        boolean exists = jdbc.sql("SELECT EXISTS(SELECT 1 FROM post_comments WHERE id = :commentId AND post_id = :postId)")
+        boolean exists = jdbc.sql("SELECT EXISTS(SELECT 1 FROM post_comments c WHERE c.id = :commentId AND c.post_id = :postId AND "
+                        + ModerationVisibility.COMMENT_NOT_HIDDEN_SQL + ")")
                 .param("commentId", commentId).param("postId", postId).query(Boolean.class).single();
         if (!exists) throw notFound();
         int deleted = jdbc.sql("DELETE FROM post_comment_likes WHERE comment_id = :commentId AND user_id = :userId")
@@ -267,7 +318,7 @@ public class PostController {
     public UploadResult uploadVideo(HttpServletRequest request,
             @RequestHeader(value = "X-File-Name", required = false) String fileName,
             @RequestBody(required = false) byte[] body) {
-        currentUser.require(request);
+        UUID owner = currentUser.require(request);
         if (body == null || body.length == 0) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "BAD_REQUEST", "Tệp video không được để trống.");
         }
@@ -282,11 +333,39 @@ public class PostController {
         } catch (IOException exception) {
             throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "UPLOAD_FAILED", "Không thể lưu video lên máy chủ.");
         }
-        return new UploadResult("/uploads/" + savedName, body.length);
+        String url = "/uploads/" + savedName;
+        try {
+            videoIdentity.registerUpload(url, body, owner);
+        } catch (RuntimeException exception) {
+            try {
+                Files.deleteIfExists(UPLOAD_DIR.resolve(savedName));
+            } catch (IOException cleanupError) {
+                exception.addSuppressed(cleanupError);
+            }
+            throw exception;
+        }
+        return new UploadResult(url, body.length);
+    }
+
+    @GetMapping("/{id}/video")
+    public ResponseEntity<Resource> video(HttpServletRequest request, @PathVariable UUID id) throws IOException {
+        loadVisiblePost(currentUser.optional(request), id, true);
+        String url = jdbc.sql("SELECT video_url FROM posts WHERE id = :id AND video_url IS NOT NULL")
+                .param("id", id).query(String.class).optional().orElseThrow(PostController::notFound);
+        Path path = VideoIdentity.uploadPath(url);
+        if (path == null || !Files.isRegularFile(path)
+                || !path.toRealPath().startsWith(UPLOAD_DIR.toRealPath())) throw notFound();
+        Resource resource = new FileSystemResource(path);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate())
+                .header("X-Content-Type-Options", "nosniff")
+                .contentType(MediaTypeFactory.getMediaType(resource).filter(type -> "video".equals(type.getType()))
+                        .orElse(org.springframework.http.MediaType.APPLICATION_OCTET_STREAM))
+                .body(resource);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
     public Post create(HttpServletRequest request, @Valid @RequestBody CreatePost body) {
         UUID author = currentUser.require(request);
         String caption = body.caption() == null ? "" : body.caption().trim();
@@ -298,17 +377,58 @@ public class PostController {
         if (media.isEmpty()) media = "/assets/feed-videos/cat-plays.jpg";
         String visibility = body.visibility() == null ? social.privacy(author).posts() : body.visibility();
         UUID id = jdbc.sql("""
-                INSERT INTO posts (user_id, caption, media_url, media_alt, video_url, place_id, place_name,
+                INSERT INTO posts (user_id, caption, media_url, media_alt, video_url, video_key, place_id, place_name,
                     hashtags, extra_hashtags, visibility)
-                VALUES (:user, :caption, :media, :alt, :video, :placeId, :placeName, :hashtags, :extra, :visibility)
+                VALUES (:user, :caption, :media, :alt, :video, :videoKey, :placeId, :placeName, :hashtags, :extra, :visibility)
                 RETURNING id
                 """).param("user", author).param("caption", caption)
                 .param("media", media).param("alt", body.mediaAlt() == null ? "" : body.mediaAlt())
-                .param("video", video).param("placeId", body.placeId()).param("placeName", body.placeName())
+                .param("video", video).param("videoKey", videoIdentity.bind(video, author))
+                .param("placeId", body.placeId()).param("placeName", body.placeName())
                 .param("hashtags", body.hashtags() == null ? "" : body.hashtags())
                 .param("extra", body.extraHashtags()).param("visibility", visibility)
                 .query(UUID.class).single();
         return describe(author, id);
+    }
+
+    @PatchMapping("/{id}")
+    @Transactional
+    public Post update(HttpServletRequest request, @PathVariable UUID id, @Valid @RequestBody UpdatePost body) {
+        UUID actor = currentUser.require(request);
+        UUID owner = jdbc.sql("SELECT user_id FROM posts WHERE id = :id").param("id", id)
+                .query(UUID.class).optional().orElseThrow(PostController::notFound);
+        if (!owner.equals(actor)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Bạn chỉ có thể chỉnh sửa bài đăng của mình.");
+        }
+        if (moderation.isPostHidden(id)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Bài đăng đã bị ẩn nên không thể chỉnh sửa.");
+        }
+        jdbc.sql("""
+                UPDATE posts
+                SET caption = COALESCE(:caption, caption),
+                    hashtags = COALESCE(:hashtags, hashtags),
+                    visibility = COALESCE(:visibility, visibility)
+                WHERE id = :id AND user_id = :owner
+                """).param("caption", body.caption() == null ? null : body.caption().trim())
+                .param("hashtags", body.hashtags() == null ? null : body.hashtags().trim())
+                .param("visibility", body.visibility())
+                .param("id", id).param("owner", actor).update();
+        moderation.markPostRevisedIfPending(id);
+        return describe(actor, id);
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    public void delete(HttpServletRequest request, @PathVariable UUID id) {
+        UUID actor = currentUser.require(request);
+        UUID owner = jdbc.sql("SELECT user_id FROM posts WHERE id = :id").param("id", id)
+                .query(UUID.class).optional().orElseThrow(PostController::notFound);
+        if (!owner.equals(actor)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Bạn chỉ có thể xóa bài đăng của mình.");
+        }
+        jdbc.sql("DELETE FROM posts WHERE id = :id AND user_id = :owner")
+                .param("id", id).param("owner", actor).update();
     }
 
     private static String extractVideoExtension(String rawName) {
@@ -328,20 +448,30 @@ public class PostController {
     }
 
     private Post loadVisiblePost(UUID viewer, UUID id) {
-        Post post = jdbc.sql(columns(viewer) + " WHERE p.id = :id").param("viewer", viewer).param("id", id)
+        return loadVisiblePost(viewer, id, false);
+    }
+
+    private Post loadVisiblePost(UUID viewer, UUID id, boolean allowAdminHidden) {
+        Post post = jdbc.sql(columns() + " WHERE p.id = :id").param("viewer", viewer).param("id", id)
                 .query(PostController::map).optional().orElseThrow(PostController::notFound);
-        boolean visible = viewer == null
+        boolean admin = allowAdminHidden && moderation.isAdmin(viewer);
+        if (!admin && moderation.isPostHidden(id)) throw notFound();
+        boolean visible = admin || (viewer == null
                 ? "PUBLIC".equals(post.visibility())
-                : social.canView(viewer, post.authorId(), post.visibility());
+                : social.canView(viewer, post.authorId(), post.visibility()));
         if (!visible) throw notFound();
         return post;
     }
 
-    private String columns(UUID viewer) {
+    static String columns() {
         return """
                 SELECT p.id, p.user_id AS author_id, u.username AS author_username, u.full_name AS author, u.avatar_url AS avatar,
                        p.media_url AS media, p.media_alt, p.place_id, p.place_name, p.caption, p.hashtags,
-                       p.extra_hashtags, p.likes, p.comments, p.shares, p.saves,
+                       p.extra_hashtags, p.likes,
+                       GREATEST(0, p.comments - (SELECT count(*)::int FROM post_comments c WHERE c.post_id = p.id AND NOT ("""
+                + ModerationVisibility.COMMENT_NOT_HIDDEN_SQL + """
+                       ))) AS comments,
+                       p.shares, p.saves, p.views,
                        p.video_url AS video_src, p.visibility, p.created_at,
                        CASE WHEN CAST(:viewer AS uuid) IS NULL THEN FALSE
                             ELSE EXISTS(SELECT 1 FROM post_likes pl WHERE pl.post_id = p.id AND pl.user_id = CAST(:viewer AS uuid)) END AS liked,
@@ -366,14 +496,15 @@ public class PostController {
     }
 
     private Post describe(UUID viewer, UUID id) {
-        return jdbc.sql(columns(viewer) + " WHERE p.id = :id").param("viewer", viewer).param("id", id).query(PostController::map).single();
+        return jdbc.sql(columns() + " WHERE p.id = :id").param("viewer", viewer).param("id", id).query(PostController::map).single();
     }
-    private static Post map(java.sql.ResultSet row, int n) throws java.sql.SQLException {
+    static Post map(java.sql.ResultSet row, int n) throws java.sql.SQLException {
         return new Post(row.getObject("id", UUID.class), row.getObject("author_id", UUID.class), row.getString("author_username"), row.getString("author"),
                 row.getString("avatar"), row.getString("media"), row.getString("media_alt"), row.getString("place_id"),
                 row.getString("place_name"), row.getString("caption"), row.getString("hashtags"), row.getString("extra_hashtags"),
-                row.getInt("likes"), row.getInt("comments"), row.getInt("shares"), row.getInt("saves"),
-                row.getString("video_src"), row.getString("visibility"), row.getObject("created_at", OffsetDateTime.class),
+                row.getInt("likes"), row.getInt("comments"), row.getInt("shares"), row.getInt("saves"), row.getInt("views"),
+                VideoIdentity.protectedUrl(row.getObject("id", UUID.class), row.getString("video_src")),
+                row.getString("visibility"), row.getObject("created_at", OffsetDateTime.class),
                 row.getBoolean("liked"), row.getBoolean("saved"));
     }
     private static CommentItem mapComment(java.sql.ResultSet row, int n) throws java.sql.SQLException {

@@ -1,5 +1,5 @@
 import { useLogout } from '../../../features/auth/useLogout'
-import { Bell, ChevronRight, CircleHelp, Globe, Languages, LockKeyhole, LogOut, Shield, ShieldCheck, Store, UserRound } from 'lucide-react'
+import { Bell, ChevronRight, CircleHelp, Flag, Globe, Languages, LockKeyhole, LogOut, Shield, ShieldCheck, Store, UserRound } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { settingsPath, shopSettingsPath } from '../../../features/settings/accountPreferences'
@@ -12,6 +12,7 @@ const userGroups = [
       { label: 'Chỉnh sửa hồ sơ', icon: UserRound, path: 'edit-profile' },
       { label: 'Đổi mật khẩu', icon: LockKeyhole, path: 'password' },
       { label: 'Quyền riêng tư', icon: Shield, path: 'privacy' },
+      { label: 'Lịch sử bị tố cáo', icon: Flag, path: 'report-history' },
     ],
   },
   {
@@ -38,6 +39,7 @@ const shopGroups = [
       { label: 'Bảo mật', icon: ShieldCheck, path: 'security' },
       { label: 'Ngôn ngữ & khu vực', icon: Globe, path: 'language' },
       { label: 'Quyền riêng tư & dữ liệu', icon: LockKeyhole, path: 'privacy' },
+      { label: 'Lịch sử bị tố cáo', icon: Flag, path: 'report-history' },
       { label: 'Trung tâm trợ giúp', icon: CircleHelp, path: 'help' },
     ],
   },

@@ -5,7 +5,7 @@ import { AuthBrand, AuthButton } from './AuthControls'
 import { AuthLayout } from '../layout/AuthLayout'
 import { FormField } from '../../../shared/forms/FormField'
 import { PasswordField } from './PasswordFields'
-import { ownShopOverviewPath, setShopOwner } from '../../../features/profile/shop/shopProfileData'
+import { setShopOwner } from '../../../features/profile/shop/shopProfileData'
 import { authApi, authMessage } from '../../../features/auth/authApi'
 import { setAuthSession } from '../../../features/auth/authSession'
 
@@ -41,10 +41,9 @@ export default function Login() {
           setPending(true)
           try {
             const session = await authApi.login(String(fields.get('email')), String(fields.get('password')))
-            const role = session.user.role
-            setShopOwner(role === 'SHOP_OWNER')
             setAuthSession(session)
-            navigate(role === 'ADMIN' ? '/admin' : role === 'SHOP_OWNER' ? ownShopOverviewPath : '/home', { replace: true })
+            setShopOwner(false)
+            navigate(session.user.role === 'ADMIN' ? '/admin' : '/home', { replace: true })
           } catch (cause) {
             setError(authMessage(cause))
           } finally {

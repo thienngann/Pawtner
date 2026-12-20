@@ -1,3 +1,4 @@
+import type { DayHours } from '../profile/shop/shopRegistration'
 import type { Appointment, AppointmentDetails } from './bookingTypes'
 import { shopToday } from './shopBookingData'
 import type { ShopAppointment } from './shopBookingData'
@@ -9,9 +10,10 @@ const timeZone = 'Asia/Ho_Chi_Minh'
 export const money = new Intl.NumberFormat('vi-VN')
 export type Slot = { day: string; time: string }
 export type AppointmentAction =
-  | { type: 'confirm' | 'start' | 'finish' }
+  | { type: 'confirm' | 'start' }
+  | { type: 'finish'; patch?: Partial<ShopAppointment> }
   | { type: 'cancel'; details: NonNullable<AppointmentDetails['cancellation']> }
-  | { type: 'move'; slot: Slot }
+  | { type: 'move'; slot: Slot; reason?: string }
 
 export const displayDay = (value: string) => value.split('-').reverse().join('/')
 export const currentDay = () => new Intl.DateTimeFormat('sv-SE', { timeZone }).format(new Date())
@@ -44,11 +46,12 @@ export function weekday(day: string) {
   return (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7
 }
 
-export function slotAvailable(slot: Slot, duration: number, items: ShopAppointment[], ignoreId?: string) {
+export function slotAvailable(slot: Slot, duration: number, items: ShopAppointment[], ignoreId?: string, hoursForDay?: DayHours[]) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(slot.day) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(slot.time)) return false
   const date = new Date(`${slot.day}T${slot.time}:00+07:00`)
   if (!Number.isFinite(date.getTime()) || date.getTime() <= Date.now()) return false
-  const hours = getShopHours(readPublishedShop(), weekday(slot.day))
+  const hours = hoursForDay?.length ? hoursForDay.find(({ isoDay }) => isoDay === weekday(slot.day) + 1) : getShopHours(readPublishedShop(), weekday(slot.day))
+  if (!hours) return false
   const start = timeMinutes(slot.time)
   const end = start + duration
   if (start < timeMinutes(hours.opensAt) || end > timeMinutes(hours.closesAt)) return false
@@ -61,13 +64,14 @@ export function slotAvailable(slot: Slot, duration: number, items: ShopAppointme
   })
 }
 
-export function availableSlots(day: string, appointment: ShopAppointment, items: ShopAppointment[]) {
-  const hours = getShopHours(readPublishedShop(), weekday(day))
+export function availableSlots(day: string, appointment: ShopAppointment, items: ShopAppointment[], hoursForDay?: DayHours[]) {
+  const hours = hoursForDay?.length ? hoursForDay.find(({ isoDay }) => isoDay === weekday(day) + 1) : getShopHours(readPublishedShop(), weekday(day))
+  if (!hours) return []
   const duration = appointmentDuration(appointment)
   const slots: Slot[] = []
   for (let start = timeMinutes(hours.opensAt); start + duration <= timeMinutes(hours.closesAt); start += 30) {
     const slot = { day, time: formatTime(start) }
-    if (formatSlot(slot) !== appointment.date && slotAvailable(slot, duration, items, appointment.id)) slots.push(slot)
+    if (formatSlot(slot) !== appointment.date && slotAvailable(slot, duration, items, appointment.id, hoursForDay)) slots.push(slot)
   }
   return slots
 }

@@ -13,6 +13,7 @@ export type InboxItem = {
 export const NotificationContext = createContext<{
   items: InboxItem[]
   unreadCount: number
+  shopReviewQueueVersion: number
   loading: boolean
   error: string
   inboxUnavailable: string

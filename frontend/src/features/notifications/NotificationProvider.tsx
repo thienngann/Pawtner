@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { readModeration } from '../moderation/moderation'
 import { useAuthSession } from '../auth/authSession'
-import { notificationApi, notificationPath, type NotificationItem, type NotificationPreferences } from './notificationApi'
+import { notifyAppointmentsChanged, notifyBookingNotification } from '../booking/appointmentEvents'
+import { bookingAppointmentId, notificationApi, notificationTargetPath, type NotificationItem, type NotificationPreferences } from './notificationApi'
 import { NotificationContext } from './notificationContext'
 import { useNotificationStream } from './useNotificationStream'
 
@@ -25,6 +26,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 function NotificationSession({ email, user, children }: { email: string; user?: string; children: ReactNode }) {
   const [items, setItems] = useState<NotificationItem[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
+  const [shopReviewQueueVersion, setShopReviewQueueVersion] = useState(0)
   const [cursor, setCursor] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -162,8 +164,11 @@ function NotificationSession({ email, user, children }: { email: string; user?: 
     }
   }, [email, retry, refreshCount, refreshPreferences])
 
+  const refreshShopReviewQueue = () => setShopReviewQueueVersion((version) => version + 1)
   useNotificationStream(user, () => {
     retry()
+    refreshShopReviewQueue()
+    notifyAppointmentsChanged()
     if (!savingPreferences) void refreshPreferences()
   }, (item) => {
     if (seen.current.has(item.id)) return
@@ -175,10 +180,14 @@ function NotificationSession({ email, user, children }: { email: string; user?: 
     if (document.visibilityState === 'visible' && (preferences?.inAppEnabled ?? true)) {
       setToasts((current) => [...current.slice(-2), item])
     }
+    if (item.type === 'BOOKING') {
+      notifyAppointmentsChanged()
+      notifyBookingNotification({ title: item.title, body: item.body, appointmentId: bookingAppointmentId(item.data) })
+    }
     if (inboxRequest.current) inboxUpdates.current.set(item.id, item)
     setItems((current) => merge([item], current))
     void refreshCount()
-  })
+  }, refreshShopReviewQueue)
 
   function markLocal(ids: string[]) {
     setLocalRead((current) => [...new Set([...current, ...ids])])
@@ -249,10 +258,11 @@ function NotificationSession({ email, user, children }: { email: string; user?: 
           body: item.body,
           time: new Date(item.createdAt).toLocaleString('vi-VN'),
           unread: item.readAt === null,
-          to: notificationPath(item.url) ?? undefined,
+          to: notificationTargetPath(item) ?? undefined,
         })),
       ],
       unreadCount: unreadCount + localUnread.length,
+      shopReviewQueueVersion,
       loading,
       error,
       inboxUnavailable: !user ? 'Đăng nhập để xem thông báo.' : '',

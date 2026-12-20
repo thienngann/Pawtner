@@ -1,4 +1,5 @@
 import { useSearchParams } from 'react-router-dom'
+import { useAuthSession } from '../features/auth/authSession'
 import { readPreference } from '../features/settings/accountPreferences'
 import useDesktopViewport from '../shared/layout/useDesktopViewport'
 import ShopBooking from './shop/booking/ShopBooking'
@@ -10,6 +11,8 @@ export default function BookingRoute() {
   const desktop = useDesktopViewport()
   const requestedId = searchParams.get('appointment')
 
-  if (!readPreference('shop-owner', false)) return <CustomerBooking requestedId={requestedId} />
-  return desktop ? <DesktopOwnerBooking requestedId={requestedId} /> : <ShopBooking requestedId={requestedId} />
+  const session = useAuthSession()
+  const isShopOwnerMode = session?.user.role === 'SHOP_OWNER' && readPreference('shop-owner', false)
+  if (!isShopOwnerMode) return <CustomerBooking key={session?.user.id} requestedId={requestedId} />
+  return desktop ? <DesktopOwnerBooking key={session.user.id} requestedId={requestedId} /> : <ShopBooking key={session.user.id} requestedId={requestedId} />
 }

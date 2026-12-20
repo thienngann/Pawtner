@@ -11,9 +11,12 @@ node_modules
 dist
 dist-ssr
 *.local
+
+# Local environment files. Track only the templates.
 .env
-/backend/target/
-.env
+.env.*
+!.env.example
+
 /backend/target/
 /backend/uploads/
 

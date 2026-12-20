@@ -1,6 +1,6 @@
 import petsIcon from '../../assets/desktop-home/pets.png'
 import shorthairImg from '../../assets/search/shorthair.jpg'
-import type { DesktopFeedItem } from '../feed/feedData'
+import { resolveAssetUrl, type DesktopFeedItem } from '../feed/feedData'
 import { getDevSocialUser } from '../profile/socialApi'
 import type { MapPlace } from '../places/mapPlaces'
 
@@ -117,17 +117,6 @@ export function searchPostsApi(q: string, filters: Record<string, string>, signa
   return fetchJson<PostSearchItem[]>(`/api/posts/search?${params}`, signal)
 }
 
-export async function sendFriendRequestApi(recipientId: string) {
-  const devUserId = getDevSocialUser()
-  if (!devUserId) return false
-  const response = await fetch('/api/friend-requests', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Dev-User-Id': devUserId },
-    body: JSON.stringify({ recipientId, note: null }),
-  })
-  return response.ok || response.status === 409
-}
-
 export function toFeedItem(item: PostSearchItem): DesktopFeedItem {
   return {
     id: item.id,
@@ -135,8 +124,8 @@ export function toFeedItem(item: PostSearchItem): DesktopFeedItem {
     liked: item.liked,
     saved: item.saved,
     author: item.author,
-    avatar: item.avatar || petsIcon,
-    media: item.media || shorthairImg,
+    avatar: resolveAssetUrl(item.avatar, petsIcon),
+    media: resolveAssetUrl(item.media, shorthairImg),
     mediaAlt: item.mediaAlt || item.caption || item.author,
     placeId: item.placeId ? (item.placeId as MapPlace['id']) : undefined,
     placeName: item.placeName ?? undefined,
@@ -147,7 +136,7 @@ export function toFeedItem(item: PostSearchItem): DesktopFeedItem {
     comments: item.comments,
     shares: item.shares,
     saves: item.saves,
-    videoSrc: item.videoSrc || '',
+    videoSrc: resolveAssetUrl(item.videoSrc, ''),
     createdAt: item.createdAt,
   }
 }

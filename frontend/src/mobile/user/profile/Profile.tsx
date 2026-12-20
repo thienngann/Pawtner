@@ -1,12 +1,14 @@
-import PostFeedViewer from '../../shared/feed/PostFeedViewer'
-import { useAuthSession } from '../../../features/auth/authSession'
 import SavedPosts from '../../shared/profile/SavedPosts'
-import { Bookmark, Check, Grid2X2, Heart, MapPin, Menu, PawPrint, Settings, UserRoundMinus, UserRoundPlus, X } from 'lucide-react'
+import PostFeedViewer from '../../shared/feed/PostFeedViewer'
+import { Bookmark, Check, Flag, Grid2X2, Heart, MapPin, Menu, PawPrint, Settings, UserRoundMinus, UserRoundPlus, X } from 'lucide-react'
 import { useCallback, useEffect, useState, type MouseEvent, type ReactNode } from 'react'
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { readBlockedAccounts, readPreference, setAccountBlocked, settingsPath, shopSettingsPath } from '../../../features/settings/accountPreferences'
 import { readAccountEmail } from '../../../features/profile/accountEmail'
-import { petCarePawPawId, places } from '../../../features/places/mapPlaces'
+import { useAuthSession } from '../../../features/auth/authSession'
+import { places } from '../../../features/places/mapPlaces'
+import { readShopAppointments } from '../../../features/booking/shopBookingStore'
+import { shopCustomerConversationId } from '../../../features/booking/shopBookingChat'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import { AuthLayout } from '../../shared/layout/AuthLayout'
 import AccountSettings from '../../shared/settings/AccountSettings'
@@ -24,20 +26,28 @@ import ProfileAccountActions from '../../shared/profile/ProfileAccountActions'
 import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
 import { petsPath } from '../../../features/pets/petProfileStore'
 import { readSamplePostReactions, samplePostPreview } from '../../../features/feed/samplePostReactions'
-import { accountId as getAccountId, findProfile, friends, incomingFriendRequests, isFriend, likedProfileVideos, otherAccountFriends, ownAccountId, ownProfile, profileVideos, publicProfileVideos, readFriendshipChanges, saveFriendshipChanges, withFriendInvite, withoutFriend, withoutFriendInvite } from '../../../features/profile/user/profileData'
+import { fetchFeedPosts, fetchUserLikedPostsApi, fetchUserPostsApi, fetchUserSavedPostsApi, type DesktopFeedItem } from '../../../features/feed/feedData'
+import { accountId as getAccountId, findProfile, friends, incomingFriendRequests, isFriend, likedProfileVideos, ownAccountId, ownProfile, profileVideos, readFriendshipChanges, saveFriendshipChanges, withFriendInvite, withoutFriend, withoutFriendInvite } from '../../../features/profile/user/profileData'
 import { getDevSocialUser, initialsFromName, isUuid, resolveBackendUserId, socialApi, SocialApiError, type FriendRequestDto, type ProfileDto, type PublicProfileDto } from '../../../features/profile/socialApi'
 
-const videosTab = `Video: ${profileVideos.length}` as const
-const tabs = [videosTab, 'Đã lưu', 'Đã thích'] as const
 const desktopTabs = ['Bài đăng', 'Đã lưu', 'Đã thích'] as const
 const desktopTabIcons = { 'Bài đăng': Grid2X2, 'Đã lưu': Bookmark, 'Đã thích': Heart }
+
+function formatSlugName(slug: string) {
+  return slug
+    .split('-')
+    .filter(Boolean)
+    .map((word) => word[0].toUpperCase() + word.slice(1))
+    .join(' ')
+}
 
 export default function Profile({ showSettings = false, showFriends = false }: { showSettings?: boolean; showFriends?: boolean }) {
   const { accountId } = useParams()
   const desktop = useDesktopViewport()
   const shopOwner = readPreference('shop-owner', false)
-  const devUser = useAuthSession()?.user.id ?? getDevSocialUser()
-  if (devUser && accountId === devUser) return <Navigate to={showFriends ? '/profile/friends' : '/profile'} replace />
+  const sessionUser = useAuthSession()?.user
+  const devUser = sessionUser?.id ?? getDevSocialUser()
+  if (accountId && devUser && (accountId === devUser || resolveBackendUserId(accountId) === devUser || accountId.replace(/^@/, '').toLowerCase() === sessionUser?.username?.toLowerCase())) return <Navigate to={showFriends ? '/profile/friends' : '/profile'} replace />
   if (showFriends && accountId === ownAccountId) return <Navigate to="/profile/friends" replace />
   if (showFriends && !desktop) return <Friends />
   if (accountId === shopAccountId) return showFriends
@@ -45,7 +55,6 @@ export default function Profile({ showSettings = false, showFriends = false }: {
     : <Navigate to={shopOwner ? ownShopProfilePath : publicShopProfilePath} replace />
   if (accountId) {
     const shop = places.find(({ name }) => getAccountId(name) === accountId)
-    if (desktop && shop?.id === petCarePawPawId) return <Navigate to="/map" replace />
     if (shop) return showFriends
       ? <OwnerShopProfile visitor showFriends place={shop} />
       : <Navigate to={`/shops/${shop.id}/profile`} replace />
@@ -53,18 +62,31 @@ export default function Profile({ showSettings = false, showFriends = false }: {
   if (!accountId && shopOwner) {
     return <Navigate to={showSettings ? shopSettingsPath : ownShopProfilePath} replace />
   }
-  return <UserProfile key={accountId} showSettings={showSettings} showFriends={showFriends} desktop={desktop} />
+  return <UserProfile key={`${accountId ?? ''}:${devUser ?? ''}`} showSettings={showSettings} showFriends={showFriends} desktop={desktop} devUser={devUser} />
 }
 
-function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boolean; showFriends: boolean; desktop: boolean }) {
+function UserProfile({ showSettings, showFriends, desktop, devUser }: {
+  showSettings: boolean
+  showFriends: boolean
+  desktop: boolean
+  devUser?: string
+}) {
   const { accountId } = useParams()
+  const location = useLocation()
   const navigate = useNavigate()
-  const devUser = useAuthSession()?.user.id ?? getDevSocialUser()
+  const shopOwner = readPreference('shop-owner', false)
   const mappedUuid = resolveBackendUserId(accountId)
   const useOwnApi = Boolean(devUser && !accountId)
-  const useOtherApi = Boolean(devUser && accountId && (Boolean(mappedUuid) || !findProfile(accountId)))
+  const useOtherApi = Boolean(devUser && accountId)
 
-  const [tab, setTab] = useState<(typeof tabs)[number]>(videosTab)
+  const [ownApiPosts, setOwnApiPosts] = useState<DesktopFeedItem[]>([])
+  const [ownApiLikedPosts, setOwnApiLikedPosts] = useState<DesktopFeedItem[]>([])
+  const [ownApiSavedPosts, setOwnApiSavedPosts] = useState<DesktopFeedItem[]>([])
+  const [publicApiPosts, setPublicApiPosts] = useState<DesktopFeedItem[]>([])
+  const [publicApiLikedPosts, setPublicApiLikedPosts] = useState<DesktopFeedItem[]>([])
+  const [publicApiSavedPosts, setPublicApiSavedPosts] = useState<DesktopFeedItem[]>([])
+  const ownVideosTab = `Video: ${useOwnApi ? ownApiPosts.length : profileVideos.length}` as const
+  const [tab, setTab] = useState<string>(ownVideosTab)
   const [friendship, setFriendship] = useState(readFriendshipChanges)
   const [blockedIds, setBlockedIds] = useState(readBlockedAccounts)
   const [accountActionsAnchor, setAccountActionsAnchor] = useState<DOMRect>()
@@ -77,6 +99,7 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
   const [ownApiProfile, setOwnApiProfile] = useState<ProfileDto | null>(null)
   const [ownApiFriendCount, setOwnApiFriendCount] = useState<number | null>(null)
   const [publicApiProfile, setPublicApiProfile] = useState<PublicProfileDto | null>(null)
+  const [publicApiFriendCount, setPublicApiFriendCount] = useState<number | null>(null)
   const [apiProfileUnavailable, setApiProfileUnavailable] = useState(false)
   const [apiConnected, setApiConnected] = useState(false)
   const [apiOutgoing, setApiOutgoing] = useState<FriendRequestDto | null>(null)
@@ -86,23 +109,63 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
   const [busyAction, setBusyAction] = useState(false)
   const [apiError, setApiError] = useState('')
 
+  const loadOwnReactionPosts = useCallback(async (userId: string, signal?: AbortSignal) => {
+    const [myLikedPosts, mySavedPosts] = await Promise.all([
+      fetchUserLikedPostsApi(userId, undefined, signal),
+      fetchUserSavedPostsApi(userId, undefined, signal),
+    ])
+    if (signal?.aborted) return
+    if (Array.isArray(myLikedPosts) && Array.isArray(mySavedPosts)) {
+      setOwnApiLikedPosts(myLikedPosts)
+      setOwnApiSavedPosts(mySavedPosts)
+      return
+    }
+    const feedPosts = await fetchFeedPosts(1, 50)
+    if (signal?.aborted) return
+    setOwnApiLikedPosts(Array.isArray(myLikedPosts) ? myLikedPosts : feedPosts.filter((post) => post.liked))
+    setOwnApiSavedPosts(Array.isArray(mySavedPosts) ? mySavedPosts : feedPosts.filter((post) => post.saved))
+  }, [])
+
   const loadOwnApi = useCallback(async (signal?: AbortSignal) => {
     if (!useOwnApi || !devUser) return
     setLoadingApi(true)
     setApiError('')
     try {
-      const [me, myFriends] = await Promise.all([
+      const [me, myFriends, myPosts] = await Promise.all([
         socialApi.getOwnProfile(devUser, signal),
         socialApi.listFriends(devUser, signal),
+        fetchUserPostsApi(devUser, undefined, signal),
+        loadOwnReactionPosts(devUser, signal),
       ])
       if (signal?.aborted) return
       setOwnApiProfile(me)
       setOwnApiFriendCount(myFriends.length)
+      if (Array.isArray(myPosts)) {
+        setOwnApiPosts(myPosts)
+      }
     } catch (cause) {
       if (!signal?.aborted) setApiError(cause instanceof Error ? cause.message : 'Không thể tải hồ sơ.')
     } finally {
       if (!signal?.aborted) setLoadingApi(false)
     }
+  }, [useOwnApi, devUser, loadOwnReactionPosts])
+
+  useEffect(() => {
+    if (!useOwnApi || !devUser) return
+    const handleFeedUpdated = (event: Event) => {
+      const createdPost = (event as CustomEvent<{ post?: DesktopFeedItem }>).detail?.post
+      if (createdPost && (!createdPost.authorId || createdPost.authorId === devUser)) {
+        setOwnApiPosts((prev) => {
+          if (prev.some((item) => item.id === createdPost.id)) return prev
+          return [createdPost, ...prev]
+        })
+      }
+      void fetchUserPostsApi(devUser).then((latest) => {
+        if (Array.isArray(latest)) setOwnApiPosts(latest)
+      })
+    }
+    window.addEventListener('pawtner:feed-updated', handleFeedUpdated)
+    return () => window.removeEventListener('pawtner:feed-updated', handleFeedUpdated)
   }, [useOwnApi, devUser])
 
   const loadOtherApi = useCallback(async (signal?: AbortSignal) => {
@@ -112,7 +175,7 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
     setApiProfileUnavailable(false)
     try {
       const [profileResult, friendsList, outgoingList, incomingList, blocksList] = await Promise.all([
-        socialApi.getPublicProfile(devUser, accountId, signal).then(
+        socialApi.getPublicProfile(devUser, mappedUuid ?? accountId, signal).then(
           (value) => ({ ok: true as const, value }),
           (cause) => ({ ok: false as const, cause }),
         ),
@@ -135,8 +198,39 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
       setApiIncoming(incomingList.find((entry) => matchesTarget(entry.requester)) ?? null)
       if (profileResult.ok) {
         setPublicApiProfile(profileResult.value)
+        const targetProfile = profileResult.value
+        const [theirPosts, theirLikedPosts, theirSavedPosts, theirFriends] = await Promise.all([
+          fetchUserPostsApi(targetProfile.id, undefined, signal),
+          targetProfile.canViewLikedVideos
+            ? fetchUserLikedPostsApi(targetProfile.id, undefined, signal)
+            : Promise.resolve([]),
+          targetProfile.canViewSavedVideos
+            ? fetchUserSavedPostsApi(targetProfile.id, undefined, signal)
+            : Promise.resolve([]),
+          socialApi.listProfileFriends(devUser, targetProfile.id, signal).then(
+            (value) => ({ ok: true as const, value }),
+            (cause) => ({ ok: false as const, cause }),
+          ),
+        ])
+        if (!signal?.aborted) {
+          setPublicApiFriendCount(theirFriends.ok ? theirFriends.value.length : null)
+          if (!theirFriends.ok) setApiError('Không thể tải số lượng bạn bè.')
+        }
+        if (!signal?.aborted && Array.isArray(theirPosts)) {
+          setPublicApiPosts(theirPosts)
+        }
+        if (!signal?.aborted && Array.isArray(theirLikedPosts)) {
+          setPublicApiLikedPosts(theirLikedPosts)
+        }
+        if (!signal?.aborted && Array.isArray(theirSavedPosts)) {
+          setPublicApiSavedPosts(theirSavedPosts)
+        }
       } else if (profileResult.cause instanceof SocialApiError && profileResult.cause.status === 404) {
         setPublicApiProfile(null)
+        setPublicApiFriendCount(null)
+        setPublicApiPosts([])
+        setPublicApiLikedPosts([])
+        setPublicApiSavedPosts([])
         setApiProfileUnavailable(true)
       } else {
         throw profileResult.cause
@@ -159,15 +253,85 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
     return () => controller.abort()
   }, [useOwnApi, useOtherApi, loadOwnApi, loadOtherApi])
 
+  useEffect(() => {
+    if (!useOwnApi && !useOtherApi) return
+    const controller = new AbortController()
+    const handleReactionsUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<{ postId?: string; likes?: number; liked?: boolean }>).detail
+      if (detail?.postId && typeof detail.likes === 'number' && typeof detail.liked === 'boolean') {
+        const { postId, likes, liked } = detail
+        const updateList = (posts: DesktopFeedItem[]) =>
+          posts.some((post) => post.id === postId && (post.likes !== likes || post.liked !== liked))
+            ? posts.map((post) => (post.id === postId ? { ...post, likes, liked } : post))
+            : posts
+        setOwnApiPosts(updateList)
+        setOwnApiLikedPosts(updateList)
+        setOwnApiSavedPosts(updateList)
+        setPublicApiPosts(updateList)
+        setPublicApiLikedPosts(updateList)
+        setPublicApiSavedPosts(updateList)
+      }
+      if (useOwnApi && devUser) {
+        void loadOwnReactionPosts(devUser, controller.signal)
+      } else if (useOtherApi && publicApiProfile) {
+        void Promise.all([
+          publicApiProfile.canViewLikedVideos
+            ? fetchUserLikedPostsApi(publicApiProfile.id, undefined, controller.signal)
+            : Promise.resolve([]),
+          publicApiProfile.canViewSavedVideos
+            ? fetchUserSavedPostsApi(publicApiProfile.id, undefined, controller.signal)
+            : Promise.resolve([]),
+        ]).then(([liked, saved]) => {
+          if (controller.signal.aborted) return
+          if (Array.isArray(liked)) setPublicApiLikedPosts(liked)
+          if (Array.isArray(saved)) setPublicApiSavedPosts(saved)
+        })
+      }
+    }
+    window.addEventListener('pawtner:post-reactions-updated', handleReactionsUpdated)
+    const handleViewsUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<{ postId?: string; views?: number }>).detail
+      if (!detail?.postId || typeof detail.views !== 'number') return
+      const updateList = (prev: DesktopFeedItem[]) =>
+        prev.map((item) => (item.id === detail.postId ? { ...item, views: detail.views } : item))
+      setOwnApiPosts(updateList)
+      setOwnApiLikedPosts(updateList)
+      setOwnApiSavedPosts(updateList)
+      setPublicApiPosts(updateList)
+      setPublicApiLikedPosts(updateList)
+      setPublicApiSavedPosts(updateList)
+    }
+    window.addEventListener('pawtner:post-views-updated', handleViewsUpdated)
+    return () => {
+      controller.abort()
+      window.removeEventListener('pawtner:post-reactions-updated', handleReactionsUpdated)
+      window.removeEventListener('pawtner:post-views-updated', handleViewsUpdated)
+    }
+  }, [useOwnApi, useOtherApi, devUser, publicApiProfile, loadOwnReactionPosts])
+
   const targetUuid = publicApiProfile?.id ?? mappedUuid
 
   if (accountId === ownAccountId || (devUser && targetUuid === devUser)) return <Navigate to="/profile" replace />
 
-  const mockProfile = accountId ? findProfile(accountId) : {
-    ...ownProfile,
-    name: savedProfile?.name ?? ownProfile.name,
-    image: savedProfile?.avatar ?? ownProfile.image,
-  }
+  const stateCustomerName = typeof (location.state as { customerName?: unknown } | null)?.customerName === 'string'
+    ? String((location.state as { customerName: string }).customerName).trim()
+    : ''
+  const matchedCustomerBooking = accountId
+    ? readShopAppointments().find((item) => getAccountId(item.customer) === accountId)
+    : undefined
+  const resolvedFallbackName = stateCustomerName || matchedCustomerBooking?.customer || (accountId ? formatSlugName(accountId) : 'Người dùng')
+
+  const mockProfile = accountId
+    ? findProfile(accountId) ?? {
+        name: resolvedFallbackName,
+        initials: initialsFromName(resolvedFallbackName),
+        image: undefined,
+      }
+    : {
+        ...ownProfile,
+        name: savedProfile?.name ?? ownProfile.name,
+        image: savedProfile?.avatar ?? ownProfile.image,
+      }
   if (!useOwnApi && !useOtherApi && !mockProfile) return <Navigate to="/profile" replace />
   if (useOtherApi && !loadingApi && !publicApiProfile && !apiProfileUnavailable && !apiError && !mockProfile && !isUuid(accountId ?? '')) {
     return <Navigate to="/profile" replace />
@@ -202,14 +366,55 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
   const canViewSavedVideos = !accountId || Boolean(useOtherApi && publicApiProfile?.canViewSavedVideos)
   const canViewLikedVideos = !accountId || Boolean(useOtherApi && publicApiProfile?.canViewLikedVideos)
   const canViewSavedPlaces = !accountId || Boolean(useOtherApi && publicApiProfile?.canViewSavedPlaces)
-  const visibleTabs = tabs.filter((item) => (item !== 'Đã lưu' || canViewSavedVideos) && (item !== 'Đã thích' || canViewLikedVideos))
-  const visibleDesktopTabs = desktopTabs.filter((item) => (item !== 'Đã lưu' || canViewSavedVideos) && (item !== 'Đã thích' || canViewLikedVideos))
-  const activeTab = visibleTabs.includes(tab) ? tab : videosTab
+
+  const mapFeedPostToGridItem = (post: DesktopFeedItem) => ({
+    id: post.id,
+    image: post.media,
+    alt: post.mediaAlt,
+    views: post.views ?? 0,
+    post,
+  })
+  const mappedOwnApiVideos = ownApiPosts.map(mapFeedPostToGridItem)
+  const mappedPublicApiVideos = publicApiPosts.map(mapFeedPostToGridItem)
+  const ownPrimaryVideos = useOwnApi ? mappedOwnApiVideos : profileVideos
+  const primaryTabLabel = `Video: ${accountId ? mappedPublicApiVideos.length : ownPrimaryVideos.length}` as const
+  const mobileTabs = [primaryTabLabel, 'Đã lưu', 'Đã thích'] as const
+  const lockedTabs = desktopTabs.filter((item) => (
+    (item === 'Đã lưu' && !canViewSavedVideos) || (item === 'Đã thích' && !canViewLikedVideos)
+  ))
+  const isVideoTabSelected = tab !== 'Đã lưu' && tab !== 'Đã thích'
+  const activeTab = isVideoTabSelected ? primaryTabLabel : tab
+  const activeTabLocked = lockedTabs.some((item) => item === activeTab)
   const isSavedTab = activeTab === 'Đã lưu'
-  const ownReactionVideos = reactions.liked ? [samplePostPreview, ...likedProfileVideos] : likedProfileVideos
-  const videos = activeTab === videosTab
-    ? accountId ? publicProfileVideos : profileVideos
-    : accountId ? [] : ownReactionVideos
+  const reactionVideos = likedProfileVideos
+  const hasSamplePost = reactions[isSavedTab ? 'saved' : 'liked']
+  const ownReactionVideos = useOwnApi
+    ? (isSavedTab ? ownApiSavedPosts : ownApiLikedPosts).map(mapFeedPostToGridItem)
+    : (hasSamplePost && samplePostPreview.post ? [samplePostPreview, ...reactionVideos] : reactionVideos)
+  const publicReactionVideos = (isSavedTab ? publicApiSavedPosts : publicApiLikedPosts).map(mapFeedPostToGridItem)
+  const videos = activeTabLocked
+    ? []
+    : isVideoTabSelected
+      ? accountId ? mappedPublicApiVideos : ownPrimaryVideos
+      : accountId ? publicReactionVideos : ownReactionVideos
+  const petShortcut = accountId && (
+    <ProfileShortcut icon={PawPrint} title="Xem hồ sơ thú cưng" locked={!canViewPets}
+      to={`/profile/${encodeURIComponent(accountId)}/pets`} />
+  )
+  const displayedPosts = accountId ? publicApiPosts : ownApiPosts
+  const totalPostLikes = displayedPosts.reduce((sum, item) => sum + (item.likes ?? 0), 0)
+  const formattedLikes = new Intl.NumberFormat('vi-VN').format(totalPostLikes)
+  const totalPostViews = displayedPosts.reduce((sum, item) => sum + (item.views ?? 0), 0)
+  const formattedViews = new Intl.NumberFormat('vi-VN').format(totalPostViews)
+
+  const customerBookings = accountId && shopOwner
+    ? readShopAppointments().filter((item) => getAccountId(item.customer) === accountId)
+    : []
+  const stateConversationId = typeof (location.state as { conversationId?: unknown } | null)?.conversationId === 'string'
+    ? String((location.state as { conversationId: string }).conversationId)
+    : undefined
+  const customerChatId = stateConversationId
+    ?? (matchedCustomerBooking ? shopCustomerConversationId(matchedCustomerBooking) : undefined)
 
   const ownMockFriendCount = [...friends, ...incomingFriendRequests.filter(({ name }) => (friendship.accepted ?? []).includes(getAccountId(name)))]
     .filter(({ name }) => {
@@ -219,7 +424,7 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
   const friendCount = useOwnApi && ownApiFriendCount !== null
     ? ownApiFriendCount
     : accountId
-      ? isUuid(accountId) ? 0 : otherAccountFriends(accountId, desktop).filter(({ name }) => !blockedIds.includes(getAccountId(name))).length
+      ? publicApiFriendCount ?? 0
       : ownMockFriendCount
 
   function updateFriendship(next: typeof friendship) {
@@ -268,6 +473,7 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
       setApiIncoming(null)
       if (accept) {
         setApiConnected(true)
+        setPublicApiFriendCount((current) => current === null ? null : current + 1)
         setNotice({ message: `Kết bạn thành công với ${profile.name}.` })
       } else {
         setNotice({ message: `Đã từ chối lời mời kết bạn của ${profile.name}.` })
@@ -286,6 +492,7 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
     try {
       await socialApi.unfriend(devUser, targetUuid)
       setApiConnected(false)
+      setPublicApiFriendCount((current) => current === null ? null : Math.max(0, current - 1))
       setFriendDialog(undefined)
       setNotice({ message: `Đã hủy kết bạn với ${profile.name}.` })
     } catch (cause) {
@@ -341,7 +548,7 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
   }
 
   function switchRole() {
-    navigate(switchToShopAccount(), { replace: showSettings })
+    void switchToShopAccount().then((path) => navigate(path, { replace: showSettings }))
   }
 
   function openMenu(event: MouseEvent<HTMLButtonElement>) {
@@ -420,8 +627,8 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
           bio={bio}
           friendsPath={friendsPath}
           friendCount={friendCount}
-          views={accountId ? '9,7K' : '1,2M'}
-          likes={accountId ? '824' : '8,6K'}
+          views={formattedViews}
+          likes={formattedLikes}
           desktop={desktop}
         />
 
@@ -429,7 +636,7 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
           <div className="desktop-profile-actions">
             {accountId ? (
               <>
-                {canViewPets && <ProfileShortcut icon={PawPrint} title="Xem hồ sơ thú cưng" to={`/profile/${accountId}/pets`} />}
+                {petShortcut}
                 {canViewSavedPlaces && <ProfileShortcut icon={MapPin} title="Địa điểm đã lưu" to={`/profile/${accountId}/saved-places`} />}
                 {useOtherApi && apiIncoming ? (
                   <>
@@ -451,6 +658,7 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
               <>
                 <ProfileShortcut icon={PawPrint} title="Hồ sơ thú cưng" to={petsPath} />
                 <ProfileShortcut icon={MapPin} title="Địa điểm đã lưu" to="/profile/saved-places" />
+                <ProfileShortcut icon={Flag} title="Lịch sử bị tố cáo" to={`${settingsPath}/report-history`} />
               </>
             )}
             <Button size="icon" variant="outline" aria-label={accountId ? 'Menu hồ sơ' : 'Cài đặt tài khoản'}
@@ -460,7 +668,7 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
           </div>
         ) : accountId ? (
           <ProfileShortcuts narrowGap>
-            {canViewPets && <ProfileShortcut icon={PawPrint} title="Xem hồ sơ thú cưng" to={`/profile/${accountId}/pets`} />}
+            {petShortcut}
             {canViewSavedPlaces && <ProfileShortcut icon={MapPin} title="Địa điểm đã lưu" to={`/profile/${accountId}/saved-places`} />}
             {useOtherApi && apiIncoming ? (
               <ProfileShortcut icon={Check} title="Chấp nhận lời mời" disabled={busyAction} onClick={() => void resolveApiIncoming(true)} />
@@ -477,26 +685,59 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
           </ProfileShortcuts>
         )}
       </div>
+
+      {shopOwner && accountId && (customerBookings.length > 0 || customerChatId) && (
+        <section aria-label="Thông tin khách hàng tại cửa hàng" className="mx-4 mt-3 rounded-hero border border-auth-line bg-auth-cream/40 p-3.5 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-cocoa">Lịch hẹn của khách tại cửa hàng</h2>
+            {customerChatId && (
+              <Link to={`/chat/${encodeURIComponent(customerChatId)}`} className="font-bold text-cocoa hover:underline">
+                Quay lại đoạn chat
+              </Link>
+            )}
+          </div>
+          {customerBookings.length > 0 ? (
+            <ul className="mt-2 space-y-1.5">
+              {customerBookings.map((booking) => (
+                <li key={booking.id} className="flex flex-wrap items-center justify-between gap-2 rounded-field bg-white px-3 py-2">
+                  <div>
+                    <p className="font-bold text-ink">{booking.pet} · {booking.service}</p>
+                    <p className="text-muted">#{booking.reference ?? booking.id} · {booking.date}</p>
+                  </div>
+                  <span className="rounded-pill bg-auth-cream px-2.5 py-0.5 font-bold text-cocoa">{booking.status}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-1.5 text-muted">Khách hàng đang trao đổi qua tin nhắn với cửa hàng.</p>
+          )}
+        </section>
+      )}
+
       <FriendshipNotice notice={notice} onDismiss={() => setNotice(undefined)} />
       {desktop ? (
-        <UnderlineTabs label="Nội dung hồ sơ" items={visibleDesktopTabs} selected={activeTab === videosTab ? 'Bài đăng' : activeTab}
-          onChange={(item) => setTab(item === 'Bài đăng' ? videosTab : item)} icons={desktopTabIcons} variant="profile" className="desktop-profile-tabs" />
+        <UnderlineTabs label="Nội dung hồ sơ" items={desktopTabs} selected={isVideoTabSelected ? 'Bài đăng' : activeTab}
+          onChange={(item) => setTab(item === 'Bài đăng' ? primaryTabLabel : item)} icons={desktopTabIcons} lockedItems={lockedTabs} variant="profile" className="desktop-profile-tabs" />
       ) : (
-        <UnderlineTabs label="Nội dung hồ sơ" items={visibleTabs} selected={activeTab} onChange={setTab} variant="profile" className="mt-2.5 border-b border-auth-line" />
+        <UnderlineTabs label="Nội dung hồ sơ" items={mobileTabs} selected={activeTab} onChange={setTab} lockedItems={lockedTabs} variant="profile" className="mt-2.5 border-b border-auth-line" />
       )}
-      {isSavedTab ? <SavedPosts key={targetUuid} desktop={desktop} owner={targetUuid} /> :
-        videos.length ? <VideoGrid desktop={desktop} videos={videos} onSelectVideo={setViewerIndex} /> : (
-      <p role="status" className="px-4 py-8 text-sm text-muted">Chưa có video đã thích.</p>
+      {isSavedTab && !activeTabLocked && (!accountId || targetUuid) ? <SavedPosts key={targetUuid} desktop={desktop} owner={accountId ? targetUuid : undefined} /> : videos.length ? <VideoGrid desktop={desktop} videos={videos} onSelectVideo={setViewerIndex} /> : (
+        <p role="status" className="px-4 py-8 text-sm text-muted">
+          {isVideoTabSelected ? 'Chưa có bài đăng nào.' : loadingApi ? 'Đang tải video…' : activeTabLocked
+            ? isSavedTab ? 'Danh sách video đã lưu là riêng tư.' : 'Danh sách video đã thích là riêng tư.'
+            : isSavedTab ? 'Chưa có video đã lưu.' : 'Chưa có video đã thích.'}
+        </p>
       )}
     </>,
     <>
-      {showFriends && <Friends desktopAccount={{ name: profile.name, email }} onFriendshipChange={setFriendship} onApiFriendsChange={useOwnApi ? setOwnApiFriendCount : undefined} />}
+      {showFriends && <Friends desktopAccount={{ name: profile.name, email }} onFriendshipChange={setFriendship} onApiFriendsChange={useOwnApi ? setOwnApiFriendCount : setPublicApiFriendCount} />}
       {accountId && accountActionsAnchor && (
         <ProfileAccountActions
           anchor={accountActionsAnchor}
           key={accountId}
           accountId={accountId}
           backendUserId={targetUuid}
+          username={publicApiProfile?.username}
           initialBlocked={useOtherApi ? apiBlockedByMe : isBlockedLocal}
           onBlockChange={(blocked) => {
             setBlockedIds(readBlockedAccounts())
@@ -538,11 +779,11 @@ function UserProfile({ showSettings, showFriends, desktop }: { showSettings: boo
           }
         }} />
       )}
-      {viewerIndex !== null && (
+      {viewerIndex !== null && !activeTabLocked && (
         <PostFeedViewer
           desktop={desktop}
           initialIndex={viewerIndex}
-          posts={videos.map(({ post }) => activeTab === videosTab
+          posts={videos.map(({ post }) => isVideoTabSelected
             ? { ...post, author: profile.name, avatar: profile.image ?? post.avatar }
             : post)}
           onClose={() => setViewerIndex(null)}

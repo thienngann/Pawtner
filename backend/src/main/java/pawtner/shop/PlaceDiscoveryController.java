@@ -31,7 +31,7 @@ public class PlaceDiscoveryController {
     public record Page<T>(List<T> items, int page, boolean hasMore) {}
     public record Saved(UUID shopId, boolean available, String name, String imageUrl, Boolean openNow,
             Boolean acceptingBookings, BigDecimal averageRating, Long reviewCount,
-            String description, String address, String openingHours, String phone) {}
+            String description, String address, String openingHours, String phone, String category) {}
 
     private static ApiException invalid(String message) {
         return new ApiException(HttpStatus.BAD_REQUEST, "BAD_REQUEST", message);
@@ -201,7 +201,7 @@ public class PlaceDiscoveryController {
         UUID user = viewer.required(request);
         var profile = social.publicProfile(user, accountId);
         if (!profile.canViewSavedPlaces()) {
-            throw new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Không tìm thấy danh sách đã lưu.");
+            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Người dùng này chưa chia sẻ địa điểm đã lưu.");
         }
         return saved(profile.id(), page, size, user.equals(profile.id()));
     }
@@ -210,7 +210,7 @@ public class PlaceDiscoveryController {
         pageBounds(page,size);
         var rows=jdbc.sql("""
                 SELECT sp.shop_id, s.id IS NOT NULL AS available,s.name,s.image_url,s.open_now,
-                       s.accepting_bookings,s.average_rating,s.review_count,s.description,s.address,s.opening_hours,s.phone
+                       s.accepting_bookings,s.average_rating,s.review_count,s.description,s.address,s.opening_hours,s.phone,s.category
                 FROM saved_places sp LEFT JOIN public_shops s ON s.id=sp.shop_id
                 WHERE sp.user_id=? AND (? OR s.id IS NOT NULL)
                 ORDER BY sp.created_at DESC,sp.shop_id LIMIT ? OFFSET ?

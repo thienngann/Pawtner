@@ -1,7 +1,12 @@
-import { ChevronDown, X } from 'lucide-react'
+import { ChevronDown, History, X } from 'lucide-react'
 import { useId, useState } from 'react'
 import { readBlockedAccounts, setAccountBlocked } from '../../../features/settings/accountPreferences'
-import { getDevSocialUser, resolveBackendUserId, socialApi } from '../../../features/profile/socialApi'
+import { getDevSocialUser, isUuid, resolveBackendUserId, socialApi } from '../../../features/profile/socialApi'
+import { sendReport } from '../../../features/moderation/moderation'
+import { ModerationApiError, submitReportApi } from '../../../features/moderation/moderationApi'
+import { signedInEmail } from '../../../features/moderation/session'
+import { resolveUserEmail } from '../../../features/feed/feedData'
+import { ReportHistoryPanel } from '../../../features/moderation/ReportHistoryPanel'
 import ProfileDialog from './ProfileDialog'
 import OptionsDialog, { optionRowClass } from '../../../shared/ui/OptionsDialog'
 import reportIcon from '../../../assets/desktop-home/report.svg'
@@ -17,7 +22,21 @@ const reportReasons = [
   'Lý do khác',
 ]
 
-function AccountReport({ name, initials, email, image, onClose }: {
+function AccountReport({
+  accountId,
+  backendUserId,
+  username,
+  isShop = false,
+  name,
+  initials,
+  email,
+  image,
+  onClose,
+}: {
+  accountId: string
+  backendUserId?: string
+  username?: string
+  isShop?: boolean
   name: string
   initials: string
   email: string
@@ -26,14 +45,77 @@ function AccountReport({ name, initials, email, image, onClose }: {
 }) {
   const reasonId = useId()
   const noteId = useId()
-  const [sent, setSent] = useState(false)
+  const [sentMessage, setSentMessage] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
 
   return (
-    <ProfileDialog title="Báo cáo tài khoản" onClose={onClose}>
-      {sent ? (
-        <p role="status" className="px-4 py-8 text-center text-sm font-semibold">Đã gửi báo cáo (mô phỏng).</p>
+    <ProfileDialog title={isShop ? 'Báo cáo cửa hàng' : 'Báo cáo tài khoản'} onClose={onClose}>
+      {sentMessage ? (
+        <p role="status" className="px-4 py-8 text-center text-sm font-semibold">{sentMessage}</p>
       ) : (
-        <form onSubmit={(event) => { event.preventDefault(); setSent(true) }} className="flex flex-col gap-4 px-4 pb-3 pt-8">
+        <form
+          onSubmit={async (event) => {
+            event.preventDefault()
+            if (busy) return
+            const reporter = signedInEmail() || resolveUserEmail()
+            if (!reporter) {
+              setError('Đăng nhập để gửi báo cáo.')
+              return
+            }
+            const form = new FormData(event.currentTarget)
+            const reason = String(form.get('reason') ?? '').trim()
+            const note = String(form.get('note') ?? '').trim()
+            if (!reason) return
+            const apiTargetId = isShop
+              ? (isUuid(accountId) ? accountId : undefined)
+              : (backendUserId && isUuid(backendUserId) ? backendUserId : (isUuid(accountId) ? accountId : undefined))
+            if (apiTargetId) {
+              setBusy(true)
+              setError('')
+              try {
+                await submitReportApi({
+                  targetType: isShop ? 'SHOP' : 'ACCOUNT',
+                  targetId: apiTargetId,
+                  reason,
+                  details: note,
+                })
+                setSentMessage('Đã gửi báo cáo. Bạn sẽ nhận được kết quả trong Thông báo.')
+              } catch (cause) {
+                if (cause instanceof ModerationApiError && cause.status === 409) {
+                  setSentMessage(isShop ? 'Bạn đã báo cáo cửa hàng này.' : 'Bạn đã báo cáo tài khoản này.')
+                } else {
+                  setError(cause instanceof Error ? cause.message : 'Không thể gửi báo cáo. Vui lòng thử lại.')
+                }
+              } finally {
+                setBusy(false)
+              }
+              return
+            }
+            try {
+              const saved = sendReport(
+                {
+                  id: isShop ? `shop:${accountId}` : `account:${accountId}`,
+                  kind: isShop ? 'shop' : 'account',
+                  author: name,
+                  avatar: image,
+                  authorId: backendUserId || accountId,
+                  authorUsername: username,
+                  shopId: isShop ? accountId : undefined,
+                  email: email.includes('@') ? email : undefined,
+                  text: note || reason,
+                },
+                reporter,
+                reason,
+                note,
+              )
+              setSentMessage(saved ? 'Đã gửi báo cáo. Bạn sẽ nhận được kết quả trong Thông báo.' : 'Bạn đã báo cáo tài khoản này.')
+            } catch {
+              setError('Không thể gửi báo cáo. Vui lòng thử lại.')
+            }
+          }}
+          className="flex flex-col gap-4 px-4 pb-3 pt-8"
+        >
           <div className="mb-3 flex items-center gap-3">
             {image
               ? <img src={image} alt="" className="size-11 shrink-0 rounded-full object-cover" />
@@ -63,16 +145,20 @@ function AccountReport({ name, initials, email, image, onClose }: {
               <p id={`${noteId}-hint`} className="mt-1 text-[10px] text-muted">Tối đa 500 ký tự</p>
             </div>
           </div>
-          <Button type="submit" size="compact" className="self-end !min-h-8 px-2.5 !text-[13px] max-lg:!min-h-10 max-lg:px-4">Xác nhận báo cáo</Button>
+          {error && <p role="alert" className="text-xs font-semibold text-booking-danger">{error}</p>}
+          <Button type="submit" disabled={busy} size="compact" className="self-end !min-h-8 px-2.5 !text-[13px] max-lg:!min-h-10 max-lg:px-4">{busy ? 'Đang gửi…' : 'Xác nhận báo cáo'}</Button>
         </form>
       )}
     </ProfileDialog>
   )
 }
 
-export default function ProfileAccountActions({ accountId, backendUserId, name, initials, image, email, initialBlocked, onBlockChange, onClose, anchor }: {
+export default function ProfileAccountActions({ accountId, backendUserId, username, isShop = false, localOnly = false, name, initials, image, email, initialBlocked, onBlockChange, onClose, anchor }: {
   accountId: string
   backendUserId?: string
+  username?: string
+  isShop?: boolean
+  localOnly?: boolean
   name: string
   initials: string
   image?: string
@@ -83,9 +169,9 @@ export default function ProfileAccountActions({ accountId, backendUserId, name, 
   onClose: () => void
 }) {
   const devUser = getDevSocialUser()
-  const targetUuid = backendUserId ?? resolveBackendUserId(accountId)
+  const targetUuid = localOnly ? undefined : backendUserId ?? resolveBackendUserId(accountId)
   const useApi = Boolean(devUser && targetUuid)
-  const [view, setView] = useState<'menu' | 'confirm' | 'report'>('menu')
+  const [view, setView] = useState<'menu' | 'confirm' | 'report' | 'history'>('menu')
   const [blockedIds, setBlockedIds] = useState(readBlockedAccounts)
   const [apiBlocked, setApiBlocked] = useState(Boolean(initialBlocked))
   const [busy, setBusy] = useState(false)
@@ -121,7 +207,40 @@ export default function ProfileAccountActions({ accountId, backendUserId, name, 
   }
 
   if (view === 'report') {
-    return <AccountReport name={name} initials={initials} email={email} image={image} onClose={onClose} />
+    return (
+      <AccountReport
+        accountId={accountId}
+        backendUserId={targetUuid}
+        username={username}
+        isShop={isShop}
+        name={name}
+        initials={initials}
+        email={email}
+        image={image}
+        onClose={onClose}
+      />
+    )
+  }
+
+  if (view === 'history') {
+    return (
+      <ProfileDialog title={isShop ? 'Lịch sử bị tố cáo của cửa hàng' : 'Lịch sử bị tố cáo'} wide onClose={onClose}>
+        <div className="max-h-[68dvh] overflow-y-auto px-4 py-4">
+          <ReportHistoryPanel
+            criteria={{
+              id: targetUuid ?? accountId,
+              email: email.includes('@') ? email : undefined,
+              username: username || (email.startsWith('@') ? email.slice(1) : undefined),
+              name,
+              shopId: isShop ? accountId : undefined,
+            }}
+            entityLabel={name}
+            entityKind={isShop ? 'shop' : 'account'}
+            onNavigate={onClose}
+          />
+        </div>
+      </ProfileDialog>
+    )
   }
 
   if (view === 'confirm') {
@@ -146,10 +265,14 @@ export default function ProfileAccountActions({ accountId, backendUserId, name, 
     <OptionsDialog label="tài khoản" onClose={onClose}
       className="bottom-auto right-auto w-[216px]"
       style={{
-        top: Math.max(8, Math.min(anchor.bottom + 8, window.innerHeight - 124)),
+        top: Math.max(8, Math.min(anchor.bottom + 8, window.innerHeight - 168)),
         left: `clamp(8px, calc(${anchor.right}px - 216px), calc(100% - 224px))`,
       }}
     >
+      <button type="button" onClick={() => setView('history')} className={optionRowClass}>
+        <History size={16} className="shrink-0" aria-hidden="true" />
+        Lịch sử bị tố cáo
+      </button>
       <button type="button" onClick={() => setView('report')} className={optionRowClass}>
         <img src={reportIcon} alt="" className="size-4 shrink-0" />
         Báo cáo

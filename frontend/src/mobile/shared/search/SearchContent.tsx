@@ -1,24 +1,27 @@
+import { useSavedPlaces } from '../../../features/places/savedPlaces'
+import { PlaceSaveButton } from '../profile/SavedPlaceList'
+import ShopFinder from './ShopFinder'
 import PostFeedViewer from '../feed/PostFeedViewer'
-import { Check, ChevronLeft, Heart, Play, Search as SearchIcon, SlidersHorizontal, Star, UserRoundCheck, UserRoundPlus, X } from 'lucide-react'
+import { BookmarkPlus, Check, ChevronLeft, Funnel, Heart, Play, Search as SearchIcon, Star, UserRoundCheck, UserRoundPlus, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import searchShop from '../../../assets/desktop-home/search-shop.png'
 import searchPlay from '../../../assets/desktop-home/search-play.svg'
+import { getAuthSession } from '../../../features/auth/authSession'
 import { accountProfile } from '../../../features/profile/user/profileData'
-import { initialsFromName } from '../../../features/profile/socialApi'
+import { getDevSocialUser, initialsFromName, socialApi } from '../../../features/profile/socialApi'
 import pawPrint from '../../../assets/paw-print.svg'
 import { AuthLayout } from '../layout/AuthLayout'
 import InitialAvatar from '../../../shared/ui/InitialAvatar'
 import SearchFilter from './SearchFilter'
-import ShopFinder from './ShopFinder'
 import SearchBar from '../../../shared/ui/SearchBar'
 import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
 import { normalizeSearch } from '../../../shared/utils/normalizeSearch'
-import { PlaceSaveButton } from '../profile/SavedPlaceList'
-import { useSavedPlaces } from '../../../features/places/savedPlaces'
-import { shopDetailsPath } from '../../../features/shops/shopApi'
-import { searchPostsApi, searchShopsApi, searchUsersApi, sendFriendRequestApi, toFeedItem, type PostSearchItem, type ShopSearchItem, type UserSearchItem } from '../../../features/search/searchApi'
+import { shopProfilePath } from '../../../features/shops/shopApi'
+import { isFollowingShop, toggleShopFollowing } from '../../../features/shops/shopFollowing'
+import { searchPostsApi, searchShopsApi, searchUsersApi, toFeedItem, type PostSearchItem, type ShopSearchItem, type UserSearchItem } from '../../../features/search/searchApi'
+import { FriendInviteDialog } from '../../user/profile/FriendshipDialogs'
 import { readRecentSearches, rememberSearch, saveRecentSearches } from './searchHistory'
 
 const categories = ['Tất cả', 'Người dùng', 'Video', 'Cửa hàng']
@@ -29,42 +32,74 @@ function formatDaysAgo(isoDate: string) {
   return Number.isNaN(diffDays) || diffDays === 0 ? 'Hôm nay' : `${diffDays} ngày trước`
 }
 
-function ResultProfile({ shopSave, name, image, initials, isShop = false, desktop, to, usePlaceholder = false, initialActive = false, friendLabel, onAction, children }: {
+function ResultProfile({ name, image, initials, shopId, userId, desktop, to, searchBackTo, usePlaceholder = false, requestSent = false, alreadyFriend = false, saved, children }: {
   name: string
   image?: string
   initials?: string
-  isShop?: boolean
+  shopId?: string
+  userId?: string
   desktop: boolean
   to?: string
+  searchBackTo?: string
   usePlaceholder?: boolean
-  shopSave?: ReactNode
-  initialActive?: boolean
-  friendLabel?: string
-  onAction?: () => Promise<boolean> | void
+  requestSent?: boolean
+  alreadyFriend?: boolean
+  saved?: boolean
   children?: ReactNode
 }) {
-  const [active, setActive] = useState(initialActive)
-  const alreadyFriend = !isShop && friendLabel === 'Bạn bè'
+  const isShop = Boolean(shopId)
+  const linkState = searchBackTo ? { searchBackTo } : undefined
+  const [active, setActive] = useState(() => Boolean(shopId && isFollowingShop(shopId)))
+  const [inviteOpen, setInviteOpen] = useState(false)
+  const [sendingInvite, setSendingInvite] = useState(false)
+  const [inviteError, setInviteError] = useState('')
+  const pending = !isShop && (requestSent || active)
 
-  async function handleAction() {
-    if (alreadyFriend) return
-    if (onAction) {
-      const ok = await onAction()
-      if (ok === false) return
+  function handleAction() {
+    if (shopId) {
+      try {
+        setActive(toggleShopFollowing(shopId))
+      } catch {
+        // Keep the current state if the browser cannot save the change.
+      }
+      return
     }
-    setActive((current) => !current)
+    setInviteError('')
+    setInviteOpen(true)
   }
 
-  const actionIcon = alreadyFriend
+  async function sendInvite(note: string) {
+    if (!userId || sendingInvite) return
+    const senderId = getAuthSession()?.user.id ?? getDevSocialUser()
+    if (!senderId) {
+      setInviteError('Bạn cần đăng nhập để gửi lời mời kết bạn.')
+      return
+    }
+    setSendingInvite(true)
+    setInviteError('')
+    try {
+      await socialApi.sendFriendRequest(senderId, userId, note)
+      setActive(true)
+      setInviteOpen(false)
+    } catch (error) {
+      setInviteError(error instanceof Error ? error.message : 'Không thể gửi lời mời kết bạn.')
+    } finally {
+      setSendingInvite(false)
+    }
+  }
+
+  const actionIcon = isShop
+    ? active ? <Check size={17} aria-hidden="true" /> : <BookmarkPlus size={17} aria-hidden="true" />
+    : alreadyFriend
       ? <UserRoundCheck size={18} aria-hidden="true" />
-      : active
+      : pending
         ? <Check size={17} aria-hidden="true" />
         : <UserRoundPlus size={18} aria-hidden="true" />
 
   return (
     <section className={desktop ? 'search-profile-card' : 'px-3.5'}>
       <div className={`${desktop ? '' : 'mt-2 '}flex items-center gap-2.5 pr-1.5`}>
-        <Link to={to ?? accountProfile(name)} aria-label={`Xem hồ sơ ${name}`} className="shrink-0 rounded-full focus-visible:outline-amber">
+        <Link to={to ?? accountProfile(name)} state={linkState} aria-label={`Xem hồ sơ ${name}`} className="shrink-0 rounded-full focus-visible:outline-amber">
           {image ? (
             <img src={image} alt="" className={`${desktop ? 'size-14' : 'size-[45px]'} rounded-full ${usePlaceholder && !desktop ? 'bg-auth-tab object-contain p-2' : 'object-cover'}`} />
           ) : (
@@ -73,22 +108,32 @@ function ResultProfile({ shopSave, name, image, initials, isShop = false, deskto
         </Link>
         <div className="min-w-0 flex-1">
           <h3 className="text-sm font-semibold">
-            {to ? <Link to={to}>{name}</Link> : name}
+            {to ? <Link to={to} state={linkState}>{name}</Link> : name}
           </h3>
           <div className={`text-xs font-medium ${isShop ? 'mt-0.5' : 'mt-1'}`}>{children}</div>
         </div>
-        {isShop ? shopSave : <button
+        <button
           type="button"
-          disabled={alreadyFriend}
-          aria-label={`Kết bạn với ${name}`}
-          aria-pressed={active || alreadyFriend}
+          disabled={alreadyFriend || pending}
+          aria-label={isShop ? `Theo dõi ${name}` : alreadyFriend || pending ? undefined : `Kết bạn với ${name}`}
+          aria-haspopup={userId && !alreadyFriend && !pending ? 'dialog' : undefined}
+          aria-pressed={isShop ? active : alreadyFriend || pending}
           onClick={handleAction}
-          className={`desktop-action inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-pill border border-transparent px-3.5 text-sm font-bold transition-colors hover:brightness-95 aria-pressed:border-amber aria-pressed:bg-auth-cream aria-pressed:text-cocoa disabled:opacity-80 ${isShop ? 'bg-cocoa text-white' : 'bg-amber text-ink'}`}
+          className="desktop-action inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-pill border border-transparent bg-amber px-3.5 text-sm font-bold text-white transition-colors hover:brightness-95 aria-pressed:border-amber aria-pressed:bg-auth-cream aria-pressed:text-cocoa disabled:opacity-80"
         >
           {actionIcon}
-          {friendLabel ?? (active ? 'Đã gửi lời mời' : 'Kết bạn')}
-        </button>}
+          {isShop ? (active ? 'Đang theo dõi' : 'Theo dõi') : alreadyFriend ? 'Bạn bè' : pending ? 'Đã gửi lời mời' : 'Kết bạn'}
+        </button>
+        {shopId && <PlaceSaveButton id={shopId} name={name} saved={saved} />}
       </div>
+      {inviteOpen && (
+        <FriendInviteDialog
+          busy={sendingInvite}
+          error={inviteError}
+          onClose={() => { if (!sendingInvite) setInviteOpen(false) }}
+          onSend={sendInvite}
+        />
+      )}
     </section>
   )
 }
@@ -204,13 +249,10 @@ export default function SearchContent({ desktop, autoFocus = false, panel = fals
       aria-haspopup="dialog"
       aria-expanded={filterOpen}
       onClick={() => setFilterOpen((open) => !open)}
-      className={desktop
-        ? `relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-pill border px-3 text-xs font-bold transition-colors focus-visible:outline-amber ${filterOpen || hasFilters ? 'border-amber bg-auth-cream/60 text-cocoa' : 'border-auth-line bg-white text-ink hover:border-amber/60 hover:bg-auth-cream/30'}`
-        : `relative grid size-8 shrink-0 place-items-center rounded-full transition-colors focus-visible:outline-amber ${filterOpen || hasFilters ? 'bg-auth-cream/70 text-cocoa' : 'text-ink'}`}
+      className={`relative grid shrink-0 place-items-center rounded-full transition-colors focus-visible:outline-amber ${desktop ? 'size-10 border' : 'size-8'} ${filterOpen || hasFilters ? 'border-amber bg-auth-cream/70 text-cocoa' : 'border-auth-line text-ink hover:bg-auth-cream/30'}`}
     >
-      <SlidersHorizontal size={desktop ? 15 : 18} strokeWidth={2.1} aria-hidden="true" />
-      {desktop && <span>Bộ lọc</span>}
-      {hasFilters && <span aria-hidden="true" className={desktop ? 'size-1.5 rounded-full bg-amber' : 'absolute right-1 top-1 size-1.5 rounded-full bg-amber'} />}
+      <Funnel size={18} aria-hidden="true" />
+      {hasFilters && <span aria-hidden="true" className="absolute right-1 top-1 size-1.5 rounded-full bg-amber" />}
     </button>
   )
   const mobileHeader = !desktop && (
@@ -249,9 +291,9 @@ export default function SearchContent({ desktop, autoFocus = false, panel = fals
                       image={user.avatarUrl || undefined}
                       initials={initialsFromName(user.fullName)}
                       to={`/profile/${user.username || user.id}`}
-                      initialActive={user.requestSent}
-                      friendLabel={user.isFriend ? 'Bạn bè' : undefined}
-                      onAction={user.isFriend ? undefined : () => sendFriendRequestApi(user.id)}
+                      userId={user.id}
+                      requestSent={user.requestSent}
+                      alreadyFriend={user.isFriend}
                     >
                       <span>{user.followerCount.toLocaleString('vi-VN')} Follower · {user.likesCount.toLocaleString('vi-VN')} Lượt thích</span>
                     </ResultProfile>
@@ -265,9 +307,9 @@ export default function SearchContent({ desktop, autoFocus = false, panel = fals
                 <div className={desktop && !panel ? 'search-profile-list' : 'flex flex-col gap-2'}>
                   {matchingShops.map((shop) => (
                     <ResultProfile key={shop.id} desktop={desktop} name={shop.name} image={shop.imageUrl ?? (desktop ? searchShop : pawPrint)}
-                      usePlaceholder={!shop.imageUrl} to={shopDetailsPath(shop.id)} isShop
-                      shopSave={<PlaceSaveButton id={shop.id} name={shop.name}
-                        saved={savedPlaces.items && !savedPlaces.loading ? savedPlaces.items.some(item => item.shopId === shop.id) : undefined} />}>
+                      usePlaceholder={!shop.imageUrl} to={shopProfilePath(shop.id)} shopId={shop.id}
+                      saved={savedPlaces.items && !savedPlaces.loading ? savedPlaces.items.some(item => item.shopId === shop.id) : undefined}
+                      searchBackTo={`/search?${new URLSearchParams({ q: query })}`}>
                       {typeof shop.averageRating === 'number' && (
                         <span className="flex items-center gap-1">
                           <Star size={12} className="fill-cocoa text-cocoa" aria-hidden="true" />

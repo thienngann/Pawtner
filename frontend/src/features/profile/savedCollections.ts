@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { getAuthSession, useAuthSession } from '../auth/authSession'
+import { useAuthSession } from '../auth/authSession'
 import { getDevSocialUser } from './socialApi'
 
 type Collection = 'posts' | 'places'
@@ -16,6 +16,7 @@ function refresh(collection: Collection) {
 
 channel?.addEventListener('message', ({ data }) => {
   if (data === 'posts' || data === 'places') refresh(data)
+  if (data === 'posts') window.dispatchEvent(new Event('pawtner:feed-updated'))
 })
 
 function subscribe(listener: () => void) {
@@ -26,11 +27,6 @@ function subscribe(listener: () => void) {
 export function savedCollectionChanged(collection: Collection) {
   refresh(collection)
   channel?.postMessage(collection)
-}
-
-export function savedRequestHeaders(): Record<string, string> {
-  const devUser = getAuthSession() ? undefined : getDevSocialUser()
-  return devUser ? { 'X-Dev-User-Id': devUser } : {}
 }
 
 export function useSavedCollection<T>(

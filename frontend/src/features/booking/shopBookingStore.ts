@@ -1,7 +1,7 @@
 import { readScheduledAppointments, updateScheduledAppointment } from './scheduledAppointments'
-import { shopBookingSamples, shopToday, type ShopAppointment } from './shopBookingData'
-import { canEditShopRecord, canTransition, dateParts, isoDate } from './shopBookingLogic'
-import { createShopBookingMocks } from './shopBookingMock'
+import type { ShopAppointment } from './shopBookingData'
+import { canEditShopRecord, canTransition, dateParts } from './shopBookingLogic'
+import { notifyAppointmentsChanged } from './appointmentEvents'
 
 const changesKey = 'pawtner-shop-booking-updates'
 const createdKey = 'pawtner-shop-booking-created'
@@ -37,10 +37,10 @@ function readProfile(item: ShopAppointment): ShopAppointment {
   }
 }
 
-export function readShopAppointments(): ShopAppointment[] {
+export function readShopAppointments(includeSamples = true): ShopAppointment[] {
   const created = read<ShopAppointment[]>(createdKey, [])
   const changes = read<Record<string, Partial<ShopAppointment>>>(changesKey, {})
-  const scheduled: ShopAppointment[] = readScheduledAppointments().filter(item => item.shopId === 'petlovers').map(item => {
+  const scheduled: ShopAppointment[] = readScheduledAppointments(includeSamples).filter(item => item.shopId === 'petlovers').map(item => {
     const [time, date] = item.date.split(' • ')
     return readProfile({
       id: item.id, customer: item.customer, phone: item.phone, pet: item.pet, notes: item.notes,
@@ -50,8 +50,7 @@ export function readShopAppointments(): ShopAppointment[] {
       ...(item.status === 'Đã hủy' ? { status: item.status } : {}),
     })
   })
-  const unique = new Map([...shopBookingSamples(), ...createShopBookingMocks(isoDate(shopToday())), ...(Array.isArray(created) ? created : [])].map(item => [item.id, item]))
-  const items = [...unique.values()].map(item => {
+  const items = [...(Array.isArray(created) ? created : [])].map(item => {
     const patch = changes[item.id] ?? {}
     return readProfile({ ...item, ...patch, ...(item.status === 'Đã hủy' ? { status: item.status } : {}) })
   })
@@ -85,8 +84,10 @@ export function updateShopAppointment(id: string, patch: Partial<ShopAppointment
   }
   changes[id] = { ...changes[id], ...update }
   localStorage.setItem(changesKey, JSON.stringify(changes))
+  notifyAppointmentsChanged()
 }
 export function createShopAppointment(item: ShopAppointment) {
   const created = read<ShopAppointment[]>(createdKey, [])
   localStorage.setItem(createdKey, JSON.stringify([item, ...(Array.isArray(created) ? created : [])]))
+  notifyAppointmentsChanged()
 }

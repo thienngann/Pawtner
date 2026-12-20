@@ -59,14 +59,18 @@ class SocialControllerTest {
             String sharedPlaces = "/api/users/" + U1 + "/saved-places";
             jdbc.update("UPDATE shops SET approved_at=now(), activated_at=now() WHERE id=CAST(? AS uuid)", shop);
 
+            jdbc.update("""
+                    UPDATE users SET profile_visibility='PUBLIC',
+                    saved_videos_visibility='PRIVATE', saved_places_visibility='PRIVATE' WHERE id=CAST(? AS uuid)
+                    """, U1);
             mvc.perform(get(ownPosts)).andExpect(status().isUnauthorized());
             mvc.perform(post(postSave).cookie(user)).andExpect(jsonPath("$.saved").value(true));
             mvc.perform(put(ownPlaces + "/" + shop).cookie(user)).andExpect(status().isNoContent());
             mvc.perform(get(ownPosts).cookie(user)).andExpect(jsonPath("$[0].id").value(postId.toString()));
-            mvc.perform(get(ownPosts).cookie(other)).andExpect(jsonPath("$", hasSize(0)));
-            mvc.perform(get(ownPlaces).cookie(other)).andExpect(jsonPath("$.items", hasSize(0)));
-            mvc.perform(get(sharedPosts).cookie(other)).andExpect(status().isNotFound());
-            mvc.perform(get(sharedPlaces).cookie(other)).andExpect(status().isNotFound());
+            mvc.perform(get(ownPosts).cookie(other)).andExpect(jsonPath("$[?(@.id == '%s')]", postId).value(hasSize(0)));
+            mvc.perform(get(ownPlaces).cookie(other)).andExpect(jsonPath("$.items[?(@.shopId == '%s')]", shop).value(hasSize(0)));
+            mvc.perform(get(sharedPosts).cookie(other)).andExpect(jsonPath("$", hasSize(0)));
+            mvc.perform(get(sharedPlaces).cookie(other)).andExpect(status().isForbidden());
 
             jdbc.update("""
                     UPDATE users SET profile_visibility='PUBLIC',
@@ -76,12 +80,12 @@ class SocialControllerTest {
                     .andExpect(jsonPath("$[0].id").value(postId.toString())).andExpect(jsonPath("$[0].saved").value(false));
             mvc.perform(get(sharedPlaces).cookie(other)).andExpect(jsonPath("$.items[0].shopId").value(shop));
             jdbc.update("UPDATE posts SET visibility='PRIVATE' WHERE id=?", postId);
-            mvc.perform(get(sharedPosts).cookie(other)).andExpect(jsonPath("$", hasSize(0)));
+            mvc.perform(get(sharedPosts).cookie(other)).andExpect(jsonPath("$[?(@.id == '%s')]", postId).value(hasSize(0)));
 
             mvc.perform(post(postSave).cookie(user)).andExpect(jsonPath("$.saved").value(false));
             mvc.perform(delete(ownPlaces + "/" + shop).cookie(user)).andExpect(status().isNoContent());
-            mvc.perform(get(ownPosts).cookie(user)).andExpect(jsonPath("$", hasSize(0)));
-            mvc.perform(get(ownPlaces).cookie(user)).andExpect(jsonPath("$.items", hasSize(0)));
+            mvc.perform(get(ownPosts).cookie(user)).andExpect(jsonPath("$[?(@.id == '%s')]", postId).value(hasSize(0)));
+            mvc.perform(get(ownPlaces).cookie(user)).andExpect(jsonPath("$.items[?(@.shopId == '%s')]", shop).value(hasSize(0)));
         });
     }
 
@@ -214,8 +218,8 @@ class SocialControllerTest {
 
             mvc.perform(get("/api/posts/user/{id}", U1).cookie(baoTram))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$", hasSize(1)))
-                    .andExpect(jsonPath("$[0].id").value(publicPostId));
+                    .andExpect(jsonPath("$[?(@.id == '%s')]", publicPostId).value(hasSize(1)))
+                    .andExpect(jsonPath("$[?(@.id == '%s')]", friendsPost.get("id").asText()).value(hasSize(0)));
 
             // 4. Friend requests lifecycle + notifications
             mvc.perform(post("/api/friend-requests").cookie(minhAnh).contentType("application/json")
@@ -315,10 +319,11 @@ class SocialControllerTest {
                     .andExpect(status().isOk());
             mvc.perform(get("/api/pets/owner/{id}", U1).cookie(baoTram))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$", hasSize(2)));
+                    .andExpect(jsonPath("$[?(@.id == '%s')]", U1_PET).value(hasSize(1)));
             mvc.perform(get("/api/posts/user/{id}", U1).cookie(baoTram))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$", hasSize(2)));
+                    .andExpect(jsonPath("$[?(@.id == '%s')]", publicPostId).value(hasSize(1)))
+                    .andExpect(jsonPath("$[?(@.id == '%s')]", friendsPost.get("id").asText()).value(hasSize(1)));
             assertTrue(social.canMessage(UUID.fromString(U2), UUID.fromString(U1)));
 
             // Already friends conflict
@@ -423,7 +428,7 @@ class SocialControllerTest {
             mvc.perform(get("/api/users/{id}/profile", U1).cookie(baoTram)).andExpect(status().isOk());
             mvc.perform(get("/api/pets/owner/{id}", U1).cookie(baoTram))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$", hasSize(2)));
+                    .andExpect(jsonPath("$[?(@.id == '%s')]", U1_PET).value(hasSize(1)));
         });
     }
 

@@ -30,8 +30,47 @@ public class NotificationService {
     public void send(UUID userId, NotificationType type, String title, String body, String url) {
         var settings = preferences.get(userId);
         if (!settings.enabled(type)) return;
+        deliver(userId, type, title, body, url, settings.inAppEnabled());
+    }
+
+    @Transactional
+    public void sendShopReview(UUID userId, String title, String body, String url) {
+        deliver(userId, NotificationType.SYSTEM, title, body, url, preferences.get(userId).inAppEnabled());
+    }
+
+    @Transactional
+    public void sendBookingIdempotent(
+            UUID userId,
+            String title,
+            String body,
+            String url,
+            String dataJson,
+            String eventKey) {
+        var settings = preferences.get(userId);
+        var item = notifications.insertIdempotent(userId, NotificationType.BOOKING, title, body, url, dataJson, eventKey);
+        if (item != null && settings.inAppEnabled() && settings.bookingEnabled()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    streams.publish(userId, item);
+                }
+            });
+        }
+    }
+
+    public void shopReviewQueueChanged() {
+        var admins = notifications.adminIds();
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                admins.forEach(streams::publishShopReviewQueueChange);
+            }
+        });
+    }
+
+    private void deliver(UUID userId, NotificationType type, String title, String body, String url, boolean inAppEnabled) {
         var item = notifications.insert(userId, type, title, body, url);
-        if (settings.inAppEnabled()) {
+        if (inAppEnabled) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {

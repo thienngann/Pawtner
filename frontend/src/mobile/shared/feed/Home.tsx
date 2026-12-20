@@ -1,10 +1,15 @@
-import { useFeedPlayback } from '../../../features/feed/useFeedPlayback'
+import { usePostSaves } from '../../../features/feed/usePostSaves'
+import { releaseVideoOnDetach, useFeedPlayback } from '../../../features/feed/useFeedPlayback'
+import { useVideoFeed } from '../../../features/feed/useVideoFeed'
+import { useAuthSession } from '../../../features/auth/authSession'
+import { VideoLoadingOverlay } from '../../../features/feed/VideoLoadingOverlay'
+import { DoubleTapHeartOverlay, useDoubleTapLike } from '../../../features/feed/DoubleTapHeartOverlay'
 import { contentHidden, demoPost, readModeration, reviseDemoPost } from '../../../features/moderation/moderation'
 import { signedInEmail } from '../../../features/moderation/session'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Bell, Bookmark, Check, Heart, MapPin, MessageSquare, Play, Plus, Search, Send } from 'lucide-react'
-import { Link, useMatch } from 'react-router-dom'
+import { Link, useLocation, useMatch } from 'react-router-dom'
 import { AuthBrand } from '../auth/AuthControls'
 import { AuthLayout } from '../layout/AuthLayout'
 import HomeNavigation from '../layout/HomeNavigation'
@@ -17,21 +22,18 @@ import VideoOptions from './VideoOptions'
 import { readSamplePostReactions, saveSamplePostReactions } from '../../../features/feed/samplePostReactions'
 import { readPreference } from '../../../features/settings/accountPreferences'
 import { accountProfile } from '../../../features/profile/user/profileData'
-import { usePostSaves } from '../../../features/feed/usePostSaves'
 import { useAuthorFriendState } from '../../../features/profile/useAuthorFriendState'
 import DesktopHome from '../../../desktop/user/DesktopHome'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import {
   fetchFeedPosts,
-  formatCreatedAt,
   MOCK_DESKTOP_POSTS,
   resolveUserEmail,
   sharePostApi,
   togglePostLikeApi,
 } from '../../../features/feed/feedData'
+import { RelativeTime } from '../../../features/feed/RelativeTime'
 import type { DesktopFeedItem } from '../../../features/feed/feedData'
-
-const ACTIVE_POST_STORAGE_KEY = 'pawtner:active-post-id'
 
 function untilDeadline(deadline: string) {
   return Date.parse(deadline) - Date.now()
@@ -59,6 +61,16 @@ function PostAction({ label, count, pressed, onClick, children }: {
 }
 
 export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?: boolean }) {
+  const accountId = useAuthSession()?.user.id
+  const location = useLocation()
+  const [visitKey, setVisitKey] = useState(location.key)
+  if (location.pathname === '/home' && location.state?.refreshVideoFeed && visitKey !== location.key) {
+    setVisitKey(location.key)
+  }
+  return <HomeContent key={`${accountId ?? ''}:${visitKey}`} insideOwnerLayout={insideOwnerLayout} />
+}
+
+function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
   const desktop = useDesktopViewport()
   const shopOwner = readPreference('shop-owner', false)
   const moderation = readModeration()
@@ -68,40 +80,49 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
   const unavailable = contentHidden(demoPost.id)
   const showComments = Boolean(useMatch('/home/comments'))
 
-  const [posts, setPosts] = useState<DesktopFeedItem[]>(MOCK_DESKTOP_POSTS)
-  const [activeIndex, setActiveIndex] = useState(0)
+  const feed = useVideoFeed(showComments)
+  const legacy = feed.mode === 'legacy'
+  const [legacyPosts, setLegacyPosts] = useState<DesktopFeedItem[]>(MOCK_DESKTOP_POSTS)
+  const [legacyIndex, setLegacyIndex] = useState(0)
+  const posts = legacy ? legacyPosts : feed.posts
+  const activeIndex = legacy ? legacyIndex : feed.index
+  const setPosts = legacy ? setLegacyPosts : feed.setPosts
+
+  function setActiveIndex(index: number) {
+    if (legacy) setLegacyIndex(index)
+    else if (posts[index]) feed.select(posts[index].id)
+  }
 
   useEffect(() => {
+    if (!legacy) return
+    let active = true
     const reloadFeed = () => {
       void fetchFeedPosts().then((data) => {
-        if (!data || data.length === 0) return
-        setPosts(data)
-        const savedPostId = sessionStorage.getItem(ACTIVE_POST_STORAGE_KEY)
-        if (savedPostId) {
-          const foundIdx = data.findIndex((item) => item.id === savedPostId)
-          if (foundIdx >= 0) setActiveIndex(foundIdx)
-        }
+        if (!active || !data) return
+        setLegacyPosts(data)
       })
     }
     reloadFeed()
     window.addEventListener('pawtner:feed-updated', reloadFeed)
-    return () => window.removeEventListener('pawtner:feed-updated', reloadFeed)
-  }, [])
-
-  const activePost = posts[activeIndex] ?? MOCK_DESKTOP_POSTS[0]
-  const isDemoPost = activePost.id === demoPost.id
-
-  useEffect(() => {
-    if (activePost?.id) {
-      sessionStorage.setItem(ACTIVE_POST_STORAGE_KEY, activePost.id)
+    return () => {
+      active = false
+      window.removeEventListener('pawtner:feed-updated', reloadFeed)
     }
-  }, [activePost?.id])
+  }, [legacy])
+
+  const activePost = posts[activeIndex]
+  const [commentAnchor, setCommentAnchor] = useState<DesktopFeedItem>()
+  useLayoutEffect(() => {
+    if (showComments && !commentAnchor && activePost) setCommentAnchor(activePost)
+    else if (!showComments && commentAnchor) setCommentAnchor(undefined)
+  }, [showComments, activePost, commentAnchor])
+  const commentsTargetPost = showComments ? commentAnchor ?? activePost : activePost
+  const isDemoPost = Boolean(activePost && demoPost && activePost.id === demoPost.id)
 
   const [following, setFollowing] = useState(false)
   const { isOwnAuthor, isAuthorFriendOrSent, toggleAuthorFriend } = useAuthorFriendState()
   const [reactions, setReactions] = useState(readSamplePostReactions)
   const { liked } = reactions
-  const postSaves = usePostSaves()
   const [captionExpanded, setCaptionExpanded] = useState(false)
   const [extraStates, setExtraStates] = useState<
     Record<string, { liked: boolean; saved: boolean; following: boolean; expanded: boolean }>
@@ -129,29 +150,66 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
     return () => window.clearTimeout(timer)
   }, [resolution?.deadline])
 
-  const [shareOpen, setShareOpen] = useState(false)
+  const [sharePostId, setSharePostId] = useState<string | null>(null)
+  const shareOpen = sharePostId !== null
   const [optionsOpen, setOptionsOpen] = useState<boolean | DOMRect>(false)
+  const [optionTargetPost, setOptionTargetPost] = useState<DesktopFeedItem>()
+  function openOptions(anchor: boolean | DOMRect, target = activePost) {
+    if (!target) return
+    setOptionTargetPost(target)
+    setOptionsOpen(anchor)
+  }
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const { unreadCount, retry: refreshNotifications } = useNotifications()
   const [blockedAuthors, setBlockedAuthors] = useState<string[]>([])
 
+  const postSaves = usePostSaves()
   const [paused, setPaused] = useState(false)
   const hold = useRef<{ timer: number; x: number; y: number } | null>(null)
   const didLongPress = useRef(false)
   const streamRef = useRef<HTMLDivElement>(null)
   const slideRefs = useRef<(HTMLElement | null)[]>([])
+  const selectIndex = useRef(setActiveIndex)
+  selectIndex.current = setActiveIndex
+  const lastScrollLayout = useRef({ rendered: false, first: '', length: 0, sessionId: feed.sessionId })
 
-  const [previousIndex, setPreviousIndex] = useState(activeIndex)
-  if (previousIndex !== activeIndex) {
-    setPreviousIndex(activeIndex)
+  const [previousPlaybackKey, setPreviousPlaybackKey] = useState(activePost?.id)
+  if (previousPlaybackKey !== activePost?.id) {
+    setPreviousPlaybackKey(activePost?.id)
     setPaused(false)
   }
 
-  const { progress: videoProgress, seek, videoProps } = useFeedPlayback(
-    activePost.id,
-    !desktop && !paused && !showComments && !shareOpen && !optionsOpen && !notificationsOpen
-      && !(isDemoPost && unavailable) && !blockedAuthors.includes(activePost.author),
+  useLayoutEffect(() => {
+    const container = streamRef.current
+    const first = posts[0]?.id ?? ''
+    const previous = lastScrollLayout.current
+    lastScrollLayout.current = { rendered: Boolean(container), first, length: posts.length, sessionId: feed.sessionId }
+    if (desktop || showComments || !container) return
+    if (previous.rendered && previous.sessionId === feed.sessionId && previous.first === first && previous.length <= posts.length) return
+    const card = slideRefs.current[activeIndex]
+    const start = slideRefs.current[0]
+    if (card && start) container.scrollTop = card.offsetTop - start.offsetTop
+  }, [desktop, showComments, posts.length, posts[0]?.id, activeIndex, feed.sessionId])
+
+  const { progress: videoProgress, buffering, networkError, offline, retry, seek, videoProps } = useFeedPlayback(
+    activePost?.id ?? '',
+    Boolean(activePost?.videoSrc) && (legacy || feed.canPlay) && !desktop && !paused && !showComments && !shareOpen && !optionsOpen && !notificationsOpen && !revisionOpen
+      && !(isDemoPost && unavailable) && !blockedAuthors.includes(activePost?.authorId || activePost?.author || ''),
+    legacy ? undefined : feed.record,
+    legacy ? undefined : feed.watchKey,
   )
+
+  const { hearts, handleVideoTap } = useDoubleTapLike({
+    onSingleTap: () => setPaused((p) => !p),
+    onDoubleTapLike: () => {
+      if (!activePost) return
+      const currentLiked = Boolean(extraStates[activePost.id]?.liked ?? (isDemoPost ? liked : activePost.liked))
+      if (!currentLiked) {
+        if (isDemoPost) toggleReaction('liked')
+        else toggleExtra(activePost.id, 'liked')
+      }
+    },
+  })
 
   useEffect(() => {
     if (desktop || showComments) return
@@ -161,9 +219,9 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (entry.isIntersecting) {
+          if (entry.intersectionRatio >= 0.6) {
             const idx = Number((entry.target as HTMLElement).dataset.index)
-            if (!Number.isNaN(idx)) setActiveIndex(idx)
+            if (!Number.isNaN(idx)) selectIndex.current(idx)
           }
         }
       },
@@ -175,7 +233,7 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
     })
 
     return () => observer.disconnect()
-  }, [desktop, showComments, posts.length])
+  }, [desktop, showComments, posts.length, posts[0]?.id, legacy, feed.sessionId])
 
   const demoCommentCount = 36 + comments.length - sampleComments.length
 
@@ -185,12 +243,20 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
     const next = { ...current, [reaction]: nextValue }
     saveSamplePostReactions(next)
     setReactions(next)
+
+    if (!commentsTargetPost) return
+    const targetId = commentsTargetPost.id
     const userEmail = email || resolveUserEmail()
+
     if (reaction === 'liked') {
-      setPosts((prev) => prev.map((p) => (p.id === activePost.id ? { ...p, likes: Math.max(0, p.likes + (nextValue ? 1 : -1)), liked: nextValue } : p)))
-      void togglePostLikeApi(activePost.id, userEmail).then((res) => {
+      setPosts((prev) =>
+        prev.map((p) =>
+          p.id === targetId ? { ...p, likes: Math.max(0, p.likes + (nextValue ? 1 : -1)), liked: nextValue } : p,
+        ),
+      )
+      void togglePostLikeApi(targetId, userEmail).then((res) => {
         if (res && typeof res.likes === 'number') {
-          setPosts((prev) => prev.map((p) => (p.id === activePost.id ? { ...p, likes: res.likes, liked: res.liked } : p)))
+          setPosts((prev) => prev.map((p) => (p.id === targetId ? { ...p, likes: res.likes, liked: res.liked } : p)))
         }
       })
     }
@@ -207,27 +273,30 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
     const nextValue = !current[field]
     setExtraStates((prev) => ({
       ...prev,
-      [postId]: { ...current, [field]: nextValue },
+      [postId]: { ...(prev[postId] ?? current), [field]: nextValue },
     }))
     const userEmail = email || resolveUserEmail()
     if (field === 'liked') {
-      setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, likes: Math.max(0, p.likes + (nextValue ? 1 : -1)), liked: nextValue } : p)))
+      setPosts((prev) =>
+        prev.map((p) =>
+          p.id === postId ? { ...p, likes: Math.max(0, p.likes + (nextValue ? 1 : -1)), liked: nextValue } : p,
+        ),
+      )
       void togglePostLikeApi(postId, userEmail).then((res) => {
         if (res && typeof res.likes === 'number') {
           setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, likes: res.likes, liked: res.liked } : p)))
-          setExtraStates((prev) => ({ ...prev, [postId]: { ...current, liked: res.liked } }))
+          setExtraStates((prev) => ({ ...prev, [postId]: { ...(prev[postId] ?? current), liked: res.liked } }))
         }
       })
     }
   }
 
-  function triggerShare() {
-    void sharePostApi(activePost.id, email || resolveUserEmail()).then((res) => {
+  function recordShare(targetId: string) {
+    void sharePostApi(targetId, email || resolveUserEmail()).then((res) => {
       if (res && typeof res.shares === 'number') {
-        setPosts((prev) => prev.map((p) => (p.id === activePost.id ? { ...p, shares: res.shares } : p)))
+        setPosts((prev) => prev.map((p) => (p.id === targetId ? { ...p, shares: Math.max(p.shares, res.shares) } : p)))
       }
     })
-    setShareOpen(true)
   }
 
   function addComment(text: string, parent?: Comment) {
@@ -257,18 +326,19 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
     return cancelHold
   }, [])
 
-  const commentsPanel = showComments && (
+  const isCommentsTargetDemo = commentsTargetPost?.id === demoPost.id
+  const commentsPanel = showComments && commentsTargetPost && (
     <PostComments
-      postId={activePost.id}
+      postId={commentsTargetPost.id}
       desktop={desktop}
-      comments={isDemoPost ? comments.filter(({ id }) => !contentHidden(`home-comment:${id}`)) : []}
+      requireSavedComment={!legacy}
+      comments={isCommentsTargetDemo ? comments.filter(({ id }) => !contentHidden(`home-comment:${id}`)) : []}
       onAdd={(text, parent) => {
-        if (isDemoPost) addComment(text, parent)
-        setPosts((prev) => prev.map((p) => (p.id === activePost.id ? { ...p, comments: p.comments + 1 } : p)))
-        window.dispatchEvent(new CustomEvent('pawtner:post-comment-added', { detail: { postId: activePost.id } }))
+        if (isCommentsTargetDemo) addComment(text, parent)
+        setPosts((prev) => prev.map((p) => (p.id === commentsTargetPost.id ? { ...p, comments: p.comments + 1 } : p)))
       }}
       onLike={(id) => {
-        if (isDemoPost) {
+        if (isCommentsTargetDemo) {
           setComments((current) => current.map((item) => {
             if (item.id !== id) return item
             const nextLiked = !item.liked
@@ -277,10 +347,10 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
         }
       }}
       onHide={(id) => {
-        if (isDemoPost) {
+        if (isCommentsTargetDemo) {
           setComments((current) => current.map((item) => item.id === id ? { ...item, hidden: true, threadId: undefined } : item.threadId === id ? { ...item, threadId: undefined } : item))
         }
-        setPosts((prev) => prev.map((p) => (p.id === activePost.id ? { ...p, comments: Math.max(0, p.comments - 1) } : p)))
+        setPosts((prev) => prev.map((p) => (p.id === commentsTargetPost.id ? { ...p, comments: Math.max(0, p.comments - 1) } : p)))
       }}
     />
   )
@@ -291,7 +361,20 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
     </button>
   )
 
-  const isCurrentUnavailableOrBlocked = (isDemoPost && unavailable) || blockedAuthors.includes(activePost.author)
+  const isCurrentUnavailableOrBlocked = (isDemoPost && unavailable)
+    || blockedAuthors.includes(activePost?.authorId || activePost?.author || '')
+
+  const feedNotice = legacy ? (posts.length ? null : <span>Chưa có bài đăng nào.</span>) : (
+    feed.loading ? <span role="status">Đang tải video…</span>
+    : feed.expired ? <button onClick={feed.refresh}>Phiên lướt đã hết hạn. Tải feed mới</button>
+    : feed.loadError || feed.validationError ? (
+      <><span>{feed.loadError || 'Không thể tải video.'}</span><button onClick={feed.retry}>Thử lại</button></>
+    )
+    : feed.freshAvailable ? <button onClick={feed.refresh}>Có bài đăng mới. Làm mới</button>
+    : feed.atEnd && (feed.status === 'NEW_EXHAUSTED' || feed.status === 'END') ? <span>Bạn đã xem hết video mới.</span>
+    : feed.status === 'EMPTY' || !posts.length ? <span>Chưa có video nào.</span>
+    : null
+  )
 
   const mobileHome = !desktop && (showComments ? (
     <main className="flex h-dvh w-full flex-col">
@@ -334,9 +417,16 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
           className="col-start-1 row-start-1 h-full min-h-0 w-full snap-y snap-mandatory overflow-y-auto bg-black [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {posts.map((post, index) => {
+            if (!legacy && Math.abs(index - activeIndex) > 3) {
+              return (
+                <section key={post.id} data-index={index}
+                  ref={(el) => { slideRefs.current[index] = el }}
+                  className="h-full w-full snap-start snap-always bg-black" aria-hidden="true" />
+              )
+            }
             const isDemo = post.id === demoPost.id
             const isPostUnavailable = isDemo && unavailable
-            const isPostBlocked = blockedAuthors.includes(post.author)
+            const isPostBlocked = blockedAuthors.includes(post.authorId || post.author)
             const extra = extraStates[post.id] ?? {
               liked: Boolean(post.liked),
               saved: Boolean(post.saved),
@@ -412,16 +502,27 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
                 className="grid h-full w-full snap-start snap-always overflow-hidden bg-black text-white"
               >
                 {isCurrent ? (
-                  <video
-                    {...videoProps}
-                    crossOrigin="anonymous"
-                    src={post.videoSrc}
-                    poster={post.media}
-                    aria-label={post.mediaAlt}
-                    className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover"
-                  />
+                  <>
+                    <video
+                      {...videoProps}
+                      crossOrigin="anonymous"
+                      src={legacy || feed.canPlay ? post.videoSrc || undefined : undefined}
+                      preload="metadata"
+                      poster={post.media}
+                      aria-label={post.mediaAlt}
+                      className="col-start-1 row-start-1 h-0 min-h-full w-full bg-black object-contain"
+                    />
+                    <VideoLoadingOverlay
+                      buffering={buffering}
+                      networkError={networkError}
+                      offline={offline}
+                      onRetry={retry}
+                      className="pointer-events-none col-start-1 row-start-1 z-20 grid place-items-center"
+                    />
+                    <DoubleTapHeartOverlay hearts={hearts} />
+                  </>
                 ) : (
-                  <img src={post.media} alt={post.mediaAlt} className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover" />
+                  <img loading="lazy" src={post.media} alt={post.mediaAlt} className="col-start-1 row-start-1 h-0 min-h-full w-full bg-black object-contain" />
                 )}
                 <div className="col-start-1 row-start-1 bg-gradient-to-b from-black/30 via-transparent to-black/45" />
                 <button
@@ -439,7 +540,7 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
                         hold.current = null
                         didLongPress.current = true
                         setActiveIndex(index)
-                        setOptionsOpen(true)
+                        openOptions(true, post)
                       }, 500),
                     }
                   }}
@@ -458,10 +559,10 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
                     }
                     if (event.detail === 0) {
                       setActiveIndex(index)
-                      setOptionsOpen(true)
+                      openOptions(true, post)
                       return
                     }
-                    setPaused((p) => !p)
+                    handleVideoTap(event)
                   }}
                   className="col-start-1 row-start-1 grid touch-pan-y select-none place-items-center focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-amber"
                 >
@@ -490,35 +591,39 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
                       </h1>
                       <span className="text-xs font-semibold text-white/85">
                         ·{' '}
-                        <time dateTime={post.createdAt ?? '2025-11-07'}>
-                          {post.createdAt ? formatCreatedAt(post.createdAt) : isDemo ? '07-11-2025' : '28-11-2026'}
-                        </time>
+                        <RelativeTime
+                          value={post.createdAt}
+                          fallback={isDemo ? '07-11-2025' : '28-11-2026'}
+                          fallbackDateTime="2025-11-07"
+                        />
                       </span>
                     </div>
-                    <p className="mt-1 text-[13px] font-medium">{postCaption}</p>
+                    {postCaption && <p className="mt-1 text-[13px] font-medium">{postCaption}</p>}
                     {post.tags && post.tags.length > 0 && (
                       <p className="mt-0.5 text-xs font-semibold text-amber">
                         {post.tags.map((tag: string) => `@${tag}`).join(' ')}
                       </p>
                     )}
                     {isDemo && revision}
-                    <div className="mt-0.5 text-xs font-semibold text-white/80">
-                      <span>{post.hashtags}</span>{' '}
-                      {post.extraHashtags && (
-                        <>
-                          <div id={`caption-details-${post.id}`} hidden={!postExpanded}>{post.extraHashtags}</div>
-                          <button
-                            type="button"
-                            aria-controls={`caption-details-${post.id}`}
-                            aria-expanded={postExpanded}
-                            onClick={() => (isDemo ? setCaptionExpanded((e) => !e) : toggleExtra(post.id, 'expanded'))}
-                            className={postExpanded ? 'block w-full text-right' : 'font-bold text-white'}
-                          >
-                            {postExpanded ? 'ẩn bớt' : '… Xem thêm'}
-                          </button>
-                        </>
-                      )}
-                    </div>
+                    {post.hashtags && (
+                      <div className="mt-0.5 text-xs font-semibold text-white/80">
+                        <span>{post.hashtags}</span>{' '}
+                        {post.extraHashtags && (
+                          <>
+                            <div id={`caption-details-${post.id}`} hidden={!postExpanded}>{post.extraHashtags}</div>
+                            <button
+                              type="button"
+                              aria-controls={`caption-details-${post.id}`}
+                              aria-expanded={postExpanded}
+                              onClick={() => (isDemo ? setCaptionExpanded((e) => !e) : toggleExtra(post.id, 'expanded'))}
+                              className={postExpanded ? 'block w-full text-right' : 'font-bold text-white'}
+                            >
+                              {postExpanded ? 'ẩn bớt' : '… Xem thêm'}
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    )}
                   </div>
                   <aside aria-label="Tương tác với bài đăng" className="mr-0.5 flex shrink-0 flex-col items-center gap-2.5 pb-1.5">
                     <div className="grid justify-items-center">
@@ -547,10 +652,7 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
                     </PostAction>
                     <Link
                       to="/home/comments"
-                      onClick={() => {
-                        sessionStorage.setItem(ACTIVE_POST_STORAGE_KEY, post.id)
-                        setActiveIndex(index)
-                      }}
+                      onClick={() => setActiveIndex(index)}
                       aria-label={`Xem ${postComments} bình luận`}
                       className={actionClass}
                     >
@@ -562,7 +664,7 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
                       count={post.shares}
                       onClick={() => {
                         setActiveIndex(index)
-                        triggerShare()
+                        setSharePostId(post.id)
                       }}
                     >
                       <Send size={24} fill="currentColor" />
@@ -573,7 +675,7 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
                       pressed={postSaved}
                       onClick={postSaves.canSave(post.id) ? () => {
                         void postSaves.toggle(post.id).then(result => {
-                          if (result) setPosts(current => current.map(item => item.id === post.id
+                          if (result) setPosts(posts => posts.map(item => item.id === post.id
                             ? { ...item, saves: result.saves, saved: result.saved } : item))
                         })
                       } : undefined}
@@ -602,6 +704,8 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
     </AuthLayout>
   ))
 
+  const isOptionTargetDemo = optionTargetPost?.id === demoPost.id
+
   return (
     <>
       {!desktop && postSaves.error && <p role="alert" className="fixed inset-x-4 top-4 z-50 rounded-field bg-white p-3 text-sm text-cocoa">{postSaves.error}</p>}
@@ -614,18 +718,38 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
           revision={revision}
           following={following}
           liked={liked}
+
           expanded={captionExpanded}
           commentCount={demoCommentCount}
           comments={commentsPanel}
+          posts={posts}
+          setPosts={setPosts}
+          currentIndex={activeIndex}
+          onIndexChange={setActiveIndex}
+          onNextPage={feed.loadNext}
+          modalOpen={Boolean(optionsOpen) || shareOpen || revisionOpen || notificationsOpen}
+          mediaAllowed={legacy || feed.canPlay}
+          onQualified={legacy ? undefined : feed.record}
+          watchKey={legacy ? undefined : feed.watchKey}
+          notice={feedNotice}
           onFollow={() => setFollowing(!following)}
           onLike={() => toggleReaction('liked')}
+
           onExpand={() => setCaptionExpanded(!captionExpanded)}
-          onShare={triggerShare}
-          onOptions={setOptionsOpen}
+          onShare={setSharePostId}
+          onOptions={openOptions}
           onUnblock={() => setBlockedAuthors((prev) => prev.filter((a) => a !== demoPost.author))}
         />
       ) : (
         mobileHome
+      )}
+      {!desktop && !showComments && feedNotice && (
+        <div className="fixed bottom-20 left-1/2 z-20 flex max-w-[75vw] -translate-x-1/2 flex-wrap justify-center gap-2 rounded-xl bg-black/80 px-3 py-2 text-center text-xs text-white [&_button]:font-bold [&_button]:underline">
+          {feedNotice}
+        </div>
+      )}
+      {feed.warmSource && !shareOpen && !optionsOpen && !revisionOpen && !notificationsOpen && (
+        <video key={feed.warmSource} ref={releaseVideoOnDetach} hidden muted playsInline preload="metadata" src={feed.warmSource} />
       )}
       {!desktop && (
         <Notifications
@@ -672,21 +796,30 @@ export default function Home({ insideOwnerLayout = false }: { insideOwnerLayout?
           </form>
         </dialog>
       )}
-      {shareOpen && <VideoShare desktop={desktop} onClose={() => setShareOpen(false)} />}
-      {optionsOpen && (
+      {sharePostId && <VideoShare postId={sharePostId} desktop={desktop} onClose={() => setSharePostId(null)} onShared={() => recordShare(sharePostId)} />}
+      {optionsOpen && optionTargetPost && (
         <VideoOptions
           desktop={desktop}
-          anchor={typeof optionsOpen === 'boolean' ? undefined : optionsOpen}
+          anchor={optionsOpen instanceof DOMRect ? optionsOpen : undefined}
           target={{
-            ...demoPost,
-            id: isDemoPost ? demoPost.id : activePost.id,
-            author: activePost.author,
-            text: isDemoPost ? caption : activePost.caption,
+            id: optionTargetPost.id,
+            kind: 'post',
+            author: optionTargetPost.author,
+            avatar: optionTargetPost.avatar,
+            authorId: optionTargetPost.authorId,
+            authorUsername: optionTargetPost.authorUsername,
+            email: isOptionTargetDemo ? demoPost.email : undefined,
+            text: isOptionTargetDemo ? caption : optionTargetPost.caption,
+            media: optionTargetPost.media,
+            videoSrc: optionTargetPost.videoSrc,
+            createdAt: optionTargetPost.createdAt,
           }}
           onClose={() => setOptionsOpen(false)}
           onBlock={() => {
-            setBlockedAuthors((prev) => [...prev, activePost.author])
-            setOptionsOpen(false)
+            if (legacy || isOptionTargetDemo) {
+              const authorKey = optionTargetPost.authorId || optionTargetPost.author
+              setBlockedAuthors((prev) => prev.includes(authorKey) ? prev : [...prev, authorKey])
+            }
           }}
         />
       )}

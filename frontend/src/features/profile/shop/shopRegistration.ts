@@ -1,106 +1,136 @@
-import type { ShopPhoto } from './shopPhotos'
-import type { ShopService } from './shopProfileData'
+import { getAuthSession, refreshAuthSession } from '../../auth/authSession'
 import { ownShopProfilePath, setShopOwner } from './shopProfileData'
-import { sampleRegistrations } from './sampleRegistrations'
-import { getAuthSession } from '../../auth/authSession'
 
-export const shopStatuses = { pending: 'Chờ duyệt', approved: 'Đã phê duyệt', rejected: 'Đã từ chối', revision: 'Cần chỉnh sửa' }
+export const shopStatuses = { pending: 'Chờ duyệt', approved: 'Đã phê duyệt', rejected: 'Đã từ chối' }
 export type ShopReviewDecision = Exclude<keyof typeof shopStatuses, 'pending'>
+export type ReviewStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
 export const shopRegistrationPath = '/shop/register'
-export function getShopRegistrationEmail() {
-  const user = getAuthSession()?.user
-  return user?.role === 'USER' ? user.email : undefined
-}
 
-export function switchToShopAccount() {
+export async function switchToShopAccount() {
+  const user = getAuthSession()?.user.id
+  await refreshAuthSession()
+  if (!user || getAuthSession()?.user.id !== user) return '/login'
   if (getAuthSession()?.user.role !== 'SHOP_OWNER') return shopRegistrationPath
   setShopOwner(true)
   return ownShopProfilePath
 }
 
-export type ShopRegistrationDetails = {
+export type Coordinates = { lat: number; lng: number }
+export type ImportantFields = {
   name: string
-  phone: string
   category: string
-  opensAt: string
-  closesAt: string
   address: string
-  pin: { x: number; y: number }
+  lat: number | null
+  lng: number | null
 }
-
+export type ShopHours = { opensAt: string; closesAt: string }
+export type DayHours = ShopHours & { isoDay: number }
+export type ShopRegistrationDetails = ImportantFields & Coordinates & ShopHours & {
+  phone: string
+  description?: string
+  email?: string
+}
+export type ShopAttachment = { id: string; filename: string; url: string }
 export type ShopRegistration = {
+  id: string
   email: string
   details: ShopRegistrationDetails
-  license: File
-  photos?: ShopPhoto[]
-  services?: ShopService[]
-  created?: string
-  review?: { status: ShopReviewDecision; note: string; date: string }
+  status: ReviewStatus
+  shopId: string | null
+  submittedAt: string
+  reviewedAt: string | null
+  reviewNote: string | null
+  license: ShopAttachment
+  photos: ShopAttachment[]
 }
 
-function accessRegistrations<T>(mode: IDBTransactionMode, request: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const open = indexedDB.open('pawtner-shop-registration', 1)
-    open.onupgradeneeded = () => open.result.createObjectStore('applications', { keyPath: 'email' })
-    open.onerror = () => reject(open.error)
-    open.onblocked = () => reject(new Error('Không thể mở hồ sơ đăng ký.'))
-    open.onsuccess = () => {
-      const db = open.result
-      const transaction = db.transaction('applications', mode)
-      const result = request(transaction.objectStore('applications'))
-      transaction.oncomplete = () => { db.close(); resolve(result.result) }
-      transaction.onabort = () => { db.close(); reject(result.error ?? transaction.error) }
-    }
+export type ShopUpdate = {
+  id: string
+  shopId: string
+  email: string
+  previous: ImportantFields
+  proposed: ImportantFields
+  status: ReviewStatus | 'SUPERSEDED'
+  submittedAt: string
+  reviewedAt: string | null
+  reviewNote: string | null
+  license: ShopAttachment | null
+}
+
+export type OwnedShop = {
+  shop: ImportantFields & {
+    id: string
+    phone: string | null
+    description: string | null
+    email: string | null
+    imageUrl: string | null
+    openingHours: string | null
+    approvedAt: string | null
+  }
+  hours: ShopHours | null
+  weeklyHours: DayHours[]
+  photos: ShopAttachment[]
+  license: ShopAttachment | null
+  history: ShopUpdate[]
+}
+
+export async function shopRequest<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`/api${path}`, init)
+  if (!response.ok) {
+    const details = await response.json().catch(() => null)
+    throw new Error(details?.message ?? 'Không thể xử lý yêu cầu cửa hàng. Vui lòng thử lại.')
+  }
+  return response.json()
+}
+
+export function attachmentBody(key: string, data: object, license?: File, photos: File[] = []) {
+  const body = new FormData()
+  body.append(key, new Blob([JSON.stringify(data)], { type: 'application/json' }))
+  if (license) body.append('license', license)
+  for (const photo of photos) body.append('photos', photo)
+  return body
+}
+
+export function listMyRegistrations(signal?: AbortSignal) {
+  return shopRequest<ShopRegistration[]>('/shop-applications/me', { signal, cache: 'no-store' })
+}
+
+export function listShopRegistrations(signal?: AbortSignal) {
+  return shopRequest<ShopRegistration[]>('/admin/shop-applications', { signal, cache: 'no-store' })
+}
+
+export function listShopUpdates(signal?: AbortSignal) {
+  return shopRequest<ShopUpdate[]>('/admin/shop-update-requests', { signal, cache: 'no-store' })
+}
+
+export type ShopReview = { id: string; name: string; address: string; email: string; date: string; status: keyof typeof shopStatuses; note: string | null } & (
+  { type: 'REGISTRATION'; application: ShopRegistration } | { type: 'UPDATE'; change: ShopUpdate }
+)
+
+export async function listShopReviews(signal?: AbortSignal): Promise<ShopReview[]> {
+  const [applications, changes] = await Promise.all([listShopRegistrations(signal), listShopUpdates(signal)])
+  const rows: ShopReview[] = [
+    ...applications.map((application): ShopReview => ({
+      id: application.id, type: 'REGISTRATION', name: application.details.name, address: application.details.address,
+      email: application.email, date: application.submittedAt, status: application.status.toLowerCase() as keyof typeof shopStatuses,
+      note: application.reviewNote, application,
+    })),
+    ...changes.map((change): ShopReview => ({
+      id: change.id, type: 'UPDATE', name: change.proposed.name, address: change.proposed.address,
+      email: change.email, date: change.submittedAt, status: change.status.toLowerCase() as keyof typeof shopStatuses,
+      note: change.reviewNote, change,
+    })),
+  ]
+  return rows.sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
+}
+
+export function reviewShopRequest(type: 'REGISTRATION' | 'UPDATE', id: string, status: ShopReviewDecision, note: string) {
+  const resource = type === 'REGISTRATION' ? 'shop-applications' : 'shop-update-requests'
+  return shopRequest(`/admin/${resource}/${id}/decision`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: status.toUpperCase(), note }),
   })
 }
 
-export function readShopRegistration(email: string): Promise<ShopRegistration | undefined> {
-  return accessRegistrations('readonly', (store) => store.get(email))
-}
-
-export async function listShopRegistrations(): Promise<ShopRegistration[]> {
-  let applications: ShopRegistration[] = []
-  await accessRegistrations('readwrite', (store) => {
-    const read = store.getAll()
-    read.onsuccess = () => {
-      applications = read.result
-      const emails = new Set(applications.map(({ email }) => email))
-      for (const sample of sampleRegistrations()) {
-        if (emails.has(sample.email)) continue
-        store.add(sample)
-        applications.push(sample)
-      }
-    }
-    return read
-  })
-  return applications
-}
-
-export async function reviewShopRegistration(email: string, status: ShopReviewDecision, note: string) {
-  await accessRegistrations('readwrite', (store) => {
-    const read = store.get(email)
-    read.onsuccess = () => {
-      const application = read.result as ShopRegistration | undefined
-      if (!application || application.review) {
-        store.transaction.abort()
-        return
-      }
-      store.put({ ...application, review: { status, note, date: new Date().toISOString() } })
-    }
-    return read
-  })
-}
-
-export async function submitShopRegistration(application: ShopRegistration) {
-  let saved = { ...application, created: new Date().toISOString(), review: undefined } as ShopRegistration
-  await accessRegistrations('readwrite', (store) => {
-    const read = store.get(application.email)
-    read.onsuccess = () => {
-      const existing = read.result as ShopRegistration | undefined
-      if (existing && (!existing.review || existing.review.status === 'approved')) saved = existing
-      else store.put(saved)
-    }
-    return read
-  })
-  return saved
+export function submitShopRegistration(details: ShopRegistrationDetails, license: File, photos: File[]) {
+  return shopRequest<ShopRegistration>('/shop-applications', { method: 'POST', body: attachmentBody('details', details, license, photos) })
 }

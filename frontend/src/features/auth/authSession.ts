@@ -6,7 +6,7 @@ let session: Session | null | undefined
 let generation = 0
 let resetGrant: { email: string; token: string } | undefined
 
-function subscribe(listener: () => void) {
+export function subscribeAuthSession(listener: () => void) {
   listeners.add(listener)
   return () => { listeners.delete(listener) }
 }
@@ -16,7 +16,7 @@ export function getAuthSession() {
 }
 
 export function useAuthSession() {
-  return useSyncExternalStore(subscribe, getAuthSession)
+  return useSyncExternalStore(subscribeAuthSession, getAuthSession)
 }
 
 export function setAuthSession(next: Session | null) {
