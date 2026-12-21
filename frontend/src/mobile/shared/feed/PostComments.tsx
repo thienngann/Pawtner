@@ -168,17 +168,20 @@ export default function PostComments({
   const [expanded, setExpanded] = useState<string[]>([])
   const [optionsState, setOptionsState] = useState<{ id: string; anchor?: DOMRect }>()
   const [apiComments, setApiComments] = useState<Comment[] | null>(null)
+  const [previousPostId, setPreviousPostId] = useState(targetPostId)
+  if (previousPostId !== targetPostId) {
+    setPreviousPostId(targetPostId)
+    setApiComments(null)
+    setReplying(undefined)
+    setExpanded([])
+    setOptionsState(undefined)
+  }
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     let cancelled = false
-    setApiComments(null)
-    setReplying(undefined)
-    setExpanded([])
-    setOptionsState(undefined)
-
     fetchPostCommentsApi(targetPostId, resolveUserEmail()).then((items) => {
       if (cancelled || !items) return
       setApiComments(

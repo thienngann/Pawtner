@@ -69,7 +69,7 @@ export default function ShopBooking({ requestedId }: { requestedId: string | nul
   const [, setSearchParams] = useSearchParams()
   const [tab, setTab] = useState<ShopBookingFilter>('Sắp tới')
   const server = useOwnerServerAppointments()
-  useEffect(() => { if (requestedId && /^[0-9a-f-]{36}$/i.test(requestedId)) void server.loadDetail(requestedId) }, [requestedId, server.loadDetail])
+  useEffect(() => { if (requestedId && /^[0-9a-f-]{36}$/i.test(requestedId)) void server.loadDetail(requestedId) }, [requestedId, server])
   const appointments = server.items
   const today = isoDate(shopToday())
   const [selectedDate, setSelectedDate] = useState(() => {

@@ -51,10 +51,7 @@ export default function VideoShare({ postId, onClose, onShared, desktop = false 
   const devUser = getDevSocialUser()
 
   useEffect(() => {
-    if (!devUser) {
-      setRecipients([])
-      return
-    }
+    if (!devUser) return
     const controller = new AbortController()
     socialApi.listFriends(devUser, controller.signal)
       .then((list) => setRecipients(list.map(toShareRecipient)))

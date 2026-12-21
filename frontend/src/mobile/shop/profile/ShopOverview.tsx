@@ -530,14 +530,10 @@ export default function ShopOverview({ desktop = false }: { desktop?: boolean })
   }
 
   useEffect(() => {
-    if (!activeShopId) {
-      setAnalytics(null)
-      setAnalyticsStatus('idle')
-      return
-    }
+    if (!activeShopId) return
     let active = true
     const controller = new AbortController()
-    setAnalyticsStatus('loading')
+    queueMicrotask(() => { if (active) setAnalyticsStatus('loading') })
 
     getShopAnalytics(activeShopId, range, controller.signal)
       .then((data) => {
@@ -555,7 +551,7 @@ export default function ShopOverview({ desktop = false }: { desktop?: boolean })
       active = false
       controller.abort()
     }
-  }, [activeShopId, range.from, range.to, taxRevision])
+  }, [activeShopId, range, taxRevision])
 
   const days: DayChartPoint[] = (analytics?.dailyRevenue ?? []).map((d) => ({
     date: d.date,

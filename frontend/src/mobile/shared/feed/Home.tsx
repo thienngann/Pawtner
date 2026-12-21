@@ -3,10 +3,11 @@ import { releaseVideoOnDetach, useFeedPlayback } from '../../../features/feed/us
 import { useVideoFeed } from '../../../features/feed/useVideoFeed'
 import { useAuthSession } from '../../../features/auth/authSession'
 import { VideoLoadingOverlay } from '../../../features/feed/VideoLoadingOverlay'
-import { DoubleTapHeartOverlay, useDoubleTapLike } from '../../../features/feed/DoubleTapHeartOverlay'
+import { DoubleTapHeartOverlay } from '../../../features/feed/DoubleTapHeartOverlay'
+import { useDoubleTapLike } from '../../../features/feed/useDoubleTapLike'
 import { contentHidden, demoPost, readModeration, reviseDemoPost } from '../../../features/moderation/moderation'
 import { signedInEmail } from '../../../features/moderation/session'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Bell, Bookmark, Check, Heart, MapPin, MessageSquare, Play, Plus, Search, Send } from 'lucide-react'
 import { Link, useLocation, useMatch } from 'react-router-dom'
@@ -88,10 +89,11 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
   const activeIndex = legacy ? legacyIndex : feed.index
   const setPosts = legacy ? setLegacyPosts : feed.setPosts
 
-  function setActiveIndex(index: number) {
+  const selectFeed = feed.select
+  const setActiveIndex = useCallback((index: number) => {
     if (legacy) setLegacyIndex(index)
-    else if (posts[index]) feed.select(posts[index].id)
-  }
+    else if (posts[index]) selectFeed(posts[index].id)
+  }, [legacy, posts, selectFeed])
 
   useEffect(() => {
     if (!legacy) return
@@ -112,10 +114,6 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
 
   const activePost = posts[activeIndex]
   const [commentAnchor, setCommentAnchor] = useState<DesktopFeedItem>()
-  useLayoutEffect(() => {
-    if (showComments && !commentAnchor && activePost) setCommentAnchor(activePost)
-    else if (!showComments && commentAnchor) setCommentAnchor(undefined)
-  }, [showComments, activePost, commentAnchor])
   const commentsTargetPost = showComments ? commentAnchor ?? activePost : activePost
   const isDemoPost = Boolean(activePost && demoPost && activePost.id === demoPost.id)
 
@@ -169,8 +167,6 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
   const didLongPress = useRef(false)
   const streamRef = useRef<HTMLDivElement>(null)
   const slideRefs = useRef<(HTMLElement | null)[]>([])
-  const selectIndex = useRef(setActiveIndex)
-  selectIndex.current = setActiveIndex
   const lastScrollLayout = useRef({ rendered: false, first: '', length: 0, sessionId: feed.sessionId })
 
   const [previousPlaybackKey, setPreviousPlaybackKey] = useState(activePost?.id)
@@ -189,7 +185,7 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
     const card = slideRefs.current[activeIndex]
     const start = slideRefs.current[0]
     if (card && start) container.scrollTop = card.offsetTop - start.offsetTop
-  }, [desktop, showComments, posts.length, posts[0]?.id, activeIndex, feed.sessionId])
+  }, [desktop, showComments, posts, activeIndex, feed.sessionId])
 
   const { progress: videoProgress, buffering, networkError, offline, retry, seek, videoProps } = useFeedPlayback(
     activePost?.id ?? '',
@@ -221,7 +217,7 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
         for (const entry of entries) {
           if (entry.intersectionRatio >= 0.6) {
             const idx = Number((entry.target as HTMLElement).dataset.index)
-            if (!Number.isNaN(idx)) selectIndex.current(idx)
+            if (!Number.isNaN(idx)) setActiveIndex(idx)
           }
         }
       },
@@ -233,7 +229,7 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
     })
 
     return () => observer.disconnect()
-  }, [desktop, showComments, posts.length, posts[0]?.id, legacy, feed.sessionId])
+  }, [desktop, showComments, posts, legacy, feed.sessionId, setActiveIndex])
 
   const demoCommentCount = 36 + comments.length - sampleComments.length
 
@@ -652,7 +648,7 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
                     </PostAction>
                     <Link
                       to="/home/comments"
-                      onClick={() => setActiveIndex(index)}
+                      onClick={() => { setCommentAnchor(activePost); setActiveIndex(index) }}
                       aria-label={`Xem ${postComments} bình luận`}
                       className={actionClass}
                     >

@@ -42,7 +42,7 @@ class DevDataSeederTest {
             assertThat(count("SELECT count(*) FROM " + schema + ".users"
                     + " WHERE email='admin@pawtner.demo' AND password_hash='!legacy-video-seed-disabled'")).isEqualTo(1);
 
-            assertThat(latest.migrate().migrationsExecuted).isEqualTo(3);
+            assertThat(latest.migrate().migrationsExecuted).isEqualTo(7);
             assertThat(latest.migrate().migrationsExecuted).isZero();
             assertThat(List.of(count(oldPosts), count(oldCounters))).isEqualTo(before);
             assertThat(jdbc.queryForList(checksums, Integer.class)).startsWith(original.toArray(Integer[]::new));

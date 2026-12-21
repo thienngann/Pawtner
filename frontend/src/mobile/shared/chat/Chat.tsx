@@ -62,7 +62,8 @@ import ChatComposer from './ChatComposer'
 import type { ComposerQuotedAppointment } from './ChatComposer'
 import { ChatAttachmentItem, ChatSharedAttachments } from './ChatAttachments'
 import ChatDeleteMessageDialog from './ChatDeleteMessageDialog'
-import { ChatConversationDialog, ChatSearchDialog, renderHighlightedText } from './ChatConversationDialogs'
+import { ChatConversationDialog, ChatSearchDialog } from './ChatConversationDialogs'
+import { renderHighlightedText } from './chatHighlight'
 import type { ConversationAction } from './ChatConversationDialogs'
 
 type Message = {
@@ -1687,7 +1688,7 @@ export default function Chat() {
     }
   }, [account, remoteLoadKey, sessionUserId])
 
-  const ownerAppointments = shopOwner ? readShopAppointments(false).sort((a, b) => {
+  const ownerAppointments = shopOwner ? readShopAppointments().sort((a, b) => {
     const key = (item: typeof a) => `${isoDate(dateParts(item).date)} ${dateParts(item).time}`
     return key(b).localeCompare(key(a))
   }) : []
@@ -1848,7 +1849,6 @@ export default function Chat() {
 
   useEffect(() => {
     if (!activeId) return
-    setRemoteStream((current) => current?.conversationId === activeId ? current : { conversationId: activeId, messages: [] })
     let cancelled = false
     const pull = async () => {
       const list = await fetchRemoteMessages(activeId, account)

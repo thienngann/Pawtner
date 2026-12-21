@@ -18,6 +18,7 @@ import pawtner.shop.AppointmentEventService;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.JsonNode;
 
+/** Handles the signed-in user's pets, medical history, and appointment completion. */
 @RestController
 @RequestMapping("/api")
 @Transactional

@@ -100,7 +100,7 @@ class ShopRegistrationWorkflowTest {
         perform(get(APPLICATIONS + "/me").cookie(stranger)).andExpect(jsonPath("$.length()").value(0));
         perform(get(APPLICATIONS + "/me").cookie(applicant)).andExpect(jsonPath("$[0].status").value("PENDING"));
         perform(get(ADMIN_APPLICATIONS).cookie(admin)).andExpect(jsonPath("$[0].id").value(registration));
-        perform(get("/api/shops")).andExpect(jsonPath("$.length()").value(0));
+        perform(get("/api/shops")).andExpect(jsonPath("$[?(@.name == 'Bông Pet Spa')]").isEmpty());
         perform(get(photo)).andExpect(status().isNotFound());
         perform(get(license).cookie(stranger)).andExpect(status().isNotFound());
         perform(get(license).cookie(admin)).andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.startsWith("attachment")))
@@ -110,7 +110,7 @@ class ShopRegistrationWorkflowTest {
         perform(decision(ADMIN_APPLICATIONS, registration, admin, "REJECTED", "Cần giấy phép mới")).andExpect(status().isOk());
         perform(get("/api/auth/session").cookie(applicant)).andExpect(jsonPath("$.user.role").value("USER"));
         perform(get(APPLICATIONS + "/me").cookie(applicant)).andExpect(jsonPath("$[0].status").value("REJECTED"));
-        perform(get("/api/shops")).andExpect(jsonPath("$.length()").value(0));
+        perform(get("/api/shops")).andExpect(jsonPath("$[?(@.name == 'Bông Pet Spa')]").isEmpty());
 
         String resubmitted = body(perform(submission(applicant, DETAILS, file("license"))).andExpect(status().isCreated())).get("id").asString();
         inSchema(() -> jdbc.update("INSERT INTO notification_preferences(user_id,in_app_enabled,system_enabled) VALUES (?,false,false)", applicantId));
@@ -171,7 +171,7 @@ class ShopRegistrationWorkflowTest {
         perform(decision(ADMIN_UPDATES, latest, admin, "APPROVED", "")).andExpect(status().isOk());
         perform(get(publicPath)).andExpect(jsonPath("$.name").value("Bông Pet Spa chính thức"))
                 .andExpect(jsonPath("$.latitude").value(10.8)).andExpect(jsonPath("$.phone").value("0901238888"));
-        perform(get("/api/shops")).andExpect(jsonPath("$.length()").value(1));
+        perform(get("/api/shops")).andExpect(jsonPath("$[?(@.name == 'Bông Pet Spa chính thức')]").isNotEmpty());
         var hours = new java.util.ArrayList<>(java.util.Collections.nCopies(7, java.util.Map.of("opensAt", "08:00", "closesAt", "17:00")));
         hours.set(6, java.util.Map.of("opensAt", "09:00", "closesAt", "13:00"));
         String hoursOnly = json.writeValueAsString(java.util.Map.of("direct", java.util.Map.of("weeklyHours", hours)));
@@ -201,12 +201,12 @@ class ShopRegistrationWorkflowTest {
         ShopReviewData.Details details = json.readValue(DETAILS, ShopReviewData.Details.class);
         UUID registration = inSchema(() -> applications.submit(applicantId, details,
                 new ShopMedia.Upload("license.png", "image/png", PNG), List.of()).id());
-        UUID reviewer = inSchema(() -> jdbc.queryForObject("SELECT id FROM users WHERE role='ADMIN'", UUID.class));
+        UUID reviewer = inSchema(() -> jdbc.queryForObject("SELECT id FROM users WHERE role='ADMIN' ORDER BY created_at LIMIT 1", UUID.class));
         assertThatThrownBy(() -> inSchema(() -> {
             applications.decide(reviewer, registration, APPROVE);
             throw new IllegalStateException("test rollback");
         })).isInstanceOf(IllegalStateException.class);
-        perform(get("/api/shops")).andExpect(jsonPath("$.length()").value(0));
+        perform(get("/api/shops")).andExpect(jsonPath("$[?(@.name == 'Bông Pet Spa chính thức')]").isEmpty());
         perform(get(APPLICATIONS + "/me").cookie(applicant)).andExpect(jsonPath("$[0].status").value("PENDING"));
         perform(get("/api/auth/session").cookie(applicant)).andExpect(jsonPath("$.user.role").value("USER"));
         perform(get("/api/notifications").cookie(applicant)).andExpect(jsonPath("$.items.length()").value(0));
@@ -226,7 +226,7 @@ class ShopRegistrationWorkflowTest {
             assertThat(List.of(first.get(15, TimeUnit.SECONDS), second.get(15, TimeUnit.SECONDS)))
                     .containsExactlyInAnyOrder(200, 409);
         }
-        perform(get("/api/shops")).andExpect(jsonPath("$.length()").value(1));
+        perform(get("/api/shops")).andExpect(jsonPath("$[?(@.name == 'Bông Pet Spa')]").isNotEmpty());
         perform(get("/api/auth/session").cookie(applicant)).andExpect(jsonPath("$.user.role").value("SHOP_OWNER"));
         perform(get("/api/notifications").cookie(applicant)).andExpect(jsonPath("$.items.length()").value(1));
     }

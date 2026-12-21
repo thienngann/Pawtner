@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { getAuthSession, refreshAuthSession, subscribeAuthSession, useAuthSession } from '../auth/authSession'
 import { mapApiPost, type DesktopFeedItem } from './feedData'
 
@@ -110,11 +110,14 @@ export function useVideoFeed(suspendPreload: boolean) {
     if (!account) return
     const scope = new AbortController()
     if (cache?.visit !== visit) cache = createCache(account, visit)
-    setMount(scope)
-    setLoadError('')
-    setPendingPage(null)
-    setLoading(false)
-    setValidation(({ epoch }) => ({ epoch: epoch + 1, key: '' }))
+    queueMicrotask(() => {
+      if (scope.signal.aborted) return
+      setMount(scope)
+      setLoadError('')
+      setPendingPage(null)
+      setLoading(false)
+      setValidation(({ epoch }) => ({ epoch: epoch + 1, key: '' }))
+    })
     notify()
     return () => scope.abort()
   }, [account, visit])
@@ -123,7 +126,7 @@ export function useVideoFeed(suspendPreload: boolean) {
     return !signal.aborted && cache === expected
   }
 
-  function handleError(error: unknown, current: NonNullable<typeof cache>, sessionId?: string) {
+  const handleError = useCallback((error: unknown, current: NonNullable<typeof cache>, sessionId?: string) => {
     if (error instanceof FeedError && error.code === 'VIDEO_FEED_DISABLED') {
       current.enabled = false
       current.page = null
@@ -151,7 +154,7 @@ export function useVideoFeed(suspendPreload: boolean) {
       return true
     }
     return false
-  }
+  }, [])
 
   useEffect(() => {
     if (!target || !mount || mount.signal.aborted || target.enabled !== undefined || loadError) return
@@ -165,7 +168,7 @@ export function useVideoFeed(suspendPreload: boolean) {
       if (valid(target, config.signal) && !handleError(error, target)) setLoadError('Không thể tải video.')
     })
     return () => config.abort()
-  }, [target, target?.enabled, mount, loadError])
+  }, [target, target?.enabled, mount, loadError, handleError])
 
   const page = target?.page
   const entries = target?.enabled ? target.entries : []
@@ -202,7 +205,7 @@ export function useVideoFeed(suspendPreload: boolean) {
       scope.abort()
       window.clearTimeout(timer)
     }
-  }, [target, namespace, canPlay, suspendPreload, target?.expired, warmKey, next?.post.videoSrc])
+  }, [target, namespace, canPlay, suspendPreload, target?.expired, warmKey, next])
 
   function select(postId: string) {
     if (!target || target.activeId === postId || !target.entries.some(({ post }) => post.id === postId)) return
@@ -211,7 +214,7 @@ export function useVideoFeed(suspendPreload: boolean) {
     notify()
   }
 
-  function load(cursor: string | null, restart = false) {
+  const load = useCallback((cursor: string | null, restart = false) => {
     if (!target || !mount || mount.signal.aborted || target.enabled !== true || target.expired && !restart) return
     const key = cursor ?? 'open'
     if (pageRequests.has(target)) return
@@ -249,13 +252,15 @@ export function useVideoFeed(suspendPreload: boolean) {
       release()
       if (valid(target, signal)) setLoading(false)
     })
-  }
+  }, [target, mount, namespace, sessionId, handleError])
 
   useEffect(() => {
     if (!target?.enabled || loadError || loading) return
-    if (!page) load(null)
-    else if (!target.expired && page.nextCursor && entries.length - index - 1 <= 3) load(page.nextCursor)
-  }, [target, target?.enabled, target?.expired, page, loadError, loading, index, entries.length, mount])
+    queueMicrotask(() => {
+      if (!page) load(null)
+      else if (!target.expired && page.nextCursor && entries.length - index - 1 <= 3) load(page.nextCursor)
+    })
+  }, [target, target?.enabled, target?.expired, page, loadError, loading, index, entries.length, mount, load])
 
   useEffect(() => {
     if (!sessionId || !page || !target) return
@@ -265,12 +270,11 @@ export function useVideoFeed(suspendPreload: boolean) {
       notify()
     }, Math.max(0, Date.parse(page.expiresAt) - Date.now()))
     return () => window.clearTimeout(timer)
-  }, [sessionId, page?.expiresAt, target])
+  }, [sessionId, page, target])
 
   useEffect(() => {
     if (!target || !mount || mount.signal.aborted || !active || !namespace || !visible || target.expired) return
     const controller = new AbortController()
-    setValidationError(false)
     void request<Item>(namespace + '/' + active.ordinal, controller.signal).then((result) => {
       if (!valid(target, controller.signal)) return
       const post = mapApiPost(result.post, index)
@@ -289,7 +293,7 @@ export function useVideoFeed(suspendPreload: boolean) {
       } else setValidationError(true)
     })
     return () => controller.abort()
-  }, [target, mount, namespace, active?.ordinal, validationKey, validation.epoch, visible, target?.expired])
+  }, [target, mount, namespace, active, index, sessionId, validationKey, validation.epoch, visible, target?.expired, handleError])
 
   useEffect(() => {
     function invalidate() {
@@ -320,7 +324,7 @@ export function useVideoFeed(suspendPreload: boolean) {
     }
   }, [target])
 
-  function submitWatch(current: NonNullable<typeof cache>, id: string, ordinal: number, job: Attempt) {
+  const submitWatch = useCallback((current: NonNullable<typeof cache>, id: string, ordinal: number, job: Attempt) => {
     job.nextAt = Infinity
     const writes = watchWrites.get(current.account) ?? new Set<Promise<unknown>>()
     watchWrites.set(current.account, writes)
@@ -349,7 +353,7 @@ export function useVideoFeed(suspendPreload: boolean) {
       } else job.nextAt = Date.now() + 1000 * 2 ** job.attempts
       wakeWatch((value) => value + 1)
     })
-  }
+  }, [mount, handleError])
 
   useEffect(() => {
     if (!target || !sessionId || !mount || mount.signal.aborted || !target.pending.size || target.expired) return
@@ -357,7 +361,7 @@ export function useVideoFeed(suspendPreload: boolean) {
     if (!Number.isFinite(job.nextAt)) return
     const timer = window.setTimeout(() => submitWatch(target, sessionId, ordinal, job), Math.max(0, job.nextAt - Date.now()))
     return () => window.clearTimeout(timer)
-  }, [target, mount, sessionId, watchVersion, target?.expired])
+  }, [target, mount, sessionId, watchVersion, target?.expired, active, index, submitWatch])
 
   function record(sample: WatchSample) {
     if (!target || !sessionId || cache !== target || target.page?.sessionId !== sessionId || !active || !canPlay || target.expired

@@ -329,12 +329,7 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
-    if (!video) {
-      setThumbnailUrl(undefined)
-      setVideoDuration(0)
-      setThumbnailTime(0)
-      return
-    }
+    if (!video) return
     const objUrl = URL.createObjectURL(video)
     let active = true
     void captureVideoFrame(objUrl).then((res) => {
