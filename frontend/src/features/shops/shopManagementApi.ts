@@ -120,7 +120,8 @@ export function getShopAnalytics(
 
 export type ServiceFields = {
   name: string
-  price: number
+  price: number | null
+  ignoreOpeningHours: boolean
   durationMinutes: number
   description: string
   category: string

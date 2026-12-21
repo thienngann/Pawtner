@@ -1,4 +1,6 @@
-import { bookAppointment, getBookingPets, serverTime } from '../../../features/booking/appointmentApi'
+import { bookAppointment, getBookingPets, getBusySlots, serverTime } from '../../../features/booking/appointmentApi'
+import type { BusySlot } from '../../../features/booking/appointmentApi'
+import { shopSlots, overlapsBusySlot } from '../../../features/booking/bookingSlots'
 import { errorMessage } from '../../../features/shops/shopManagementApi'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -31,7 +33,7 @@ const hours = [
   { title: 'Buổi chiều', slots: ['14:00', '15:00', '16:00', '17:00'] },
 ]
 const pets = ['Việt Việt • Corgi', 'Miu']
-type BookingService = PlaceService & { id?: string }
+type BookingService = PlaceService & { id?: string; ignoreOpeningHours?: boolean }
 type BookingPlace = Pick<MapPlace, 'name' | 'photos' | 'address' | 'hours'> & {
   id: string
   services: BookingService[]
@@ -44,19 +46,6 @@ const weekdayIndex = (date: string) => (new Date(`${date}T00:00:00Z`).getUTCDay(
 const toMinutes = (time: string) => {
   const [hour, minute] = time.split(':').map(Number)
   return hour * 60 + minute
-}
-
-function shopSlots(opensAt: string, closesAt: string, duration: number, previousDay = false) {
-  const opens = toMinutes(opensAt)
-  const closes = toMinutes(closesAt)
-  if (previousDay && closes > opens) return []
-  const offset = previousDay ? -1440 : 0
-  const end = closes + (closes <= opens ? 1440 : 0) + offset
-  const slots: string[] = []
-  for (let minute = opens + offset; minute < Math.min(end, 1440) && minute + duration <= end; minute += 60) {
-    if (minute >= 0) slots.push(`${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`)
-  }
-  return slots
 }
 
 export default function ScheduleBookingDialog({ place: initialPlace, initialService, initialServiceNames, initialPet, bookingPlaces, onClose, onBooked }: (
@@ -89,6 +78,10 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
   const [selectedHour, setSelectedHour] = useState('')
   const place: BookingPlace | undefined = initialPlace ?? selectedPlace
   const real = place?.serverBooking
+  const [availability, setAvailability] = useState<{ key: string; slots?: BusySlot[]; error?: string }>()
+  const availabilityKey = real && place ? `${place.id}:${bookingDate}` : undefined
+  const busySlots = availability?.key === availabilityKey ? availability?.slots : undefined
+  const availabilityError = availability?.key === availabilityKey ? availability?.error : undefined
   const storesLocally = place?.storesLocally
   const submitLabel = storesLocally ? 'Lưu lịch hẹn' : 'Xác nhận đặt lịch'
   const query = normalizeSearch(shopQuery.trim())
@@ -102,7 +95,7 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
   const effectivePet = petOptions.find(({ value, label }) => value === selectedPet || label === selectedPet)?.value ?? petOptions[0]?.value ?? ''
   const [firstService] = selectedServices
   const navigate = useNavigate()
-  const shopDraft = place?.id === shopPlace.id ? readPublishedShop() : undefined
+  const shopDraft = !real && place?.id === shopPlace.id ? readPublishedShop() : undefined
   const operatingHours = shopDraft && getShopHours(shopDraft, weekdayIndex(bookingDate))
   const mapHours = place?.hours?.match(/^(\d{1,2}:\d{2})\s*[-–]\s*(\d{1,2}:\d{2})$/)
   const selectedHours = operatingHours ?? (mapHours ? { opensAt: mapHours[1], closesAt: mapHours[2] } : undefined)
@@ -117,10 +110,12 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
       : /^\d+\s*phút$/i.test(duration) ? parseInt(duration, 10) : durationForService(name),
   }))
   const duration = bookedServices.reduce((total, service) => total + service.duration, 0)
+  const openingDuration = real ? selectedServices.reduce((sum, service, index) =>
+    sum + (service.ignoreOpeningHours ? 0 : bookedServices[index].duration), 0) : duration
   const shopBookings = shopDraft ? readOwnerAppointments() : []
   const dailySlots = openingWindows && [...new Set([
-    ...openingWindows.flatMap(({ opensAt, closesAt }) => shopSlots(opensAt, closesAt, duration)),
-    ...previousWindows.flatMap(({ opensAt, closesAt }) => shopSlots(opensAt, closesAt, duration, true)),
+    ...openingWindows.flatMap(({ opensAt, closesAt }) => shopSlots(opensAt, closesAt, openingDuration)),
+    ...previousWindows.flatMap(({ opensAt, closesAt }) => shopSlots(opensAt, closesAt, openingDuration, true)),
   ])].sort()
   const hourOptions = dailySlots ? [
     { title: 'Buổi sáng', slots: dailySlots.filter((slot) => slot < '12:00') },
@@ -130,7 +125,10 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
     title,
     slots: slots.filter((time) => shopDraft
       ? slotAvailable({ day: bookingDate, time }, duration, shopBookings)
-      : (!real && !storesLocally) || Date.parse(`${bookingDate}T${time}:00+07:00`) > Date.now()),
+      : real
+        ? Boolean(busySlots && Date.parse(`${bookingDate}T${time}:00+07:00`) > Date.now()
+          && !overlapsBusySlot(`${bookingDate}T${time}:00+07:00`, duration, busySlots))
+        : !storesLocally || Date.parse(`${bookingDate}T${time}:00+07:00`) > Date.now()),
   })).filter(({ slots }) => slots.length) : []
   const isSlotDisabled = (slot: string) => !real && !storesLocally && !selectedHours && slot === '14:00'
   const enabledHours = availableHours.flatMap(({ slots }) => slots).filter((slot) => !isSlotDisabled(slot))
@@ -195,6 +193,18 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
     })
     return () => request.abort()
   }, [real, petAttempt])
+
+  useEffect(() => {
+    if (!availabilityKey || !place) return
+    const request = new AbortController()
+    const key = availabilityKey
+    getBusySlots(place.id, bookingDate, request.signal).then((slots) => {
+      if (!request.signal.aborted) setAvailability({ key, slots })
+    }).catch((issue: unknown) => {
+      if (!request.signal.aborted) setAvailability({ key, error: errorMessage(issue) })
+    })
+    return () => request.abort()
+  }, [availabilityKey, bookingDate, place])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -354,6 +364,8 @@ export default function ScheduleBookingDialog({ place: initialPlace, initialServ
               <BookingDateField key={place.id} onChange={setBookingDate} desktop={desktop} />
               <fieldset key={`${place.id}-${bookingDate}-${duration}`} disabled={shopDraft?.paused} className="flex min-w-0 flex-col gap-2">
                 <legend className="mb-2 text-sm font-bold">Giờ hẹn *</legend>
+                {availabilityError && <p role="alert" className="text-sm text-booking-danger">{availabilityError}</p>}
+                {real && !busySlots && !availabilityError && <p role="status" className="text-sm text-muted">Đang kiểm tra giờ trống…</p>}
                 {!availableHours.length && <p role="status" className="text-sm text-muted">{firstService ? 'Ngày này đã hết khung giờ phù hợp. Vui lòng chọn ngày khác.' : 'Vui lòng chọn ít nhất một dịch vụ.'}</p>}
                 {availableHours.map(({ title, slots }) => (
                   <div key={title} className="space-y-1.5">

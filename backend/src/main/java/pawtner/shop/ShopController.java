@@ -57,7 +57,7 @@ public class ShopController {
                 .param("viewer", viewer.optional(request)).query(ShopSummary.class).optional()
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Không tìm thấy cửa hàng."));
         var services = jdbc.sql("""
-                SELECT id, name, price, description, duration_minutes FROM services
+                SELECT id, name, price, description, duration_minutes, ignore_opening_hours FROM services
                 WHERE shop_id = :id AND active ORDER BY id
                 """)
                 .param("id", shopId)
@@ -99,6 +99,6 @@ public class ShopController {
             List<String> photos, List<OwnedShopService.DayHours> weeklyHours, List<ShopService> services,
             List<CustomerReviewController.DisplayReview> reviews, int reviewPage, boolean hasMoreReviews, UUID ownerId) {}
 
-    public record ShopService(UUID id, String name, BigDecimal price, String description, Integer durationMinutes) {}
+    public record ShopService(UUID id, String name, BigDecimal price, String description, Integer durationMinutes, boolean ignoreOpeningHours) {}
 
 }

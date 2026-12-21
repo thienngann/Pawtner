@@ -69,6 +69,44 @@ class BookingWorkflowIntegrationTest {
     }
 
     @Test
+    void exposesOnlyBusyIntervalsAndAllowsLongStayWithinOpeningHours() throws Exception {
+        UUID shopId = UUID.randomUUID();
+        UUID serviceId = UUID.randomUUID();
+        try {
+            jdbc.update("""
+                    INSERT INTO shops (id, owner_id, name, approved_at, activated_at, opening_hours)
+                    VALUES (?, ?, 'Khách sạn kiểm thử', now(), now(), '08:00 - 20:00')
+                    """, shopId, OWNER_ID);
+            jdbc.update("""
+                    INSERT INTO services (id, shop_id, name, price, duration_minutes, active, ignore_opening_hours)
+                    VALUES (?, ?, 'Lưu trú qua đêm', 350000, 1440, true, true)
+                    """, serviceId, shopId);
+            mvc.perform(jsonBody(post("/api/me/appointments").cookie(ownerCookie),
+                    bookingBody(shopId, CUSTOMER_PET_ID, serviceId, slot(2, "10:15"))))
+                    .andExpect(status().isBadRequest());
+            mvc.perform(jsonBody(post("/api/me/appointments").cookie(customerCookie),
+                    bookingBody(shopId, CUSTOMER_PET_ID, serviceId, slot(2, "10:15"))))
+                    .andExpect(status().isCreated());
+            mvc.perform(jsonBody(post("/api/me/appointments").cookie(otherCustomerCookie),
+                    bookingBody(shopId, OTHER_PET_ID, serviceId, slot(2, "11:00"))))
+                    .andExpect(status().isConflict());
+            mvc.perform(get("/api/shops/" + shopId + "/busy-slots").cookie(customerCookie)
+                    .param("from", slot(2, "10:15").substring(0, 10))
+                    .param("to", slot(2, "10:15").substring(0, 10)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.length()").value(1))
+                    .andExpect(jsonPath("$[0].start").exists())
+                    .andExpect(jsonPath("$[0].end").exists())
+                    .andExpect(jsonPath("$[0].customer").doesNotExist());
+            mvc.perform(jsonBody(post("/api/me/appointments").cookie(customerCookie),
+                    bookingBody(shopId, CUSTOMER_PET_ID, serviceId, slot(3, "10:16"))))
+                    .andExpect(status().isBadRequest());
+        } finally {
+            cleanupShop(shopId);
+        }
+    }
+
+    @Test
     void preventsConcurrentOverlapValidatesConstraintsReschedulesAndReleasesOnCancel() throws Exception {
         UUID shopId = UUID.randomUUID();
         UUID activeServiceId = UUID.randomUUID();

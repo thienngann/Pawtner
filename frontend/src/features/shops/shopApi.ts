@@ -38,7 +38,7 @@ export type ShopDetails = ShopSummary & {
   ownerId: string
   photos: string[]
   weeklyHours: DayHours[]
-  services: { id: string; name: string; price: number | null; description: string | null; durationMinutes: number | null }[]
+  services: { id: string; name: string; price: number | null; description: string | null; durationMinutes: number | null; ignoreOpeningHours: boolean }[]
   reviews: ShopReview[]
   reviewPage: number
   hasMoreReviews: boolean
@@ -57,8 +57,8 @@ export type ShopReview = {
 }
 
 export function shopBookingServices(shop?: ShopDetails) {
-  return shop?.services.map(({ id, name, description, durationMinutes, price }) => ({
-    id, name, description: description ?? '', duration: durationMinutes ? `${durationMinutes} phút` : '', price,
+  return shop?.services.map(({ id, name, description, durationMinutes, price, ignoreOpeningHours }) => ({
+    id, name, ignoreOpeningHours, description: description ?? '', duration: durationMinutes ? `${durationMinutes} phút` : '', price,
   })) ?? []
 }
 

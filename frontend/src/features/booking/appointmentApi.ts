@@ -57,6 +57,9 @@ export const serverTime = (day: string, time: string) => `${day}T${time}:00+07:0
 export const getMyAppointments = (signal?: AbortSignal) => shopJson<ServerAppointment[]>(mine, { signal })
 export const getOwnerAppointments = (shopId: string, signal?: AbortSignal) =>
   shopJson<ServerAppointment[]>(`${ownerShopPath(shopId)}/appointments`, { signal })
+export type BusySlot = { start: string; end: string }
+export const getBusySlots = (shopId: string, day: string, signal: AbortSignal) =>
+  shopJson<BusySlot[]>(`/shops/${encodeURIComponent(shopId)}/busy-slots?from=${day}&to=${day}`, { signal })
 export const getBookingPets = (signal: AbortSignal) => shopJson<{ id: string; name: string }[]>('/me/pets', { signal })
 export const getMyPetProfiles = (signal?: AbortSignal) => shopJson<RemotePetProfile[]>('/me/pets', { signal })
 export const bookAppointment = async (input: {

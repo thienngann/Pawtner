@@ -70,7 +70,7 @@ export function vaccineMissingFields(fields: Record<string, string>) {
 export function availableSlots(day: string, duration: number, items: ShopAppointment[], excludedId: string, opensAt = '08:00', closesAt = '19:00') {
   const busy = items.filter(item => item.id !== excludedId && item.status !== 'Đã hủy' && item.status !== 'Hoàn thành' && isoDate(dateParts(item).date) === day)
   const slots: string[] = []
-  for (let start = timeMinutes(opensAt); start + duration <= timeMinutes(closesAt); start += 30) {
+  for (let start = Math.ceil(timeMinutes(opensAt) / 30) * 30; start + duration <= timeMinutes(closesAt); start += 30) {
     if (busy.every(item => start + duration <= timeMinutes(dateParts(item).time) || start >= timeMinutes(endTime(item)))) slots.push(minutesTime(start))
   }
   return slots

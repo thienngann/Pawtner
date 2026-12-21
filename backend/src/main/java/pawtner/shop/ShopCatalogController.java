@@ -20,7 +20,7 @@ import pawtner.common.Role;
 public class ShopCatalogController {
     private static final String COLUMNS = """
             id, shop_id, name, description, price, duration_minutes, category,
-            array_to_string(species, ', ') AS pets, active, created_at, updated_at
+            array_to_string(species, ', ') AS pets, active, ignore_opening_hours, created_at, updated_at
             """;
 
     private final JdbcClient db;
@@ -42,13 +42,13 @@ public class ShopCatalogController {
     }
 
     record Service(UUID id, UUID shopId, String name, String description, BigDecimal price,
-            Integer durationMinutes, String category, String pets, boolean active,
+            Integer durationMinutes, String category, String pets, boolean active, boolean ignoreOpeningHours,
             OffsetDateTime createdAt, OffsetDateTime updatedAt) {}
 
     record ServiceInput(@NotBlank @Size(max=200) String name, @Size(max=4000) String description,
-            @NotNull @PositiveOrZero @Digits(integer=15, fraction=4) BigDecimal price,
+            @PositiveOrZero @Digits(integer=15, fraction=0) BigDecimal price,
             @NotNull @Positive @Digits(integer=10, fraction=0) BigDecimal durationMinutes,
-            @Size(max=120) String category, @Size(max=250) String pets) {
+            @Size(max=120) String category, @Size(max=250) String pets, boolean ignoreOpeningHours) {
         int minutes() {
             try {
                 return durationMinutes.intValueExact();
@@ -70,8 +70,8 @@ public class ShopCatalogController {
     public Service create(HttpServletRequest request, @PathVariable UUID shopId, @Valid @RequestBody ServiceInput input) {
         owned(request, shopId, true);
         return bind(db.sql("""
-                INSERT INTO services (shop_id,name,description,price,duration_minutes,category,species)
-                VALUES (:shop,:name,:description,:price,:duration,:category,string_to_array(:pets, ', '))
+                INSERT INTO services (shop_id,name,description,price,duration_minutes,category,species,ignore_opening_hours)
+                VALUES (:shop,:name,:description,:price,:duration,:category,string_to_array(:pets, ', '),:ignoreHours)
                 RETURNING
                 """ + COLUMNS), shopId, input).query(Service.class).single();
     }
@@ -82,7 +82,7 @@ public class ShopCatalogController {
         owned(request, shopId, true);
         return bind(db.sql("""
                 UPDATE services SET name=:name, description=:description, price=:price, duration_minutes=:duration,
-                    category=:category, species=string_to_array(:pets, ', '), updated_at=clock_timestamp()
+                    category=:category, species=string_to_array(:pets, ', '), ignore_opening_hours=:ignoreHours, updated_at=clock_timestamp()
                 WHERE id=:service AND shop_id=:shop RETURNING
                 """ + COLUMNS), shopId, input).param("service", serviceId).query(Service.class).optional()
                 .orElseThrow(ShopCatalogController::missingService);
@@ -113,7 +113,7 @@ public class ShopCatalogController {
         return statement.param("shop", shopId).param("name", input.name().strip())
                 .param("description", input.description() == null ? null : input.description().strip())
                 .param("price", input.price()).param("duration", input.minutes())
-                .param("category", input.category()).param("pets", input.pets() == null ? "" : input.pets().strip());
+                .param("ignoreHours", input.ignoreOpeningHours()).param("category", input.category()).param("pets", input.pets() == null ? "" : input.pets().strip());
     }
 
     private static ApiException missingService() {
