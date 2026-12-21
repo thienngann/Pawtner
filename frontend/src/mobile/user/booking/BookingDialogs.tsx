@@ -83,11 +83,12 @@ export function NoBookingServicesDialog({ onClose }: { onClose: () => void }) {
 export function CancelBookingDialog({ appointment, onClose, onConfirm }: {
   appointment: Appointment
   onClose: () => void
-  onConfirm: () => void | Promise<void>
+  onConfirm: (reason: string) => void | Promise<void>
 }) {
   const titleId = useId()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [reason, setReason] = useState('')
   const close = () => { if (!busy) onClose() }
 
   return (
@@ -106,6 +107,7 @@ export function CancelBookingDialog({ appointment, onClose, onConfirm }: {
           Bạn có chắc muốn hủy lịch hẹn này?<br />
           Nếu cần đổi thời gian, bạn có thể nhắn với cửa hàng.
         </p>
+        <label className="grid gap-1 text-sm font-bold">Lý do hủy<textarea className={formControlClass} maxLength={200} value={reason} onChange={(event) => setReason(event.target.value)} required /></label>
         <div className="rounded-[24px] bg-booking-surface px-4 py-5">
           <BookingSummary appointment={appointment} />
         </div>
@@ -117,12 +119,12 @@ export function CancelBookingDialog({ appointment, onClose, onConfirm }: {
       {error && <p role="alert" className="mb-3 text-sm text-booking-danger">{error}</p>}
       <footer className="flex shrink-0 justify-end gap-2.5 border-t border-auth-line pt-4 lg:pt-5">
         <Button size="compact" variant="outline" className="px-4 lg:h-[42px] lg:text-sm" autoFocus onClick={close}>Giữ lịch hẹn</Button>
-        <Button size="compact" variant="danger" className="px-4 lg:h-[42px] lg:text-sm" disabled={busy} onClick={async () => {
+        <Button size="compact" variant="danger" className="px-4 lg:h-[42px] lg:text-sm" disabled={busy || !reason.trim()} onClick={async () => {
           if (busy) return
           setBusy(true)
           setError('')
           try {
-            await onConfirm()
+            await onConfirm(reason.trim())
           } catch (issue) {
             setError(errorMessage(issue))
           } finally {

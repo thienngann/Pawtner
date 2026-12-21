@@ -229,6 +229,28 @@ public class AppointmentEventService {
         }
     }
 
+    @Scheduled(fixedDelay = 60_000, initialDelay = 60_000)
+    @Transactional
+    public void expireOverdueAppointments() {
+        record Overdue(UUID id, String status) {}
+        List<Overdue> overdue = db.sql("""
+                SELECT id,status FROM appointments
+                WHERE (status='PENDING' AND scheduled_at < now() - interval '30 minutes')
+                   OR (status='CONFIRMED' AND scheduled_at < now() - interval '60 minutes')
+                ORDER BY scheduled_at LIMIT 50 FOR UPDATE SKIP LOCKED
+                """).query(Overdue.class).list();
+        if (overdue.isEmpty()) return;
+        suppressDbTrigger();
+        for (Overdue item : overdue) {
+            String next = item.status().equals("PENDING") ? "EXPIRED" : "NO_SHOW";
+            db.sql("UPDATE appointments SET status=:status WHERE id=:id")
+                    .param("status", next).param("id", item.id()).update();
+            String message = next.equals("EXPIRED") ? "Lịch hẹn đã hết hạn xác nhận." : "Lịch hẹn được ghi nhận vắng mặt.";
+            recordAndDeliver(item.id(), "appointment:" + item.id() + ":" + next, next, null,
+                    "Lịch hẹn đã cập nhật", message, message, Map.of("fromStatus", item.status(), "toStatus", next));
+        }
+    }
+
     @Scheduled(fixedDelay = 15_000)
     public void retryPendingOutbox() {
         try {

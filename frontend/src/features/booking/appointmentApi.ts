@@ -31,6 +31,8 @@ export type ServerAppointment = {
   result: CareResult | null
   customerId: string
   rescheduleReason: string | null
+  proposedAt: string | null
+  rescheduleStatus: 'PROPOSED' | 'ACCEPTED' | 'DECLINED' | null
 }
 
 const mine = '/me/appointments'
@@ -60,6 +62,13 @@ export const getOwnerAppointments = (shopId: string, signal?: AbortSignal) =>
 export type BusySlot = { start: string; end: string }
 export const getBusySlots = (shopId: string, day: string, signal: AbortSignal) =>
   shopJson<BusySlot[]>(`/shops/${encodeURIComponent(shopId)}/busy-slots?from=${day}&to=${day}`, { signal })
+export const getOwnerAppointmentDetail = (shopId: string, id: string, signal?: AbortSignal) =>
+  shopJson<ServerAppointment>(`${ownerShopPath(shopId)}/appointments/${encodeURIComponent(id)}`, { signal })
+export const respondToMove = async (id: string, action: 'ACCEPT_MOVE' | 'DECLINE_MOVE') => {
+  const updated = await shopJson<ServerAppointment>(`${mine}/${encodeURIComponent(id)}`, jsonRequest('PATCH', { action }))
+  notifyAppointmentsChanged()
+  return updated
+}
 export const getBookingPets = (signal: AbortSignal) => shopJson<{ id: string; name: string }[]>('/me/pets', { signal })
 export const getMyPetProfiles = (signal?: AbortSignal) => shopJson<RemotePetProfile[]>('/me/pets', { signal })
 export const bookAppointment = async (input: {

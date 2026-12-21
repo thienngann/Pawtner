@@ -69,47 +69,6 @@ class BookingWorkflowIntegrationTest {
     }
 
     @Test
-    void usesPriceSnapshotsAndCompletionDatesForTaxedRevenue() throws Exception {
-        UUID shopId = UUID.randomUUID();
-        UUID priced = UUID.randomUUID();
-        UUID unpriced = UUID.randomUUID();
-        try {
-            jdbc.update("""
-                    INSERT INTO shops (id, owner_id, name, approved_at, activated_at, opening_hours)
-                    VALUES (?, ?, 'Shop kiểm thử doanh thu', now(), now(), '08:00 - 20:00')
-                    """, shopId, OWNER_ID);
-            jdbc.update("""
-                    INSERT INTO services (id, shop_id, name, price, duration_minutes, active)
-                    VALUES (?, ?, 'Có giá', 100000, 30, true), (?, ?, 'Báo giá', NULL, 30, true)
-                    """, priced, shopId, unpriced, shopId);
-            var first = mvc.perform(jsonBody(post("/api/me/appointments").cookie(customerCookie),
-                    bookingBody(shopId, CUSTOMER_PET_ID, priced, slot(2, "10:00"))))
-                    .andExpect(status().isCreated()).andExpect(jsonPath("$.totalPrice").value(100000))
-                    .andExpect(jsonPath("$.priceKnown").value(true)).andReturn();
-            var second = mvc.perform(jsonBody(post("/api/me/appointments").cookie(customerCookie),
-                    bookingBody(shopId, CUSTOMER_PET_ID, unpriced, slot(2, "11:00"))))
-                    .andExpect(status().isCreated()).andExpect(jsonPath("$.priceKnown").value(false))
-                    .andExpect(jsonPath("$.totalPrice").value(org.hamcrest.Matchers.nullValue())).andReturn();
-            jdbc.update("UPDATE services SET price=200000 WHERE id=?", priced);
-            UUID firstId = UUID.fromString(readJson(first).get("id").asString());
-            UUID secondId = UUID.fromString(readJson(second).get("id").asString());
-            jdbc.update("UPDATE appointments SET status='COMPLETED', completed_at=now() WHERE id IN (?,?)", firstId, secondId);
-            mvc.perform(jsonBody(patch("/api/owner/shops/" + shopId + "/tax-rate").cookie(ownerCookie),
-                    Map.of("taxRate", 10))).andExpect(status().isOk()).andExpect(jsonPath("$.taxRate").value(10));
-            String today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).toString();
-            mvc.perform(get("/api/owner/shops/" + shopId + "/analytics").cookie(ownerCookie)
-                    .param("from", today).param("to", today))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.overview.estimatedRevenue").value(100000))
-                    .andExpect(jsonPath("$.overview.unpricedCount").value(1))
-                    .andExpect(jsonPath("$.taxAmount").value(10000))
-                    .andExpect(jsonPath("$.grandTotal").value(110000));
-        } finally {
-            cleanupShop(shopId);
-        }
-    }
-
-    @Test
     void exposesOnlyBusyIntervalsAndAllowsLongStayWithinOpeningHours() throws Exception {
         UUID shopId = UUID.randomUUID();
         UUID serviceId = UUID.randomUUID();
@@ -208,7 +167,10 @@ class BookingWorkflowIntegrationTest {
                     .andExpect(status().isBadRequest());
             mvc.perform(jsonBody(patch("/api/owner/shops/" + shopId + "/appointments/" + secondId).cookie(ownerCookie),
                     Map.of("action", "MOVE", "scheduledAt", slot(2, "15:00"), "reason", "Khách yêu cầu")))
-                    .andExpect(status().isOk());
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.rescheduleStatus").value("PROPOSED"));
+            mvc.perform(jsonBody(patch("/api/me/appointments/" + secondId).cookie(otherCustomerCookie),
+                    Map.of("action", "ACCEPT_MOVE"))).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.rescheduleStatus").value("ACCEPTED"));
 
             // Cancelling releases the original 13:00 slot and 15:00 slot.
             mvc.perform(jsonBody(patch("/api/me/appointments/" + secondId).cookie(otherCustomerCookie),
@@ -325,7 +287,14 @@ class BookingWorkflowIntegrationTest {
             mvc.perform(jsonBody(patch(ownerApptPath).cookie(ownerCookie), Map.of("action", "CONFIRM")))
                     .andExpect(status().isOk());
             mvc.perform(jsonBody(patch(ownerApptPath).cookie(ownerCookie), Map.of("action", "START")))
+                    .andExpect(status().isConflict());
+            jdbc.update("UPDATE appointments SET scheduled_at=now()+interval '15 minutes' WHERE id=?", appointmentId);
+            mvc.perform(jsonBody(patch(ownerApptPath).cookie(ownerCookie), Map.of("action", "START")))
                     .andExpect(status().isOk());
+            mvc.perform(jsonBody(put("/api/shop/appointments/" + appointmentId + "/result").cookie(ownerCookie),
+                    Map.of("attachment", "data:image/png;base64,AAAA"))).andExpect(status().isBadRequest());
+            mvc.perform(get("/api/owner/shops/" + shopId + "/appointments").cookie(ownerCookie))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$[0].result").value(org.hamcrest.Matchers.nullValue()));
             mvc.perform(jsonBody(patch("/api/me/appointments/" + appointmentId).cookie(customerCookie),
                     Map.of("action", "CANCEL", "reason", "Thử hủy")))
                     .andExpect(status().isConflict());

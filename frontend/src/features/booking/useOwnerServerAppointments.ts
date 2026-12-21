@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useOwnedShop } from '../profile/shop/ownedShop'
 import { errorMessage } from '../shops/shopManagementApi'
-import { getOwnerAppointments, ownerBookingItem } from './appointmentApi'
+import { getOwnerAppointmentDetail, getOwnerAppointments, ownerBookingItem } from './appointmentApi'
 import type { ServerAppointment } from './appointmentApi'
 import { appointmentChangeEvent } from './appointmentEvents'
 
@@ -33,8 +33,19 @@ export default function useOwnerServerAppointments() {
       ? { ...current, items: current.items.map((record) => record.id === item.id ? item : record) } : current)
   }
 
+  const loadDetail = useCallback(async (id: string) => {
+    if (!shopId) return
+    try {
+      const item = await getOwnerAppointmentDetail(shopId, id)
+      setData((current) => current?.shopId === shopId
+        ? { ...current, items: current.items.map((record) => record.id === id ? item : record) } : current)
+    } catch (issue) {
+      setFailure({ shopId, message: errorMessage(issue) })
+    }
+  }, [shopId])
+
   return {
-    records, items: (records ?? []).map(ownerBookingItem), update, error,
+    loadDetail, records, items: (records ?? []).map(ownerBookingItem), update, error,
     hours: profile?.profiles?.[0]?.weeklyHours,
     loading: !error && (!profile?.profiles || Boolean(shopId && !records)),
     retry: () => { setFailure(undefined); setAttempt((value) => value + 1) },

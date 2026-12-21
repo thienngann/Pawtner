@@ -1,4 +1,4 @@
-import { useId, useState, type ChangeEvent } from 'react'
+import { useId, useState } from 'react'
 import { shopToday, type HealthDraft } from '../../../features/booking/shopBookingData'
 import { canEditShopRecord, isoDate, vaccineMissingFields } from '../../../features/booking/shopBookingLogic'
 import FormSelect from '../../../shared/forms/FormSelect'
@@ -18,7 +18,6 @@ export default function ShopBookingHealth({ item, onClose, onSave, actions, noti
   const [administeredTime, setAdministeredTime] = useState(() => draft.fields.administered?.split('T')[1]?.slice(0, 5) ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [uploading, setUploading] = useState(false)
   const tabId = useId()
   const editable = canEditShopRecord(item)
   const fields = draft.fields
@@ -41,26 +40,8 @@ export default function ShopBookingHealth({ item, onClose, onSave, actions, noti
   function textarea(key: string, label: string, placeholder: string) {
     return <label className={styles.field}>{label}<textarea value={fields[key] ?? ''} placeholder={editable ? placeholder : 'Chưa ghi nhận'} readOnly={!editable} onChange={event => update(key, event.target.value)} /></label>
   }
-  async function upload(event: ChangeEvent<HTMLInputElement>) {
-    const files = [...(event.target.files ?? [])]
-    event.target.value = ''
-    if (!files.length) return
-    if (files.some(file => file.size > 2 * 1024 * 1024 || (!file.type.startsWith('image/') && file.type !== 'application/pdf'))) { setError('Chọn ảnh hoặc PDF, tối đa 2 MB mỗi tệp.'); return }
-    if (draft.attachments.length + files.length > 5) { setError('Tối đa 5 tài liệu cho một lượt khám.'); return }
-    setUploading(true)
-    try {
-      const attachments = await Promise.all(files.map(file => new Promise<HealthDraft['attachments'][number]>((resolve, reject) => {
-        const reader = new FileReader()
-        reader.onload = () => resolve({ id: crypto.randomUUID(), name: file.name, data: String(reader.result), type: file.type })
-        reader.onerror = () => reject(reader.error)
-        reader.readAsDataURL(file)
-      })))
-      setDraft(current => ({ ...current, attachments: [...current.attachments, ...attachments] })); setError('')
-    } catch { setError('Không đọc được tài liệu. Vui lòng thử lại.') }
-    finally { setUploading(false) }
-  }
   async function save() {
-    if (!editable || uploading || busy) return
+    if (!editable || busy) return
     if (administeredDay && !administeredTime) {
       setError('Vui lòng chọn giờ thực hiện.')
       setTab(1)
@@ -77,7 +58,7 @@ export default function ShopBookingHealth({ item, onClose, onSave, actions, noti
   }
   return <BookingModal title="Hồ sơ sức khỏe" subtitle={`#${item.reference ?? item.id} · Lần khám hiện tại`} drawer wide onClose={onClose} footer={<>
     <p>{editable ? 'Thông tin đang nhập cho lần khám này; lịch sử trước đó được giữ nguyên.' : 'Lượt khám đã kết thúc. Hồ sơ chuyên môn được lưu theo chứng từ.'}</p>
-    {(editable || showReadOnlyClose) && <div className={styles.footerActions}><BookingButton variant="outline" onClick={onClose}>Đóng</BookingButton>{editable && <BookingButton disabled={busy || uploading} onClick={() => void save()}>Lưu nháp hồ sơ</BookingButton>}</div>}
+    {(editable || showReadOnlyClose) && <div className={styles.footerActions}><BookingButton variant="outline" onClick={onClose}>Đóng</BookingButton>{editable && <BookingButton disabled={busy} onClick={() => void save()}>Lưu nháp hồ sơ</BookingButton>}</div>}
   </>}>
     <AppointmentHeader item={item} actions={actions} />
     <AppointmentCustomer item={item} />
@@ -125,7 +106,6 @@ export default function ShopBookingHealth({ item, onClose, onSave, actions, noti
         {input('vaccineDoctor', 'Bác sĩ / cơ sở thực hiện *', 'Nhập theo phiếu tiêm')}
         <div className={styles.fieldGrid}>{dateField('Ngày nhắc lại theo bác sĩ', fields.reminder ?? '', (day) => update('reminder', day))}{input('certificate', 'Số chứng nhận / sổ tiêm', 'Nếu có')}</div>
         {textarea('reaction', 'Theo dõi sau tiêm / phản ứng ghi nhận', 'Ghi thời điểm, biểu hiện và hướng xử lý theo bác sĩ.')}
-        {editable && <label className={styles.uploadLabel}>+ Đính kèm phiếu tiêm<input type="file" accept="image/*,application/pdf" onChange={upload} disabled={uploading} /></label>}
         {draft.attachments.length > 0 && <p className={styles.muted}>{draft.attachments.length} tài liệu đã thêm trong mục Tài liệu.</p>}
       </>}
       {tab === 2 && <>
@@ -140,9 +120,8 @@ export default function ShopBookingHealth({ item, onClose, onSave, actions, noti
       </>}
       {tab === 3 && <>
         <h3>Tài liệu đính kèm</h3>
-        {!draft.attachments.length && <Notice tone="neutral" title="Chưa có tài liệu đính kèm">Có thể thêm phiếu khám, kết quả xét nghiệm, ảnh siêu âm / X-quang, đơn thuốc và sổ tiêm.</Notice>}
+        {!draft.attachments.length && <Notice tone="neutral" title="Chưa có tài liệu đính kèm">Chức năng tải tài liệu lên chưa khả dụng.</Notice>}
         {draft.attachments.map(file => <div key={file.id} className={styles.attachment}><a href={file.data} download={file.name}>{file.name}</a>{editable && <button type="button" aria-label={`Xóa tài liệu ${file.name}`} onClick={() => setDraft(current => ({ ...current, attachments: current.attachments.filter(attachment => attachment.id !== file.id) }))}>×</button>}</div>)}
-        {editable && <label className={styles.uploadLabel}>{uploading ? 'Đang đọc tài liệu...' : '+ Thêm tài liệu'}<input type="file" accept="image/*,application/pdf" multiple onChange={upload} disabled={uploading} /></label>}
         {editable && <small className={styles.muted}>Ảnh hoặc PDF · Tối đa 2 MB / tệp, 5 tệp / lượt khám.</small>}
         <div className={styles.fieldGrid}>{input('documentType', 'Loại tài liệu', 'Phiếu khám / xét nghiệm / ảnh')}{dateField('Ngày ghi nhận', fields.documentDate ?? '', (day) => update('documentDate', day))}</div>
         {input('documentSource', 'Nguồn / đơn vị phát hành', 'Nhập theo tài liệu')}{textarea('documentDescription', 'Mô tả tài liệu', 'Nhập mô tả để chủ nuôi và cửa hàng tra cứu.')}

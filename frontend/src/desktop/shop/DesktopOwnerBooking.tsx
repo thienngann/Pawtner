@@ -72,6 +72,7 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
   }, [])
 
   const server = useOwnerServerAppointments()
+  useEffect(() => { if (requestedId && /^[0-9a-f-]{36}$/i.test(requestedId)) void server.loadDetail(requestedId) }, [requestedId, server.loadDetail])
   const items = server.items
   const [busy, setBusy] = useState(false)
 

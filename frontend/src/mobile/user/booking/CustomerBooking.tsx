@@ -1,4 +1,4 @@
-import { cancelMyAppointment, customerBookingItem, getAppointmentReview, getMyAppointments, saveAppointmentReview } from '../../../features/booking/appointmentApi'
+import { cancelMyAppointment, respondToMove, customerBookingItem, getAppointmentReview, getMyAppointments, saveAppointmentReview } from '../../../features/booking/appointmentApi'
 import { appointmentChangeEvent, bookingNotificationEvent } from '../../../features/booking/appointmentEvents'
 import type { ServerAppointment } from '../../../features/booking/appointmentApi'
 import { errorMessage } from '../../../features/shops/shopManagementApi'
@@ -26,7 +26,7 @@ import store from '../../../assets/booking/store.svg'
 import storeAlt from '../../../assets/booking/store-alt.svg'
 import message from '../../../assets/booking/message.svg'
 
-const tabs = ['Tất cả', 'Chờ xác nhận', 'Đã xác nhận', 'Đang thực hiện', 'Hoàn thành', 'Đã hủy'] as const
+const tabs = ['Tất cả', 'Chờ xác nhận', 'Đã xác nhận', 'Đang thực hiện', 'Hoàn thành', 'Đã hủy', 'Đã hết hạn', 'Vắng mặt'] as const
 const statusStyles: Record<Appointment['status'], string> = {
   'Chờ xác nhận': 'bg-auth-cream text-cocoa',
   'Đã xác nhận': 'bg-blue-100 text-blue-800',
@@ -34,12 +34,16 @@ const statusStyles: Record<Appointment['status'], string> = {
   'Hoàn thành': 'bg-emerald-100 text-emerald-800',
   'Đã hủy': 'bg-neutral-100 text-neutral-600',
   'Không xác định': 'bg-neutral-100 text-neutral-600',
+  'Đã hết hạn': 'bg-neutral-100 text-neutral-600',
+  'Vắng mặt': 'bg-neutral-100 text-neutral-600',
 }
 
-function BookingCard({ appointment, review, canReview, onAction, onMessage, onRebook }: {
+function BookingCard({ appointment, review, canReview, proposal, onMove, onAction, onMessage, onRebook }: {
   appointment: BookingItem
   review?: { rating: number }
   canReview?: boolean
+  proposal?: ServerAppointment
+  onMove: (action: 'ACCEPT_MOVE' | 'DECLINE_MOVE') => void
   onAction: (mode: 'cancel' | 'review') => void
   onMessage: () => void
   onRebook: () => void
@@ -86,6 +90,11 @@ function BookingCard({ appointment, review, canReview, onAction, onMessage, onRe
           <p className="font-bold">Lý do hủy · {cancellation.reason}</p>
           {cancellation.message && <p>{cancellation.message}</p>}
           {cancellation.suggestedSlot && <p>Khung giờ đề xuất · {cancellation.suggestedSlot}</p>}
+        </aside>}
+        {proposal?.rescheduleStatus === 'PROPOSED' && proposal.proposedAt && <aside className="space-y-2 border-b border-auth-line bg-auth-cream p-4 text-sm">
+          <p className="font-bold">Cửa hàng đề xuất giờ mới · {new Date(proposal.proposedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</p>
+          {proposal.rescheduleReason && <p>Lý do · {proposal.rescheduleReason}</p>}
+          <div className="flex gap-2"><Button size="compact" onClick={() => onMove('ACCEPT_MOVE')}>Đồng ý</Button><Button size="compact" variant="outline" onClick={() => onMove('DECLINE_MOVE')}>Từ chối</Button></div>
         </aside>}
         <footer className="flex flex-wrap items-center justify-end gap-1.5 bg-post-cream/30 px-2.5 py-3.5 lg:gap-2 lg:px-6 lg:py-3 lg:[&>button]:min-h-10">
           <p className="min-w-[72px] flex-1 text-[10px] leading-tight text-ink lg:text-xs">
@@ -273,6 +282,11 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
                     return rating == null ? undefined : { rating }
                   })()}
                   canReview={records?.some(({ id }) => id === appointment.id)}
+                  proposal={records?.find(({ id }) => id === appointment.id)}
+                  onMove={(action) => { void respondToMove(appointment.id, action).then((updated) => {
+                    setRecords((current) => current?.map((item) => item.id === updated.id ? updated : item))
+                    setNotice('Đã gửi phản hồi đổi giờ.')
+                  }).catch((issue: unknown) => setError(errorMessage(issue))) }}
                   onAction={(mode) => setActive({ id: appointment.id, mode })}
                   onMessage={() => navigate(`/chat/${appointment.shopId}?appointment=${encodeURIComponent(appointment.id)}`)}
                   onRebook={() => { setError(''); setActive({ id: appointment.id, mode: 'rebook' }) }}
@@ -296,9 +310,9 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
         </div>
       ) : <AuthLayout lockViewport>{content}</AuthLayout>}
       {active?.mode === 'cancel' && activeAppointment && (
-        <CancelBookingDialog appointment={activeAppointment} onClose={closeDialog} onConfirm={async () => {
+        <CancelBookingDialog appointment={activeAppointment} onClose={closeDialog} onConfirm={async (reason) => {
           if (!record) throw new Error('Không tìm thấy lịch hẹn trên máy chủ.')
-          updateRecord(await cancelMyAppointment(record.id, 'Khách hàng yêu cầu hủy lịch'))
+          updateRecord(await cancelMyAppointment(record.id, reason))
           setNotice('Đã hủy lịch hẹn.')
         }} />
       )}

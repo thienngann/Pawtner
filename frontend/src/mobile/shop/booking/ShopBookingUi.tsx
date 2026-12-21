@@ -16,6 +16,8 @@ const statusClass: Record<ShopAppointment['status'], string> = {
   'Hoàn thành': listStyles.finished,
   'Đã hủy': listStyles.cancelled,
   'Không xác định': listStyles.cancelled,
+  'Đã hết hạn': listStyles.cancelled,
+  'Vắng mặt': listStyles.cancelled,
 }
 
 const assets = import.meta.glob('../../../assets/shop-booking/*.svg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>

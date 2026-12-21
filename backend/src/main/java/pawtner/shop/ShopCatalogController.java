@@ -48,7 +48,7 @@ public class ShopCatalogController {
     record ServiceInput(@NotBlank @Size(max=200) String name, @Size(max=4000) String description,
             @PositiveOrZero @Digits(integer=15, fraction=0) BigDecimal price,
             @NotNull @Positive @Digits(integer=10, fraction=0) BigDecimal durationMinutes,
-            @Size(max=120) String category, @Size(max=250) String pets, boolean ignoreOpeningHours) {
+            @Size(max=120) String category, @Size(max=250) String pets, Boolean ignoreOpeningHours) {
         int minutes() {
             try {
                 return durationMinutes.intValueExact();
@@ -129,7 +129,7 @@ public class ShopCatalogController {
         return statement.param("shop", shopId).param("name", input.name().strip())
                 .param("description", input.description() == null ? null : input.description().strip())
                 .param("price", input.price()).param("duration", input.minutes())
-                .param("ignoreHours", input.ignoreOpeningHours()).param("category", input.category()).param("pets", input.pets() == null ? "" : input.pets().strip());
+                .param("ignoreHours", Boolean.TRUE.equals(input.ignoreOpeningHours())).param("category", input.category()).param("pets", input.pets() == null ? "" : input.pets().strip());
     }
 
     private static ApiException missingService() {
