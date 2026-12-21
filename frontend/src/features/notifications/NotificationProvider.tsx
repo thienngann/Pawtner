@@ -1,3 +1,4 @@
+import { useAccountLanguage, uiText } from '../settings/accountLanguage'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { readModeration } from '../moderation/moderation'
@@ -24,6 +25,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 }
 
 function NotificationSession({ email, user, children }: { email: string; user?: string; children: ReactNode }) {
+  const locale = useAccountLanguage() === 'en' ? 'en-US' : 'vi-VN'
   const [items, setItems] = useState<NotificationItem[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
   const [shopReviewQueueVersion, setShopReviewQueueVersion] = useState(0)
@@ -181,7 +183,7 @@ function NotificationSession({ email, user, children }: { email: string; user?: 
       setToasts((current) => [...current.slice(-2), item])
     }
     if (preferences?.inAppEnabled && preferences.pushEnabled && 'Notification' in window && Notification.permission === 'granted') {
-      try { new Notification(item.title, { body: item.body, tag: item.id }) } catch { /* Some browsers require a service worker to show notifications. */ }
+      try { new Notification(uiText(item.title), { body: uiText(item.body), tag: item.id }) } catch { /* Some browsers require a service worker to show notifications. */ }
     }
     if (item.type === 'BOOKING') {
       notifyAppointmentsChanged()
@@ -257,9 +259,9 @@ function NotificationSession({ email, user, children }: { email: string; user?: 
         ...notices.map((item) => ({ ...item, unread: item.unread && !localRead.includes(item.id) })),
         ...items.map((item) => ({
           id: item.id,
-          message: item.title,
-          body: item.body,
-          time: new Date(item.createdAt).toLocaleString('vi-VN'),
+          message: uiText(item.title),
+          body: uiText(item.body),
+          time: new Date(item.createdAt).toLocaleString(locale),
           unread: item.readAt === null,
           to: notificationTargetPath(item) ?? undefined,
         })),

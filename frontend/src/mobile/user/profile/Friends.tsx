@@ -1,3 +1,4 @@
+import { uiText } from '../../../features/settings/accountLanguage'
 import { Check, ChevronLeft, UserRoundPlus, X } from 'lucide-react'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useAuthSession } from '../../../features/auth/authSession'
@@ -19,7 +20,7 @@ type Friend = { name: string; initials: string; image?: string; isShop?: boolean
 
 function FriendAvatar({ friend, to }: { friend: { name: string; initials: string; image?: string; isShop?: boolean }; to: string }) {
   return (
-    <Link to={to} aria-label={`Xem hồ sơ ${friend.name}`} className="shrink-0 rounded-full focus-visible:outline-amber">
+    <Link to={to} aria-label={uiText(`Xem hồ sơ ${friend.name}`)} className="shrink-0 rounded-full focus-visible:outline-amber">
       {friend.image
         ? <img src={friend.image} alt="" className="size-10 rounded-full object-cover" />
         : <InitialAvatar initials={friend.initials} className={`size-10 text-base ${friend.isShop ? 'bg-cocoa text-white' : 'bg-amber'}`} />}
@@ -30,10 +31,10 @@ function FriendAvatar({ friend, to }: { friend: { name: string; initials: string
 function RequestActions({ name, onResolve, desktop, disabled = false }: { name: string; onResolve: (accept: boolean) => void; desktop: boolean; disabled?: boolean }) {
   return (
     <div className="flex shrink-0 gap-2 min-[390px]:gap-3.5">
-      <Button size="icon" variant="soft" disabled={disabled} aria-label={`Chấp nhận lời mời của ${name}`} onClick={() => onResolve(true)}>
+      <Button size="icon" variant="soft" disabled={disabled} aria-label={uiText(`Chấp nhận lời mời của ${name}`)} onClick={() => onResolve(true)}>
         {desktop ? <img src={acceptRequestIcon} alt="" width={16} height={16} /> : <Check size={17} />}
       </Button>
-      <Button size="icon" variant="socialOutline" disabled={disabled} className={desktop ? 'desktop-friend-decline' : ''} aria-label={`Từ chối lời mời của ${name}`} onClick={() => onResolve(false)}>
+      <Button size="icon" variant="socialOutline" disabled={disabled} className={desktop ? 'desktop-friend-decline' : ''} aria-label={uiText(`Từ chối lời mời của ${name}`)} onClick={() => onResolve(false)}>
         {desktop ? <img src={declineRequestIcon} alt="" width={16} height={16} /> : <X size={13} />}
       </Button>
     </div>
@@ -228,21 +229,21 @@ export default function Friends({ currentAccountId = ownAccountId, ownFriendsPat
         <header className="desktop-friends-header">
           <h2 id={titleId}>{desktopAccount.name}</h2>
           <p>{desktopAccount.email}</p>
-          <button type="button" aria-label="Đóng danh sách bạn bè" autoFocus onClick={close} className="desktop-friends-close grid place-items-center rounded-full focus-visible:outline-amber">
+          <button type="button" aria-label={uiText('Đóng danh sách bạn bè')} autoFocus onClick={close} className="desktop-friends-close grid place-items-center rounded-full focus-visible:outline-amber">
             <img src={modalCloseIcon} alt="" width={22} height={22} />
           </button>
         </header>
       ) : (
         <header className={`flex shrink-0 items-center gap-3 bg-white px-5 pb-4 ${owner ? 'pt-1' : 'pt-2'}`}>
-          <Link to={profilePath} aria-label="Quay lại hồ sơ" className="grid size-7 shrink-0 place-items-center rounded-full focus-visible:outline-amber">
+          <Link to={profilePath} aria-label={uiText('Quay lại hồ sơ')} className="grid size-7 shrink-0 place-items-center rounded-full focus-visible:outline-amber">
             <ChevronLeft size={24} />
           </Link>
-          <h1 className={`text-lg font-bold leading-7 ${owner ? '' : 'ml-3'}`}>{owner ? 'Danh sách bạn bè' : 'Bạn bè của tôi'}</h1>
+          <h1 className={`text-lg font-bold leading-7 ${owner ? '' : 'ml-3'}`}>{owner ? uiText('Danh sách bạn bè') : uiText('Bạn bè của tôi')}</h1>
         </header>
       )}
       {!owner && (
         <UnderlineTabs
-          label="Bạn bè của tôi"
+          label={uiText('Bạn bè của tôi')}
           items={tabs}
           selected={requests ? tabs[1] : tabs[0]}
           onChange={(tab) => {
@@ -256,16 +257,16 @@ export default function Friends({ currentAccountId = ownAccountId, ownFriendsPat
       <FriendshipNotice notice={notice} onDismiss={() => setNotice(undefined)} />
       {apiError && (
         <p role="alert" className="px-4 py-2 text-sm font-semibold text-booking-danger">
-          {apiError}{' '}
-          <button type="button" className="underline" onClick={() => void loadApiSocial()}>Thử lại</button>
+          {uiText(apiError)}{' '}
+          <button type="button" className="underline" onClick={() => void loadApiSocial()}>{uiText('Thử lại')}</button>
         </p>
       )}
 
       {useApi ? (
-        <ul key={String(requests)} aria-label={requests ? tabs[1] : 'Danh sách bạn bè'} className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto ${listSpacing}`}>
-          {loadingApi && <li className="px-3 py-4 text-sm text-muted">Đang tải…</li>}
+        <ul key={String(requests)} aria-label={requests ? tabs[1] : uiText('Danh sách bạn bè')} className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto ${listSpacing}`}>
+          {loadingApi && <li className="px-3 py-4 text-sm text-muted">{uiText('Đang tải…')}</li>}
           {!loadingApi && !apiError && !requests && apiFriends.length === 0 && (
-            <li className="px-3 py-4 text-sm text-muted">Chưa có bạn bè.</li>
+            <li className="px-3 py-4 text-sm text-muted">{uiText('Chưa có bạn bè.')}</li>
           )}
           {!loadingApi && !requests && apiFriends.map((friend) => {
             const connected = !owner || viewerFriends.some((account) => account.id === friend.id)
@@ -278,22 +279,22 @@ export default function Friends({ currentAccountId = ownAccountId, ownFriendsPat
                 <Link to={`/profile/${friend.username || friend.id}`} className="break-words text-base font-semibold leading-5 max-lg:text-sm">{friend.fullName}</Link>
               </div>
               {friend.id !== devUser && (connected ? (
-                <Button variant="neutral" size="social" className={desktop ? 'desktop-friends-action' : 'w-24'} onClick={() => navigate(`/chat/${friend.id}`)}>Nhắn tin</Button>
+                <Button variant="neutral" size="social" className={desktop ? 'desktop-friends-action' : 'w-24'} onClick={() => navigate(`/chat/${friend.id}`)}>{uiText('Nhắn tin')}</Button>
               ) : incoming ? (
                 <RequestActions name={friend.fullName} desktop={desktop} disabled={Boolean(busyId)} onResolve={(accept) => void resolveApiRequest(incoming, accept)} />
               ) : outgoing ? (
-                <Button variant="socialOutline" size="social" className="min-w-24 !text-xs" disabled={Boolean(busyId)} onClick={() => void cancelApiOutgoing(outgoing)}>Hủy lời mời</Button>
+                <Button variant="socialOutline" size="social" className="min-w-24 !text-xs" disabled={Boolean(busyId)} onClick={() => void cancelApiOutgoing(outgoing)}>{uiText('Hủy lời mời')}</Button>
               ) : (
-                <Button variant="primary" size="social" aria-haspopup="dialog" className={desktop ? 'desktop-friends-action' : 'w-24'} disabled={Boolean(busyId)} onClick={() => { setApiInviteError(''); setApiInviteTarget(friend) }}>Kết bạn</Button>
+                <Button variant="primary" size="social" aria-haspopup="dialog" className={desktop ? 'desktop-friends-action' : 'w-24'} disabled={Boolean(busyId)} onClick={() => { setApiInviteError(''); setApiInviteTarget(friend) }}>{uiText('Kết bạn')}</Button>
               ))}
-              {!owner && <button type="button" disabled={busyId === friend.id} aria-label={`Hủy kết bạn với ${friend.fullName}`} aria-haspopup="dialog" className="grid size-6 shrink-0 place-items-center rounded-full focus-visible:outline-amber" onClick={() => setApiRemoveTarget(friend)}>
+              {!owner && <button type="button" disabled={busyId === friend.id} aria-label={uiText(`Hủy kết bạn với ${friend.fullName}`)} aria-haspopup="dialog" className="grid size-6 shrink-0 place-items-center rounded-full focus-visible:outline-amber" onClick={() => setApiRemoveTarget(friend)}>
                 {desktop ? <img src={modalCloseIcon} alt="" width={22} height={22} /> : <X size={21} />}
               </button>}
             </li>
             )
           })}
           {!loadingApi && requests && apiIncoming.length === 0 && apiOutgoing.length === 0 && (
-            <li className="px-3 py-4 text-sm text-muted">Không có lời mời kết bạn.</li>
+            <li className="px-3 py-4 text-sm text-muted">{uiText('Không có lời mời kết bạn.')}</li>
           )}
           {!loadingApi && requests && apiIncoming.map((item) => (
             <li key={item.id} className="flex min-h-[clamp(42px,calc((100dvh-180px)/9),65px)] min-w-0 shrink-0 items-center gap-2.5 min-[390px]:gap-3.5">
@@ -307,7 +308,7 @@ export default function Friends({ currentAccountId = ownAccountId, ownFriendsPat
           ))}
           {!loadingApi && requests && apiOutgoing.length > 0 && (
             <>
-              <li className="pt-2 text-xs font-bold uppercase text-muted">Lời mời đã gửi</li>
+              <li className="pt-2 text-xs font-bold uppercase text-muted">{uiText('Lời mời đã gửi')}</li>
               {apiOutgoing.map((item) => (
                 <li key={item.id} className="flex min-h-10 min-w-0 shrink-0 items-center gap-2.5 min-[390px]:gap-3.5">
                   <FriendAvatar friend={{ name: item.recipient.fullName, initials: initialsFromName(item.recipient.fullName), image: item.recipient.avatarUrl ?? undefined }} to={`/profile/${item.recipient.username || item.recipient.id}`} />
@@ -316,16 +317,15 @@ export default function Friends({ currentAccountId = ownAccountId, ownFriendsPat
                     {item.note && <p className="mt-0.5 break-words text-xs text-muted">{item.note}</p>}
                   </div>
                   <Button variant="socialOutline" size="social" disabled={busyId === item.id} className="w-auto px-3 !text-xs" onClick={() => void cancelApiOutgoing(item)}>
-                    Hủy lời mời
-                  </Button>
+                    {uiText('Hủy lời mời')}</Button>
                 </li>
               ))}
             </>
           )}
         </ul>
       ) : (
-        <ul key={String(requests)} aria-label={requests ? tabs[1] : 'Danh sách bạn bè'} className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto ${listSpacing}`}>
-          {visibleFriends.length === 0 && <li className="px-3 py-4 text-sm text-muted">{requests ? 'Không có lời mời kết bạn.' : 'Chưa có bạn bè.'}</li>}
+        <ul key={String(requests)} aria-label={requests ? tabs[1] : uiText('Danh sách bạn bè')} className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto ${listSpacing}`}>
+          {visibleFriends.length === 0 && <li className="px-3 py-4 text-sm text-muted">{requests ? uiText('Không có lời mời kết bạn.') : uiText('Chưa có bạn bè.')}</li>}
           {visibleFriends.map((friend) => {
             const { name } = friend
             const id = accountId(name)
@@ -360,13 +360,13 @@ export default function Friends({ currentAccountId = ownAccountId, ownFriendsPat
                         }
                       }}>
                         {!desktop && !sent && <UserRoundPlus size={21} />}
-                        {sent ? 'Hủy lời mời' : 'Kết bạn'}
+                        {sent ? uiText('Hủy lời mời') : uiText('Kết bạn')}
                       </Button>
                     ) : (
-                      <Button variant="neutral" size="social" className={desktop ? 'desktop-friends-action' : 'w-24'} onClick={() => navigate(`/chat/${friend.isShop ? 'petlovers' : id}`)}>Nhắn tin</Button>
+                      <Button variant="neutral" size="social" className={desktop ? 'desktop-friends-action' : 'w-24'} onClick={() => navigate(`/chat/${friend.isShop ? 'petlovers' : id}`)}>{uiText('Nhắn tin')}</Button>
                     )}
                     {!owner && (
-                      <button type="button" aria-label={`Hủy kết bạn với ${name}`} aria-haspopup="dialog" className="grid size-6 shrink-0 place-items-center rounded-full focus-visible:outline-amber" onClick={() => setDialog({ action: 'remove', friend })}>
+                      <button type="button" aria-label={uiText(`Hủy kết bạn với ${name}`)} aria-haspopup="dialog" className="grid size-6 shrink-0 place-items-center rounded-full focus-visible:outline-amber" onClick={() => setDialog({ action: 'remove', friend })}>
                         {desktop ? <img src={modalCloseIcon} alt="" width={22} height={22} /> : <X size={21} />}
                       </button>
                     )}

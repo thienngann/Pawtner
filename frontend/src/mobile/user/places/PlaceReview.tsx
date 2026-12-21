@@ -1,3 +1,4 @@
+import { uiText } from '../../../features/settings/accountLanguage'
 import { Star } from 'lucide-react'
 
 export default function PlaceReview() {
@@ -5,7 +6,7 @@ export default function PlaceReview() {
     <article className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-base font-bold lg:text-sm">Đỗ Thiên Ngân</h3>
-        <span className="rounded-pill bg-emerald-100 px-2 py-1 text-xs font-bold text-emerald-800">Đã sử dụng dịch vụ</span>
+        <span className="rounded-pill bg-emerald-100 px-2 py-1 text-xs font-bold text-emerald-800">{uiText('Đã sử dụng dịch vụ')}</span>
       </div>
       <p className="text-xs text-muted lg:text-sm">Miu · Tắm vệ sinh · 08/11/2026, 10:15</p>
       <div className="flex gap-0.5 text-cocoa" aria-label="5 sao">

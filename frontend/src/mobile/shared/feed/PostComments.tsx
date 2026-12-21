@@ -1,3 +1,4 @@
+import { uiText } from '../../../features/settings/accountLanguage'
 import { ChevronDown, ChevronRight, Heart } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
@@ -76,7 +77,7 @@ function CommentRow({ comment, desktop, highlighted = false, onLike, onReply, on
       data-comment-id={comment.id}
       className={`relative flex items-start gap-3 ${highlighted ? 'rounded-xl bg-auth-cream/70 p-2 -mx-2 ring-2 ring-amber' : ''}`}
     >
-      <Link to={authorPath} aria-label={`Xem hồ sơ ${comment.author}`} className="shrink-0 rounded-full focus-visible:outline-amber">
+      <Link to={authorPath} aria-label={uiText(`Xem hồ sơ ${comment.author}`)} className="shrink-0 rounded-full focus-visible:outline-amber">
         {comment.avatar
           ? <img src={comment.avatar} alt="" className="size-[35px] rounded-full object-cover" />
           : <InitialAvatar initials={initialsFromName(comment.author)} className="size-[35px] bg-amber" />}
@@ -86,7 +87,7 @@ function CommentRow({ comment, desktop, highlighted = false, onLike, onReply, on
           <Link to={authorPath} className="hover:underline focus-visible:outline-amber">{comment.author}</Link>
           {comment.parentAuthor && parentPath && (
             <>
-              <ChevronRight size={13} aria-label="trả lời" />
+              <ChevronRight size={13} aria-label={uiText('trả lời')} />
               <Link to={parentPath} className="hover:underline focus-visible:outline-amber">{comment.parentAuthor}</Link>
             </>
           )}
@@ -119,7 +120,7 @@ function CommentRow({ comment, desktop, highlighted = false, onLike, onReply, on
           <button
             type="button"
             onClick={(event: MouseEvent<HTMLButtonElement>) => onOptions(event.currentTarget.getBoundingClientRect())}
-            aria-label={`Tùy chọn bình luận của ${comment.author}`}
+            aria-label={uiText(`Tùy chọn bình luận của ${comment.author}`)}
             aria-haspopup="dialog"
             className="absolute right-0 top-0 grid size-8 place-items-center"
           >
@@ -127,11 +128,11 @@ function CommentRow({ comment, desktop, highlighted = false, onLike, onReply, on
           </button>
         )}
         <div className="mt-1.5 flex items-center gap-3 text-[11px]">
-          <button type="button" aria-label={`Thích bình luận của ${comment.author}`} aria-pressed={Boolean(comment.liked)} onClick={onLike} className="flex min-h-6 items-center gap-1 font-bold">
+          <button type="button" aria-label={uiText(`Thích bình luận của ${comment.author}`)} aria-pressed={Boolean(comment.liked)} onClick={onLike} className="flex min-h-6 items-center gap-1 font-bold">
             {desktop && !comment.liked ? <img src={likeIcon} alt="" /> : <Heart size={13} className={comment.liked ? 'fill-amber text-amber' : undefined} />}
             {comment.likes}
           </button>
-          <button type="button" onClick={onReply} className="min-h-6">Trả lời</button>
+          <button type="button" onClick={onReply} className="min-h-6">{uiText('Trả lời')}</button>
         </div>
       </div>
     </article>
@@ -277,25 +278,25 @@ export default function PostComments({
       {embedded ? (
         <header className="flex min-h-[44px] items-center border-b border-[#ece8e0] pb-2.5">
           <h2 id="post-comments-title" className="text-[15px] font-bold">
-            Bình luận <span className="ml-2 font-semibold text-black/60">{visibleCount}</span>
+            {uiText('Bình luận ')}<span className="ml-2 font-semibold text-black/60">{visibleCount}</span>
           </h2>
         </header>
       ) : desktop ? (
         <header className="desktop-comments-header">
-          <h2 id="post-comments-title">Bình luận <span>{visibleCount}</span></h2>
+          <h2 id="post-comments-title">{uiText('Bình luận ')}<span>{visibleCount}</span></h2>
           {onClose ? (
-            <button type="button" onClick={onClose} aria-label="Đóng bình luận"><img src={closeIcon} alt="" /></button>
+            <button type="button" onClick={onClose} aria-label={uiText('Đóng bình luận')}><img src={closeIcon} alt="" /></button>
           ) : (
-            <Link to="/home" aria-label="Đóng bình luận"><img src={closeIcon} alt="" /></Link>
+            <Link to="/home" aria-label={uiText('Đóng bình luận')}><img src={closeIcon} alt="" /></Link>
           )}
         </header>
       ) : <div className="-mx-2.5 shrink-0">
-        <DialogHeader title="Bình luận" titleId="post-comments-title" onClose={onClose ?? (() => navigate('/home'))} />
+        <DialogHeader title={uiText('Bình luận')} titleId="post-comments-title" onClose={onClose ?? (() => navigate('/home'))} />
       </div>}
 
       <div className={`min-h-0 flex-1 space-y-3 overflow-y-auto pb-2 ${embedded ? 'pt-4' : 'pt-2'}`}>
         {threads.length === 0 && (
-          <p className="py-6 text-center text-xs text-neutral-500">Chưa có bình luận nào. Hãy là người đầu tiên bình luận!</p>
+          <p className="py-6 text-center text-xs text-neutral-500">{uiText('Chưa có bình luận nào. Hãy là người đầu tiên bình luận!')}</p>
         )}
         {threads.map((comment) => {
           const replies = visible.filter(({ threadId }) => threadId === comment.id)
@@ -309,7 +310,7 @@ export default function PostComments({
                     setExpanded((current) => open ? current.filter((id) => id !== comment.id) : [...current, comment.id])
                   }}>
                     {desktop ? <img src={expandIcon} alt="" className={open ? 'rotate-180' : undefined} /> : <ChevronDown size={12} className={open ? 'rotate-180' : undefined} />}
-                    {open ? 'Ẩn phản hồi' : `Xem thêm ${replies.length} phản hồi`}
+                    {open ? uiText('Ẩn phản hồi') : uiText(`Xem thêm ${replies.length} phản hồi`)}
                   </button>
                   <ul id={`replies-${comment.id}`} hidden={!open} className="mt-2 space-y-2 border-l border-auth-line pl-3">
                     {replies.map((reply) => <li key={reply.id}>{renderRow(reply)}</li>)}
@@ -385,23 +386,23 @@ export default function PostComments({
           setSubmitting(false)
         }
       }} className="shrink-0 border-t border-auth-line py-2">
-        {submitError && <p role="alert" className="mb-1 text-xs">Không gửi được bình luận. Vui lòng thử lại.</p>}
+        {submitError && <p role="alert" className="mb-1 text-xs">{uiText('Không gửi được bình luận. Vui lòng thử lại.')}</p>}
         {replying && (
           <div className="mb-1 flex items-center justify-between gap-2 text-xs">
-            <span>Đang trả lời {replying.author}</span>
-            <Button variant="cancel" size="compact" onClick={() => setReplying(undefined)} className="px-3">Hủy</Button>
+            <span>{uiText('Đang trả lời ')}{replying.author}</span>
+            <Button variant="cancel" size="compact" onClick={() => setReplying(undefined)} className="px-3">{uiText('Hủy')}</Button>
           </div>
         )}
         <div className="flex items-center gap-field-gap">
           <input
             ref={inputRef}
-            aria-label={replying ? 'Viết phản hồi' : 'Viết bình luận'}
-            placeholder={replying ? 'Viết phản hồi…' : 'Viết bình luận…'}
+            aria-label={replying ? uiText('Viết phản hồi') : uiText('Viết bình luận')}
+            placeholder={replying ? uiText('Viết phản hồi…') : uiText('Viết bình luận…')}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             className="h-10 min-w-0 flex-1 rounded-field border border-field-border px-4 text-sm placeholder:text-field-placeholder focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber"
           />
-          <SendButton label={replying ? 'Gửi phản hồi' : 'Gửi bình luận'} disabled={submitting || !draft.trim()} />
+          <SendButton label={replying ? uiText('Gửi phản hồi') : uiText('Gửi bình luận')} disabled={submitting || !draft.trim()} />
         </div>
       </form>
 

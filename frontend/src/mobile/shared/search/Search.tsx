@@ -1,3 +1,4 @@
+import { uiText } from '../../../features/settings/accountLanguage'
 import DesktopSidebar from '../../../desktop/user/DesktopSidebar'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import SearchContent from './SearchContent'
@@ -9,7 +10,7 @@ export default function Search({ embedded = false }: { embedded?: boolean }) {
   const query = searchParams.get('q')?.trim() ?? ''
 
   const results = (
-    <main className="desktop-search-main search-results-page" aria-label="Kết quả tìm kiếm">
+    <main className="desktop-search-main search-results-page" aria-label={uiText('Kết quả tìm kiếm')}>
       <SearchContent key={query} desktop />
     </main>
   )

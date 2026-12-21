@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import FilterChip from '../../../shared/ui/FilterChip'
 import FilterSheet from '../ui/FilterSheet'
+import { uiText } from '../../../features/settings/accountLanguage'
 
 const filterGroups = [
   { name: 'sort', title: 'Sắp xếp theo', options: ['Mức độ liên quan', 'Số lượt thích', 'Ngày đăng'] },
@@ -32,7 +33,7 @@ export default function SearchFilter({ open, onClose, onApply, desktop = false }
     >
       {filterGroups.map(({ name, title, options }) => (
         <fieldset key={name} className="min-w-0">
-          <legend className="mb-1.5 px-3.5 text-[13px] font-bold text-ink">{title}</legend>
+          <legend className="mb-1.5 px-3.5 text-[13px] font-bold text-ink">{uiText(title)}</legend>
           <div className="flex flex-wrap gap-1.5 px-3.5">
             {options.map((option) => (
               <FilterChip
@@ -42,7 +43,7 @@ export default function SearchFilter({ open, onClose, onApply, desktop = false }
                 checked={draft[name] === option}
                 onChange={() => setDraft((current) => ({ ...current, [name]: option }))}
               >
-                {option}
+                {uiText(option)}
               </FilterChip>
             ))}
           </div>

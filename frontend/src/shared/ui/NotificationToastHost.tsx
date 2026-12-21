@@ -1,9 +1,9 @@
+import { uiText, useAccountTranslation } from '../../features/settings/accountLanguage'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { notificationTargetPath, type NotificationItem } from '../../features/notifications/notificationApi'
 import { useNotifications } from '../../features/notifications/notificationContext'
-import { useAccountTranslation } from '../../features/settings/accountLanguage'
 
 function NotificationToast({ item }: { item: NotificationItem }) {
   const t = useAccountTranslation()
@@ -56,7 +56,7 @@ export default function NotificationToastHost() {
   if (!toasts.length) return null
 
   return createPortal(
-    <div role="region" aria-label="Thông báo mới" aria-live="polite"
+    <div role="region" aria-label={uiText('Thông báo mới')} aria-live="polite"
       className="fixed inset-x-3 top-3 z-[100] mx-auto grid max-w-[378px] gap-2 empty:hidden md:bottom-5 md:left-5 md:right-auto md:top-auto md:mx-0 md:w-96">
       {toasts.map((item) => <NotificationToast key={item.id} item={item} />)}
     </div>,

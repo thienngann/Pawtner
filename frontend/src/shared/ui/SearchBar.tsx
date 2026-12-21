@@ -1,3 +1,4 @@
+import { uiText } from '../../features/settings/accountLanguage'
 import { Search, X } from 'lucide-react'
 import type { FormEventHandler, ReactNode, Ref } from 'react'
 
@@ -21,19 +22,19 @@ export default function SearchBar({ value, onChange, placeholder = 'Tìm kiếm'
   const content = (
     <>
       {!asField && onSubmit
-        ? <button type="submit" aria-label="Tìm kiếm" className={iconClass}>{icon}</button>
+        ? <button type="submit" aria-label={uiText('Tìm kiếm')} className={iconClass}>{icon}</button>
         : <span className={iconClass}>{icon}</span>}
       <input
         ref={inputRef}
         autoFocus={autoFocus}
-        aria-label={onSubmit ? 'Từ khóa tìm kiếm' : placeholder}
+        aria-label={onSubmit ? uiText('Từ khóa tìm kiếm') : placeholder}
         placeholder={placeholder}
         enterKeyHint="search"
         className={`min-w-0 flex-1 bg-transparent font-semibold text-search-query placeholder:text-search-icon focus:outline-none focus-visible:outline-none ${compact ? 'text-xs' : 'text-sm lg:text-xs'}`}
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />
-      {value && onClear && <button type="button" aria-label="Xóa từ khóa" onClick={onClear} className="grid size-5 shrink-0 place-items-center text-search-icon"><X size={17} /></button>}
+      {value && onClear && <button type="button" aria-label={uiText('Xóa từ khóa')} onClick={onClear} className="grid size-5 shrink-0 place-items-center text-search-icon"><X size={17} /></button>}
     </>
   )
 

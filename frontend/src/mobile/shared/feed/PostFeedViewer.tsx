@@ -1,3 +1,4 @@
+import { uiText } from '../../../features/settings/accountLanguage'
 import { usePostSaves } from '../../../features/feed/usePostSaves'
 import { useFeedPlayback } from '../../../features/feed/useFeedPlayback'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -49,7 +50,7 @@ function PostAction({ label, count, pressed, onClick, children }: {
   children: ReactNode
 }) {
   return (
-    <button type="button" aria-label={label} aria-pressed={pressed} disabled={!onClick} onClick={onClick} className={actionClass}>
+    <button type="button" aria-label={uiText(label)} aria-pressed={pressed} disabled={!onClick} onClick={onClick} className={actionClass}>
       {children}
       {count}
     </button>
@@ -157,23 +158,22 @@ export default function PostFeedViewer({
   const ownerModals = (
     <>
       {editingPost && (
-        <div role="dialog" aria-modal="true" aria-label="Chỉnh sửa bài đăng" className="fixed inset-0 z-[100] grid place-items-center bg-black/50 p-4">
+        <div role="dialog" aria-modal="true" aria-label={uiText('Chỉnh sửa bài đăng')} className="fixed inset-0 z-[100] grid place-items-center bg-black/50 p-4">
           <form onSubmit={(e) => void handleSaveEdit(e)} className="w-full max-w-md rounded-2xl bg-white p-5 text-ink shadow-xl">
-            <h2 className="text-base font-bold">Chỉnh sửa bài đăng</h2>
+            <h2 className="text-base font-bold">{uiText('Chỉnh sửa bài đăng')}</h2>
             <div className="mt-4 grid gap-3 text-sm">
               <label className="grid gap-1 font-semibold">
-                Nội dung
-                <textarea
+                {uiText('Nội dung')}<textarea
                   rows={3}
                   value={editCaption}
                   onChange={(e) => setEditCaption(e.target.value)}
                   maxLength={5000}
                   className="rounded-lg border border-auth-line px-3 py-2 font-normal focus:outline-amber"
-                  placeholder="Nhập nội dung bài đăng..."
+                  placeholder={uiText('Nhập nội dung bài đăng...')}
                 />
               </label>
               <label className="grid gap-1 font-semibold">
-                Hashtag
+                {uiText('Hashtag')}
                 <input
                   type="text"
                   value={editHashtags}
@@ -184,42 +184,39 @@ export default function PostFeedViewer({
                 />
               </label>
               <label className="grid gap-1 font-semibold">
-                Quyền riêng tư
-                <select
+                {uiText('Quyền riêng tư')}<select
                   value={editVisibility}
                   onChange={(e) => setEditVisibility(e.target.value as 'PUBLIC' | 'FRIENDS_ONLY' | 'PRIVATE')}
                   className="rounded-lg border border-auth-line bg-white px-3 py-2 font-normal focus:outline-amber"
                 >
-                  <option value="PUBLIC">Mọi người</option>
-                  <option value="FRIENDS_ONLY">Bạn bè</option>
-                  <option value="PRIVATE">Chỉ mình tôi</option>
+                  <option value="PUBLIC">{uiText('Mọi người')}</option>
+                  <option value="FRIENDS_ONLY">{uiText('Bạn bè')}</option>
+                  <option value="PRIVATE">{uiText('Chỉ mình tôi')}</option>
                 </select>
               </label>
             </div>
             {editError && <p role="alert" className="mt-3 text-xs text-booking-danger">{editError}</p>}
             <div className="mt-5 flex justify-end gap-2">
               <button type="button" onClick={() => setEditingPost(null)} className="rounded-full border border-auth-line px-4 py-2 text-xs font-bold">
-                Hủy
-              </button>
+                {uiText('Hủy')}</button>
               <button type="submit" disabled={editBusy} className="rounded-full bg-amber px-4 py-2 text-xs font-bold text-white disabled:opacity-50">
-                {editBusy ? 'Đang lưu...' : 'Lưu thay đổi'}
+                {editBusy ? uiText('Đang lưu...') : uiText('Lưu thay đổi')}
               </button>
             </div>
           </form>
         </div>
       )}
       {deletingPost && (
-        <div role="dialog" aria-modal="true" aria-label="Xác nhận xóa bài đăng" className="fixed inset-0 z-[100] grid place-items-center bg-black/50 p-4">
+        <div role="dialog" aria-modal="true" aria-label={uiText('Xác nhận xóa bài đăng')} className="fixed inset-0 z-[100] grid place-items-center bg-black/50 p-4">
           <div className="w-full max-w-sm rounded-2xl bg-white p-5 text-ink shadow-xl">
-            <h2 className="text-base font-bold">Xóa bài đăng?</h2>
-            <p className="mt-2 text-sm text-muted">Bài đăng sẽ bị xóa vĩnh viễn và không thể khôi phục.</p>
+            <h2 className="text-base font-bold">{uiText('Xóa bài đăng?')}</h2>
+            <p className="mt-2 text-sm text-muted">{uiText('Bài đăng sẽ bị xóa vĩnh viễn và không thể khôi phục.')}</p>
             {deleteError && <p role="alert" className="mt-3 text-xs text-booking-danger">{deleteError}</p>}
             <div className="mt-5 flex justify-end gap-2">
               <button type="button" onClick={() => setDeletingPost(null)} className="rounded-full border border-auth-line px-4 py-2 text-xs font-bold">
-                Quay lại
-              </button>
+                {uiText('Quay lại')}</button>
               <button type="button" disabled={deleteBusy} onClick={() => void handleConfirmDelete()} className="rounded-full bg-red-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">
-                {deleteBusy ? 'Đang xóa...' : 'Xóa bài đăng'}
+                {deleteBusy ? uiText('Đang xóa...') : uiText('Xóa bài đăng')}
               </button>
             </div>
           </div>
@@ -435,13 +432,13 @@ export default function PostFeedViewer({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={`Đang xem bài đăng của ${activePost.author}`}
+        aria-label={uiText(`Đang xem bài đăng của ${activePost.author}`)}
         className="desktop-viewer-backdrop"
       >
         <section className="desktop-viewer-stage" onWheel={handleDesktopWheel}>
           <button
             type="button"
-            aria-label="Đóng trình xem"
+            aria-label={uiText('Đóng trình xem')}
             onClick={onClose}
             className="desktop-viewer-circle-btn desktop-viewer-close"
           >
@@ -452,19 +449,19 @@ export default function PostFeedViewer({
             <div className="absolute right-16 top-4 z-20 flex items-center gap-2">
               <button
                 type="button"
-                aria-label="Sửa bài đăng"
+                aria-label={uiText('Sửa bài đăng')}
                 onClick={() => openEditModal(activePost)}
                 className="desktop-viewer-circle-btn"
-                title="Sửa bài đăng"
+                title={uiText('Sửa bài đăng')}
               >
                 <Pencil size={18} strokeWidth={1.8} />
               </button>
               <button
                 type="button"
-                aria-label="Xóa bài đăng"
+                aria-label={uiText('Xóa bài đăng')}
                 onClick={() => { setDeleteError(''); setDeletingPost(activePost) }}
                 className="desktop-viewer-circle-btn text-red-400 hover:text-red-300"
-                title="Xóa bài đăng"
+                title={uiText('Xóa bài đăng')}
               >
                 <Trash2 size={18} strokeWidth={1.8} />
               </button>
@@ -473,7 +470,7 @@ export default function PostFeedViewer({
 
           <button
             type="button"
-            aria-label="Tùy chọn bài đăng"
+            aria-label={uiText('Tùy chọn bài đăng')}
             aria-haspopup="dialog"
             onClick={(event) => setOptionsAnchor(event.currentTarget.getBoundingClientRect())}
             className="desktop-viewer-circle-btn desktop-viewer-more"
@@ -482,10 +479,10 @@ export default function PostFeedViewer({
           </button>
 
           <div className="desktop-viewer-arrows">
-            <button disabled={activeIndex === 0} type="button" onClick={goPrev} aria-label="Bài đăng trước">
+            <button disabled={activeIndex === 0} type="button" onClick={goPrev} aria-label={uiText('Bài đăng trước')}>
               <img src={upIcon} alt="" className="w-4" />
             </button>
-            <button disabled={activeIndex >= posts.length - 1} type="button" onClick={goNext} aria-label="Bài đăng tiếp theo">
+            <button disabled={activeIndex >= posts.length - 1} type="button" onClick={goNext} aria-label={uiText('Bài đăng tiếp theo')}>
               <img src={downIcon} alt="" className="w-4" />
             </button>
           </div>
@@ -535,7 +532,7 @@ export default function PostFeedViewer({
             <div className="desktop-home-player-controls">
               <button
                 type="button"
-                aria-label={paused ? 'Tiếp tục phát' : 'Tạm dừng'}
+                aria-label={paused ? uiText('Tiếp tục phát') : uiText('Tạm dừng')}
                 onClick={() => setPaused((p) => !p)}
                 className="desktop-home-play-btn"
               >
@@ -546,17 +543,16 @@ export default function PostFeedViewer({
           </footer>
         </section>
 
-        <aside className="desktop-viewer-panel" aria-label="Thông tin và bình luận bài đăng">
+        <aside className="desktop-viewer-panel" aria-label={uiText('Thông tin và bình luận bài đăng')}>
           {blockedAuthors.includes(activePost.author) ? (
             <div className="m-auto text-center">
-              <p className="font-semibold">Đã chặn {activePost.author}.</p>
+              <p className="font-semibold">{uiText('Đã chặn ')}{activePost.author}.</p>
               <button
                 type="button"
                 className="mt-2 font-bold text-caramel"
                 onClick={() => setBlockedAuthors((prev) => prev.filter((a) => a !== activePost.author))}
               >
-                Hoàn tác
-              </button>
+                {uiText('Hoàn tác')}</button>
             </div>
           ) : (
             <>
@@ -565,7 +561,7 @@ export default function PostFeedViewer({
                   <Link
                     to={accountProfile(activePost.author, activePost.authorUsername || activePost.authorId)}
                     onClick={onClose}
-                    aria-label={`Trang cá nhân của ${activePost.author}`}
+                    aria-label={uiText(`Trang cá nhân của ${activePost.author}`)}
                     className="block rounded-full focus-visible:outline-amber"
                   >
                     <img src={activePost.avatar} alt="" className="size-[50px] rounded-full object-cover" />
@@ -573,7 +569,7 @@ export default function PostFeedViewer({
                   {!isOwnAuthor(activePost.authorId) && (
                     <button
                       type="button"
-                      aria-label={`Kết bạn với ${activePost.author}`}
+                      aria-label={uiText(`Kết bạn với ${activePost.author}`)}
                       aria-pressed={isAuthorFriendOrSent(activePost.author, activePost.authorId)}
                       onClick={() => void toggleAuthorFriend(activePost.author, activePost.authorId)}
                       className={`absolute -bottom-2 left-1/2 grid size-6 -translate-x-1/2 place-items-center rounded-full focus-visible:outline-amber ${
@@ -611,7 +607,7 @@ export default function PostFeedViewer({
                         onClick={() => toggleField(activePost.id, 'expanded')}
                         className="font-bold text-black/80"
                       >
-                        {activeState.expanded ? 'ẩn bớt' : '… thêm'}
+                        {activeState.expanded ? uiText('ẩn bớt') : uiText('… thêm')}
                       </button>
                     )}
                   </p>
@@ -636,7 +632,7 @@ export default function PostFeedViewer({
               <div className="mt-4 mb-3 flex items-center gap-6 text-[13px] font-bold text-black">
                 <button
                   type="button"
-                  aria-label="Thích bài đăng"
+                  aria-label={uiText('Thích bài đăng')}
                   aria-pressed={activeState.liked}
                   onClick={() => toggleField(activePost.id, 'liked')}
                   className="inline-flex items-center gap-1.5"
@@ -649,7 +645,7 @@ export default function PostFeedViewer({
                 </button>
                 <button
                   type="button"
-                  aria-label="Chia sẻ"
+                  aria-label={uiText('Chia sẻ')}
                   aria-haspopup="dialog"
                   onClick={() => setSharePostId(activePost.id)}
                   className="inline-flex items-center gap-1.5"
@@ -659,7 +655,7 @@ export default function PostFeedViewer({
                 </button>
                 <button
                   type="button"
-                  aria-label="Lưu bài đăng"
+                  aria-label={uiText('Lưu bài đăng')}
                   aria-pressed={activeState.saved}
                   disabled={!postSaves.canSave(activePost.id)}
                   onClick={() => toggleField(activePost.id, 'saved')}
@@ -673,7 +669,7 @@ export default function PostFeedViewer({
                 </button>
               </div>
 
-              {postSaves.error && <p role="alert" className="text-sm">{postSaves.error}</p>}
+              {postSaves.error && <p role="alert" className="text-sm">{uiText(postSaves.error)}</p>}
               <PostComments
                 postId={activePost.id}
                 desktop
@@ -774,8 +770,8 @@ export default function PostFeedViewer({
   const isBlocked = blockedAuthors.includes(activePost.author)
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={`Bài đăng của ${activePost.author}`} className="fixed inset-0 z-40 bg-white">
-      {postSaves.error && <p role="alert" className="absolute inset-x-4 top-14 z-30 rounded-field bg-white p-3 text-sm text-cocoa">{postSaves.error}</p>}
+    <div role="dialog" aria-modal="true" aria-label={uiText(`Bài đăng của ${activePost.author}`)} className="fixed inset-0 z-40 bg-white">
+      {postSaves.error && <p role="alert" className="absolute inset-x-4 top-14 z-30 rounded-field bg-white p-3 text-sm text-cocoa">{uiText(postSaves.error)}</p>}
       <main className="flex h-dvh w-full flex-col">
         {commentsOpen ? (
           commentsPanel
@@ -784,7 +780,7 @@ export default function PostFeedViewer({
             <header className="pointer-events-none z-20 col-start-1 row-start-1 flex items-center justify-between self-start px-2.5 pt-3">
               <button
                 type="button"
-                aria-label="Quay lại"
+                aria-label={uiText('Quay lại')}
                 onClick={onClose}
                 className={`pointer-events-auto grid size-9 place-items-center rounded-full ${
                   isBlocked ? 'text-ink' : 'bg-black/25 text-white'
@@ -816,13 +812,13 @@ export default function PostFeedViewer({
                       data-index={index}
                       className="grid h-full w-full snap-start snap-always content-center justify-items-center gap-3 bg-white px-5 text-center"
                     >
-                      <p>Đã chặn {post.author}.</p>
+                      <p>{uiText('Đã chặn ')}{post.author}.</p>
                       <button
                         type="button"
                         className="text-sm font-bold text-caramel"
                         onClick={() => setBlockedAuthors((prev) => prev.filter((a) => a !== post.author))}
                       >
-                        Hoàn tác
+                        {uiText('Hoàn tác')}
                       </button>
                     </section>
                   )
@@ -835,7 +831,7 @@ export default function PostFeedViewer({
                       slideRefs.current[index] = el
                     }}
                     data-index={index}
-                    aria-label={`Bài đăng của ${post.author}`}
+                    aria-label={uiText(`Bài đăng của ${post.author}`)}
                     className="grid h-full w-full snap-start snap-always overflow-hidden bg-black text-white"
                   >
                     {isCurrent ? (
@@ -857,7 +853,7 @@ export default function PostFeedViewer({
 
                     <button
                       type="button"
-                      aria-label={paused ? 'Tiếp tục phát' : 'Tạm dừng'}
+                      aria-label={paused ? uiText('Tiếp tục phát') : uiText('Tạm dừng')}
                       aria-haspopup="dialog"
                       onPointerDown={(event) => {
                         if (!event.isPrimary || event.button !== 0) return
@@ -935,7 +931,7 @@ export default function PostFeedViewer({
                                   onClick={() => toggleField(post.id, 'expanded')}
                                   className={state.expanded ? 'block w-full text-right' : 'font-bold text-white'}
                                 >
-                                  {state.expanded ? 'ẩn bớt' : '… Xem thêm'}
+                                  {state.expanded ? uiText('ẩn bớt') : uiText('… Xem thêm')}
                                 </button>
                               </>
                             )}
@@ -943,12 +939,12 @@ export default function PostFeedViewer({
                         )}
                       </div>
 
-                      <aside aria-label="Tương tác với bài đăng" className="mr-0.5 flex shrink-0 flex-col items-center gap-2.5 pb-1.5">
+                      <aside aria-label={uiText('Tương tác với bài đăng')} className="mr-0.5 flex shrink-0 flex-col items-center gap-2.5 pb-1.5">
                         <div className="grid justify-items-center">
                           <Link
                             to={accountProfile(post.author, post.authorUsername || post.authorId)}
                             onClick={onClose}
-                            aria-label={`Xem hồ sơ ${post.author}`}
+                            aria-label={uiText(`Xem hồ sơ ${post.author}`)}
                             className="rounded-full focus-visible:outline-amber"
                           >
                             <img src={post.avatar} alt="" className="size-10 rounded-full object-cover" />
@@ -956,7 +952,7 @@ export default function PostFeedViewer({
                           {!isOwnAuthor(post.authorId) && (
                             <button
                               type="button"
-                              aria-label={`Kết bạn với ${post.author}`}
+                              aria-label={uiText(`Kết bạn với ${post.author}`)}
                               aria-pressed={isAuthorFriendOrSent(post.author, post.authorId)}
                               onClick={() => void toggleAuthorFriend(post.author, post.authorId)}
                               className={`z-10 -mt-2 grid size-[18px] place-items-center rounded-full ${
@@ -968,7 +964,7 @@ export default function PostFeedViewer({
                           )}
                         </div>
                         <PostAction
-                          label="Thích bài đăng"
+                          label={uiText('Thích bài đăng')}
                           count={post.likes}
                           pressed={state.liked}
                           onClick={() => toggleField(post.id, 'liked')}
@@ -981,14 +977,14 @@ export default function PostFeedViewer({
                             setActiveIndex(index)
                             setCommentsOpen(true)
                           }}
-                          aria-label={`Xem ${post.comments} bình luận`}
+                          aria-label={uiText(`Xem ${post.comments} bình luận`)}
                           className={actionClass}
                         >
                           <MessageSquare size={26} fill="currentColor" />
                           {post.comments}
                         </button>
                         <PostAction
-                          label="Chia sẻ"
+                          label={uiText('Chia sẻ')}
                           count={post.shares}
                           onClick={() => {
                             setActiveIndex(index)
@@ -998,7 +994,7 @@ export default function PostFeedViewer({
                           <Send size={24} fill="currentColor" />
                         </PostAction>
                         <PostAction
-                          label="Lưu bài đăng"
+                          label={uiText('Lưu bài đăng')}
                           count={post.saves}
                           pressed={state.saved}
                           onClick={postSaves.canSave(post.id) ? () => toggleField(post.id, 'saved') : undefined}
@@ -1009,7 +1005,7 @@ export default function PostFeedViewer({
                           <>
                             <button
                               type="button"
-                              aria-label="Sửa bài đăng"
+                              aria-label={uiText('Sửa bài đăng')}
                               onClick={() => openEditModal(post)}
                               className={actionClass}
                             >
@@ -1017,7 +1013,7 @@ export default function PostFeedViewer({
                             </button>
                             <button
                               type="button"
-                              aria-label="Xóa bài đăng"
+                              aria-label={uiText('Xóa bài đăng')}
                               onClick={() => { setDeleteError(''); setDeletingPost(post) }}
                               className={`${actionClass} text-red-400`}
                             >

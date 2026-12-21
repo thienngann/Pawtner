@@ -1,3 +1,4 @@
+import { uiText } from '../../features/settings/accountLanguage'
 import { Search } from 'lucide-react'
 import type { ComponentPropsWithoutRef, ReactNode } from 'react'
 import { formControlClass } from './formControlClass'
@@ -31,7 +32,7 @@ export function FormField({ id, label, required, hint, error, trailingControl, h
   return (
     <div className="flex flex-col gap-field-gap">
       <label className="text-sm font-bold leading-[normal]" htmlFor={id}>
-        {label}{required && ' *'}
+        {uiText(label)}{required && ' *'}
       </label>
       {trailingControl || isSearch ? (
         <div className="grid items-center">
@@ -42,7 +43,7 @@ export function FormField({ id, label, required, hint, error, trailingControl, h
       ) : input}
       {message && (
         <p id={`${id}-message`} role={error ? 'alert' : undefined} className={`mt-0.5 font-medium leading-5 ${hintClassName}`}>
-          {message}
+          {uiText(message)}
         </p>
       )}
     </div>

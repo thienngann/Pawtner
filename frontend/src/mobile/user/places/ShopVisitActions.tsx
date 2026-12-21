@@ -1,3 +1,4 @@
+import { uiText } from '../../../features/settings/accountLanguage'
 import { useState } from 'react'
 import type { ComponentPropsWithoutRef, ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -78,14 +79,14 @@ export default function ShopVisitActions({ shop, details: loadedDetails, desktop
         <div className="flex gap-2">
           <Button size="compact" className="min-w-0 flex-1 disabled:opacity-50 lg:!text-sm" {...bookingButtonProps} />
           <Button size="compact" variant="outline" className="min-w-0 flex-1 lg:!text-sm"
-            onClick={() => navigate(`/chat/${encodeURIComponent(shop.id)}`)}>Liên hệ</Button>
+            onClick={() => navigate(`/chat/${encodeURIComponent(shop.id)}`)}>{uiText('Liên hệ')}</Button>
         </div>
       )}
       {!currentShop.acceptingBookings && (
-        <p className={`mt-1 text-xs text-muted ${statusClass}`}>Cửa hàng đang tạm ngưng nhận lịch.</p>
+        <p className={`mt-1 text-xs text-muted ${statusClass}`}>{uiText('Cửa hàng đang tạm ngưng nhận lịch.')}</p>
       )}
       {showNoServices && <NoBookingServicesDialog onClose={() => setShowNoServices(false)} />}
-      {error && <p role="alert" className={`mt-1 text-xs text-booking-danger ${statusClass}`}>{error}</p>}
+      {error && <p role="alert" className={`mt-1 text-xs text-booking-danger ${statusClass}`}>{uiText(error)}</p>}
       {details?.acceptingBookings && services.length > 0 && session && (bookingOpen || initialService) && (
         <ScheduleBookingDialog
           place={{

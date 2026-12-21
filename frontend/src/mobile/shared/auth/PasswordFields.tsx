@@ -1,3 +1,4 @@
+import { uiText } from '../../../features/settings/accountLanguage'
 import { Eye, EyeOff } from 'lucide-react'
 import { useState, type ComponentProps } from 'react'
 import { FormField } from '../../../shared/forms/FormField'
@@ -11,7 +12,7 @@ export function PasswordField({ id, label, ...props }: Omit<ComponentProps<typeo
     <FormField
       {...props}
       id={id}
-      label={label}
+      label={uiText(label)}
       type={visible ? 'text' : 'password'}
       className={`!pr-12 ${props.className ?? ''}`}
       trailingControl={
@@ -20,7 +21,7 @@ export function PasswordField({ id, label, ...props }: Omit<ComponentProps<typeo
           variant="socialOutline"
           className="!border-0"
           aria-controls={id}
-          aria-label={`${visible ? 'Ẩn' : 'Hiện'} ${label.toLocaleLowerCase('vi')}`}
+          aria-label={`${uiText(visible ? 'Ẩn' : 'Hiện')} ${uiText(label).toLocaleLowerCase()}`}
           onClick={() => setVisible((current) => !current)}
         >
           <Icon size={20} aria-hidden="true" />
@@ -44,18 +45,18 @@ export function PasswordFields({ isReset = false, error }: PasswordFieldsProps) 
         id="new-password"
         name="password"
         autoComplete="new-password"
-        label={isReset ? 'Mật khẩu mới' : 'Mật khẩu'}
-        placeholder={isReset ? 'Nhập mật khẩu mới' : 'Tạo mật khẩu'}
-        hint="Sử dụng ít nhất 8 ký tự, gồm chữ và số."
+        label={isReset ? uiText('Mật khẩu mới') : uiText('Mật khẩu')}
+        placeholder={isReset ? uiText('Nhập mật khẩu mới') : uiText('Tạo mật khẩu')}
+        hint={uiText('Sử dụng ít nhất 8 ký tự, gồm chữ và số.')}
         required
       />
       <PasswordField
         id="confirm-password"
         name="confirmPassword"
         autoComplete="new-password"
-        label={`Xác nhận mật khẩu${suffix}`}
-        placeholder={`Nhập lại mật khẩu${suffix}`}
-        error={error}
+        label={uiText(`Xác nhận mật khẩu${suffix}`)}
+        placeholder={uiText(`Nhập lại mật khẩu${suffix}`)}
+        error={uiText(error)}
         required
       />
     </>

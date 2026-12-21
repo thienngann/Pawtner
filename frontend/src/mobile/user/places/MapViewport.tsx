@@ -1,3 +1,4 @@
+import { uiText } from '../../../features/settings/accountLanguage'
 import { LocateFixed } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent, ReactNode } from 'react'
@@ -87,10 +88,10 @@ export default function MapViewport({ children, image, focusRequest }: { childre
 
   return (
     <section className="relative col-start-1 row-start-1 min-h-0 overflow-hidden rounded-field bg-search-surface lg:rounded-none"
-      aria-label="Bản đồ khu vực Thủ Thiêm">
+      aria-label={uiText('Bản đồ khu vực Thủ Thiêm')}>
       <div
         tabIndex={0}
-        aria-label="Di chuyển bản đồ bằng phím mũi tên"
+        aria-label={uiText('Di chuyển bản đồ bằng phím mũi tên')}
         className={`absolute inset-0 touch-none select-none overflow-clip focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-cocoa ${dragging ? 'cursor-grabbing' : 'cursor-grab'}`}
         onKeyDown={(event) => {
           const step = keyboardOffsets[event.key]
@@ -137,7 +138,7 @@ export default function MapViewport({ children, image, focusRequest }: { childre
           {children}
         </div>
       </div>
-      <Button size="icon" variant="outline" aria-label="Về giữa bản đồ" title="Về giữa bản đồ"
+      <Button size="icon" variant="outline" aria-label={uiText('Về giữa bản đồ')} title={uiText('Về giữa bản đồ')}
         className="absolute bottom-7 right-3 shadow-sm" onClick={() => setView(initialView)}>
         <LocateFixed size={17} aria-hidden="true" />
       </Button>

@@ -1,3 +1,4 @@
+import { accountLocale, uiText } from '../../../features/settings/accountLanguage'
 import { ReviewWithReply } from '../../shop/profile/ShopReviews'
 import { Heart, Clock, MapPin, PawPrint, Phone, Star } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -91,7 +92,7 @@ export default function PlaceDetails({ shop, desktop, saved, saving, saveError, 
         {!desktop && (
           <button
             type="button"
-            aria-label={full ? 'Thu gọn chi tiết' : 'Mở rộng chi tiết'}
+            aria-label={full ? uiText('Thu gọn chi tiết') : uiText('Mở rộng chi tiết')}
             aria-expanded={full}
             onClick={(event) => {
               if (event.detail === 0 || !suppressClick.current) setFull(!full)
@@ -113,20 +114,19 @@ export default function PlaceDetails({ shop, desktop, saved, saving, saveError, 
             <div className="space-y-1">
               <h2 id="place-details-title" className="break-words text-lg font-bold lg:text-xl">{place.name}</h2>
               <Link to={shopProfilePath(place.id)} className="block w-fit text-xs text-cocoa underline underline-offset-2 transition-colors hover:text-cocoa/75 max-lg:hover:decoration-2 focus-visible:outline-amber motion-reduce:transition-none lg:text-sm">
-                Đi tới trang cửa hàng
-              </Link>
+                {uiText('Đi tới trang cửa hàng')}</Link>
               <p className="text-sm text-muted">{place.description}</p>
               {place.averageRating !== null && (
                 <p className="flex flex-wrap items-center gap-1.5 text-sm text-muted">
-                  {place.averageRating.toLocaleString('vi-VN', { minimumFractionDigits: 1 })}
+                  {place.averageRating.toLocaleString(accountLocale(), { minimumFractionDigits: 1 })}
                   <span className="flex gap-0.5 text-cocoa" aria-hidden="true">
                     {[1, 2, 3, 4, 5].map((star) => <Star key={star} size={14} fill={star <= Math.round(place.averageRating ?? 0) ? 'currentColor' : 'none'} />)}
                   </span>
-                  <span>({place.reviewCount} đánh giá)</span>
+                  <span>({place.reviewCount} {uiText('đánh giá)')}</span>
                 </p>
               )}
             </div>
-            {onToggleSave && <button type="button" className={`grid size-9 place-items-center rounded-full border transition-all duration-150 active:scale-95 focus-visible:outline-amber ${saved ? 'border-amber bg-auth-cream text-cocoa' : 'border-auth-line bg-white text-cocoa hover:bg-auth-cream/50'}`} aria-label="Lưu địa điểm" aria-pressed={saved} disabled={saving} onClick={onToggleSave}>
+            {onToggleSave && <button type="button" className={`grid size-9 place-items-center rounded-full border transition-all duration-150 active:scale-95 focus-visible:outline-amber ${saved ? 'border-amber bg-auth-cream text-cocoa' : 'border-auth-line bg-white text-cocoa hover:bg-auth-cream/50'}`} aria-label={uiText('Lưu địa điểm')} aria-pressed={saved} disabled={saving} onClick={onToggleSave}>
               <Heart size={16} fill={saved ? 'currentColor' : 'none'} aria-hidden="true" />
             </button>}
           </header>
@@ -136,18 +136,18 @@ export default function PlaceDetails({ shop, desktop, saved, saving, saveError, 
               {place.openingHours && <li className="flex items-center gap-3"><Clock size={17} className="shrink-0 text-cocoa" aria-hidden="true" />{place.openingHours}</li>}
               {place.phone && <li><a href={`tel:${place.phone}`} className="flex items-center gap-3 rounded-field focus-visible:outline-amber"><Phone size={17} className="shrink-0 text-cocoa" aria-hidden="true" />{place.phone}</a></li>}
             </ul>
-            {saveError && <p role="alert" className="text-booking-danger">{saveError}</p>}
-            {request.status === 'loading' && <p role="status" className="text-muted">Đang tải thông tin cửa hàng…</p>}
+            {saveError && <p role="alert" className="text-booking-danger">{uiText(saveError)}</p>}
+            {request.status === 'loading' && <p role="status" className="text-muted">{uiText('Đang tải thông tin cửa hàng…')}</p>}
             {request.status === 'error' && <p role="alert">{request.message}</p>}
             {details && <section className="space-y-2 border-t border-auth-line pt-3">
-              <Link to={`/shops/${place.id}/reviews`} className="font-bold">Nhận xét · {details.reviewCount} lượt{details.averageRating !== null && ` · ${details.averageRating.toLocaleString('vi-VN')}/5`}</Link>
+              <Link to={`/shops/${place.id}/reviews`} className="font-bold">{uiText('Nhận xét · ')}{details.reviewCount} {uiText('lượt')}{details.averageRating !== null && ` · ${details.averageRating.toLocaleString(accountLocale())}/5`}</Link>
               {details.reviews.length ? <ul className="space-y-2">
                 {details.reviews.slice(0, 3).map((review) => <ReviewWithReply key={review.id} review={review} />)}
-              </ul> : <p className="text-muted">Chưa có nhận xét.</p>}
+              </ul> : <p className="text-muted">{uiText('Chưa có nhận xét.')}</p>}
             </section>}
             {details && <section className="space-y-2 border-t border-auth-line pt-3">
-              <h3 className="font-bold">Dịch vụ</h3>
-              {services.length ? <ul aria-label="Danh sách dịch vụ" className="flex flex-col gap-2.5">
+              <h3 className="font-bold">{uiText('Dịch vụ')}</h3>
+              {services.length ? <ul aria-label={uiText('Danh sách dịch vụ')} className="flex flex-col gap-2.5">
                 {services.map((service) => (
                   <li key={service.id} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-hero border border-auth-line bg-post-cream p-3">
                     <span className="grid size-9 place-items-center rounded-field bg-auth-cream text-cocoa">
@@ -161,17 +161,17 @@ export default function PlaceDetails({ shop, desktop, saved, saving, saveError, 
                           {service.duration && <><Clock size={13} aria-hidden="true" />{service.duration}</>}
                           <strong className="text-cocoa">{formatServicePrice(service.price)}</strong>
                         </span>
-                        {onToggleSave && details.acceptingBookings && <Button size="compact" variant="soft" className="px-3" aria-label={`Đặt lịch ${service.name}`} aria-haspopup="dialog" onClick={() => setBookingService(service)}>Chọn</Button>}
+                        {onToggleSave && details.acceptingBookings && <Button size="compact" variant="soft" className="px-3" aria-label={uiText(`Đặt lịch ${service.name}`)} aria-haspopup="dialog" onClick={() => setBookingService(service)}>{uiText('Chọn')}</Button>}
                       </div>
                     </div>
                   </li>
                 ))}
-              </ul> : <p className="text-muted">Chưa có dịch vụ.</p>}
+              </ul> : <p className="text-muted">{uiText('Chưa có dịch vụ.')}</p>}
             </section>}
             {photos.length > 0 && <section className="space-y-2 border-t border-auth-line pt-3">
-              <h3 className="font-bold">Ảnh</h3>
+              <h3 className="font-bold">{uiText('Ảnh')}</h3>
               <div className="grid grid-cols-2 gap-2">
-                {photos.map((photo, index) => <img key={photo} src={photo} alt={`Ảnh ${index + 1} của ${place.name}`} className="aspect-square w-full rounded-field object-cover" loading="lazy" />)}
+                {photos.map((photo, index) => <img key={photo} src={photo} alt={uiText(`Ảnh ${index + 1} của ${place.name}`)} className="aspect-square w-full rounded-field object-cover" loading="lazy" />)}
               </div>
             </section>}
           </div>

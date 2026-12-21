@@ -5,6 +5,7 @@ import pugImg from '../../assets/pets/pug.jpg'
 import shorthairImg from '../../assets/search/shorthair.jpg'
 import type { MapPlace } from '../places/mapPlaces'
 import { getDevSocialUser } from '../profile/socialApi'
+import { accountLocale } from '../settings/accountLanguage'
 
 export interface DesktopFeedItem {
   id: string
@@ -168,7 +169,7 @@ export function formatCreatedAt(isoOrMs?: string | number | null, nowMs = Date.n
   if (diffHour < 24) return `${diffHour} giờ trước`
   const diffDay = Math.floor(diffHour / 24)
   if (diffDay < 7) return `${diffDay} ngày trước`
-  return new Date(time).toLocaleDateString('vi-VN')
+  return new Date(time).toLocaleDateString(accountLocale())
 }
 
 export function mapApiPost(raw: Record<string, unknown>, index: number): DesktopFeedItem {

@@ -1,5 +1,6 @@
 import { normalizeSearch } from '../../shared/utils/normalizeSearch'
 import { readPreference } from '../settings/accountPreferences'
+import { accountLocale } from '../settings/accountLanguage'
 
 export type LocalChatAttachment = {
   id: string
@@ -76,7 +77,6 @@ export type RemoteChatConversation = {
 const imageTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif']
 const legacyShopChatKey = 'shop-customer-chat'
 const clockTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/
-const chatTime = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' })
 const CHAT_API_BASE = ''
 
 export const chatImageAccept = imageTypes.join(',')
@@ -105,7 +105,7 @@ export function formatChatMessageTime(sentAt: string) {
   if (!sentAt) return ''
   if (clockTime.test(sentAt)) return sentAt
   const parsed = new Date(sentAt)
-  return Number.isNaN(parsed.getTime()) ? sentAt : chatTime.format(parsed)
+  return Number.isNaN(parsed.getTime()) ? sentAt : new Intl.DateTimeFormat(accountLocale(), { hour: '2-digit', minute: '2-digit' }).format(parsed)
 }
 
 function authHeaders(userEmail?: string): Record<string, string> {

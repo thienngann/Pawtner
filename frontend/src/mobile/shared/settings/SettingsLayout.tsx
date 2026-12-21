@@ -1,3 +1,4 @@
+import { uiText, useAccountTranslation } from '../../../features/settings/accountLanguage'
 import { ChevronLeft } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
@@ -8,7 +9,6 @@ import Button from '../../../shared/ui/Button'
 import { FormField } from '../../../shared/forms/FormField'
 import type { ComponentProps } from 'react'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
-import { useAccountTranslation } from '../../../features/settings/accountLanguage'
 
 export const settingsCopyClass = 'text-[13px] font-medium leading-5 text-settings-copy'
 const settingsInputClass = '!rounded-lg !border-auth-line !px-3.5 text-settings-copy placeholder:!text-settings-copy'
@@ -32,7 +32,7 @@ export function SettingsLayout({ title, description, children, backTo = settings
     return (
       <main className="desktop-settings-main">
         <header className="desktop-settings-header">
-          {backTo !== settingsPath && <Link to={backTo} aria-label="Quay lại" className="mb-2 inline-flex rounded-pill focus-visible:outline-amber"><ChevronLeft size={24} /></Link>}
+          {backTo !== settingsPath && <Link to={backTo} aria-label={uiText('Quay lại')} className="mb-2 inline-flex rounded-pill focus-visible:outline-amber"><ChevronLeft size={24} /></Link>}
           <h1>{t(title)}</h1>
           {description && <p className={settingsCopyClass}>{t(description)}</p>}
         </header>
@@ -47,13 +47,14 @@ export function SettingsLayout({ title, description, children, backTo = settings
   return (
     <AuthLayout>
       <header className="flex min-h-11 shrink-0 items-center gap-3 px-4 pb-1">
-        <Link to={backTo} replace aria-label="Quay lại" className="grid size-8 shrink-0 place-items-center rounded-pill focus-visible:outline-amber">
+        <Link to={backTo} replace aria-label={uiText('Quay lại')} className="grid size-8 shrink-0 place-items-center rounded-pill focus-visible:outline-amber">
           <ChevronLeft size={24} />
         </Link>
         <h1 className="text-lg font-bold">{t(title)}</h1>
       </header>
       <div className="flex flex-1 flex-col gap-4 px-4 pb-6 pt-5">
         {description && <p className={settingsCopyClass}>{t(description)}</p>}
+        {location.state?.settingsSaved && <p role="status" className="text-sm font-bold text-cocoa">{t('Đã lưu thay đổi.')}</p>}
         {children}
       </div>
     </AuthLayout>
@@ -75,7 +76,7 @@ export function SettingsCard({ title, description, children }: {
   )
 }
 
-export function SettingsForm({ children, saveLabel = 'Lưu thay đổi', storageKey, value, onValidate, note, backTo = settingsPath, primaryOnly = false, onSave, saveDisabled = false, onChange, onCancel }: {
+export function SettingsForm({ children, saveLabel = 'Lưu thay đổi', storageKey, value, onValidate, note, backTo = settingsPath, primaryOnly = false, onSave, saveDisabled = false, onChange, onCancel, keepOnPage = false }: {
   children: ReactNode
   saveLabel?: string
   storageKey?: string
@@ -88,6 +89,7 @@ export function SettingsForm({ children, saveLabel = 'Lưu thay đổi', storage
   primaryOnly?: boolean
   onChange?: (data: FormData) => void
   onCancel?: () => void
+  keepOnPage?: boolean
 }) {
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -96,7 +98,7 @@ export function SettingsForm({ children, saveLabel = 'Lưu thay đổi', storage
   const [submitting, setSubmitting] = useState(false)
   const t = useAccountTranslation()
   const close = (saved = false) => {
-    if (desktop) {
+    if (desktop || keepOnPage) {
       navigate(pathname, { replace: true, state: { settingsSaved: saved } })
     } else {
       navigate(backTo, { replace: true })
@@ -128,7 +130,7 @@ export function SettingsForm({ children, saveLabel = 'Lưu thay đổi', storage
   return (
     <form className="flex flex-col gap-4" onSubmit={submit} onChange={(event) => { setError(''); onChange?.(new FormData(event.currentTarget)) }}>
       {children}
-      {error && <p role="alert" className="text-sm font-semibold text-booking-danger">{error}</p>}
+      {error && <p role="alert" className="text-sm font-semibold text-booking-danger">{uiText(error)}</p>}
       <div className={desktop ? 'desktop-settings-actions' : primaryOnly ? 'flex justify-end' : 'grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2.5'}>
         {!primaryOnly && <Button type="button" disabled={submitting} variant="cancel" className="px-2 text-center !text-sm" onClick={(event) => { setError(''); if (onCancel) { event.currentTarget.form?.reset(); onCancel() } else close() }}>{t('Hủy thay đổi')}</Button>}
         <Button type="submit" disabled={saveDisabled || submitting} className={`min-h-11 !h-auto py-1 text-center ${primaryOnly ? 'min-w-[140px] max-w-full px-5' : 'px-3'}`}>{t(saveLabel)}</Button>

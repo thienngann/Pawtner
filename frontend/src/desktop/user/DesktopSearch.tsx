@@ -1,3 +1,4 @@
+import { uiText } from '../../features/settings/accountLanguage'
 import { useEffect, useRef, type RefObject } from 'react'
 import { X } from 'lucide-react'
 import SearchContent from '../../mobile/shared/search/SearchContent'
@@ -36,8 +37,8 @@ export default function DesktopSearch({ trigger, onClose }: {
   return (
     <section ref={panel} id="desktop-search-panel" role="dialog" aria-labelledby="desktop-search-title" className="desktop-search-panel">
       <header className="desktop-search-panel-header">
-        <h2 id="desktop-search-title">Tìm kiếm</h2>
-        <button type="button" aria-label="Đóng tìm kiếm" onClick={() => {
+        <h2 id="desktop-search-title">{uiText('Tìm kiếm')}</h2>
+        <button type="button" aria-label={uiText('Đóng tìm kiếm')} onClick={() => {
           onClose()
           trigger.current?.focus()
         }}><X size={20} /></button>

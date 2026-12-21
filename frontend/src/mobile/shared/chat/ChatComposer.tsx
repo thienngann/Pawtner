@@ -1,3 +1,4 @@
+import { uiText } from '../../../features/settings/accountLanguage'
 import EmojiPicker, { EmojiStyle, Theme } from 'emoji-picker-react'
 import { FileText, Image as ImageIcon, Mic, Paperclip, Smile, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -137,12 +138,12 @@ export default function ChatComposer({ shopOwner, desktop, ready, busy, quotedAp
 
   return (
     <form onSubmit={submit} className={`relative flex shrink-0 flex-col gap-2 px-2 py-2.5 text-cocoa ${desktop ? 'pt-4' : 'border-t border-auth-line'}`}>
-      {shopOwner && <p className="text-xs font-medium text-muted">Đang trả lời với tư cách {readPublishedShop().name}</p>}
+      {shopOwner && <p className="text-xs font-medium text-muted">{uiText('Đang trả lời với tư cách ')}{readPublishedShop().name}</p>}
       {quotedAppointment && (
         <div className="flex items-center justify-between gap-2 rounded-field border border-amber/50 bg-auth-cream/70 px-3 py-1.5 text-xs">
           <div className="min-w-0">
             <p className="truncate font-bold text-cocoa">
-              Đang hỏi về lịch #{quotedAppointment.reference ?? quotedAppointment.id.slice(-6).toUpperCase()} · {quotedAppointment.pet}
+              {uiText('Đang hỏi về lịch #')}{quotedAppointment.reference ?? quotedAppointment.id.slice(-6).toUpperCase()} · {quotedAppointment.pet}
             </p>
             <p className="truncate text-[11px] font-medium text-muted">
               {quotedAppointment.date} · {quotedAppointment.service}
@@ -151,7 +152,7 @@ export default function ChatComposer({ shopOwner, desktop, ready, busy, quotedAp
           <button
             type="button"
             disabled={busy}
-            aria-label="Bỏ đính kèm lịch hẹn"
+            aria-label={uiText('Bỏ đính kèm lịch hẹn')}
             onClick={onClearQuotedAppointment}
             className="grid size-6 shrink-0 place-items-center rounded-full text-cocoa hover:bg-amber/20 focus-visible:outline-amber"
           >
@@ -160,14 +161,14 @@ export default function ChatComposer({ shopOwner, desktop, ready, busy, quotedAp
         </div>
       )}
       {attachments.length > 0 && (
-        <ul aria-label="Tệp chờ gửi" className="flex gap-2 overflow-x-auto px-1 py-1">
+        <ul aria-label={uiText('Tệp chờ gửi')} className="flex gap-2 overflow-x-auto px-1 py-1">
           {attachments.map(({ id, kind, file }) => (
             <li key={id} className="relative flex w-24 shrink-0 flex-col gap-1 rounded-field bg-search-surface p-1.5">
               {kind === 'image'
                 ? <ChatAttachmentImage source={file} decorative className="h-12 w-full rounded-lg object-cover" />
                 : <FileText aria-hidden="true" size={24} className="m-auto h-12" />}
               <span title={file.name} className="truncate text-xs font-semibold">{file.name}</span>
-              <button type="button" disabled={busy} aria-label={`Bỏ ${file.name}`} onClick={() => {
+              <button type="button" disabled={busy} aria-label={uiText(`Bỏ ${file.name}`)} onClick={() => {
                 setAttachments((current) => current.filter((attachment) => attachment.id !== id))
                 setError('')
               }} className="absolute right-1 top-1 grid size-7 place-items-center rounded-full bg-white text-cocoa shadow focus-visible:outline-amber">
@@ -177,20 +178,20 @@ export default function ChatComposer({ shopOwner, desktop, ready, busy, quotedAp
           ))}
         </ul>
       )}
-      {error && <p role="alert" className="break-words px-1 text-xs font-semibold text-booking-danger">{error}</p>}
+      {error && <p role="alert" className="break-words px-1 text-xs font-semibold text-booking-danger">{uiText(error)}</p>}
 
       {pickerOpen && !busy && (
         <div
           ref={pickerRef}
           role="dialog"
-          aria-label="Chọn biểu tượng cảm xúc"
+          aria-label={uiText('Chọn biểu tượng cảm xúc')}
           className="absolute bottom-full left-2 z-30 mb-2 overflow-hidden rounded-hero border border-auth-line bg-white text-ink shadow-xl"
         >
           <EmojiPicker
             lazyLoadEmojis
             theme={Theme.LIGHT}
             emojiStyle={EmojiStyle.NATIVE}
-            searchPlaceHolder="Tìm emoji..."
+            searchPlaceHolder={uiText('Tìm emoji...')}
             previewConfig={{ showPreview: false }}
             width={desktop ? 340 : 300}
             height={360}
@@ -206,7 +207,7 @@ export default function ChatComposer({ shopOwner, desktop, ready, busy, quotedAp
           <Button
             size="icon"
             variant="soft"
-            aria-label="Chọn biểu tượng cảm xúc"
+            aria-label={uiText('Chọn biểu tượng cảm xúc')}
             aria-expanded={pickerOpen}
             disabled={busy}
             className="!bg-transparent"
@@ -219,8 +220,8 @@ export default function ChatComposer({ shopOwner, desktop, ready, busy, quotedAp
           </Button>
           <input
             ref={textInput}
-            aria-label="Nhập tin nhắn"
-            placeholder="Nhập tin nhắn..."
+            aria-label={uiText('Nhập tin nhắn')}
+            placeholder={uiText('Nhập tin nhắn...')}
             enterKeyHint="send"
             value={draft}
             readOnly={busy}
@@ -236,11 +237,11 @@ export default function ChatComposer({ shopOwner, desktop, ready, busy, quotedAp
             onClick={syncSelection}
             className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-black placeholder:text-search-icon focus:outline-none"
           />
-          <Button size="icon" variant="soft" aria-label="Ghi âm" disabled className="!bg-transparent !text-black"><Mic size={18} /></Button>
-          <Button size="icon" variant="soft" aria-label="Đính kèm" title="Đính kèm tệp" disabled={busy} className="!bg-transparent !text-black" onClick={() => fileInput.current?.click()}><Paperclip size={18} /></Button>
-          <Button size="icon" variant="soft" aria-label="Ảnh" title="Đính kèm ảnh" disabled={busy} className="!bg-transparent !text-black" onClick={() => imageInput.current?.click()}><ImageIcon size={18} /></Button>
+          <Button size="icon" variant="soft" aria-label={uiText('Ghi âm')} disabled className="!bg-transparent !text-black"><Mic size={18} /></Button>
+          <Button size="icon" variant="soft" aria-label={uiText('Đính kèm')} title={uiText('Đính kèm tệp')} disabled={busy} className="!bg-transparent !text-black" onClick={() => fileInput.current?.click()}><Paperclip size={18} /></Button>
+          <Button size="icon" variant="soft" aria-label={uiText('Ảnh')} title={uiText('Đính kèm ảnh')} disabled={busy} className="!bg-transparent !text-black" onClick={() => imageInput.current?.click()}><ImageIcon size={18} /></Button>
         </div>
-        <SendButton label="Gửi tin nhắn" disabled={!ready || busy || (!draft.trim() && attachments.length === 0)} compact={desktop} />
+        <SendButton label={uiText('Gửi tin nhắn')} disabled={!ready || busy || (!draft.trim() && attachments.length === 0)} compact={desktop} />
       </div>
     </form>
   )

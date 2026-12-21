@@ -1,3 +1,4 @@
+import { uiText, useAccountTranslation } from '../../../features/settings/accountLanguage'
 import { Eye, EyeOff } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
@@ -5,7 +6,6 @@ import { Link, useNavigate } from 'react-router-dom'
 import { authApi, authMessage, AuthError } from '../../../features/auth/authApi'
 import { refreshAuthSession, setAuthSession, useAuthSession } from '../../../features/auth/authSession'
 import { userSettingsApi, type UserSettings } from '../../../features/settings/userSettingsApi'
-import { useAccountTranslation } from '../../../features/settings/accountLanguage'
 import { validAccountPassword, validSettingsImage } from '../../../features/settings/settingsValidation'
 import { validNewPassword } from '../auth/submitPasswordForm'
 import { readPreference, shopSettingsPath } from '../../../features/settings/accountPreferences'
@@ -49,17 +49,17 @@ function EmailSettings({ resetVersion }: { resetVersion: number }) {
     } finally { setBusy(false) }
   }
   return <div className="flex flex-col gap-3">
-    <SettingsField id="profile-email" label="Email" type="email" autoComplete="email" disabled={busy || !settings} value={email} onChange={(event) => setDraft({ version: resetVersion, email: event.target.value, code })} hint="Email mới được cập nhật sau khi xác minh." />
-    {!settings && !error && <p role="status" className={settingsCopyClass}>Đang tải email…</p>}
+    <SettingsField id="profile-email" label="Email" type="email" autoComplete="email" disabled={busy || !settings} value={email} onChange={(event) => setDraft({ version: resetVersion, email: event.target.value, code })} hint={uiText('Email mới được cập nhật sau khi xác minh.')} />
+    {!settings && !error && <p role="status" className={settingsCopyClass}>{uiText('Đang tải email…')}</p>}
     {settings && <>
-      <p role="status" className={settingsCopyClass}>{settings.pendingEmail ? `Đang chờ xác minh: ${settings.pendingEmail}. Email đăng nhập hiện tại: ${settings.email}` : settings.emailVerified ? 'Email đã xác minh.' : 'Email chưa xác minh.'}</p>
+      <p role="status" className={settingsCopyClass}>{settings.pendingEmail ? uiText(`Đang chờ xác minh: ${settings.pendingEmail}. Email đăng nhập hiện tại: ${settings.email}`) : settings.emailVerified ? uiText('Email đã xác minh.') : uiText('Email chưa xác minh.')}</p>
       <Button type="button" variant="outline" className="self-start" disabled={busy || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || (settings.emailVerified && email.trim().toLowerCase() === settings.email && !settings.pendingEmail)} onClick={() => void send()}>{t('Gửi mã xác minh')}</Button>
       {settings.pendingEmail && <>
-        <SettingsField id="email-code" label="Mã xác minh" autoComplete="one-time-code" inputMode="numeric" maxLength={6} value={code} onChange={(event) => setDraft({ version: resetVersion, email, code: event.target.value })} disabled={busy} />
+        <SettingsField id="email-code" label={uiText('Mã xác minh')} autoComplete="one-time-code" inputMode="numeric" maxLength={6} value={code} onChange={(event) => setDraft({ version: resetVersion, email, code: event.target.value })} disabled={busy} />
         <Button type="button" className="self-start" disabled={busy || !/^\d{6}$/.test(code)} onClick={() => void send(true)}>{t('Xác minh email')}</Button>
       </>}
     </>}
-    {error && <p role="alert" className="text-sm text-booking-danger">{error} {!settings && <button type="button" className="underline" onClick={() => { setError(''); setVersion((v) => v + 1) }}>Thử lại</button>}</p>}
+    {error && <p role="alert" className="text-sm text-booking-danger">{uiText(error)} {!settings && <button type="button" className="underline" onClick={() => { setError(''); setVersion((v) => v + 1) }}>{uiText('Thử lại')}</button>}</p>}
   </div>
 }
 
@@ -186,8 +186,8 @@ export function EditProfileSettings({ shop = false }: { shop?: boolean }) {
   }
 
   return (
-    <SettingsLayout title={shop ? 'Thông tin cá nhân' : 'Chỉnh sửa hồ sơ'} backTo={shop ? shopSettingsPath : undefined}
-      description={shop ? undefined : 'Cập nhật thông tin và cách Pawtner liên hệ với bạn.'}>
+    <SettingsLayout title={shop ? uiText('Thông tin cá nhân') : uiText('Chỉnh sửa hồ sơ')} backTo={shop ? shopSettingsPath : undefined}
+      description={shop ? undefined : uiText('Cập nhật thông tin và cách Pawtner liên hệ với bạn.')}>
       <SettingsForm backTo={shop ? shopSettingsPath : undefined} primaryOnly={shop} storageKey={shop ? 'profile' : undefined}
         value={{ ...profile, name: profile.name.trim() }}
         saveDisabled={loading || saving || loadingAvatar || (!shop && (!savedProfile || JSON.stringify(savedProfile) === JSON.stringify(profile) || !profile.name.trim()))}
@@ -211,14 +211,14 @@ export function EditProfileSettings({ shop = false }: { shop?: boolean }) {
           }
           return ''
         }}>
-        {loading && <p role="status" className={settingsCopyClass}>Đang tải hồ sơ…</p>}
+        {loading && <p role="status" className={settingsCopyClass}>{uiText('Đang tải hồ sơ…')}</p>}
         {apiError && (
           <p role="alert" className="text-sm font-semibold text-booking-danger">
-            {apiError}{' '}
-            {devUser && <button type="button" className="underline" onClick={() => void loadProfile()}>Thử lại</button>}
+            {uiText(apiError)}{' '}
+            {devUser && <button type="button" className="underline" onClick={() => void loadProfile()}>{uiText('Thử lại')}</button>}
           </p>
         )}
-        <SettingsCard title={shop ? 'Thông tin của chủ tài khoản' : 'Thông tin cá nhân'} description={shop ? undefined : 'Thông tin này giúp bạn kết nối và đặt lịch chăm sóc thú cưng.'}>
+        <SettingsCard title={shop ? uiText('Thông tin của chủ tài khoản') : uiText('Thông tin cá nhân')} description={shop ? undefined : uiText('Thông tin này giúp bạn kết nối và đặt lịch chăm sóc thú cưng.')}>
           <div>
             <label className={`flex cursor-pointer items-center gap-4 rounded-field focus-within:outline focus-within:outline-amber ${stackedAvatar ? 'flex-col text-center' : ''}`}>
               <input type="file" accept="image/jpeg,image/png" disabled={loadingAvatar || loading || saving} className="sr-only" onChange={changeAvatar} />
@@ -228,19 +228,19 @@ export function EditProfileSettings({ shop = false }: { shop?: boolean }) {
                 <span className="text-xs font-medium text-settings-copy">{t('JPG hoặc PNG · Tối đa 2 MB')}</span>
               </span>
             </label>
-            {avatarError && <p role="alert" className="mt-2 text-xs text-booking-danger">{avatarError}</p>}
+            {avatarError && <p role="alert" className="mt-2 text-xs text-booking-danger">{uiText(avatarError)}</p>}
           </div>
-          <SettingsField id="profile-name" label="Họ và tên" autoComplete="name" maxLength={120} value={profile.name} error={!loading && savedProfile && !profile.name.trim() ? 'Nhập họ và tên.' : undefined} onChange={(event) => update('name', event.target.value)} />
+          <SettingsField id="profile-name" label={uiText('Họ và tên')} autoComplete="name" maxLength={120} value={profile.name} error={!loading && savedProfile && !profile.name.trim() ? uiText('Nhập họ và tên.') : undefined} onChange={(event) => update('name', event.target.value)} />
           {devUser && shop && (
             <SettingsField
               id="profile-username"
-              label="Username"
+              label={uiText('Username')}
               autoComplete="username"
               value={profile.username}
-              error={usernameError || undefined}
+              error={uiText(usernameError) || undefined}
               onChange={(event) => update('username', event.target.value.toLowerCase())}
               placeholder="vd: phambaotram"
-              hint="Chỉ gồm chữ thường a-z, số 0-9, dấu chấm hoặc gạch dưới (3–30 ký tự)."
+              hint={uiText('Chỉ gồm chữ thường a-z, số 0-9, dấu chấm hoặc gạch dưới (3–30 ký tự).')}
             />
           )}
           {!shop && <><div className="desktop-settings-profile-fields flex flex-col gap-4">
@@ -249,14 +249,14 @@ export function EditProfileSettings({ shop = false }: { shop?: boolean }) {
             <PetSelect name="gender" label={t('Giới tính')} placeholder={t('Chọn giới tính')} options={genders.map(t)}
               value={t(profile.gender)} onChange={(value) => update('gender', genders.find((gender) => t(gender) === value) ?? value)} />
           </div>
-          <SettingsField id="profile-bio" label="Giới thiệu" maxLength={160} value={profile.bio} onChange={(event) => update('bio', event.target.value)}
-            placeholder="Chia sẻ một chút về bạn và các bé cưng..." hint="Tối đa 160 ký tự. Giới thiệu sẽ hiển thị trên trang cá nhân." /></>}
+          <SettingsField id="profile-bio" label={uiText('Giới thiệu')} maxLength={160} value={profile.bio} onChange={(event) => update('bio', event.target.value)}
+            placeholder={uiText('Chia sẻ một chút về bạn và các bé cưng...')} hint={uiText('Tối đa 160 ký tự. Giới thiệu sẽ hiển thị trên trang cá nhân.')} /></>}
         </SettingsCard>
-        <SettingsCard title="Thông tin liên hệ" description="Chỉ bạn có thể xem thông tin liên hệ.">
-          <SettingsField id="profile-phone" label="Số điện thoại" type="tel" autoComplete="tel" maxLength={40} value={profile.phone} onChange={(event) => update('phone', event.target.value)}
-            placeholder="Thêm số điện thoại" hint="Sử dụng để nhận cập nhật quan trọng về lịch hẹn." />
+        <SettingsCard title={uiText('Thông tin liên hệ')} description={uiText('Chỉ bạn có thể xem thông tin liên hệ.')}>
+          <SettingsField id="profile-phone" label={uiText('Số điện thoại')} type="tel" autoComplete="tel" maxLength={40} value={profile.phone} onChange={(event) => update('phone', event.target.value)}
+            placeholder={uiText('Thêm số điện thoại')} hint={uiText('Sử dụng để nhận cập nhật quan trọng về lịch hẹn.')} />
           {shop ? <SettingsField id="profile-email" label="Email" type="email" autoComplete="email" readOnly={Boolean(devUser)} value={profile.email} onChange={(event) => update('email', event.target.value)}
-            placeholder="Thêm địa chỉ email" hint={devUser ? 'Email gắn với tài khoản đăng nhập hiện tại.' : 'Bạn cần xác minh khi thêm hoặc thay đổi địa chỉ email.'} /> : <EmailSettings resetVersion={emailResetVersion} />}
+            placeholder={uiText('Thêm địa chỉ email')} hint={devUser ? uiText('Email gắn với tài khoản đăng nhập hiện tại.') : uiText('Bạn cần xác minh khi thêm hoặc thay đổi địa chỉ email.')} /> : <EmailSettings resetVersion={emailResetVersion} />}
         </SettingsCard>
       </SettingsForm>
     </SettingsLayout>
@@ -267,9 +267,9 @@ function PasswordSettingField({ name, label, current = false, error }: { name: s
   const [visible, setVisible] = useState(false)
   const Icon = visible ? EyeOff : Eye
   return (
-    <SettingsField id={name} name={name} label={label} error={error} aria-required="true" autoComplete={current ? 'current-password' : 'new-password'}
-      type={visible ? 'text' : 'password'} placeholder={`Nhập ${label.toLocaleLowerCase('vi')}`} className="!pr-12" tall
-      trailingControl={<Button size="icon" variant="socialOutline" className="!border-0" aria-label={`${visible ? 'Ẩn' : 'Hiện'} ${label.toLocaleLowerCase('vi')}`}
+    <SettingsField id={name} name={name} label={uiText(label)} error={uiText(error)} aria-required="true" autoComplete={current ? 'current-password' : 'new-password'}
+      type={visible ? 'text' : 'password'} placeholder={uiText(`Nhập ${label.toLocaleLowerCase('vi')}`)} className="!pr-12" tall
+      trailingControl={<Button size="icon" variant="socialOutline" className="!border-0" aria-label={`${uiText(visible ? 'Ẩn' : 'Hiện')} ${uiText(label).toLocaleLowerCase()}`}
         aria-pressed={visible} onClick={() => setVisible(!visible)}><Icon size={22} /></Button>} />
   )
 }
@@ -286,8 +286,8 @@ export function PasswordSettings({ shop = false }: { shop?: boolean }) {
   const fullName = useAuthSession()?.user.fullName ?? ''
   const strongPassword = (password: string) => shop ? validNewPassword(password) : validAccountPassword(password, fullName)
   return (
-    <SettingsLayout title="Đổi mật khẩu" backTo={backTo} description="Bảo vệ tài khoản bằng mật khẩu an toàn.">
-      <SettingsForm backTo={backTo} primaryOnly={shop} saveLabel="Cập nhật mật khẩu" saveDisabled={pending || (!shop && !valid)} onChange={(data) => {
+    <SettingsLayout title={uiText('Đổi mật khẩu')} backTo={backTo} description={uiText('Bảo vệ tài khoản bằng mật khẩu an toàn.')}>
+      <SettingsForm backTo={backTo} primaryOnly={shop} saveLabel={uiText('Cập nhật mật khẩu')} saveDisabled={pending || (!shop && !valid)} onChange={(data) => {
         const password = String(data.get('new-password') ?? '')
         const confirmation = String(data.get('confirm-password') ?? '')
         setNewError(password && !strongPassword(password) ? 'Dùng ít nhất 8 ký tự, chữ hoa, chữ thường và số.' : '')
@@ -295,7 +295,7 @@ export function PasswordSettings({ shop = false }: { shop?: boolean }) {
         setCurrentError('')
         setValid(Boolean(data.get('current-password')) && strongPassword(password) && password === confirmation)
       }} onCancel={!shop ? () => { setValid(false); setNewError(''); setConfirmationError(''); setCurrentError('') } : undefined}
-        note="Sau khi đổi mật khẩu, bạn cần đăng nhập lại trên mọi thiết bị."
+        note={uiText('Sau khi đổi mật khẩu, bạn cần đăng nhập lại trên mọi thiết bị.')}
         onSave={async (data) => {
           setPending(true)
           try {
@@ -320,10 +320,10 @@ export function PasswordSettings({ shop = false }: { shop?: boolean }) {
           if (password !== data.get('confirm-password')) return 'Mật khẩu xác nhận không khớp.'
           return ''
         }}>
-        <SettingsCard title="Thay đổi mật khẩu" description="Sử dụng mật khẩu riêng cho tài khoản Pawtner, không dùng lại ở nơi khác.">
-          <PasswordSettingField name="current-password" label="Mật khẩu hiện tại" current error={currentError || undefined} />
-          <PasswordSettingField name="new-password" label="Mật khẩu mới" error={newError || undefined} />
-          <PasswordSettingField name="confirm-password" label="Xác nhận mật khẩu mới" error={confirmationError || undefined} />
+        <SettingsCard title={uiText('Thay đổi mật khẩu')} description={uiText('Sử dụng mật khẩu riêng cho tài khoản Pawtner, không dùng lại ở nơi khác.')}>
+          <PasswordSettingField name="current-password" label={uiText('Mật khẩu hiện tại')} current error={uiText(currentError) || undefined} />
+          <PasswordSettingField name="new-password" label={uiText('Mật khẩu mới')} error={uiText(newError) || undefined} />
+          <PasswordSettingField name="confirm-password" label={uiText('Xác nhận mật khẩu mới')} error={uiText(confirmationError) || undefined} />
           <div className={settingsCopyClass}>
             <p>{t('Yêu cầu mật khẩu')}</p>
             <ul className="list-inside list-disc">
@@ -332,7 +332,7 @@ export function PasswordSettings({ shop = false }: { shop?: boolean }) {
               <li>{t('Không chứa họ tên hoặc thông tin dễ đoán')}</li>
             </ul>
           </div>
-          <Link to="/forgot-password" className="text-[13px] font-semibold leading-5 text-cocoa">Quên mật khẩu hiện tại? <span className="ml-1">Khôi phục mật khẩu</span></Link>
+          <Link to="/forgot-password" className="text-[13px] font-semibold leading-5 text-cocoa">{uiText('Quên mật khẩu hiện tại? ')}<span className="ml-1">{uiText('Khôi phục mật khẩu')}</span></Link>
         </SettingsCard>
       </SettingsForm>
     </SettingsLayout>

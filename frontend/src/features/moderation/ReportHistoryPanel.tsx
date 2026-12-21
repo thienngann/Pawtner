@@ -1,3 +1,4 @@
+import { accountLocale, uiText } from '../settings/accountLanguage'
 import { AlertTriangle, CheckCircle2, Clock3, ExternalLink, FileSearch, Flag, ShieldAlert } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -86,27 +87,27 @@ export function ReportHistoryPanel({
   })
 
   if (remoteOnly && loadState !== 'ready') return loadState === 'loading'
-    ? <p role="status">Đang tải lịch sử tố cáo…</p>
-    : <p role="alert">Không thể tải lịch sử tố cáo. <button type="button" className="underline" onClick={() => { setLoadState('loading'); setVersion((v) => v + 1) }}>Thử lại</button></p>
+    ? <p role="status">{uiText('Đang tải lịch sử tố cáo…')}</p>
+    : <p role="alert">{uiText('Không thể tải lịch sử tố cáo. ')}<button type="button" className="underline" onClick={() => { setLoadState('loading'); setVersion((v) => v + 1) }}>{uiText('Thử lại')}</button></p>
 
   return (
     <div className="space-y-4 text-ink">
       <div className="grid grid-cols-3 gap-2.5 text-center sm:text-left">
         <div className="rounded-xl border border-auth-line bg-white p-3">
-          <span className="block text-[11px] font-semibold text-muted">Tổng lượt tố cáo</span>
+          <span className="block text-[11px] font-semibold text-muted">{uiText('Tổng lượt tố cáo')}</span>
           <strong className="mt-1 block text-lg font-bold text-ink">{totalReports}</strong>
         </div>
         <div className="rounded-xl border border-auth-line bg-white p-3">
-          <span className="block text-[11px] font-semibold text-muted">Nội dung chờ xử lý</span>
+          <span className="block text-[11px] font-semibold text-muted">{uiText('Nội dung chờ xử lý')}</span>
           <strong className="mt-1 block text-lg font-bold text-[#895000]">{pendingTargets}</strong>
         </div>
         <div className="rounded-xl border border-auth-line bg-white p-3">
-          <span className="block text-[11px] font-semibold text-muted">Nội dung đã xử lý</span>
+          <span className="block text-[11px] font-semibold text-muted">{uiText('Nội dung đã xử lý')}</span>
           <strong className="mt-1 block text-lg font-bold text-[#21634d]">{resolvedTargets}</strong>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Lọc lịch sử bị tố cáo">
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label={uiText('Lọc lịch sử bị tố cáo')}>
         {filterTabs.map(([key, label]) => {
           const count = key === 'all' ? groups.length : key === 'pending' ? pendingTargets : resolvedTargets
           const active = filter === key
@@ -122,7 +123,7 @@ export function ReportHistoryPanel({
                   : 'border-auth-line bg-white text-muted hover:text-ink'
               }`}
             >
-              {label} ({count})
+              {uiText(label)} ({count})
             </button>
           )
         })}
@@ -133,12 +134,11 @@ export function ReportHistoryPanel({
           <ShieldAlert size={28} className="text-muted" aria-hidden="true" />
           <p className="text-sm font-bold text-ink">
             {groups.length === 0
-              ? `Chưa có lịch sử bị tố cáo nào cho ${entityKind === 'shop' ? 'cửa hàng' : 'trang cá nhân'} ${entityLabel}.`
-              : 'Không có mục nào khớp với bộ lọc hiện tại.'}
+              ? uiText(`Chưa có lịch sử bị tố cáo nào cho ${entityKind === 'shop' ? 'cửa hàng' : 'trang cá nhân'} ${entityLabel}.`)
+              : uiText('Không có mục nào khớp với bộ lọc hiện tại.')}
           </p>
           <p className="text-xs text-muted">
-            Các báo cáo liên quan đến bài đăng, bình luận hoặc hồ sơ sẽ được ghi nhận tại đây.
-          </p>
+            {uiText('Các báo cáo liên quan đến bài đăng, bình luận hoặc hồ sơ sẽ được ghi nhận tại đây.')}</p>
         </div>
       ) : (
         <ul className="space-y-3">
@@ -188,15 +188,15 @@ export function ReportHistoryPanel({
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="inline-flex items-center gap-1 rounded-pill bg-auth-cream px-2.5 py-1 text-[11px] font-bold text-cocoa">
                       <Flag size={12} aria-hidden="true" />
-                      {reportKindLabels[target.kind]}
+                      {uiText(reportKindLabels[target.kind])}
                     </span>
                     <span className="text-xs font-bold text-muted">
-                      {reports.length} lượt tố cáo · {new Date(reports[0].created).toLocaleDateString('vi-VN')}
+                      {reports.length} {uiText('lượt tố cáo · ')}{new Date(reports[0].created).toLocaleDateString(accountLocale())}
                     </span>
                   </div>
                   <span className={`inline-flex items-center gap-1 rounded-pill px-2.5 py-1 text-[11px] font-bold ${statusClass}`}>
                     {resolution?.decision === 'remove' || resolution?.decision === 'lock' ? <AlertTriangle size={12} aria-hidden="true" /> : resolution && resolution.decision !== 'warn' ? <CheckCircle2 size={12} aria-hidden="true" /> : <Clock3 size={12} aria-hidden="true" />}
-                    {statusText}
+                    {uiText(statusText)}
                   </span>
                 </div>
 
@@ -206,17 +206,17 @@ export function ReportHistoryPanel({
 
                 {resolution && (
                   <div className="mt-3 rounded-xl border border-[#dfad58]/50 bg-[#fff8eb] p-3 text-xs">
-                    <strong className="text-cocoa">Kết quả xử lý: {statusText}</strong>
-                    <p className="mt-1 text-muted">Cập nhật: {new Date(resolution.date).toLocaleString('vi-VN')}</p>
+                    <strong className="text-cocoa">{uiText('Kết quả xử lý: ')}{uiText(statusText)}</strong>
+                    <p className="mt-1 text-muted">{uiText('Cập nhật: ')}{new Date(resolution.date).toLocaleString(accountLocale())}</p>
                     <p className="mt-1 text-ink">{resolution.note}</p>
                     {(resolution.lockDurationLabel || resolution.lockUntil) && (
                       <p className="mt-1 text-muted">
-                        Thời gian khóa: {resolution.lockDurationLabel ?? 'Tùy chỉnh'}
-                        {resolution.lockUntil ? ` (đến ${new Date(resolution.lockUntil).toLocaleString('vi-VN')})` : ''}
+                        {uiText('Thời gian khóa: ')}{resolution.lockDurationLabel ?? uiText('Tùy chỉnh')}
+                        {resolution.lockUntil ? uiText(` (đến ${new Date(resolution.lockUntil).toLocaleString(accountLocale())})`) : ''}
                       </p>
                     )}
                     {resolution.deadline && (
-                      <p className="mt-1 text-muted">Hạn chỉnh sửa: {new Date(resolution.deadline).toLocaleString('vi-VN')}</p>
+                      <p className="mt-1 text-muted">{uiText('Hạn chỉnh sửa: ')}{new Date(resolution.deadline).toLocaleString(accountLocale())}</p>
                     )}
                   </div>
                 )}
@@ -228,7 +228,7 @@ export function ReportHistoryPanel({
                         <strong className="text-ink">{report.reason}</strong>
                         <span className="text-[11px] text-muted">
                           {isAdmin ? `${report.reporter} · ` : ''}
-                          {new Date(report.created).toLocaleString('vi-VN')}
+                          {new Date(report.created).toLocaleString(accountLocale())}
                         </span>
                       </div>
                       {report.details && <p className="mt-1 text-muted">{report.details}</p>}
@@ -242,7 +242,7 @@ export function ReportHistoryPanel({
                     onClick={() => setExpandedIds((prev) => ({ ...prev, [target.id]: !expanded }))}
                     className="mt-2 text-xs font-bold text-cocoa hover:underline"
                   >
-                    {expanded ? 'Thu gọn danh sách' : `Xem thêm ${reports.length - 2} lượt tố cáo`}
+                    {expanded ? uiText('Thu gọn danh sách') : uiText(`Xem thêm ${reports.length - 2} lượt tố cáo`)}
                   </button>
                 )}
 
@@ -250,7 +250,7 @@ export function ReportHistoryPanel({
                   <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-auth-line/60 pt-3">
                     {onInspectReport && (
                       <Button size="compact" variant={resolution ? 'outline' : 'primary'} className="px-3" onClick={() => onInspectReport(group)}>
-                        {resolution ? 'Chi tiết tố cáo' : 'Xem và xử lý'}
+                        {resolution ? uiText('Chi tiết tố cáo') : uiText('Xem và xử lý')}
                       </Button>
                     )}
                     {isAdmin && links.adminDetailPath && (target.kind === 'post' || target.kind === 'comment') && (
@@ -260,7 +260,7 @@ export function ReportHistoryPanel({
                         className="inline-flex min-h-8 items-center gap-1.5 rounded-pill border border-auth-line bg-white px-3 text-xs font-bold text-cocoa hover:border-amber"
                       >
                         <FileSearch size={14} aria-hidden="true" />
-                        {target.kind === 'post' ? 'Xem chi tiết bài đăng' : 'Xem chi tiết bình luận'}
+                        {target.kind === 'post' ? uiText('Xem chi tiết bài đăng') : uiText('Xem chi tiết bình luận')}
                       </Link>
                     )}
                     {canLinkToContent && links.targetPath && (
@@ -270,7 +270,7 @@ export function ReportHistoryPanel({
                         className="inline-flex min-h-8 items-center gap-1.5 rounded-pill border border-auth-line bg-post-cream px-3 text-xs font-bold text-cocoa hover:border-amber"
                       >
                         <ExternalLink size={14} aria-hidden="true" />
-                        {target.kind === 'post' ? 'Đi tới bài đăng' : 'Đi tới bình luận'}
+                        {target.kind === 'post' ? uiText('Đi tới bài đăng') : uiText('Đi tới bình luận')}
                       </Link>
                     )}
                   </div>

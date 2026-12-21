@@ -1,3 +1,4 @@
+import { accountLocale, uiText } from '../../../features/settings/accountLanguage'
 import { usePostSaves } from '../../../features/feed/usePostSaves'
 import { releaseVideoOnDetach, useFeedPlayback } from '../../../features/feed/useFeedPlayback'
 import { useVideoFeed } from '../../../features/feed/useVideoFeed'
@@ -53,7 +54,7 @@ function PostAction({ label, count, pressed, onClick, children }: {
   children: ReactNode
 }) {
   return (
-    <button type="button" aria-label={label} aria-pressed={pressed} disabled={!onClick} onClick={onClick} className={actionClass}>
+    <button type="button" aria-label={uiText(label)} aria-pressed={pressed} disabled={!onClick} onClick={onClick} className={actionClass}>
       {children}
       {count}
     </button>
@@ -357,22 +358,21 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
 
   const revision = email === demoPost.email && resolution?.decision === 'revise' && !resolution.revised && !unavailable && (
     <button type="button" className="my-2 block rounded-field bg-auth-cream px-3 py-1 text-sm font-bold text-cocoa" onClick={() => setRevisionOpen(true)}>
-      Chỉnh sửa theo yêu cầu
-    </button>
+      {uiText('Chỉnh sửa theo yêu cầu')}</button>
   )
 
   const isCurrentUnavailableOrBlocked = (isDemoPost && unavailable)
     || blockedAuthors.includes(activePost?.authorId || activePost?.author || '')
 
-  const feedNotice = legacy ? (posts.length ? null : <span>Chưa có bài đăng nào.</span>) : (
-    feed.loading ? <span role="status">Đang tải video…</span>
-    : feed.expired ? <button onClick={feed.refresh}>Phiên lướt đã hết hạn. Tải feed mới</button>
+  const feedNotice = legacy ? (posts.length ? null : <span>{uiText('Chưa có bài đăng nào.')}</span>) : (
+    feed.loading ? <span role="status">{uiText('Đang tải video…')}</span>
+    : feed.expired ? <button onClick={feed.refresh}>{uiText('Phiên lướt đã hết hạn. Tải feed mới')}</button>
     : feed.loadError || feed.validationError ? (
-      <><span>{feed.loadError || 'Không thể tải video.'}</span><button onClick={feed.retry}>Thử lại</button></>
+      <><span>{uiText(feed.loadError) || uiText('Không thể tải video.')}</span><button onClick={feed.retry}>{uiText('Thử lại')}</button></>
     )
-    : feed.freshAvailable ? <button onClick={feed.refresh}>Có bài đăng mới. Làm mới</button>
-    : feed.atEnd && (feed.status === 'NEW_EXHAUSTED' || feed.status === 'END') ? <span>Bạn đã xem hết video mới.</span>
-    : feed.status === 'EMPTY' || !posts.length ? <span>Chưa có video nào.</span>
+    : feed.freshAvailable ? <button onClick={feed.refresh}>{uiText('Có bài đăng mới. Làm mới')}</button>
+    : feed.atEnd && (feed.status === 'NEW_EXHAUSTED' || feed.status === 'END') ? <span>{uiText('Bạn đã xem hết video mới.')}</span>
+    : feed.status === 'EMPTY' || !posts.length ? <span>{uiText('Chưa có video nào.')}</span>
     : null
   )
 
@@ -390,11 +390,11 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
         >
           <AuthBrand wordmarkOnly />
           <div className="flex items-center gap-1.5 pr-1">
-            <Link to="/posts/new" aria-label="Tạo bài đăng" className="grid size-7 place-items-center"><Plus size={23} /></Link>
-            <Link to="/search" aria-label="Tìm kiếm" className="grid size-7 place-items-center"><Search size={21} /></Link>
+            <Link to="/posts/new" aria-label={uiText('Tạo bài đăng')} className="grid size-7 place-items-center"><Plus size={23} /></Link>
+            <Link to="/search" aria-label={uiText('Tìm kiếm')} className="grid size-7 place-items-center"><Search size={21} /></Link>
             <button
               type="button"
-              aria-label={`Thông báo, ${unreadCount} chưa đọc`}
+              aria-label={uiText(`Thông báo, ${unreadCount} chưa đọc`)}
               aria-haspopup="dialog"
               onClick={() => {
                 refreshNotifications()
@@ -454,7 +454,7 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
                   data-index={index}
                   className="grid h-full w-full snap-start snap-always content-center justify-items-center gap-3 bg-white px-5 text-center"
                 >
-                  <p>Bài đăng hiện không khả dụng.</p>
+                  <p>{uiText('Bài đăng hiện không khả dụng.')}</p>
                   <button
                     type="button"
                     className="font-bold text-caramel"
@@ -463,7 +463,7 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
                       setNotificationsOpen(true)
                     }}
                   >
-                    Thông báo
+                    {uiText('Thông báo')}
                   </button>
                 </section>
               )
@@ -479,13 +479,13 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
                   data-index={index}
                   className="grid h-full w-full snap-start snap-always content-center justify-items-center gap-3 bg-white px-5 text-center"
                 >
-                  <p>Đã chặn {post.author}.</p>
+                  <p>{uiText('Đã chặn ')}{post.author}.</p>
                   <button
                     type="button"
                     className="text-sm font-bold text-caramel"
                     onClick={() => setBlockedAuthors((prev) => prev.filter((a) => a !== post.author))}
                   >
-                    Hoàn tác
+                    {uiText('Hoàn tác')}
                   </button>
                 </section>
               )
@@ -498,7 +498,7 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
                   slideRefs.current[index] = el
                 }}
                 data-index={index}
-                aria-label={`Bài đăng của ${post.author}`}
+                aria-label={uiText(`Bài đăng của ${post.author}`)}
                 className="grid h-full w-full snap-start snap-always overflow-hidden bg-black text-white"
               >
                 {isCurrent ? (
@@ -527,7 +527,7 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
                 <div className="col-start-1 row-start-1 bg-gradient-to-b from-black/30 via-transparent to-black/45" />
                 <button
                   type="button"
-                  aria-label={paused ? 'Tiếp tục phát' : 'Tạm dừng'}
+                  aria-label={paused ? uiText('Tiếp tục phát') : uiText('Tạm dừng')}
                   aria-haspopup="dialog"
                   onPointerDown={(event) => {
                     if (!event.isPrimary || event.button !== 0) return
@@ -618,22 +618,22 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
                               onClick={() => (isDemo ? setCaptionExpanded((e) => !e) : toggleExtra(post.id, 'expanded'))}
                               className={postExpanded ? 'block w-full text-right' : 'font-bold text-white'}
                             >
-                              {postExpanded ? 'ẩn bớt' : '… Xem thêm'}
+                              {postExpanded ? uiText('ẩn bớt') : uiText('… Xem thêm')}
                             </button>
                           </>
                         )}
                       </div>
                     )}
                   </div>
-                  <aside aria-label="Tương tác với bài đăng" className="mr-0.5 flex shrink-0 flex-col items-center gap-2.5 pb-1.5">
+                  <aside aria-label={uiText('Tương tác với bài đăng')} className="mr-0.5 flex shrink-0 flex-col items-center gap-2.5 pb-1.5">
                     <div className="grid justify-items-center">
-                      <Link to={accountProfile(post.author, post.authorUsername || post.authorId)} aria-label={`Xem hồ sơ ${post.author}`} className="rounded-full focus-visible:outline-amber">
+                      <Link to={accountProfile(post.author, post.authorUsername || post.authorId)} aria-label={uiText(`Xem hồ sơ ${post.author}`)} className="rounded-full focus-visible:outline-amber">
                         <img src={post.avatar} alt="" className="size-10 rounded-full object-cover" />
                       </Link>
                       {!isOwnAuthor(post.authorId) && (
                         <button
                           type="button"
-                          aria-label={`Kết bạn với ${post.author}`}
+                          aria-label={uiText(`Kết bạn với ${post.author}`)}
                           aria-pressed={postFollowing}
                           onClick={() => void toggleAuthorFriend(post.author, post.authorId)}
                           className={`z-10 -mt-2 grid size-[18px] place-items-center rounded-full ${postFollowing ? 'bg-white text-amber' : 'bg-amber text-white'}`}
@@ -643,7 +643,7 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
                       )}
                     </div>
                     <PostAction
-                      label="Thích bài đăng"
+                      label={uiText('Thích bài đăng')}
                       count={post.likes}
                       pressed={postLiked}
                       onClick={() => (isDemo ? toggleReaction('liked') : toggleExtra(post.id, 'liked'))}
@@ -653,14 +653,14 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
                     <Link
                       to="/home/comments"
                       onClick={() => setActiveIndex(index)}
-                      aria-label={`Xem ${postComments} bình luận`}
+                      aria-label={uiText(`Xem ${postComments} bình luận`)}
                       className={actionClass}
                     >
                       <MessageSquare size={26} fill="currentColor" />
                       {postComments}
                     </Link>
                     <PostAction
-                      label="Chia sẻ"
+                      label={uiText('Chia sẻ')}
                       count={post.shares}
                       onClick={() => {
                         setActiveIndex(index)
@@ -670,7 +670,7 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
                       <Send size={24} fill="currentColor" />
                     </PostAction>
                     <PostAction
-                      label="Lưu bài đăng"
+                      label={uiText('Lưu bài đăng')}
                       count={post.saves}
                       pressed={postSaved}
                       onClick={postSaves.canSave(post.id) ? () => {
@@ -708,7 +708,7 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
 
   return (
     <>
-      {!desktop && postSaves.error && <p role="alert" className="fixed inset-x-4 top-4 z-50 rounded-field bg-white p-3 text-sm text-cocoa">{postSaves.error}</p>}
+      {!desktop && postSaves.error && <p role="alert" className="fixed inset-x-4 top-4 z-50 rounded-field bg-white p-3 text-sm text-cocoa">{uiText(postSaves.error)}</p>}
       {desktop ? (
         <DesktopHome
           insideOwnerLayout={insideOwnerLayout}
@@ -784,14 +784,14 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
               }
             }}
           >
-            <h2 id="revision-title" className="text-lg font-bold">Chỉnh sửa bài đăng</h2>
+            <h2 id="revision-title" className="text-lg font-bold">{uiText('Chỉnh sửa bài đăng')}</h2>
             <p className="text-sm">{resolution?.note}</p>
-            {resolution?.deadline && <p className="text-sm">Hạn chỉnh sửa {new Date(resolution.deadline).toLocaleString('vi-VN')}</p>}
-            <textarea name="caption" aria-label="Nội dung bài đăng" className="w-full rounded-field border border-auth-line p-3" rows={4} defaultValue={caption} maxLength={1000} required />
+            {resolution?.deadline && <p className="text-sm">{uiText('Hạn chỉnh sửa ')}{new Date(resolution.deadline).toLocaleString(accountLocale())}</p>}
+            <textarea name="caption" aria-label={uiText('Nội dung bài đăng')} className="w-full rounded-field border border-auth-line p-3" rows={4} defaultValue={caption} maxLength={1000} required />
             {revisionError && <p role="alert" className="text-sm text-booking-danger">{revisionError}</p>}
             <div className="flex justify-end gap-3">
-              <button type="button" className="rounded-pill border border-auth-line px-4 py-2" onClick={() => revisionDialog.current?.close()}>Hủy</button>
-              <button type="submit" className="rounded-pill bg-amber px-4 py-2 font-bold text-white">Lưu chỉnh sửa</button>
+              <button type="button" className="rounded-pill border border-auth-line px-4 py-2" onClick={() => revisionDialog.current?.close()}>{uiText('Hủy')}</button>
+              <button type="submit" className="rounded-pill bg-amber px-4 py-2 font-bold text-white">{uiText('Lưu chỉnh sửa')}</button>
             </div>
           </form>
         </dialog>

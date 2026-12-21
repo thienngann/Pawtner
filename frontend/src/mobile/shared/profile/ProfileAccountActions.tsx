@@ -1,3 +1,4 @@
+import { uiText } from '../../../features/settings/accountLanguage'
 import { ChevronDown, History, X } from 'lucide-react'
 import { useId, useState } from 'react'
 import { readBlockedAccounts, setAccountBlocked } from '../../../features/settings/accountPreferences'
@@ -50,7 +51,7 @@ function AccountReport({
   const [busy, setBusy] = useState(false)
 
   return (
-    <ProfileDialog title={isShop ? 'Báo cáo cửa hàng' : 'Báo cáo tài khoản'} onClose={onClose}>
+    <ProfileDialog title={isShop ? uiText('Báo cáo cửa hàng') : uiText('Báo cáo tài khoản')} onClose={onClose}>
       {sentMessage ? (
         <p role="status" className="px-4 py-8 text-center text-sm font-semibold">{sentMessage}</p>
       ) : (
@@ -126,27 +127,26 @@ function AccountReport({
             </div>
             <span className="flex shrink-0 items-center gap-1 rounded-pill bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-700">
               <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
-              Hoạt động
-            </span>
+              {uiText('Hoạt động')}</span>
           </div>
           <div className="flex flex-col gap-2">
-            <label htmlFor={reasonId} className="text-[13px] font-bold">Lý do báo cáo *</label>
+            <label htmlFor={reasonId} className="text-[13px] font-bold">{uiText('Lý do báo cáo *')}</label>
             <div className="grid items-center">
               <select id={reasonId} name="reason" required className="col-start-1 row-start-1 min-h-11 w-full appearance-none rounded-field border border-auth-line bg-white py-2 pl-3 pr-8 text-[13px] font-medium text-muted focus-visible:outline-amber">
-                {reportReasons.map((reason) => <option key={reason}>{reason}</option>)}
+                {reportReasons.map((reason) => <option key={reason} value={reason}>{uiText(reason)}</option>)}
               </select>
               <ChevronDown size={15} className="pointer-events-none col-start-1 row-start-1 mr-3 justify-self-end text-muted" aria-hidden="true" />
             </div>
           </div>
           <div className="flex flex-col gap-2">
-            <label htmlFor={noteId} className="text-[13px] font-bold">Ghi chú cụ thể</label>
+            <label htmlFor={noteId} className="text-[13px] font-bold">{uiText('Ghi chú cụ thể')}</label>
             <div className="flex flex-col rounded-field border border-auth-line px-3 py-3 focus-within:outline focus-within:outline-amber">
-              <textarea id={noteId} name="note" maxLength={500} aria-describedby={`${noteId}-hint`} rows={3} placeholder="Mô tả cụ thể sự việc hoặc thông tin cần xác minh." className="w-full resize-y text-xs font-medium leading-[18px] placeholder:text-muted focus:outline-none" />
-              <p id={`${noteId}-hint`} className="mt-1 text-[10px] text-muted">Tối đa 500 ký tự</p>
+              <textarea id={noteId} name="note" maxLength={500} aria-describedby={`${noteId}-hint`} rows={3} placeholder={uiText('Mô tả cụ thể sự việc hoặc thông tin cần xác minh.')} className="w-full resize-y text-xs font-medium leading-[18px] placeholder:text-muted focus:outline-none" />
+              <p id={`${noteId}-hint`} className="mt-1 text-[10px] text-muted">{uiText('Tối đa 500 ký tự')}</p>
             </div>
           </div>
-          {error && <p role="alert" className="text-xs font-semibold text-booking-danger">{error}</p>}
-          <Button type="submit" disabled={busy} size="compact" className="self-end !min-h-8 px-2.5 !text-[13px] max-lg:!min-h-10 max-lg:px-4">{busy ? 'Đang gửi…' : 'Xác nhận báo cáo'}</Button>
+          {error && <p role="alert" className="text-xs font-semibold text-booking-danger">{uiText(error)}</p>}
+          <Button type="submit" disabled={busy} size="compact" className="self-end !min-h-8 px-2.5 !text-[13px] max-lg:!min-h-10 max-lg:px-4">{busy ? uiText('Đang gửi…') : uiText('Xác nhận báo cáo')}</Button>
         </form>
       )}
     </ProfileDialog>
@@ -224,7 +224,7 @@ export default function ProfileAccountActions({ accountId, backendUserId, userna
 
   if (view === 'history') {
     return (
-      <ProfileDialog title={isShop ? 'Lịch sử bị tố cáo của cửa hàng' : 'Lịch sử bị tố cáo'} wide onClose={onClose}>
+      <ProfileDialog title={isShop ? uiText('Lịch sử bị tố cáo của cửa hàng') : uiText('Lịch sử bị tố cáo')} wide onClose={onClose}>
         <div className="max-h-[68dvh] overflow-y-auto px-4 py-4">
           <ReportHistoryPanel
             criteria={{
@@ -245,24 +245,24 @@ export default function ProfileAccountActions({ accountId, backendUserId, userna
 
   if (view === 'confirm') {
     return (
-      <ProfileDialog label="Xác nhận chặn tài khoản" onClose={() => { if (!busy) setView('menu') }}>
+      <ProfileDialog label={uiText('Xác nhận chặn tài khoản')} onClose={() => { if (!busy) setView('menu') }}>
         <div className="flex justify-end border-b border-auth-line px-2">
-          <button type="button" aria-label="Đóng" disabled={busy} onClick={() => setView('menu')} className="grid size-9 place-items-center rounded-pill focus-visible:outline-amber">
+          <button type="button" aria-label={uiText('Đóng')} disabled={busy} onClick={() => setView('menu')} className="grid size-9 place-items-center rounded-pill focus-visible:outline-amber">
             <X size={21} aria-hidden="true" />
           </button>
         </div>
-        <p className="px-3 pt-3 text-sm font-medium text-muted">Bạn có chắc chắn muốn chặn <strong className="text-ink">{name}</strong>?</p>
-        {error && <p role="alert" className="px-3 pt-2 text-xs font-semibold text-booking-danger">{error}</p>}
+        <p className="px-3 pt-3 text-sm font-medium text-muted">{uiText('Bạn có chắc chắn muốn chặn ')}<strong className="text-ink">{name}</strong>?</p>
+        {error && <p role="alert" className="px-3 pt-2 text-xs font-semibold text-booking-danger">{uiText(error)}</p>}
         <div className="flex justify-end gap-2.5 px-3 pb-3 pt-5">
-          <Button size="social" variant="cancel" autoFocus disabled={busy} className="min-w-14 !h-8 !px-2.5 !text-[13px]" onClick={() => setView('menu')}>Hủy</Button>
-          <Button size="social" disabled={busy} className="min-w-14 !h-8 !px-2.5 !text-[13px]" onClick={() => void updateBlock()}>{busy ? 'Đang xử lý…' : 'Chặn'}</Button>
+          <Button size="social" variant="cancel" autoFocus disabled={busy} className="min-w-14 !h-8 !px-2.5 !text-[13px]" onClick={() => setView('menu')}>{uiText('Hủy')}</Button>
+          <Button size="social" disabled={busy} className="min-w-14 !h-8 !px-2.5 !text-[13px]" onClick={() => void updateBlock()}>{busy ? uiText('Đang xử lý…') : uiText('Chặn')}</Button>
         </div>
       </ProfileDialog>
     )
   }
 
   return (
-    <OptionsDialog label="tài khoản" onClose={onClose}
+    <OptionsDialog label={uiText('tài khoản')} onClose={onClose}
       className="bottom-auto right-auto w-[216px]"
       style={{
         top: Math.max(8, Math.min(anchor.bottom + 8, window.innerHeight - 168)),
@@ -271,17 +271,15 @@ export default function ProfileAccountActions({ accountId, backendUserId, userna
     >
       <button type="button" onClick={() => setView('history')} className={optionRowClass}>
         <History size={16} className="shrink-0" aria-hidden="true" />
-        Lịch sử bị tố cáo
-      </button>
+        {uiText('Lịch sử bị tố cáo')}</button>
       <button type="button" onClick={() => setView('report')} className={optionRowClass}>
         <img src={reportIcon} alt="" className="size-4 shrink-0" />
-        Báo cáo
-      </button>
+        {uiText('Báo cáo')}</button>
       <button type="button" disabled={busy} onClick={blocked ? () => void updateBlock() : () => setView('confirm')} className={optionRowClass}>
         <img src={blockIcon} alt="" className="size-4 shrink-0" />
-        {blocked ? 'Bỏ chặn' : 'Chặn'}
+        {blocked ? uiText('Bỏ chặn') : uiText('Chặn')}
       </button>
-      {error && <p role="alert" className="px-3 pb-2 text-xs font-semibold text-booking-danger">{error}</p>}
+      {error && <p role="alert" className="px-3 pb-2 text-xs font-semibold text-booking-danger">{uiText(error)}</p>}
     </OptionsDialog>
   )
 }

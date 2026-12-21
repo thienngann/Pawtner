@@ -1,3 +1,4 @@
+import { uiText } from '../../features/settings/accountLanguage'
 import { Check, ChevronDown } from 'lucide-react'
 import { useRef, useState } from 'react'
 import FieldPopover from './FieldPopover'
@@ -26,9 +27,9 @@ export default function FormSelect({ id, label, name, options, initialValue, val
   const [selection, setSelection] = useState(initialValue)
   const selected = options.find((option) => option.value === (value ?? selection)) ?? options[0]
   const selectedValues = multiple?.values ?? (selected ? [selected.value] : [])
-  const fallbackLabel = placeholder ?? `Chọn ${label.toLocaleLowerCase('vi')}`
+  const fallbackLabel = uiText(placeholder) ?? uiText(`Chọn ${uiText(label).toLocaleLowerCase()}`)
   const selectedLabel = selectedValues.length > 1
-    ? `${selectedValues.length} ${label.toLocaleLowerCase('vi')} đã chọn`
+    ? uiText(`${selectedValues.length} ${uiText(label).toLocaleLowerCase()} đã chọn`)
     : options.find((option) => option.value === selectedValues[0])?.label ?? fallbackLabel
   const [open, setOpen] = useState(false)
   const listId = `${id}-options`
@@ -40,14 +41,14 @@ export default function FormSelect({ id, label, name, options, initialValue, val
 
   return (
     <div className={`flex gap-field-gap ${inline ? 'items-center' : 'flex-col'}`}>
-      <span id={`${id}-label`} className={`${inline ? 'w-24 shrink-0 text-xs font-bold' : 'text-sm font-bold'} ${labelClassName}`}>{label}{required && ' *'}</span>
+      <span id={`${id}-label`} className={`${inline ? 'w-24 shrink-0 text-xs font-bold' : 'text-sm font-bold'} ${labelClassName}`}>{uiText(label)}{required && ' *'}</span>
       {selectedValues.map((selectedValue) => <input key={selectedValue} type="hidden" name={name} value={selectedValue} disabled={disabled} />)}
       <button
         id={id}
         ref={triggerRef}
         type="button"
         disabled={disabled}
-        aria-label={`${label}, ${selectedLabel}`}
+        aria-label={`${uiText(label)}, ${selectedLabel}`}
         aria-expanded={open && !disabled}
         aria-controls={listId}
         onClick={() => setOpen((current) => !current)}
@@ -62,7 +63,7 @@ export default function FormSelect({ id, label, name, options, initialValue, val
         <div role="group" aria-labelledby={`${id}-label`} className="space-y-1 rounded-hero border border-auth-line bg-white p-1.5">
           {options.length === 0 ? (
             <p role="status" className="px-3 py-2 text-xs font-medium text-muted">
-              {emptyText ?? `Không có ${label.toLocaleLowerCase('vi')} khả dụng.`}
+              {uiText(emptyText) ?? uiText(`Không có ${uiText(label).toLocaleLowerCase()} khả dụng.`)}
             </p>
           ) : options.map((option) => (
             <button
@@ -86,7 +87,7 @@ export default function FormSelect({ id, label, name, options, initialValue, val
               {selectedValues.includes(option.value) && <Check size={16} aria-hidden="true" className="shrink-0" />}
             </button>
           ))}
-          {multiple && options.length > 0 && <button type="button" onClick={close} className="min-h-9 w-full rounded-field border-t border-auth-line text-sm font-bold text-cocoa focus-visible:outline-amber">Xong</button>}
+          {multiple && options.length > 0 && <button type="button" onClick={close} className="min-h-9 w-full rounded-field border-t border-auth-line text-sm font-bold text-cocoa focus-visible:outline-amber">{uiText('Xong')}</button>}
         </div>
       </FieldPopover>
     </div>

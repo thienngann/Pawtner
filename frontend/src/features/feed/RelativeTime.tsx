@@ -1,3 +1,4 @@
+import { uiText } from '../settings/accountLanguage'
 import { useSyncExternalStore } from 'react'
 import { formatCreatedAt } from './feedData'
 
@@ -42,7 +43,7 @@ export function RelativeTime({
   const dateTime = typeof value === 'string' && value ? value : fallbackDateTime
   return (
     <time dateTime={dateTime} className={className}>
-      {label}
+      {uiText(label)}
     </time>
   )
 }

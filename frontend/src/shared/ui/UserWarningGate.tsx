@@ -1,3 +1,4 @@
+import { accountLocale, uiText } from '../../features/settings/accountLanguage'
 import { AlertTriangle, Flag, ShieldAlert } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useAuthSession } from '../../features/auth/authSession'
@@ -88,7 +89,7 @@ export default function UserWarningGate() {
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 id="user-warning-title" className="text-lg font-bold text-[#4d1500]">
-                {isAccountWarning ? 'Cảnh cáo tài khoản' : 'Cảnh cáo vi phạm nội dung'}
+                {isAccountWarning ? uiText('Cảnh cáo tài khoản') : uiText('Cảnh cáo vi phạm nội dung')}
               </h2>
               {warnings.length > 1 && (
                 <span className="rounded-pill bg-[#fde6bd] px-2.5 py-0.5 text-xs font-bold text-[#895000]">
@@ -97,8 +98,7 @@ export default function UserWarningGate() {
               )}
             </div>
             <p className="mt-1 text-xs font-medium text-[#703800]">
-              Bộ phận kiểm duyệt Pawtner vừa gửi thông báo nhắc nhở tới tài khoản của bạn.
-            </p>
+              {uiText('Bộ phận kiểm duyệt Pawtner vừa gửi thông báo nhắc nhở tới tài khoản của bạn.')}</p>
           </div>
         </header>
 
@@ -107,30 +107,29 @@ export default function UserWarningGate() {
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
               <span className="inline-flex items-center gap-1 rounded-pill bg-auth-cream px-2.5 py-0.5 font-bold text-cocoa">
                 <Flag size={12} aria-hidden="true" />
-                {reportKindLabels[current.targetKind]}
+                {uiText(reportKindLabels[current.targetKind])}
               </span>
-              <span>{new Date(current.createdAt).toLocaleString('vi-VN')}</span>
+              <span>{new Date(current.createdAt).toLocaleString(accountLocale())}</span>
             </div>
             <p className="mt-2.5 whitespace-pre-wrap break-words font-semibold text-ink">
               {current.targetText}
             </p>
             {current.reason && (
               <p className="mt-2 text-xs text-muted">
-                <strong>Lý do báo cáo:</strong> {current.reason}
+                <strong>{uiText('Lý do báo cáo:')}</strong> {current.reason}
               </p>
             )}
           </div>
 
           <div className="rounded-2xl border border-[#dfad58]/60 bg-[#fffaf0] p-4">
-            <p className="text-xs font-bold uppercase tracking-wide text-[#895000]">Nội dung cảnh cáo từ quản trị viên</p>
+            <p className="text-xs font-bold uppercase tracking-wide text-[#895000]">{uiText('Nội dung cảnh cáo từ quản trị viên')}</p>
             <p className="mt-1.5 whitespace-pre-wrap break-words text-sm font-semibold text-[#4d1500]">
               {current.note}
             </p>
           </div>
 
           <p className="text-xs leading-relaxed text-muted">
-            Vui lòng tuân thủ quy tắc cộng đồng Pawtner. Nếu tiếp tục vi phạm, tài khoản có thể bị tạm khóa hoặc hạn chế quyền sử dụng.
-          </p>
+            {uiText('Vui lòng tuân thủ quy tắc cộng đồng Pawtner. Nếu tiếp tục vi phạm, tài khoản có thể bị tạm khóa hoặc hạn chế quyền sử dụng.')}</p>
         </div>
 
         <footer className="flex items-center justify-end border-t border-auth-line bg-post-cream/25 px-6 py-4">
@@ -140,7 +139,7 @@ export default function UserWarningGate() {
             className="min-w-[140px] px-6"
             onClick={() => void handleAcknowledge()}
           >
-            {acknowledging ? 'Đang xác nhận…' : 'Đã hiểu'}
+            {acknowledging ? uiText('Đang xác nhận…') : uiText('Đã hiểu')}
           </Button>
         </footer>
       </section>

@@ -1,3 +1,4 @@
+import { uiText, useAccountTranslation } from '../../features/settings/accountLanguage'
 import { Fragment } from 'react'
 import { ArrowLeftRight } from 'lucide-react'
 import { NavLink, useLocation, useNavigate, useOutlet } from 'react-router-dom'
@@ -7,7 +8,6 @@ import { readPreference, settingsPath } from '../../features/settings/accountPre
 import { SettingsCard, SettingsLayout, settingsCopyClass } from '../../mobile/shared/settings/SettingsLayout'
 import DesktopSidebar from './DesktopSidebar'
 import './desktopSettings.css'
-import { useAccountTranslation } from '../../features/settings/accountLanguage'
 
 const settingsLinks = [
   ['edit-profile', 'Chỉnh sửa hồ sơ'],
@@ -24,12 +24,12 @@ export function DesktopShopAccountSettings() {
   const shop = readPreference('shop-owner', false) ? owner?.profiles?.[0]?.shop : undefined
 
   return (
-    <SettingsLayout title="Tài khoản chủ cửa hàng">
+    <SettingsLayout title={uiText('Tài khoản chủ cửa hàng')}>
       {shop ? (
         <SettingsCard title={shop.name} description={shop.address ?? undefined}>
           <p className={settingsCopyClass}>{shop.phone}</p>
         </SettingsCard>
-      ) : <p className={settingsCopyClass}>Bạn đang sử dụng tài khoản cá nhân.</p>}
+      ) : <p className={settingsCopyClass}>{uiText('Bạn đang sử dụng tài khoản cá nhân.')}</p>}
     </SettingsLayout>
   )
 }

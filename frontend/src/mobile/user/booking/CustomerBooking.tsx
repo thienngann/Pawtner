@@ -1,3 +1,4 @@
+import { accountLocale, uiText, uiDateText } from '../../../features/settings/accountLanguage'
 import { cancelMyAppointment, customerBookingItem, getAppointmentReview, getMyAppointments, saveAppointmentReview } from '../../../features/booking/appointmentApi'
 import { appointmentChangeEvent, bookingNotificationEvent } from '../../../features/booking/appointmentEvents'
 import type { ServerAppointment } from '../../../features/booking/appointmentApi'
@@ -53,7 +54,7 @@ function BookingCard({ appointment, review, canReview, onAction, onMessage, onRe
   const readOnly = !canReview && /^[0-9a-f-]{36}$/i.test(appointment.shopId)
   const cancellation = canceled ? appointment.ownerDetails?.cancellation : undefined
   const details = [
-    { icon: pending ? clock : clockAlt, text: date },
+    { icon: pending ? clock : clockAlt, text: uiDateText(date) },
     ...(appointment.address ? [{ icon: pending ? location : locationAlt, text: appointment.address }] : []),
     { icon: pending ? store : storeAlt, text: shop },
   ]
@@ -62,10 +63,10 @@ function BookingCard({ appointment, review, canReview, onAction, onMessage, onRe
     <li className="min-w-0">
       <article className="flex h-full flex-col overflow-hidden rounded-hero border border-auth-line bg-white shadow-[0_8px_20px_rgb(77_21_0/5%)]">
         <header className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 px-[18px] pb-3.5 pt-4 lg:px-6 lg:py-5">
-          <p className="self-center text-[10px] font-bold tracking-[0.08em] text-cocoa lg:text-xs">DỊCH VỤ CHĂM SÓC</p>
-          <span className={`row-span-2 rounded-pill px-2.5 py-1.5 text-[10px] font-bold lg:px-3 lg:text-xs ${statusStyles[status]}`}>{status}</span>
+          <p className="self-center text-[10px] font-bold tracking-[0.08em] text-cocoa lg:text-xs">{uiText('DỊCH VỤ CHĂM SÓC')}</p>
+          <span className={`row-span-2 rounded-pill px-2.5 py-1.5 text-[10px] font-bold lg:px-3 lg:text-xs ${statusStyles[status]}`}>{uiText(status)}</span>
           <h2 className="col-start-1 mt-1.5 text-base font-bold leading-tight text-neutral-800 lg:text-xl">{service}</h2>
-          <p className="col-span-2 mt-1.5 text-[10px] text-cocoa lg:text-xs">Mã đơn: {id}</p>
+          <p className="col-span-2 mt-1.5 text-[10px] text-cocoa lg:text-xs">{uiText('Mã đơn: ')}{id}</p>
         </header>
         <div className="grid flex-1 grid-cols-[2fr_3fr] items-center gap-2.5 border-y border-auth-line px-3.5 py-3.5 lg:grid-cols-[minmax(0,min(38%,184px))_minmax(0,1fr)] lg:items-start lg:gap-5 lg:px-6 lg:py-5">
           <img src={photo} alt="" className="aspect-[155/168] w-full rounded-field object-cover" />
@@ -74,8 +75,8 @@ function BookingCard({ appointment, review, canReview, onAction, onMessage, onRe
               <PawPrint aria-hidden="true" size={13} className="shrink-0 lg:hidden" />
               {pet}
             </p>
-            {typeof appointment.servicePrice === 'number' && <p>{appointment.servicePrice.toLocaleString('vi-VN')} đ</p>}
-            {appointment.servicePrice === null && <p>Liên hệ để biết giá</p>}
+            {typeof appointment.servicePrice === 'number' && <p>{appointment.servicePrice.toLocaleString(accountLocale())} {uiText('đ')}</p>}
+            {appointment.servicePrice === null && <p>{uiText('Liên hệ để biết giá')}</p>}
             {details.map(({ icon, text }) => (
               <p key={icon} className="flex items-center gap-2">
                 <img src={icon} alt="" width={17} height={17} className="shrink-0" />
@@ -85,26 +86,25 @@ function BookingCard({ appointment, review, canReview, onAction, onMessage, onRe
           </div>
         </div>
         {cancellation && <aside className="space-y-1 border-b border-auth-line bg-post-cream/40 px-4 py-3 text-xs">
-          <p className="font-bold">Lý do hủy · {cancellation.reason}</p>
+          <p className="font-bold">{uiText('Lý do hủy · ')}{cancellation.reason}</p>
           {cancellation.message && <p>{cancellation.message}</p>}
-          {cancellation.suggestedSlot && <p>Khung giờ đề xuất · {cancellation.suggestedSlot}</p>}
+          {cancellation.suggestedSlot && <p>{uiText('Khung giờ đề xuất · ')}{cancellation.suggestedSlot}</p>}
         </aside>}
         <footer className="flex flex-wrap items-center justify-end gap-1.5 bg-post-cream/30 px-2.5 py-3.5 lg:gap-2 lg:px-6 lg:py-3 lg:[&>button]:min-h-10">
           <p className="min-w-[72px] flex-1 text-[10px] leading-tight text-ink lg:text-xs">
-            {review ? `Đã đánh giá ${review.rating}/5 sao` : completed ? 'Dịch vụ đã hoàn thành' : status === 'Đã hủy' ? 'Lịch hẹn đã hủy' : 'Cần hỗ trợ? Hãy nhắn với shop'}
+            {review ? uiText(`Đã đánh giá ${review.rating}/5 sao`) : completed ? uiText('Dịch vụ đã hoàn thành') : status === 'Đã hủy' ? uiText('Lịch hẹn đã hủy') : uiText('Cần hỗ trợ? Hãy nhắn với shop')}
           </p>
           {completed ? (
             <>
-              <Button size="compact" variant="outline" aria-haspopup="dialog" className="px-2.5" onClick={onRebook}>Đặt lại</Button>
-              {canReview && <Button size="compact" aria-haspopup="dialog" className="px-2.5" onClick={() => onAction('review')}>{review ? 'Chỉnh sửa đánh giá' : 'Viết đánh giá'}</Button>}
+              <Button size="compact" variant="outline" aria-haspopup="dialog" className="px-2.5" onClick={onRebook}>{uiText('Đặt lại')}</Button>
+              {canReview && <Button size="compact" aria-haspopup="dialog" className="px-2.5" onClick={() => onAction('review')}>{review ? uiText('Chỉnh sửa đánh giá') : uiText('Viết đánh giá')}</Button>}
             </>
           ) : !canceled && (
             <>
-              {!readOnly && status !== 'Đang thực hiện' && <Button size="compact" variant="outline" aria-haspopup="dialog" className="px-2.5" onClick={() => onAction('cancel')}>Hủy lịch hẹn</Button>}
+              {!readOnly && status !== 'Đang thực hiện' && <Button size="compact" variant="outline" aria-haspopup="dialog" className="px-2.5" onClick={() => onAction('cancel')}>{uiText('Hủy lịch hẹn')}</Button>}
               <Button size="compact" className="gap-1.5 px-2.5" onClick={onMessage}>
                 <img src={message} alt="" width={18} height={18} className="lg:size-4" />
-                Nhắn với shop
-              </Button>
+                {uiText('Nhắn với shop')}</Button>
             </>
           )}
         </footer>
@@ -123,7 +123,7 @@ function ExploreShopsCallout({ emptyTitle, compact = false }: {
       className="inline-flex shrink-0 items-center justify-center gap-2 rounded-pill bg-amber px-5 min-h-10 text-sm font-bold text-white shadow-[0_6px_14px_rgb(245_166_35/24%)] transition hover:bg-amber/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber lg:min-h-11 lg:px-6 lg:text-[15px]"
     >
       <MapPin size={18} aria-hidden="true" />
-      {compact ? 'Khám phá bản đồ' : 'Khám phá cửa hàng trên bản đồ'}
+      {compact ? uiText('Khám phá bản đồ') : uiText('Khám phá cửa hàng trên bản đồ')}
     </Link>
   )
 
@@ -135,8 +135,8 @@ function ExploreShopsCallout({ emptyTitle, compact = false }: {
             <Store size={20} aria-hidden="true" />
           </span>
           <div>
-            <p className="text-sm font-bold text-ink lg:text-base">Tìm thêm dịch vụ chăm sóc cho bé?</p>
-            <p className="mt-0.5 text-xs text-muted lg:text-sm">Khám phá các cửa hàng thú cưng, spa và phòng khám gần bạn trên bản đồ.</p>
+            <p className="text-sm font-bold text-ink lg:text-base">{uiText('Tìm thêm dịch vụ chăm sóc cho bé?')}</p>
+            <p className="mt-0.5 text-xs text-muted lg:text-sm">{uiText('Khám phá các cửa hàng thú cưng, spa và phòng khám gần bạn trên bản đồ.')}</p>
           </div>
         </div>
         {mapButton}
@@ -151,8 +151,7 @@ function ExploreShopsCallout({ emptyTitle, compact = false }: {
       </span>
       <p role="status" className="mt-4 text-base font-bold text-ink lg:text-lg">{emptyTitle}</p>
       <p className="mt-2 text-sm leading-relaxed text-muted">
-        Khám phá các cửa hàng thú cưng, spa và phòng khám uy tín trên bản đồ để đặt lịch chăm sóc cho bé ngay nhé!
-      </p>
+        {uiText('Khám phá các cửa hàng thú cưng, spa và phòng khám uy tín trên bản đồ để đặt lịch chăm sóc cho bé ngay nhé!')}</p>
       <div className="mt-5 flex justify-center">
         {mapButton}
       </div>
@@ -253,12 +252,12 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
   const content = (
     <div className="flex min-h-0 flex-1 flex-col lg:h-dvh lg:px-5 lg:pt-4">
       <header className="shrink-0 px-4 pt-3 lg:px-0 lg:pt-0">
-        <h1 className="text-lg font-bold text-black max-lg:leading-tight lg:text-[25px]">Lịch hẹn của tôi</h1>
+        <h1 className="text-lg font-bold text-black max-lg:leading-tight lg:text-[25px]">{uiText('Lịch hẹn của tôi')}</h1>
       </header>
       {requestedId ? (
-        <Link to="/booking" className="mx-4 mb-3 mt-4 self-start text-sm font-bold text-cocoa max-lg:hover:underline focus-visible:outline-amber">Xem tất cả lịch hẹn</Link>
+        <Link to="/booking" className="mx-4 mb-3 mt-4 self-start text-sm font-bold text-cocoa max-lg:hover:underline focus-visible:outline-amber">{uiText('Xem tất cả lịch hẹn')}</Link>
       ) : <UnderlineTabs
-        label="Trạng thái lịch hẹn"
+        label={uiText('Trạng thái lịch hẹn')}
         items={tabs}
         selected={selectedTab}
         counts={tabCounts}
@@ -266,13 +265,13 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
         scrollable
         className="mb-3 mt-6 shrink-0 max-lg:text-sm lg:mt-3 lg:gap-2 lg:px-1 lg:[&>button]:w-auto lg:[&>button]:px-3"
       />}
-      <section aria-label="Danh sách lịch hẹn" className="flex-1 overflow-y-auto bg-booking-surface/40 px-1.5 py-1.5 lg:bg-white lg:px-1 lg:pb-6">
-        {error && <p role="alert" className="p-3 text-booking-danger">{error} <button type="button" onClick={() => { setError(''); retry((value) => value + 1) }}>Thử lại</button></p>}
+      <section aria-label={uiText('Danh sách lịch hẹn')} className="flex-1 overflow-y-auto bg-booking-surface/40 px-1.5 py-1.5 lg:bg-white lg:px-1 lg:pb-6">
+        {error && <p role="alert" className="p-3 text-booking-danger">{uiText(error)} <button type="button" onClick={() => { setError(''); retry((value) => value + 1) }}>{uiText('Thử lại')}</button></p>}
         {notice && <p role="status" className="p-3">{notice}</p>}
-        {!records && !error && <p role="status" className="p-3">Đang tải lịch hẹn…</p>}
+        {!records && !error && <p role="status" className="p-3">{uiText('Đang tải lịch hẹn…')}</p>}
         {visible.length === 0 && records ? (
           requestedId
-            ? <p role="status" className="py-4 text-center text-sm text-muted">Không tìm thấy lịch hẹn.</p>
+            ? <p role="status" className="py-4 text-center text-sm text-muted">{uiText('Không tìm thấy lịch hẹn.')}</p>
             : <ExploreShopsCallout emptyTitle={appointments.length === 0 ? 'Bạn chưa có lịch hẹn nào' : `Chưa có lịch hẹn ở mục "${selectedTab}"`} />
         ) : (
           <>
@@ -329,16 +328,16 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
             setNotice('Đã lưu đánh giá.')
           }} />
       )}
-      {rebookShopId && <div className="p-4" role="region" aria-label="Đặt lại dịch vụ">
-        <button type="button" onClick={closeDialog}>Đóng</button>
+      {rebookShopId && <div className="p-4" role="region" aria-label={uiText('Đặt lại dịch vụ')}>
+        <button type="button" onClick={closeDialog}>{uiText('Đóng')}</button>
         {shop && shop.id === rebookShopId
           ? shop.acceptingBookings && rebookServices.length
             ? <ScheduleBookingDialog place={{
               id: shop.id, name: shop.name, address: shop.address ?? undefined, hours: shop.openingHours ?? undefined,
               photos: shop.photos, services: rebookServices, weeklyHours: shop.weeklyHours, serverBooking: true,
             }} initialServiceNames={rebookIds?.length ? rebookIds : undefined} onClose={closeDialog} onBooked={refreshAppointments} />
-            : <p role="status">Cửa hàng hiện chưa có dịch vụ nhận đặt lịch.</p>
-          : !error && <p role="status">Đang tải dịch vụ…</p>}
+            : <p role="status">{uiText('Cửa hàng hiện chưa có dịch vụ nhận đặt lịch.')}</p>
+          : !error && <p role="status">{uiText('Đang tải dịch vụ…')}</p>}
       </div>}
       {rebookPlace ? (
         <ScheduleBookingDialog

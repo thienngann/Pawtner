@@ -1,3 +1,4 @@
+import { uiText } from '../../../features/settings/accountLanguage'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import loginPets from '../../../assets/login-pets.png'
@@ -25,9 +26,8 @@ export default function Login() {
 
       <header className="auth-heading text-center">
         <h1 className="relative -left-1 mt-[27px] text-center !text-lg lg:!text-login-title font-bold text-cocoa" id="login-title">
-          Đăng nhập
-        </h1>
-        <p>Nhập thông tin tài khoản để tiếp tục.</p>
+          {uiText('Đăng nhập')}</h1>
+        <p>{uiText('Nhập thông tin tài khoản để tiếp tục.')}</p>
       </header>
 
       <form
@@ -51,22 +51,21 @@ export default function Login() {
           }
         }}
       >
-        <FormField id="email" name="email" type="email" autoComplete="email" label="Email" placeholder="Nhập địa chỉ email của bạn" required />
+        <FormField id="email" name="email" type="email" autoComplete="email" label="Email" placeholder={uiText('Nhập địa chỉ email của bạn')} required />
         <div>
-          <PasswordField id="password" name="password" autoComplete="current-password" label="Mật khẩu" placeholder="Nhập mật khẩu của bạn" required />
+          <PasswordField id="password" name="password" autoComplete="current-password" label={uiText('Mật khẩu')} placeholder={uiText('Nhập mật khẩu của bạn')} required />
           <div className="auth-forgot-link">
-            <Link to="/forgot-password">Quên mật khẩu?</Link>
+            <Link to="/forgot-password">{uiText('Quên mật khẩu?')}</Link>
           </div>
         </div>
-        {error && <p role="alert" className="mt-3 text-sm text-booking-danger">{error}</p>}
+        {error && <p role="alert" className="mt-3 text-sm text-booking-danger">{uiText(error)}</p>}
         <AuthButton disabled={pending}>
-          Đăng nhập
-        </AuthButton>
+          {uiText('Đăng nhập')}</AuthButton>
       </form>
 
       <p className="auth-switch">
-        <span>Bạn chưa có tài khoản?</span>
-        <Link className="font-semibold text-caramel" to="/register">Đăng ký</Link>
+        <span>{uiText('Bạn chưa có tài khoản?')}</span>
+        <Link className="font-semibold text-caramel" to="/register">{uiText('Đăng ký')}</Link>
       </p>
     </AuthLayout>
   )

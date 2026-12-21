@@ -1,5 +1,6 @@
 import type { ShopAppointment } from './shopBookingData'
 import { normalizeSearch } from '../../shared/utils/normalizeSearch'
+import { accountLocale, uiText } from '../settings/accountLanguage'
 
 export const canEditShopRecord = (item: Pick<ShopAppointment, 'status'>) => item.status === 'Đang thực hiện'
 export const isHealthAppointment = (item: ShopAppointment) => item.medical ?? /kham|tiem|suc khoe/.test(normalizeSearch(item.service))
@@ -16,7 +17,7 @@ export function getShopBookingActions(status: ShopAppointment['status']): { prim
   return { secondary: [] }
 }
 export const statusLabel = (status: ShopAppointment['status']) => status === 'Hoàn thành' ? 'Đã hoàn thành' : status
-export const formatMoney = (price?: number) => price === undefined ? 'Theo chỉ định' : `${new Intl.NumberFormat('vi-VN').format(price)}đ`
+export const formatMoney = (price?: number) => price === undefined ? uiText('Theo chỉ định') : `${new Intl.NumberFormat(accountLocale()).format(price)}${accountLocale() === 'en-US' ? ' VND' : 'đ'}`
 export const dateParts = (item: Pick<ShopAppointment, 'date'>) => {
   const [date, time = '08:00'] = item.date.split(' - ')
   return { date, time }

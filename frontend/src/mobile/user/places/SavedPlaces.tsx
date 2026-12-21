@@ -1,3 +1,4 @@
+import { uiText } from '../../../features/settings/accountLanguage'
 import { ChevronLeft, ChevronRight, Clock, Heart, Phone, Pin, Star } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -30,11 +31,11 @@ function SavedPlaceCard({ place, onRemove, removing, desktop }: {
       <div className="flex min-w-0 flex-col gap-3 px-3.5 pb-4 pt-3.5 lg:gap-2 lg:p-0">
         <div className="flex items-start justify-between gap-2 lg:items-center">
           <h3 className="text-lg font-bold leading-6 lg:text-xl">{available ? <Link to={shopDetailsPath(id)}>{title}</Link> : title}</h3>
-          {onRemove && <button type="button" aria-label={`Bỏ lưu ${title}`} onClick={onRemove} disabled={removing} className="grid size-8 shrink-0 place-items-center rounded-pill text-cocoa focus-visible:outline-amber disabled:opacity-50 lg:size-7">
+          {onRemove && <button type="button" aria-label={uiText(`Bỏ lưu ${title}`)} onClick={onRemove} disabled={removing} className="grid size-8 shrink-0 place-items-center rounded-pill text-cocoa focus-visible:outline-amber disabled:opacity-50 lg:size-7">
             <Heart size={22} className="lg:size-[18px]" fill="currentColor" aria-hidden="true" />
           </button>}
         </div>
-        {category && <p className="text-sm text-muted">{category}</p>}
+        {category && <p className="text-sm text-muted">{uiText(category)}</p>}
         {rating !== null && (
           <div className="flex items-center gap-1.5 text-sm text-muted">
             <span role="img" className="flex text-cocoa lg:text-amber" aria-label={`${rating} sao`}>
@@ -53,15 +54,15 @@ function SavedPlaceCard({ place, onRemove, removing, desktop }: {
         {available && <div className="contents lg:mt-auto lg:flex lg:flex-wrap lg:items-center lg:justify-between lg:gap-2 lg:pt-2">
           <ShopVisitActions shop={{ id, acceptingBookings: Boolean(place.acceptingBookings) }} desktop={desktop} loadOnBook renderBookingButton={(props) => (
             <div className="mt-1 grid grid-cols-2 gap-2 lg:order-2 lg:ml-auto lg:mt-0 lg:[&>button]:whitespace-nowrap">
-              <Button size="large" variant="outline" onClick={() => navigate(`/chat/${id}`)}>Liên hệ</Button>
+              <Button size="large" variant="outline" onClick={() => navigate(`/chat/${id}`)}>{uiText('Liên hệ')}</Button>
               <Button size="large" {...props} />
             </div>
           )} />
           <Link to={`/map?place=${id}`} className="mt-1 flex items-center justify-end gap-1 text-right text-sm font-bold text-cocoa lg:order-1 lg:mt-0 lg:justify-self-start lg:text-left">
-            Xem địa điểm trên bản đồ <ChevronRight size={15} className="shrink-0" aria-hidden="true" />
+            {uiText('Xem địa điểm trên bản đồ ')}<ChevronRight size={15} className="shrink-0" aria-hidden="true" />
           </Link>
         </div>}
-        {!available && <p className="text-sm text-muted">Cửa hàng hiện không còn công khai.</p>}
+        {!available && <p className="text-sm text-muted">{uiText('Cửa hàng hiện không còn công khai.')}</p>}
       </div>
     </article>
   )
@@ -100,19 +101,19 @@ function SavedPlacesPage({ accountId }: { accountId?: string }) {
   const content = (
     <>
       <header className="flex shrink-0 items-center gap-3 px-5 pb-4 pt-1 lg:gap-2 lg:px-0 lg:pb-0 lg:pt-0">
-        <Link to={backTo} aria-label="Quay lại hồ sơ" className="grid size-7 shrink-0 place-items-center rounded-full focus-visible:outline-amber lg:size-8">
+        <Link to={backTo} aria-label={uiText('Quay lại hồ sơ')} className="grid size-7 shrink-0 place-items-center rounded-full focus-visible:outline-amber lg:size-8">
           <ChevronLeft size={24} />
         </Link>
-        <h1 id="saved-places-title" className="text-lg font-bold lg:text-xl">Địa điểm đã lưu{!desktop && Boolean(saved.items) && ` (${count})`}</h1>
+        <h1 id="saved-places-title" className="text-lg font-bold lg:text-xl">{uiText('Địa điểm đã lưu')}{!desktop && Boolean(saved.items) && ` (${count})`}</h1>
       </header>
       <section aria-labelledby="saved-places-title" className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-5 lg:mt-4 lg:px-1 lg:pb-6 lg:pt-1">
-        {Boolean(saved.items) && <h2 className="sr-only font-bold text-cocoa lg:not-sr-only lg:mb-1 lg:text-base" aria-live="polite">{count} địa điểm yêu thích</h2>}
-        {error && <p role="alert" className="text-sm text-booking-danger">{error}</p>}
-        {saved.loading && !saved.items ? <p role="status" className="text-sm text-muted">Đang tải địa điểm đã lưu…</p>
-        : saved.error ? <p role="alert" className="text-sm text-booking-danger">Không thể tải địa điểm đã lưu.</p>
+        {Boolean(saved.items) && <h2 className="sr-only font-bold text-cocoa lg:not-sr-only lg:mb-1 lg:text-base" aria-live="polite">{count} {uiText('địa điểm yêu thích')}</h2>}
+        {error && <p role="alert" className="text-sm text-booking-danger">{uiText(error)}</p>}
+        {saved.loading && !saved.items ? <p role="status" className="text-sm text-muted">{uiText('Đang tải địa điểm đã lưu…')}</p>
+        : saved.error ? <p role="alert" className="text-sm text-booking-danger">{uiText('Không thể tải địa điểm đã lưu.')}</p>
         : count ? (
           <>
-            <p className="text-[13px] text-muted lg:text-xs">{accountId ? 'Những địa điểm người dùng này đã chia sẻ.' : 'Những địa điểm bạn muốn ghé lại cùng bé.'}</p>
+            <p className="text-[13px] text-muted lg:text-xs">{accountId ? uiText('Những địa điểm người dùng này đã chia sẻ.') : uiText('Những địa điểm bạn muốn ghé lại cùng bé.')}</p>
             <ul className="mt-4 grid gap-4 lg:mt-3 lg:grid-cols-2">
               {items.map((place) => (
                 <li key={place.shopId} className="min-w-0">
@@ -123,8 +124,8 @@ function SavedPlacesPage({ accountId }: { accountId?: string }) {
           </>
         ) : (
           <p className="text-sm text-muted">
-            {accountId ? 'Người dùng này chưa chia sẻ địa điểm đã lưu nào.' :
-              <>Bạn chưa lưu địa điểm nào. <Link to="/map" className="font-bold text-cocoa underline">Khám phá bản đồ</Link></>}
+            {accountId ? uiText('Người dùng này chưa chia sẻ địa điểm đã lưu nào.') :
+              <>{uiText('Bạn chưa lưu địa điểm nào. ')}<Link to="/map" className="font-bold text-cocoa underline">{uiText('Khám phá bản đồ')}</Link></>}
           </p>
         )}
       </section>

@@ -1,3 +1,4 @@
+import { uiText } from '../../../features/settings/accountLanguage'
 import { ArrowLeft, ArrowLeftRight, Lock, Menu, Play } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { MouseEventHandler, ReactNode } from 'react'
@@ -15,12 +16,12 @@ export function ProfileHeader({ backTo, switchRoleLabel, menuLabel, menuOpen, on
 }) {
   return (
     <header className="flex min-h-12 items-center justify-between gap-3 px-5">
-      {backTo && <Link to={backTo} aria-label="Quay lại" className="grid size-9 shrink-0 place-items-center rounded-pill focus-visible:outline-amber">
+      {backTo && <Link to={backTo} aria-label={uiText('Quay lại')} className="grid size-9 shrink-0 place-items-center rounded-pill focus-visible:outline-amber">
         <ArrowLeft size={22} aria-hidden="true" />
       </Link>}
-      <h1 className={`text-lg font-bold leading-tight lg:text-2xl ${backTo ? 'mr-auto' : ''}`}>Hồ sơ</h1>
+      <h1 className={`text-lg font-bold leading-tight lg:text-2xl ${backTo ? 'mr-auto' : ''}`}>{uiText('Hồ sơ')}</h1>
       {switchRoleLabel && (
-        <Button variant="soft" size="social" onClick={onSwitchRole} aria-label={`Chuyển sang ${switchRoleLabel.toLocaleLowerCase('vi-VN')}`} className="ml-auto min-h-10 w-[148px] gap-2 border border-auth-line">
+        <Button variant="soft" size="social" onClick={onSwitchRole} aria-label={uiText(`Chuyển sang ${switchRoleLabel.toLocaleLowerCase('vi-VN')}`)} className="ml-auto min-h-10 w-[148px] gap-2 border border-auth-line">
           <span className="text-xs font-bold text-ink">{switchRoleLabel}</span>
           <ArrowLeftRight size={17} aria-hidden="true" />
         </Button>
@@ -48,7 +49,7 @@ export function ProfileIdentity({ profile, subtitle, bio, friendsPath, friendCou
   const Heading = desktop ? 'h1' : 'h2'
   const avatarSize = desktop ? 'size-[81px]' : 'size-[92px]'
   return (
-    <section aria-label="Thông tin hồ sơ" className={desktop ? 'desktop-profile-identity' : 'mt-1 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 px-5'}>
+    <section aria-label={uiText('Thông tin hồ sơ')} className={desktop ? 'desktop-profile-identity' : 'mt-1 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 px-5'}>
       <div className="min-w-0">
         <Heading className="break-words text-[22px] font-bold leading-7 max-lg:text-xl text-ink">{profile.name}</Heading>
         <p className="mt-0.5 text-[13px] font-semibold text-muted">{subtitle}</p>
@@ -56,10 +57,9 @@ export function ProfileIdentity({ profile, subtitle, bio, friendsPath, friendCou
         {(friendsPath || friendCount !== undefined || views !== undefined || likes !== undefined) && <div data-profile-stats className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-center text-[11px] font-semibold text-muted lg:mt-4">
           {friendsPath ? <Link to={friendsPath} className="rounded-sm focus-visible:outline-amber">
             <strong className="block text-lg font-bold leading-6 max-lg:text-base text-ink">{friendCount}</strong>
-            Bạn bè
-          </Link> : <div><strong className="block text-lg font-bold leading-6 max-lg:text-base text-ink">{friendCount}</strong>Bạn bè</div>}
-          <div><strong className="block text-lg font-bold leading-6 max-lg:text-base text-ink">{views}</strong>Lượt xem</div>
-          <div><strong className="block text-lg font-bold leading-6 max-lg:text-base text-ink">{likes}</strong>Lượt thích</div>
+            {uiText('Bạn bè')}</Link> : <div><strong className="block text-lg font-bold leading-6 max-lg:text-base text-ink">{friendCount}</strong>{uiText('Bạn bè')}</div>}
+          <div><strong className="block text-lg font-bold leading-6 max-lg:text-base text-ink">{views}</strong>{uiText('Lượt xem')}</div>
+          <div><strong className="block text-lg font-bold leading-6 max-lg:text-base text-ink">{likes}</strong>{uiText('Lượt thích')}</div>
         </div>}
       </div>
       {profile.image
@@ -83,8 +83,8 @@ export function ProfileShortcut({ icon: Icon, title, filled = false, locked = fa
   const content = (
     <>
       <Icon size={16} className="shrink-0" fill={filled ? 'currentColor' : 'none'} aria-hidden="true" />
-      <span>{title}</span>
-      {locked && <><Lock size={13} className="shrink-0" aria-hidden="true" /><span className="sr-only"> (Riêng tư)</span></>}
+      <span>{uiText(title)}</span>
+      {locked && <><Lock size={13} className="shrink-0" aria-hidden="true" /><span className="sr-only"> {uiText('(Riêng tư)')}</span></>}
     </>
   )
   return 'to' in action
@@ -116,7 +116,7 @@ export function VideoGrid({ videos, desktop = false, onSelect, onSelectVideo }: 
         return <li key={id ?? index} className="grid aspect-[133/183] grid-cols-1 grid-rows-1 overflow-hidden">
           {selectVideo ? <button
             type="button"
-            aria-label={label || `Xem video ${index + 1}`}
+            aria-label={uiText(label) || `Xem video ${index + 1}`}
             className="col-start-1 row-start-1 grid h-full min-h-0 w-full grid-cols-1 grid-rows-1 overflow-hidden text-left focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-amber"
             onClick={() => selectVideo(index)}
           >{preview}</button> : preview}

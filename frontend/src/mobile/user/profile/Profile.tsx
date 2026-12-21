@@ -1,3 +1,4 @@
+import { uiText, accountLocale } from '../../../features/settings/accountLanguage'
 import SavedPosts from '../../shared/profile/SavedPosts'
 import PostFeedViewer from '../../shared/feed/PostFeedViewer'
 import { Bookmark, Check, Flag, Grid2X2, Heart, MapPin, Menu, PawPrint, Settings, UserRoundMinus, UserRoundPlus, X } from 'lucide-react'
@@ -398,14 +399,14 @@ function UserProfile({ showSettings, showFriends, desktop, devUser }: {
       ? accountId ? mappedPublicApiVideos : ownPrimaryVideos
       : accountId ? publicReactionVideos : ownReactionVideos
   const petShortcut = accountId && (
-    <ProfileShortcut icon={PawPrint} title="Xem hồ sơ thú cưng" locked={!canViewPets}
+    <ProfileShortcut icon={PawPrint} title={uiText('Xem hồ sơ thú cưng')} locked={!canViewPets}
       to={`/profile/${encodeURIComponent(accountId)}/pets`} />
   )
   const displayedPosts = accountId ? publicApiPosts : ownApiPosts
   const totalPostLikes = displayedPosts.reduce((sum, item) => sum + (item.likes ?? 0), 0)
-  const formattedLikes = new Intl.NumberFormat('vi-VN').format(totalPostLikes)
+  const formattedLikes = new Intl.NumberFormat(accountLocale()).format(totalPostLikes)
   const totalPostViews = displayedPosts.reduce((sum, item) => sum + (item.views ?? 0), 0)
-  const formattedViews = new Intl.NumberFormat('vi-VN').format(totalPostViews)
+  const formattedViews = new Intl.NumberFormat(accountLocale()).format(totalPostViews)
 
   const customerBookings = accountId && shopOwner
     ? readShopAppointments().filter((item) => getAccountId(item.customer) === accountId)
@@ -560,7 +561,7 @@ function UserProfile({ showSettings, showFriends, desktop, devUser }: {
     return desktop ? (
       <div className="desktop-home desktop-profile">
         <DesktopSidebar />
-        <main className="desktop-profile-main" aria-label={accountId ? 'Hồ sơ người khác' : 'Hồ sơ của tôi'}>{content}</main>
+        <main className="desktop-profile-main" aria-label={accountId ? uiText('Hồ sơ người khác') : uiText('Hồ sơ của tôi')}>{content}</main>
         {dialogs}
       </div>
     ) : (
@@ -579,23 +580,22 @@ function UserProfile({ showSettings, showFriends, desktop, devUser }: {
     return layout(
       <div className="flex flex-col items-start gap-4 px-5 py-8">
         <h1 className="text-xl font-bold text-ink">
-          {blockedByViewer ? 'Bạn đã chặn tài khoản này' : 'Không thể hiển thị hồ sơ'}
+          {blockedByViewer ? uiText('Bạn đã chặn tài khoản này') : uiText('Không thể hiển thị hồ sơ')}
         </h1>
         <p className="text-sm text-muted">
           {blockedByViewer
-            ? 'Bạn đã chặn tài khoản này nên nội dung và tương tác giữa hai bên đang bị ẩn.'
-            : 'Hồ sơ này không khả dụng hoặc đang giới hạn quyền riêng tư.'}
+            ? uiText('Bạn đã chặn tài khoản này nên nội dung và tương tác giữa hai bên đang bị ẩn.')
+            : uiText('Hồ sơ này không khả dụng hoặc đang giới hạn quyền riêng tư.')}
         </p>
-        {apiError && <p role="alert" className="text-sm font-semibold text-booking-danger">{apiError}</p>}
+        {apiError && <p role="alert" className="text-sm font-semibold text-booking-danger">{uiText(apiError)}</p>}
         <div className="flex flex-wrap gap-3">
           {blockedByViewer && (
             <Button size="social" disabled={busyAction} className="w-auto px-4" onClick={() => void unblockThisAccount()}>
-              {busyAction ? 'Đang xử lý…' : 'Bỏ chặn'}
+              {busyAction ? uiText('Đang xử lý…') : uiText('Bỏ chặn')}
             </Button>
           )}
           <Link to="/profile" className="inline-flex min-h-10 items-center rounded-pill border border-auth-line px-4 text-sm font-bold text-ink">
-            Quay lại hồ sơ của tôi
-          </Link>
+            {uiText('Quay lại hồ sơ của tôi')}</Link>
         </div>
       </div>,
       null,
@@ -613,11 +613,11 @@ function UserProfile({ showSettings, showFriends, desktop, devUser }: {
           onSwitchRole={switchRole}
         />
       )}
-      {loadingApi && <p role="status" className="px-5 py-2 text-xs text-muted">Đang đồng bộ hồ sơ…</p>}
+      {loadingApi && <p role="status" className="px-5 py-2 text-xs text-muted">{uiText('Đang đồng bộ hồ sơ…')}</p>}
       {apiError && (
         <p role="alert" className="px-5 py-2 text-xs font-semibold text-booking-danger">
-          {apiError}{' '}
-          <button type="button" className="underline" onClick={() => void (useOwnApi ? loadOwnApi() : loadOtherApi())}>Thử lại</button>
+          {uiText(apiError)}{' '}
+          <button type="button" className="underline" onClick={() => void (useOwnApi ? loadOwnApi() : loadOtherApi())}>{uiText('Thử lại')}</button>
         </p>
       )}
       <div className={desktop ? 'desktop-profile-summary' : undefined}>
@@ -637,31 +637,29 @@ function UserProfile({ showSettings, showFriends, desktop, devUser }: {
             {accountId ? (
               <>
                 {petShortcut}
-                {canViewSavedPlaces && <ProfileShortcut icon={MapPin} title="Địa điểm đã lưu" to={`/profile/${accountId}/saved-places`} />}
+                {canViewSavedPlaces && <ProfileShortcut icon={MapPin} title={uiText('Địa điểm đã lưu')} to={`/profile/${accountId}/saved-places`} />}
                 {useOtherApi && apiIncoming ? (
                   <>
                     <Button size="social" className="min-h-11 gap-1.5 !px-4 !text-xs !font-bold" disabled={busyAction} onClick={() => void resolveApiIncoming(true)}>
-                      <Check size={16} aria-hidden="true" /> Chấp nhận
-                    </Button>
+                      <Check size={16} aria-hidden="true" /> {uiText('Chấp nhận')}</Button>
                     <Button size="social" variant="socialOutline" className="min-h-11 gap-1.5 bg-post-cream !px-4 !text-xs !font-bold" disabled={busyAction} onClick={() => void resolveApiIncoming(false)}>
-                      <X size={16} aria-hidden="true" /> Từ chối
-                    </Button>
+                      <X size={16} aria-hidden="true" /> {uiText('Từ chối')}</Button>
                   </>
                 ) : (
                   <Button size="social" variant="socialOutline" className="min-h-11 gap-1.5 bg-post-cream !px-4 !text-xs !font-bold disabled:opacity-60" aria-haspopup={sent ? undefined : 'dialog'} disabled={busyAction} onClick={handleFriendActionClick}>
                     {connected ? <UserRoundMinus size={16} aria-hidden="true" /> : <UserRoundPlus size={16} aria-hidden="true" />}
-                    {connected ? 'Hủy kết bạn' : sent ? 'Hủy lời mời' : 'Kết bạn'}
+                    {connected ? uiText('Hủy kết bạn') : sent ? uiText('Hủy lời mời') : uiText('Kết bạn')}
                   </Button>
                 )}
               </>
             ) : (
               <>
-                <ProfileShortcut icon={PawPrint} title="Hồ sơ thú cưng" to={petsPath} />
-                <ProfileShortcut icon={MapPin} title="Địa điểm đã lưu" to="/profile/saved-places" />
-                <ProfileShortcut icon={Flag} title="Lịch sử bị tố cáo" to={`${settingsPath}/report-history`} />
+                <ProfileShortcut icon={PawPrint} title={uiText('Hồ sơ thú cưng')} to={petsPath} />
+                <ProfileShortcut icon={MapPin} title={uiText('Địa điểm đã lưu')} to="/profile/saved-places" />
+                <ProfileShortcut icon={Flag} title={uiText('Lịch sử bị tố cáo')} to={`${settingsPath}/report-history`} />
               </>
             )}
-            <Button size="icon" variant="outline" aria-label={accountId ? 'Menu hồ sơ' : 'Cài đặt tài khoản'}
+            <Button size="icon" variant="outline" aria-label={accountId ? uiText('Menu hồ sơ') : uiText('Cài đặt tài khoản')}
               aria-haspopup={accountId ? 'dialog' : undefined} aria-expanded={accountId ? accountActionsOpen : undefined} onClick={openMenu}>
               {accountId ? <Menu size={19} aria-hidden="true" /> : <Settings size={19} aria-hidden="true" />}
             </Button>
@@ -669,31 +667,30 @@ function UserProfile({ showSettings, showFriends, desktop, devUser }: {
         ) : accountId ? (
           <ProfileShortcuts narrowGap>
             {petShortcut}
-            {canViewSavedPlaces && <ProfileShortcut icon={MapPin} title="Địa điểm đã lưu" to={`/profile/${accountId}/saved-places`} />}
+            {canViewSavedPlaces && <ProfileShortcut icon={MapPin} title={uiText('Địa điểm đã lưu')} to={`/profile/${accountId}/saved-places`} />}
             {useOtherApi && apiIncoming ? (
-              <ProfileShortcut icon={Check} title="Chấp nhận lời mời" disabled={busyAction} onClick={() => void resolveApiIncoming(true)} />
+              <ProfileShortcut icon={Check} title={uiText('Chấp nhận lời mời')} disabled={busyAction} onClick={() => void resolveApiIncoming(true)} />
             ) : (
               <ProfileShortcut icon={connected ? UserRoundMinus : UserRoundPlus}
-                title={connected ? 'Hủy kết bạn' : sent ? 'Hủy lời mời' : 'Kết bạn'}
+                title={connected ? uiText('Hủy kết bạn') : sent ? uiText('Hủy lời mời') : uiText('Kết bạn')}
                 aria-haspopup={sent ? undefined : 'dialog'} disabled={busyAction} onClick={handleFriendActionClick} />
             )}
           </ProfileShortcuts>
         ) : (
           <ProfileShortcuts>
-            <ProfileShortcut icon={PawPrint} title="Hồ sơ thú cưng" to={petsPath} />
-            <ProfileShortcut icon={MapPin} title="Địa điểm đã lưu" to="/profile/saved-places" />
+            <ProfileShortcut icon={PawPrint} title={uiText('Hồ sơ thú cưng')} to={petsPath} />
+            <ProfileShortcut icon={MapPin} title={uiText('Địa điểm đã lưu')} to="/profile/saved-places" />
           </ProfileShortcuts>
         )}
       </div>
 
       {shopOwner && accountId && (customerBookings.length > 0 || customerChatId) && (
-        <section aria-label="Thông tin khách hàng tại cửa hàng" className="mx-4 mt-3 rounded-hero border border-auth-line bg-auth-cream/40 p-3.5 text-xs">
+        <section aria-label={uiText('Thông tin khách hàng tại cửa hàng')} className="mx-4 mt-3 rounded-hero border border-auth-line bg-auth-cream/40 p-3.5 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-bold text-cocoa">Lịch hẹn của khách tại cửa hàng</h2>
+            <h2 className="text-sm font-bold text-cocoa">{uiText('Lịch hẹn của khách tại cửa hàng')}</h2>
             {customerChatId && (
               <Link to={`/chat/${encodeURIComponent(customerChatId)}`} className="font-bold text-cocoa hover:underline">
-                Quay lại đoạn chat
-              </Link>
+                {uiText('Quay lại đoạn chat')}</Link>
             )}
           </div>
           {customerBookings.length > 0 ? (
@@ -704,28 +701,28 @@ function UserProfile({ showSettings, showFriends, desktop, devUser }: {
                     <p className="font-bold text-ink">{booking.pet} · {booking.service}</p>
                     <p className="text-muted">#{booking.reference ?? booking.id} · {booking.date}</p>
                   </div>
-                  <span className="rounded-pill bg-auth-cream px-2.5 py-0.5 font-bold text-cocoa">{booking.status}</span>
+                  <span className="rounded-pill bg-auth-cream px-2.5 py-0.5 font-bold text-cocoa">{uiText(booking.status)}</span>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="mt-1.5 text-muted">Khách hàng đang trao đổi qua tin nhắn với cửa hàng.</p>
+            <p className="mt-1.5 text-muted">{uiText('Khách hàng đang trao đổi qua tin nhắn với cửa hàng.')}</p>
           )}
         </section>
       )}
 
       <FriendshipNotice notice={notice} onDismiss={() => setNotice(undefined)} />
       {desktop ? (
-        <UnderlineTabs label="Nội dung hồ sơ" items={desktopTabs} selected={isVideoTabSelected ? 'Bài đăng' : activeTab}
+        <UnderlineTabs label={uiText('Nội dung hồ sơ')} items={desktopTabs} selected={isVideoTabSelected ? 'Bài đăng' : activeTab}
           onChange={(item) => setTab(item === 'Bài đăng' ? primaryTabLabel : item)} icons={desktopTabIcons} lockedItems={lockedTabs} variant="profile" className="desktop-profile-tabs" />
       ) : (
-        <UnderlineTabs label="Nội dung hồ sơ" items={mobileTabs} selected={activeTab} onChange={setTab} lockedItems={lockedTabs} variant="profile" className="mt-2.5 border-b border-auth-line" />
+        <UnderlineTabs label={uiText('Nội dung hồ sơ')} items={mobileTabs} selected={activeTab} onChange={setTab} lockedItems={lockedTabs} variant="profile" className="mt-2.5 border-b border-auth-line" />
       )}
       {isSavedTab && !activeTabLocked && (!accountId || targetUuid) ? <SavedPosts key={targetUuid} desktop={desktop} owner={accountId ? targetUuid : undefined} /> : videos.length ? <VideoGrid desktop={desktop} videos={videos} onSelectVideo={setViewerIndex} /> : (
         <p role="status" className="px-4 py-8 text-sm text-muted">
-          {isVideoTabSelected ? 'Chưa có bài đăng nào.' : loadingApi ? 'Đang tải video…' : activeTabLocked
-            ? isSavedTab ? 'Danh sách video đã lưu là riêng tư.' : 'Danh sách video đã thích là riêng tư.'
-            : isSavedTab ? 'Chưa có video đã lưu.' : 'Chưa có video đã thích.'}
+          {isVideoTabSelected ? uiText('Chưa có bài đăng nào.') : loadingApi ? uiText('Đang tải video…') : activeTabLocked
+            ? isSavedTab ? uiText('Danh sách video đã lưu là riêng tư.') : uiText('Danh sách video đã thích là riêng tư.')
+            : isSavedTab ? uiText('Chưa có video đã lưu.') : uiText('Chưa có video đã thích.')}
         </p>
       )}
     </>,

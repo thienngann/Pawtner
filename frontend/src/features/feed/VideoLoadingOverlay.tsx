@@ -1,3 +1,4 @@
+import { uiText } from '../settings/accountLanguage'
 import { Loader2, WifiOff } from 'lucide-react'
 
 export function VideoLoadingOverlay({
@@ -22,7 +23,7 @@ export function VideoLoadingOverlay({
           <>
             <WifiOff size={24} className="text-amber" aria-hidden="true" />
             <p className="text-xs font-semibold">
-              {offline ? 'Mất kết nối mạng, đang chờ kết nối lại…' : 'Không tải được video do mạng yếu.'}
+              {offline ? uiText('Mất kết nối mạng, đang chờ kết nối lại…') : uiText('Không tải được video do mạng yếu.')}
             </p>
             {onRetry && (
               <button
@@ -33,14 +34,13 @@ export function VideoLoadingOverlay({
                 }}
                 className="rounded-full bg-amber px-3 py-1 text-xs font-bold text-white"
               >
-                Thử lại
-              </button>
+                {uiText('Thử lại')}</button>
             )}
           </>
         ) : (
           <>
             <Loader2 size={28} className="animate-spin text-white" aria-hidden="true" />
-            <span className="text-xs font-medium">Đang tải video…</span>
+            <span className="text-xs font-medium">{uiText('Đang tải video…')}</span>
           </>
         )}
       </div>

@@ -1,3 +1,4 @@
+import { uiText, useAccountTranslation } from '../../features/settings/accountLanguage'
 import { ArrowLeftRight, Bell, Calendar, House, LayoutDashboard, LogOut, MapPin, MessageCircle, Search, SquarePlus, UserRound } from 'lucide-react'
 import { useCallback, useContext, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
@@ -14,7 +15,6 @@ import { useUnreadChatConversationCount } from '../../features/chat/chatNavigati
 import DesktopNotifications from './DesktopNotifications'
 import DesktopSearch from './DesktopSearch'
 import './desktopHome.css'
-import { useAccountTranslation } from '../../features/settings/accountLanguage'
 
 const navigation = [
   { label: 'Trang chủ', icon: House, to: '/home' },
@@ -82,7 +82,7 @@ export default function DesktopSidebar({ compact = false }: {
             <button key={label} ref={trigger} type="button" className="relative" onClick={() => {
               if (!notificationsOpen) retry()
               setActivePanel(notificationsOpen ? null : { kind: 'notifications', locationKey: location.key })
-            }} aria-haspopup="dialog" aria-expanded={notificationsOpen} aria-controls={notificationsOpen ? 'desktop-notifications' : undefined} aria-label={`Thông báo, ${unreadCount} chưa đọc`}>{content}{unreadCount > 0 && <small aria-hidden="true" className={isCompact ? 'absolute left-1/2 top-0.5 translate-x-0.5 rounded-full bg-amber px-1 text-[10px] leading-4 font-semibold text-white' : 'absolute right-0 top-1/2 -translate-y-1/2 rounded-full bg-amber px-1.5 text-xs text-white'}>{unreadCount}</small>}</button>
+            }} aria-haspopup="dialog" aria-expanded={notificationsOpen} aria-controls={notificationsOpen ? 'desktop-notifications' : undefined} aria-label={uiText(`Thông báo, ${unreadCount} chưa đọc`)}>{content}{unreadCount > 0 && <small aria-hidden="true" className={isCompact ? 'absolute left-1/2 top-0.5 translate-x-0.5 rounded-full bg-amber px-1 text-[10px] leading-4 font-semibold text-white' : 'absolute right-0 top-1/2 -translate-y-1/2 rounded-full bg-amber px-1.5 text-xs text-white'}>{unreadCount}</small>}</button>
           )
         })}
       </nav>
@@ -95,10 +95,10 @@ export default function DesktopSidebar({ compact = false }: {
             void switchToShopAccount().then((path) => navigate(path))
           }
         }}>
-          <ArrowLeftRight size={24} color="black" aria-hidden="true" /><span>{shopOwner ? 'Tài khoản cá nhân' : hasShopAccount ? 'Tài khoản cửa hàng' : 'Tạo tài khoản cửa hàng'}</span>
+          <ArrowLeftRight size={24} color="black" aria-hidden="true" /><span>{shopOwner ? uiText('Tài khoản cá nhân') : hasShopAccount ? uiText('Tài khoản cửa hàng') : uiText('Tạo tài khoản cửa hàng')}</span>
         </button>
-        <button type="button" onClick={logout} disabled={pending}><LogOut size={24} aria-hidden="true" /><span>Đăng xuất</span></button>
-        {error && <p role="alert" className="text-xs text-booking-danger">{error}</p>}
+        <button type="button" onClick={logout} disabled={pending}><LogOut size={24} aria-hidden="true" /><span>{uiText('Đăng xuất')}</span></button>
+        {error && <p role="alert" className="text-xs text-booking-danger">{uiText(error)}</p>}
       </div>
     </aside>
     {notificationsOpen && <DesktopNotifications trigger={trigger} onClose={closePanel} />}

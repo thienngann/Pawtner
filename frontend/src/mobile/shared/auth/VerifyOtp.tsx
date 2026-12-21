@@ -1,3 +1,4 @@
+import { uiText } from '../../../features/settings/accountLanguage'
 import { useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import authOtp from '../../../assets/auth-otp.svg'
@@ -63,11 +64,11 @@ export default function VerifyOtp() {
     <RecoveryLayout
       step={2}
       backState={state}
-      title="Nhập mã OTP"
+      title={uiText('Nhập mã OTP')}
       icon={authOtp}
       description={
         <p className="mt-[15.5px] break-words text-sm leading-5 text-muted">
-          Nếu email đã đăng ký, bạn sẽ nhận được mã OTP gồm 6 chữ số tại
+          {uiText('Nếu email đã đăng ký, bạn sẽ nhận được mã OTP gồm 6 chữ số tại')}
           <strong className="block font-semibold text-ink">{identifier}</strong>
         </p>
       }
@@ -89,13 +90,13 @@ export default function VerifyOtp() {
         }
       }}>
         <fieldset className="mx-4 max-w-[358px]" aria-describedby="otp-hint">
-          <legend className="text-sm font-bold leading-[normal]">Mã OTP *</legend>
+          <legend className="text-sm font-bold leading-[normal]">{uiText('Mã OTP *')}</legend>
           <div className="mt-4 grid grid-cols-6 gap-3">
             {digits.map((digit, index) => (
               <input
                 key={index}
                 ref={(input) => { inputs.current[index] = input }}
-                aria-label={`Chữ số thứ ${index + 1}`}
+                aria-label={uiText(`Chữ số thứ ${index + 1}`)}
                 autoComplete={index === 0 ? 'one-time-code' : 'off'}
                 inputMode="numeric"
                 pattern="[0-9]"
@@ -116,16 +117,15 @@ export default function VerifyOtp() {
             ))}
           </div>
           <p id="otp-hint" className="mt-4 text-[13px] font-medium leading-[1.5] text-auth-secondary">
-            Mã có hiệu lực trong 5 phút. Không chia sẻ mã với ai.
-          </p>
+            {uiText('Mã có hiệu lực trong 5 phút. Không chia sẻ mã với ai.')}</p>
         </fieldset>
         <div className="mx-6 mt-[25px] max-w-[342px]">
-          {error && <p role="alert" className="mb-3 text-sm text-booking-danger">{error}</p>}
+          {error && <p role="alert" className="mb-3 text-sm text-booking-danger">{uiText(error)}</p>}
           {notice && <p role="status" className="mb-3 text-sm text-cocoa">{notice}</p>}
-          <AuthButton disabled={pending}>Xác nhận</AuthButton>
+          <AuthButton disabled={pending}>{uiText('Xác nhận')}</AuthButton>
           <p className="mr-2 mt-[15px] text-center text-sm font-medium leading-[normal] text-auth-secondary">
-            Chưa nhận được mã?{' '}
-            <button type="button" className="font-bold text-caramel" disabled={pending} onClick={resend}>Gửi lại mã OTP</button>
+            {uiText('Chưa nhận được mã?')}{' '}
+            <button type="button" className="font-bold text-caramel" disabled={pending} onClick={resend}>{uiText('Gửi lại mã OTP')}</button>
           </p>
         </div>
       </form>

@@ -1,3 +1,4 @@
+import { uiText } from '../../../features/settings/accountLanguage'
 import { CalendarDays } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import CalendarMonth from '../../../shared/forms/CalendarMonth'
@@ -18,13 +19,13 @@ export default function BookingDateField({ onChange, desktop = false }: { onChan
 
   return (
     <div className="flex flex-col gap-field-gap">
-      <span className="text-sm font-bold">Ngày hẹn *</span>
+      <span className="text-sm font-bold">{uiText('Ngày hẹn *')}</span>
       <input type="hidden" name="date" value={selected} />
       <button
         id={`${calendarId}-trigger`}
         ref={triggerRef}
         type="button"
-        aria-label={`Ngày hẹn, ${displayDate(selected)}`}
+        aria-label={uiText(`Ngày hẹn, ${displayDate(selected)}`)}
         aria-expanded={open}
         aria-controls={calendarId}
         onClick={() => {

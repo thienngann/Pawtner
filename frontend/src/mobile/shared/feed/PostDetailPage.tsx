@@ -1,3 +1,4 @@
+import { uiText } from '../../../features/settings/accountLanguage'
 import { ArrowLeft } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -114,7 +115,7 @@ export default function PostDetailPage() {
   if (loading) {
     return (
       <main className="grid min-h-dvh place-items-center bg-white p-6 text-sm text-muted">
-        <p role="status">Đang tải nội dung…</p>
+        <p role="status">{uiText('Đang tải nội dung…')}</p>
       </main>
     )
   }
@@ -138,22 +139,21 @@ export default function PostDetailPage() {
       <main className="mx-auto flex min-h-dvh max-w-xl flex-col gap-4 bg-white p-6 text-ink">
         <button type="button" onClick={handleBack} className="inline-flex w-fit items-center gap-2 text-sm font-bold text-cocoa hover:underline">
           <ArrowLeft size={18} aria-hidden="true" />
-          Quay lại
-        </button>
+          {uiText('Quay lại')}</button>
         <article className="space-y-3 rounded-2xl border border-auth-line bg-auth-cream/40 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="rounded-pill bg-auth-cream px-2.5 py-1 text-xs font-bold text-cocoa">
-              {reportKindLabels[target.kind]}
+              {uiText(reportKindLabels[target.kind])}
             </span>
             <span className="text-xs font-semibold text-muted">
-              {resolution ? (resolution.revised ? 'Đã chỉnh sửa' : decisions[resolution.decision]) : 'Chờ xử lý'}
+              {resolution ? (resolution.revised ? uiText('Đã chỉnh sửa') : decisions[resolution.decision]) : uiText('Chờ xử lý')}
             </span>
           </div>
           <h1 className="text-lg font-bold">{target.author}</h1>
           <p className="whitespace-pre-wrap break-words text-sm">{target.text}</p>
           {resolution && (
             <div className="rounded-xl border border-amber/40 bg-white p-3 text-xs">
-              <strong className="text-cocoa">Kết quả kiểm duyệt: {decisions[resolution.decision]}</strong>
+              <strong className="text-cocoa">{uiText('Kết quả kiểm duyệt: ')}{decisions[resolution.decision]}</strong>
               <p className="mt-1">{resolution.note}</p>
             </div>
           )}
@@ -164,12 +164,11 @@ export default function PostDetailPage() {
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-xl flex-col items-start justify-center gap-4 bg-white p-6 text-ink">
-      <h1 className="text-xl font-bold">{notFound ? 'Nội dung không khả dụng' : 'Không tìm thấy nội dung'}</h1>
-      <p className="text-sm text-muted">Bài đăng hoặc bình luận này không tồn tại, đã bị gỡ bỏ hoặc bị giới hạn quyền xem.</p>
+      <h1 className="text-xl font-bold">{notFound ? uiText('Nội dung không khả dụng') : uiText('Không tìm thấy nội dung')}</h1>
+      <p className="text-sm text-muted">{uiText('Bài đăng hoặc bình luận này không tồn tại, đã bị gỡ bỏ hoặc bị giới hạn quyền xem.')}</p>
       <button type="button" onClick={handleBack} className="inline-flex items-center gap-2 rounded-pill bg-amber px-4 py-2 text-sm font-bold text-white">
         <ArrowLeft size={16} aria-hidden="true" />
-        Quay lại
-      </button>
+        {uiText('Quay lại')}</button>
     </main>
   )
 }

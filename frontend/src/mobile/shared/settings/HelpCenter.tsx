@@ -1,3 +1,4 @@
+import { uiText, useAccountTranslation } from '../../../features/settings/accountLanguage'
 import { Minus, Plus, Upload } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -8,7 +9,6 @@ import { SettingsCard, SettingsField, SettingsLayout, settingsCopyClass } from '
 import { normalizeSearch } from '../../../shared/utils/normalizeSearch'
 import { petsPath } from '../../../features/pets/petProfileStore'
 import { userSettingsApi } from '../../../features/settings/userSettingsApi'
-import { useAccountTranslation } from '../../../features/settings/accountLanguage'
 import { validSettingsImage } from '../../../features/settings/settingsValidation'
 
 const topics = ['Tài khoản & bảo mật', 'Đặt lịch dịch vụ', 'Cộng đồng']
@@ -49,7 +49,7 @@ function IssueReport({ shop = false }: { shop?: boolean }) {
   const [reportId, setReportId] = useState('')
 
   return (
-    <SettingsCard title="Bạn đang gặp vấn đề gì?" description="Mô tả chi tiết để Pawtner có thể hỗ trợ bạn tốt hơn.">
+    <SettingsCard title={uiText('Bạn đang gặp vấn đề gì?')} description={uiText('Mô tả chi tiết để Pawtner có thể hỗ trợ bạn tốt hơn.')}>
       <form className="flex flex-col gap-3" onChange={() => { setSent(false); setError('') }} onSubmit={async (event) => {
         event.preventDefault()
         if (fileError || pending || !feature.trim() || !description.trim()) return
@@ -81,7 +81,7 @@ function IssueReport({ shop = false }: { shop?: boolean }) {
           <div className={`${formControlClass} flex min-h-[170px] flex-col gap-2 !border-filter-border !px-3 py-3 focus-within:outline focus-within:outline-amber`}>
             <textarea id="issue-description" required disabled={pending} maxLength={1000} rows={4} aria-describedby="issue-length"
               className="w-full resize-y bg-transparent outline-none" value={description} onChange={(event) => setDescription(event.target.value)}
-              placeholder="Tôi không thể tải ảnh lên trang cá nhân. Sau khi chọn ảnh và nhấn lưu, ảnh đại diện vẫn không thay đổi. Tôi đã thử tải lại trang nhưng sự cố vẫn tiếp diễn." />
+              placeholder={uiText('Tôi không thể tải ảnh lên trang cá nhân. Sau khi chọn ảnh và nhấn lưu, ảnh đại diện vẫn không thay đổi. Tôi đã thử tải lại trang nhưng sự cố vẫn tiếp diễn.')} />
             <span id="issue-length" className="self-end text-xs text-muted">{description.length} / 1.000</span>
           </div>
         </div>
@@ -98,15 +98,15 @@ function IssueReport({ shop = false }: { shop?: boolean }) {
               }} />
             <Upload size={20} className="mb-1" aria-hidden="true" />
             <strong className="max-w-full break-all text-[15px]">{attachment?.name ?? t('Tải ảnh lên')}</strong>
-            <span id="issue-image-hint" className="text-xs text-muted">PNG, JPG tối đa 10MB</span>
+            <span id="issue-image-hint" className="text-xs text-muted">{uiText('PNG, JPG tối đa 10MB')}</span>
           </label>
-          {fileError && <p role="alert" className="text-xs text-booking-danger">{fileError}</p>}
+          {fileError && <p role="alert" className="text-xs text-booking-danger">{uiText(fileError)}</p>}
         </div>
         <div className="settings-report-actions flex flex-col gap-2 border-t border-auth-line px-3 pb-3 pt-5">
           <p className="text-xs text-muted">{t('* Thông tin bắt buộc')}</p>
           <Button type="submit" size="large" disabled={pending || Boolean(fileError) || !feature || !description.trim()}>{t(pending ? 'Đang gửi…' : 'Gửi báo cáo')}</Button>
-          {error && <p role="alert" className="text-sm text-booking-danger">{error}</p>}
-          {sent && <p role="status" className="break-words text-center text-xs font-semibold text-cocoa">{shop ? 'Đã gửi báo cáo (mô phỏng).' : `Đã tiếp nhận báo cáo. Mã yêu cầu: ${reportId}`}</p>}
+          {error && <p role="alert" className="text-sm text-booking-danger">{uiText(error)}</p>}
+          {sent && <p role="status" className="break-words text-center text-xs font-semibold text-cocoa">{shop ? uiText('Đã gửi báo cáo (mô phỏng).') : uiText(`Đã tiếp nhận báo cáo. Mã yêu cầu: ${reportId}`)}</p>}
         </div>
       </form>
     </SettingsCard>
@@ -124,12 +124,12 @@ export default function HelpCenter({ backTo }: { backTo?: string }) {
   })
 
   return (
-    <SettingsLayout title="Trung tâm trợ giúp" backTo={backTo} description="Tìm câu trả lời và nhận hỗ trợ từ Pawtner.">
-      <SettingsCard title="Tôi có thể giúp gì cho bạn?" description="Tìm hướng dẫn sử dụng tài khoản, cộng đồng và lịch hẹn.">
-        <SettingsField id="help-search" type="search" label="Tìm kiếm trợ giúp" value={query}
-          placeholder="Nhập từ khóa, ví dụ: đổi lịch hẹn" onChange={(event) => setQuery(event.target.value)} />
+    <SettingsLayout title={uiText('Trung tâm trợ giúp')} backTo={backTo} description={uiText('Tìm câu trả lời và nhận hỗ trợ từ Pawtner.')}>
+      <SettingsCard title={uiText('Tôi có thể giúp gì cho bạn?')} description={uiText('Tìm hướng dẫn sử dụng tài khoản, cộng đồng và lịch hẹn.')}>
+        <SettingsField id="help-search" type="search" label={uiText('Tìm kiếm trợ giúp')} value={query}
+          placeholder={uiText('Nhập từ khóa, ví dụ: đổi lịch hẹn')} onChange={(event) => setQuery(event.target.value)} />
         <h3 className="text-sm font-bold">{t('Chủ đề phổ biến')}</h3>
-        <div role="group" aria-label="Chủ đề phổ biến" className="flex flex-wrap gap-2">
+        <div role="group" aria-label={uiText('Chủ đề phổ biến')} className="flex flex-wrap gap-2">
           {topics.map((topic) => (
             <FilterChip key={topic} type="checkbox" checked={query === topic}
               onChange={(event) => setQuery(event.target.checked ? topic : '')}>
@@ -138,7 +138,7 @@ export default function HelpCenter({ backTo }: { backTo?: string }) {
           ))}
         </div>
       </SettingsCard>
-      <SettingsCard title="Câu hỏi thường gặp" description="Những hướng dẫn hữu ích để bắt đầu.">
+      <SettingsCard title={uiText('Câu hỏi thường gặp')} description={uiText('Những hướng dẫn hữu ích để bắt đầu.')}>
         {results.map(({ title, answer, link }) => {
           const expanded = title === open
           const Icon = expanded ? Minus : Plus

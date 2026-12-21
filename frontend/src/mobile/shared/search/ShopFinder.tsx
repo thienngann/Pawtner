@@ -1,3 +1,4 @@
+import { accountLocale, uiText } from '../../../features/settings/accountLanguage'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { LocateFixed, Search, SlidersHorizontal } from 'lucide-react'
@@ -12,8 +13,7 @@ export default function ShopFinder({ initialName = '', desktop }: { initialName?
   return <>
     <button type="button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}
       className="inline-flex items-center gap-2 rounded-pill border border-auth-line bg-white px-4 py-2 text-sm font-semibold text-cocoa">
-      <Search size={16} aria-hidden="true" /> Tìm cửa hàng
-    </button>
+      <Search size={16} aria-hidden="true" /> {uiText('Tìm cửa hàng')}</button>
     {open && <ShopSearchDialog initialName={initialName} desktop={desktop} onClose={() => setOpen(false)} />}
   </>
 }
@@ -90,65 +90,60 @@ function ShopSearchDialog({ initialName, desktop, onClose }: { initialName: stri
 
   const result = response?.key === key ? response : undefined
   const field = 'w-full rounded-field border border-auth-line bg-white px-3 py-2 text-sm'
-  return <BottomSheet title="Tìm cửa hàng" desktop={desktop} onClose={onClose}
+  return <BottomSheet title={uiText('Tìm cửa hàng')} desktop={desktop} onClose={onClose}
     className="lg:inset-0 lg:my-auto lg:h-fit lg:max-w-lg lg:rounded-2xl">
     <div className="grid gap-3 px-4 pb-5">
-      <label className="grid gap-1 text-sm font-semibold">Tên cửa hàng
-        <input type="search" value={name} onChange={e => { setName(e.target.value); setPage(0) }} className={field} />
+      <label className="grid gap-1 text-sm font-semibold">{uiText('Tên cửa hàng')}<input type="search" value={name} onChange={e => { setName(e.target.value); setPage(0) }} className={field} />
       </label>
       <button type="button" aria-expanded={draftFilters !== null}
         onClick={() => setDraftFilters(draftFilters ? null : { shopType, species })}
         className="flex w-fit items-center gap-2 rounded-pill border border-auth-line px-3 py-1.5 text-sm font-semibold">
-        <SlidersHorizontal size={16} aria-hidden="true" /> Bộ lọc
-        {(shopType || species) && <span>({Number(Boolean(shopType)) + Number(Boolean(species))})</span>}
+        <SlidersHorizontal size={16} aria-hidden="true" /> {uiText('Bộ lọc')}{(shopType || species) && <span>({Number(Boolean(shopType)) + Number(Boolean(species))})</span>}
       </button>
       {draftFilters && <fieldset className="grid grid-cols-2 gap-3 rounded-field border border-auth-line p-3">
-        <legend className="sr-only">Bộ lọc cửa hàng</legend>
-        <label className="grid gap-1 text-sm font-semibold">Loại cửa hàng
-          <select className={field} value={draftFilters.shopType} onChange={e => setDraftFilters({ ...draftFilters, shopType: e.target.value })}>
-            <option value="">Tất cả</option>{options?.shopTypes.map(type => <option key={type}>{type}</option>)}
+        <legend className="sr-only">{uiText('Bộ lọc cửa hàng')}</legend>
+        <label className="grid gap-1 text-sm font-semibold">{uiText('Loại cửa hàng')}<select className={field} value={draftFilters.shopType} onChange={e => setDraftFilters({ ...draftFilters, shopType: e.target.value })}>
+            <option value="">{uiText('Tất cả')}</option>{options?.shopTypes.map(type => <option key={type} value={type}>{uiText(type)}</option>)}
           </select>
         </label>
-        <label className="grid gap-1 text-sm font-semibold">Thú cưng
-          <select className={field} value={draftFilters.species} onChange={e => setDraftFilters({ ...draftFilters, species: e.target.value })}>
-            <option value="">Tất cả</option>{options?.species.map(pet => <option value={pet} key={pet}>{({ cat: 'Mèo', dog: 'Chó' } as Record<string, string>)[pet.toLowerCase()] ?? pet}</option>)}
+        <label className="grid gap-1 text-sm font-semibold">{uiText('Thú cưng')}<select className={field} value={draftFilters.species} onChange={e => setDraftFilters({ ...draftFilters, species: e.target.value })}>
+            <option value="">{uiText('Tất cả')}</option>{options?.species.map(pet => <option value={pet} key={pet}>{uiText(({ cat: 'Mèo', dog: 'Chó' } as Record<string, string>)[pet.toLowerCase()] ?? pet)}</option>)}
           </select>
         </label>
         <div className="col-span-2 flex justify-end gap-3 text-sm font-semibold">
-          <button type="button" onClick={() => setDraftFilters({ shopType: '', species: '' })}>Đặt lại</button>
+          <button type="button" onClick={() => setDraftFilters({ shopType: '', species: '' })}>{uiText('Đặt lại')}</button>
           <button type="button" className="rounded-pill bg-amber px-4 py-2" onClick={() => {
             setShopType(draftFilters.shopType)
             setSpecies(draftFilters.species)
             setPage(0)
             setDraftFilters(null)
-          }}>Áp dụng</button>
+          }}>{uiText('Áp dụng')}</button>
         </div>
       </fieldset>}
       {!coords && navigator.geolocation && <button type="button" onClick={locate} className="flex items-center gap-2 text-sm font-semibold text-cocoa">
-        <LocateFixed size={16} /> Dùng vị trí của tôi
-      </button>}
+        <LocateFixed size={16} /> {uiText('Dùng vị trí của tôi')}</button>}
       {locationStatus && <p role="status" className="text-sm">{locationStatus}</p>}
       {(optionsError || result?.error) && <p role="alert" className="text-sm">
-        {result?.error ? 'Không tải được kết quả.' : 'Không tải được bộ lọc.'}{' '}
-        <button type="button" className="underline" onClick={() => setAttempt(n => n + 1)}>Thử lại</button>
+        {result?.error ? uiText('Không tải được kết quả.') : uiText('Không tải được bộ lọc.')}{' '}
+        <button type="button" className="underline" onClick={() => setAttempt(n => n + 1)}>{uiText('Thử lại')}</button>
       </p>}
-      {!result && <p role="status">Đang tìm cửa hàng…</p>}
-      {result && !result.error && !result.items.length && <p role="status">Không tìm thấy cửa hàng phù hợp.</p>}
+      {!result && <p role="status">{uiText('Đang tìm cửa hàng…')}</p>}
+      {result && !result.error && !result.items.length && <p role="status">{uiText('Không tìm thấy cửa hàng phù hợp.')}</p>}
       {result && result.items.length > 0 && <ul className="divide-y divide-auth-line">
         {result.items.map(shop => <li key={shop.id} className="flex items-center justify-between gap-3">
           <Link to={shopDetailsPath(shop.id)} onClick={onClose} className="block py-3">
             <strong>{shop.name}</strong>
             {shop.address && <p className="text-sm text-muted">{shop.address}</p>}
-            {coords && shop.distanceKm != null && <p className="text-sm text-cocoa">Cách bạn {shop.distanceKm.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} km</p>}
+            {coords && shop.distanceKm != null && <p className="text-sm text-cocoa">{uiText('Cách bạn ')}{shop.distanceKm.toLocaleString(accountLocale(), { maximumFractionDigits: 2 })} km</p>}
           </Link>
           <PlaceSaveButton id={shop.id} name={shop.name}
             saved={savedPlaces.items && !savedPlaces.loading ? savedPlaces.items.some(item => item.shopId === shop.id) : undefined} />
         </li>)}
       </ul>}
-      {(page > 0 || result?.hasMore) && <nav aria-label="Trang kết quả cửa hàng" className="flex justify-between">
-        <button disabled={page === 0} onClick={() => setPage(page - 1)}>Trang trước</button>
-        <span>Trang {page + 1}</span>
-        <button disabled={!result?.hasMore} onClick={() => setPage(page + 1)}>Trang sau</button>
+      {(page > 0 || result?.hasMore) && <nav aria-label={uiText('Trang kết quả cửa hàng')} className="flex justify-between">
+        <button disabled={page === 0} onClick={() => setPage(page - 1)}>{uiText('Trang trước')}</button>
+        <span>{uiText('Trang')} {page + 1}</span>
+        <button disabled={!result?.hasMore} onClick={() => setPage(page + 1)}>{uiText('Trang sau')}</button>
       </nav>}
     </div>
   </BottomSheet>

@@ -1,3 +1,4 @@
+import { uiText } from '../settings/accountLanguage'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { shopRequest, type Coordinates } from '../profile/shop/shopRegistration'
 import VietmapCanvas from './VietmapCanvas'
@@ -55,7 +56,7 @@ export default function ShopLocationPicker({ address, location, onChange }: {
   }
 
   return <div className="space-y-2 border-t border-auth-line pt-4">
-    <label htmlFor={id} className="text-xs font-bold">Vị trí trên bản đồ *</label>
+    <label htmlFor={id} className="text-xs font-bold">{uiText('Vị trí trên bản đồ *')}</label>
     <input id={id} value={address} name="address" required maxLength={350} autoComplete="off"
       className="block w-full rounded-field border border-auth-line px-3 py-2 text-sm"
       onChange={(event) => {
@@ -65,7 +66,7 @@ export default function ShopLocationPicker({ address, location, onChange }: {
         setSearching(true)
         onChange(event.target.value)
       }} />
-    {searching && suggestions.length > 0 && <ul aria-label="Địa chỉ gợi ý" className="max-h-48 divide-y divide-auth-line overflow-auto rounded-field border border-auth-line">
+    {searching && suggestions.length > 0 && <ul aria-label={uiText('Địa chỉ gợi ý')} className="max-h-48 divide-y divide-auth-line overflow-auto rounded-field border border-auth-line">
       {suggestions.map(({ refId, display }) => <li key={refId}>
         <button type="button" className="w-full px-3 py-2 text-left text-xs hover:bg-auth-cream" onClick={() => void lookup('place', { refId }, display)}>{display}</button>
       </li>)}

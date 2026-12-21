@@ -1,3 +1,4 @@
+import { uiText, accountLocale } from '../../../features/settings/accountLanguage'
 import {
   Ban, Bell, BellOff, CalendarClock, CalendarPlus, CaseSensitive, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ChevronUp,
   CircleUserRound, Clock, Edit3, EllipsisVertical, ExternalLink, MessageCircle, MessageSquareQuote, OctagonAlert, PawPrint, Search, Trash2, X,
@@ -148,7 +149,7 @@ const dialogBaseClass = 'm-auto w-[calc(100%-32px)] max-w-[400px] overflow-x-hid
 const backClass = 'grid size-9 shrink-0 place-items-center rounded-pill focus-visible:outline-amber'
 const viewportClass = 'flex min-h-0 flex-1 flex-col'
 const recalledMessageText = 'Tin nhắn đã được thu hồi'
-const systemSlotFormatter = new Intl.DateTimeFormat('vi-VN', {
+const systemSlotFormatter = new Intl.DateTimeFormat(accountLocale(), {
   timeZone: 'Asia/Ho_Chi_Minh',
   hour: '2-digit',
   minute: '2-digit',
@@ -278,7 +279,7 @@ function ChatAvatar({ initials, size = 'default' }: { initials: string; size?: A
 
 function ChatBack({ to }: { to: string }) {
   return (
-    <Link to={to} aria-label="Quay lại" className={backClass}>
+    <Link to={to} aria-label={uiText('Quay lại')} className={backClass}>
       <ChevronLeft size={24} />
     </Link>
   )
@@ -289,7 +290,7 @@ function ChatProfileLink({ conversation, size }: { conversation: Pick<Conversati
     <Link
       to={peerProfilePath(conversation)}
       state={peerProfileState(conversation)}
-      aria-label={`Xem trang cá nhân ${conversation.name}`}
+      aria-label={uiText(`Xem trang cá nhân ${conversation.name}`)}
       className="shrink-0 rounded-full focus-visible:outline-amber"
     >
       <ChatAvatar initials={conversation.initials} size={size} />
@@ -355,19 +356,19 @@ function NicknameDialog({ originalName, currentNickname, onClose, onSave }: {
   return (
     <dialog ref={dialogRef} aria-labelledby={titleId} onCancel={(e) => { e.preventDefault(); onClose() }} className={`${dialogBaseClass} max-w-[380px]`}>
       <form onSubmit={submit} className="grid gap-4 p-5">
-        <DialogHeader title="Chỉnh sửa biệt danh" titleId={titleId} onClose={onClose} titleSizeClass="text-lg" paddingClass="px-0" />
-        <p className="text-xs text-muted">Tên gốc: <strong>{originalName}</strong>. Để trống để dùng tên gốc.</p>
+        <DialogHeader title={uiText('Chỉnh sửa biệt danh')} titleId={titleId} onClose={onClose} titleSizeClass="text-lg" paddingClass="px-0" />
+        <p className="text-xs text-muted">{uiText('Tên gốc: ')}<strong>{originalName}</strong>{uiText('. Để trống để dùng tên gốc.')}</p>
         <input
           type="text"
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          placeholder="Nhập biệt danh..."
+          placeholder={uiText('Nhập biệt danh...')}
           maxLength={40}
           className="h-11 w-full rounded-field border border-auth-line px-3.5 text-sm font-semibold focus-visible:outline-amber"
         />
         <div className="grid grid-cols-2 gap-2.5">
-          <Button type="button" size="social" variant="cancel" onClick={onClose}>Hủy</Button>
-          <Button type="submit" size="social">Lưu</Button>
+          <Button type="button" size="social" variant="cancel" onClick={onClose}>{uiText('Hủy')}</Button>
+          <Button type="submit" size="social">{uiText('Lưu')}</Button>
         </div>
       </form>
     </dialog>
@@ -412,13 +413,13 @@ function ChatReportDialog({ conversationId, targetName, account, onClose, onRepo
   return (
     <dialog ref={dialogRef} aria-labelledby={titleId} onCancel={(e) => { e.preventDefault(); if (!submitting) onClose() }} className={dialogBaseClass}>
       <form onSubmit={submit} className="grid gap-3.5 p-5">
-        <DialogHeader title={`Báo cáo ${targetName}`} titleId={titleId} onClose={onClose} titleSizeClass="text-lg" paddingClass="px-0" />
-        <p className="text-xs text-muted">Chọn lý do báo cáo cuộc trò chuyện này để hệ thống xem xét.</p>
+        <DialogHeader title={uiText(`Báo cáo ${targetName}`)} titleId={titleId} onClose={onClose} titleSizeClass="text-lg" paddingClass="px-0" />
+        <p className="text-xs text-muted">{uiText('Chọn lý do báo cáo cuộc trò chuyện này để hệ thống xem xét.')}</p>
         <div className="grid gap-2">
           {reportReasons.map((item) => (
             <label key={item} className="flex cursor-pointer items-center gap-2.5 rounded-field border border-auth-line px-3 py-2 text-xs font-semibold has-[:checked]:border-amber has-[:checked]:bg-auth-cream">
               <input type="radio" name="report-reason" value={item} checked={reason === item} onChange={() => setReason(item)} className="shrink-0 accent-amber" />
-              <span className="min-w-0">{item}</span>
+              <span className="min-w-0">{uiText(item)}</span>
             </label>
           ))}
         </div>
@@ -426,13 +427,13 @@ function ChatReportDialog({ conversationId, targetName, account, onClose, onRepo
           rows={2}
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          placeholder="Mô tả thêm (không bắt buộc)..."
+          placeholder={uiText('Mô tả thêm (không bắt buộc)...')}
           className="w-full rounded-field border border-auth-line p-2.5 text-xs font-medium focus-visible:outline-amber"
         />
-        {error && <p role="alert" className="text-xs font-semibold text-booking-danger">{error}</p>}
+        {error && <p role="alert" className="text-xs font-semibold text-booking-danger">{uiText(error)}</p>}
         <div className="grid grid-cols-2 gap-2.5">
-          <Button type="button" size="social" variant="cancel" disabled={submitting} onClick={onClose}>Hủy</Button>
-          <Button type="submit" size="social" disabled={submitting}>{submitting ? 'Đang gửi…' : 'Gửi báo cáo'}</Button>
+          <Button type="button" size="social" variant="cancel" disabled={submitting} onClick={onClose}>{uiText('Hủy')}</Button>
+          <Button type="submit" size="social" disabled={submitting}>{submitting ? uiText('Đang gửi…') : uiText('Gửi báo cáo')}</Button>
         </div>
       </form>
     </dialog>
@@ -501,14 +502,14 @@ function ShopPetInfoDialog({ shopName, pets, serverPets, bookingBusy = false, on
   return (
     <dialog ref={dialogRef} aria-labelledby={titleId} onCancel={(e) => { e.preventDefault(); if (!bookingBusy) onClose() }} className={`${dialogBaseClass} max-w-[440px] overflow-hidden`}>
       <div className="flex max-h-[82dvh] flex-col">
-        <DialogHeader title={`Thú cưng · ${shopName}`} titleId={titleId} onClose={() => { if (!bookingBusy) onClose() }} titleSizeClass="text-base" />
+        <DialogHeader title={uiText(`Thú cưng · ${shopName}`)} titleId={titleId} onClose={() => { if (!bookingBusy) onClose() }} titleSizeClass="text-base" />
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
           {!remoteState.loaded ? (
-            <p role="status" className="py-6 text-center text-sm text-muted">Đang tải danh sách thú cưng…</p>
+            <p role="status" className="py-6 text-center text-sm text-muted">{uiText('Đang tải danh sách thú cưng…')}</p>
           ) : remoteState.error ? (
-            <p role="alert" className="py-6 text-center text-sm text-booking-danger">{remoteState.error}</p>
+            <p role="alert" className="py-6 text-center text-sm text-booking-danger">{uiText(remoteState.error)}</p>
           ) : displayPets.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted">Chưa có hồ sơ thú cưng nào.</p>
+            <p className="py-6 text-center text-sm text-muted">{uiText('Chưa có hồ sơ thú cưng nào.')}</p>
           ) : (
             displayPets.map((pet) => {
               const petLabel = `${pet.name} • ${pet.breed || pet.species}`
@@ -526,17 +527,17 @@ function ShopPetInfoDialog({ shopName, pets, serverPets, bookingBusy = false, on
                       <h3 className="truncate text-sm font-bold">{pet.name}</h3>
                       {(pet.species || pet.breed) && (
                         <span className="shrink-0 rounded-pill bg-auth-cream px-2 py-0.5 text-[11px] font-semibold text-cocoa">
-                          {pet.species} {pet.breed ? `· ${pet.breed}` : ''}
+                          {uiText(pet.species)} {pet.breed ? `· ${pet.breed}` : ''}
                         </span>
                       )}
                     </div>
                     <p className="mt-1 text-xs text-muted">
-                      {pet.sex ? `${pet.sex} · ` : ''}
+                      {pet.sex ? `${uiText(pet.sex)} · ` : ''}
                       {petAge(pet) ? `${petAge(pet)} · ` : ''}
                       {pet.weight ? `${pet.weight} kg` : ''}
                     </p>
-                    {pet.personality && <p className="mt-1 text-xs text-black/80">Tính cách: {pet.personality}</p>}
-                    {pet.history && <p className="mt-0.5 text-xs text-muted">Lưu ý/tiền sử: {pet.history}</p>}
+                    {pet.personality && <p className="mt-1 text-xs text-black/80">{uiText('Tính cách: ')}{pet.personality}</p>}
+                    {pet.history && <p className="mt-0.5 text-xs text-muted">{uiText('Lưu ý/tiền sử: ')}{pet.history}</p>}
                     <button
                       type="button"
                       disabled={bookingBusy}
@@ -547,7 +548,7 @@ function ShopPetInfoDialog({ shopName, pets, serverPets, bookingBusy = false, on
                       className="mt-2 inline-flex items-center gap-1 rounded-pill bg-amber px-3 py-1 text-xs font-bold text-white disabled:opacity-60"
                     >
                       <CalendarPlus size={13} />
-                      {isBusyHere ? 'Đang mở…' : 'Đặt lịch cho bé này'}
+                      {isBusyHere ? uiText('Đang mở…') : uiText('Đặt lịch cho bé này')}
                     </button>
                   </div>
                 </article>
@@ -616,21 +617,20 @@ function QuickShopBookingDialog({ shopId, shopName, initialPet, onClose, onBooke
     <dialog ref={dialogRef} aria-labelledby={titleId} onCancel={(e) => { e.preventDefault(); onClose() }} className={dialogBaseClass}>
       <form onSubmit={submit} className="grid gap-3.5 p-5">
         <div className="flex items-center justify-between gap-2">
-          <h2 id={titleId} className="truncate text-base font-bold text-cocoa">Đặt lịch · {shopName}</h2>
-          <button type="button" onClick={onClose} aria-label="Đóng" className="grid size-8 shrink-0 place-items-center rounded-full hover:bg-search-surface">
+          <h2 id={titleId} className="truncate text-base font-bold text-cocoa">{uiText('Đặt lịch · ')}{shopName}</h2>
+          <button type="button" onClick={onClose} aria-label={uiText('Đóng')} className="grid size-8 shrink-0 place-items-center rounded-full hover:bg-search-surface">
             <X size={18} />
           </button>
         </div>
 
         <label className="grid gap-1 text-xs font-bold">
-          Thú cưng
-          <select value={selectedPet} onChange={(e) => setSelectedPet(e.target.value)} className="h-10 w-full rounded-field border border-auth-line px-3 text-sm font-medium">
+          {uiText('Thú cưng')}<select value={selectedPet} onChange={(e) => setSelectedPet(e.target.value)} className="h-10 w-full rounded-field border border-auth-line px-3 text-sm font-medium">
             {petOptions.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
           </select>
         </label>
 
         <label className="grid gap-1 text-xs font-bold">
-          Dịch vụ của {shopName}
+          {uiText('Dịch vụ của ')}{shopName}
           <select value={service} onChange={(e) => setService(e.target.value)} className="h-10 w-full rounded-field border border-auth-line px-3 text-sm font-medium">
             {shopServices.map((srv) => <option key={srv} value={srv}>{srv}</option>)}
           </select>
@@ -638,27 +638,24 @@ function QuickShopBookingDialog({ shopId, shopName, initialPet, onClose, onBooke
 
         <div className="grid gap-2.5 sm:grid-cols-2">
           <label className="grid gap-1 text-xs font-bold">
-            Ngày hẹn
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required className="h-10 w-full rounded-field border border-auth-line px-2.5 text-sm font-medium" />
+            {uiText('Ngày hẹn')}<input type="date" value={date} onChange={(e) => setDate(e.target.value)} required className="h-10 w-full rounded-field border border-auth-line px-2.5 text-sm font-medium" />
           </label>
           <label className="grid gap-1 text-xs font-bold">
-            Khung giờ có sẵn
-            <select value={slot} onChange={(e) => setSlot(e.target.value)} className="h-10 w-full rounded-field border border-auth-line px-2.5 text-sm font-medium">
+            {uiText('Khung giờ có sẵn')}<select value={slot} onChange={(e) => setSlot(e.target.value)} className="h-10 w-full rounded-field border border-auth-line px-2.5 text-sm font-medium">
               {defaultBookingSlots.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
           </label>
         </div>
 
         <label className="grid gap-1 text-xs font-bold">
-          Ghi chú thêm
-          <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Dặn dò cửa hàng..." className="h-10 w-full rounded-field border border-auth-line px-3 text-sm font-medium" />
+          {uiText('Ghi chú thêm')}<input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={uiText('Dặn dò cửa hàng...')} className="h-10 w-full rounded-field border border-auth-line px-3 text-sm font-medium" />
         </label>
 
-        {error && <p role="alert" className="text-xs font-semibold text-booking-danger">{error}</p>}
+        {error && <p role="alert" className="text-xs font-semibold text-booking-danger">{uiText(error)}</p>}
 
         <div className="grid grid-cols-2 gap-2.5 pt-1">
-          <Button type="button" size="social" variant="cancel" onClick={onClose}>Hủy</Button>
-          <Button type="submit" size="social" disabled={!selectedPet || !service || !date || !slot} className="w-full disabled:cursor-not-allowed disabled:opacity-45">Xác nhận</Button>
+          <Button type="button" size="social" variant="cancel" onClick={onClose}>{uiText('Hủy')}</Button>
+          <Button type="submit" size="social" disabled={!selectedPet || !service || !date || !slot} className="w-full disabled:cursor-not-allowed disabled:opacity-45">{uiText('Xác nhận')}</Button>
         </div>
 
         <div className="flex justify-center border-t border-auth-line pt-2.5">
@@ -667,7 +664,7 @@ function QuickShopBookingDialog({ shopId, shopName, initialPet, onClose, onBooke
             onClick={onClose}
             className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-bold text-cocoa hover:underline"
           >
-            <span>Mở trang đặt lịch đầy đủ</span>
+            <span>{uiText('Mở trang đặt lịch đầy đủ')}</span>
             <ExternalLink size={13} className="shrink-0" />
           </Link>
         </div>
@@ -696,18 +693,18 @@ function AppointmentDetailModal({ appointment, shopOwner, onClose, onOpenResched
   return (
     <dialog ref={dialogRef} aria-labelledby={titleId} onCancel={(e) => { e.preventDefault(); onClose() }} className={`${dialogBaseClass} max-w-[420px]`}>
       <div className="grid gap-3.5 p-5">
-        <DialogHeader title="Chi tiết lịch hẹn" titleId={titleId} onClose={onClose} titleSizeClass="text-lg" paddingClass="px-0" />
+        <DialogHeader title={uiText('Chi tiết lịch hẹn')} titleId={titleId} onClose={onClose} titleSizeClass="text-lg" paddingClass="px-0" />
         <div className="space-y-2 rounded-field border border-auth-line bg-auth-cream/40 p-3.5 text-sm">
           <div className="flex items-center justify-between gap-2">
             <span className="truncate font-bold text-cocoa">#{appointment.reference ?? appointment.id}</span>
-            <span className="shrink-0 rounded-pill bg-auth-cream px-2.5 py-0.5 text-xs font-bold text-cocoa">{appointment.status}</span>
+            <span className="shrink-0 rounded-pill bg-auth-cream px-2.5 py-0.5 text-xs font-bold text-cocoa">{uiText(appointment.status)}</span>
           </div>
-          {appointment.customer && <p><strong>Khách hàng:</strong> {appointment.customer}</p>}
-          <p><strong>Thú cưng:</strong> {appointment.pet}</p>
-          <p><strong>Dịch vụ:</strong> {appointment.service}</p>
-          <p><strong>Thời gian:</strong> {appointment.date}</p>
-          {appointment.price && <p><strong>Chi phí dự kiến:</strong> {appointment.price}</p>}
-          {appointment.notes && <p className="text-xs text-muted"><strong>Ghi chú:</strong> {appointment.notes}</p>}
+          {appointment.customer && <p><strong>{uiText('Khách hàng:')}</strong> {appointment.customer}</p>}
+          <p><strong>{uiText('Thú cưng:')}</strong> {appointment.pet}</p>
+          <p><strong>{uiText('Dịch vụ:')}</strong> {appointment.service}</p>
+          <p><strong>{uiText('Thời gian:')}</strong> {appointment.date}</p>
+          {appointment.price && <p><strong>{uiText('Chi phí dự kiến:')}</strong> {appointment.price}</p>}
+          {appointment.notes && <p className="text-xs text-muted"><strong>{uiText('Ghi chú:')}</strong> {appointment.notes}</p>}
         </div>
 
         {shopOwner ? (
@@ -719,7 +716,7 @@ function AppointmentDetailModal({ appointment, shopOwner, onClose, onOpenResched
                 className="flex h-10 items-center justify-center gap-1.5 rounded-field border border-auth-line bg-white text-xs font-bold text-cocoa hover:bg-auth-cream"
               >
                 <CalendarClock size={15} className="shrink-0" />
-                <span className="whitespace-nowrap">Đổi giờ hẹn</span>
+                <span className="whitespace-nowrap">{uiText('Đổi giờ hẹn')}</span>
               </button>
               <button
                 type="button"
@@ -727,7 +724,7 @@ function AppointmentDetailModal({ appointment, shopOwner, onClose, onOpenResched
                 className="flex h-10 items-center justify-center gap-1.5 rounded-field border border-auth-line bg-white text-xs font-bold text-cocoa hover:bg-auth-cream"
               >
                 <Edit3 size={15} className="shrink-0" />
-                <span className="whitespace-nowrap">Sửa thông tin</span>
+                <span className="whitespace-nowrap">{uiText('Sửa thông tin')}</span>
               </button>
             </div>
             {appointment.status === 'Chờ xác nhận' && (
@@ -737,7 +734,7 @@ function AppointmentDetailModal({ appointment, shopOwner, onClose, onOpenResched
                 className="flex h-10 items-center justify-center gap-1.5 rounded-field bg-amber text-xs font-bold text-white"
               >
                 <CheckCircle2 size={15} className="shrink-0" />
-                <span>Xác nhận lịch hẹn ngay</span>
+                <span>{uiText('Xác nhận lịch hẹn ngay')}</span>
               </button>
             )}
           </div>
@@ -748,11 +745,11 @@ function AppointmentDetailModal({ appointment, shopOwner, onClose, onOpenResched
             className="flex h-10 items-center justify-center gap-1.5 rounded-field border border-auth-line bg-white text-xs font-bold text-cocoa hover:bg-auth-cream"
           >
             <CalendarClock size={15} className="shrink-0" />
-            <span>Yêu cầu đổi giờ hẹn</span>
+            <span>{uiText('Yêu cầu đổi giờ hẹn')}</span>
           </button>
         )}
 
-        <Button type="button" size="social" variant="cancel" onClick={onClose}>Đóng</Button>
+        <Button type="button" size="social" variant="cancel" onClick={onClose}>{uiText('Đóng')}</Button>
 
         <div className="flex justify-center border-t border-auth-line pt-2.5">
           <Link
@@ -760,7 +757,7 @@ function AppointmentDetailModal({ appointment, shopOwner, onClose, onOpenResched
             onClick={onClose}
             className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-bold text-cocoa hover:underline"
           >
-            <span>Mở trang quản lý lịch hẹn</span>
+            <span>{uiText('Mở trang quản lý lịch hẹn')}</span>
             <ExternalLink size={13} className="shrink-0" />
           </Link>
         </div>
@@ -825,7 +822,7 @@ function ShopBookingActionModal({ mode, appointment, customerName, shopOwner, on
     <dialog ref={dialogRef} aria-labelledby={titleId} onCancel={(e) => { e.preventDefault(); onClose() }} className={dialogBaseClass}>
       <form onSubmit={submit} className="grid gap-3.5 p-5">
         <DialogHeader
-          title={mode === 'reschedule' ? 'Đổi giờ hẹn tại chat' : 'Cập nhật thông tin lịch hẹn'}
+          title={mode === 'reschedule' ? uiText('Đổi giờ hẹn tại chat') : uiText('Cập nhật thông tin lịch hẹn')}
           titleId={titleId}
           onClose={onClose}
           titleSizeClass="text-base"
@@ -835,12 +832,10 @@ function ShopBookingActionModal({ mode, appointment, customerName, shopOwner, on
         {mode === 'reschedule' ? (
           <div className="grid gap-2.5 sm:grid-cols-2">
             <label className="grid gap-1 text-xs font-bold">
-              Ngày mới
-              <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required className="h-10 w-full rounded-field border border-auth-line px-2.5 text-sm font-medium" />
+              {uiText('Ngày mới')}<input type="date" value={date} onChange={(e) => setDate(e.target.value)} required className="h-10 w-full rounded-field border border-auth-line px-2.5 text-sm font-medium" />
             </label>
             <label className="grid gap-1 text-xs font-bold">
-              Khung giờ có sẵn
-              <select value={slot} onChange={(e) => setSlot(e.target.value)} className="h-10 w-full rounded-field border border-auth-line px-2.5 text-sm font-medium">
+              {uiText('Khung giờ có sẵn')}<select value={slot} onChange={(e) => setSlot(e.target.value)} className="h-10 w-full rounded-field border border-auth-line px-2.5 text-sm font-medium">
                 {defaultBookingSlots.map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
             </label>
@@ -848,23 +843,20 @@ function ShopBookingActionModal({ mode, appointment, customerName, shopOwner, on
         ) : (
           <>
             <label className="grid gap-1 text-xs font-bold">
-              Thú cưng
-              <input type="text" value={pet} onChange={(e) => setPet(e.target.value)} required className="h-10 w-full rounded-field border border-auth-line px-3 text-sm font-medium" />
+              {uiText('Thú cưng')}<input type="text" value={pet} onChange={(e) => setPet(e.target.value)} required className="h-10 w-full rounded-field border border-auth-line px-3 text-sm font-medium" />
             </label>
             <label className="grid gap-1 text-xs font-bold">
-              Dịch vụ
-              <input type="text" value={service} onChange={(e) => setService(e.target.value)} required className="h-10 w-full rounded-field border border-auth-line px-3 text-sm font-medium" />
+              {uiText('Dịch vụ')}<input type="text" value={service} onChange={(e) => setService(e.target.value)} required className="h-10 w-full rounded-field border border-auth-line px-3 text-sm font-medium" />
             </label>
             <label className="grid gap-1 text-xs font-bold">
-              Ghi chú xử lý
-              <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Lưu ý về bé hoặc yêu cầu của khách..." className="h-10 w-full rounded-field border border-auth-line px-3 text-sm font-medium" />
+              {uiText('Ghi chú xử lý')}<input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={uiText('Lưu ý về bé hoặc yêu cầu của khách...')} className="h-10 w-full rounded-field border border-auth-line px-3 text-sm font-medium" />
             </label>
           </>
         )}
 
         <div className="grid grid-cols-2 gap-2.5 pt-1">
-          <Button type="button" size="social" variant="cancel" onClick={onClose}>Hủy</Button>
-          <Button type="submit" size="social">Lưu & gửi</Button>
+          <Button type="button" size="social" variant="cancel" onClick={onClose}>{uiText('Hủy')}</Button>
+          <Button type="submit" size="social">{uiText('Lưu & gửi')}</Button>
         </div>
 
         <div className="flex justify-center border-t border-auth-line pt-2.5">
@@ -873,7 +865,7 @@ function ShopBookingActionModal({ mode, appointment, customerName, shopOwner, on
             onClick={onClose}
             className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-bold text-cocoa hover:underline"
           >
-            <span>Chuyển sang trang quản lý</span>
+            <span>{uiText('Chuyển sang trang quản lý')}</span>
             <ExternalLink size={13} className="shrink-0" />
           </Link>
         </div>
@@ -904,30 +896,30 @@ function ChatList({ items, shopOwner, desktop = false, active, historyStatus, ni
   })
 
   const title = shopOwner ? 'Tin nhắn' : 'Đoạn chat'
-  const searchBar = <SearchBar compact value={query} onChange={setQuery} onClear={() => setQuery('')} placeholder={shopOwner ? 'Tìm khách hàng...' : 'Tìm kiếm cuộc trò chuyện'} />
+  const searchBar = <SearchBar compact value={query} onChange={setQuery} onClear={() => setQuery('')} placeholder={shopOwner ? uiText('Tìm khách hàng...') : uiText('Tìm kiếm cuộc trò chuyện')} />
   const filters = shopOwner
-    ? <UnderlineTabs label="Lọc tin nhắn khách hàng" items={customerTabs} selected={customerTab} onChange={setCustomerTab} counts={{ 'Chưa đọc': unreadCount }} />
-    : <UnderlineTabs label="Loại cuộc trò chuyện" items={tabs} selected={selectedTab} onChange={setTab} />
+    ? <UnderlineTabs label={uiText('Lọc tin nhắn khách hàng')} items={customerTabs} selected={customerTab} onChange={setCustomerTab} counts={{ 'Chưa đọc': unreadCount }} />
+    : <UnderlineTabs label={uiText('Loại cuộc trò chuyện')} items={tabs} selected={selectedTab} onChange={setTab} />
 
   return (
     <div className={`${viewportClass} ${desktop ? 'overflow-hidden rounded-[25px] border border-gray-200 bg-white' : ''}`}>
       {desktop ? (
         <header className="grid gap-3 border-b border-gray-200 px-5 pb-2.5 pt-3.5">
-          <h1 className="text-2xl font-bold leading-tight">{title}</h1>
+          <h1 className="text-2xl font-bold leading-tight">{uiText(title)}</h1>
           <div className="[&_button]:min-h-11 [&_button]:text-base [&_button_span]:w-[97px]">{filters}</div>
           {searchBar}
         </header>
       ) : (
         <>
           <header className="mx-5 flex shrink-0 flex-col gap-3 pt-3">
-            <h1 className="text-lg font-bold leading-tight">{title}</h1>
+            <h1 className="text-lg font-bold leading-tight">{uiText(title)}</h1>
             {searchBar}
           </header>
           <div className="mb-1 mt-4 [&_nav]:text-[13px]">{filters}</div>
         </>
       )}
-      <section aria-label="Cuộc trò chuyện" className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        {matches.length === 0 && <p role="status" className="mt-7 px-5 text-center text-sm text-muted">{historyStatus ?? (query.trim() ? 'Không tìm thấy cuộc trò chuyện.' : shopOwner && customerTab === 'Chưa đọc' ? 'Không có cuộc trò chuyện chưa đọc.' : 'Chưa có cuộc trò chuyện.')}</p>}
+      <section aria-label={uiText('Cuộc trò chuyện')} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        {matches.length === 0 && <p role="status" className="mt-7 px-5 text-center text-sm text-muted">{historyStatus ?? (query.trim() ? uiText('Không tìm thấy cuộc trò chuyện.') : shopOwner && customerTab === 'Chưa đọc' ? uiText('Không có cuộc trò chuyện chưa đọc.') : uiText('Chưa có cuộc trò chuyện.'))}</p>}
         <ul className={`flex flex-col ${desktop ? 'gap-2 p-2.5' : 'gap-2.5 py-2.5 pl-2.5 pr-4'}`}>
           {matches.map(({ id, name, initials, time, unread, messages }) => {
             const displayName = (!shopOwner && nicknames[id]) || name
@@ -939,13 +931,13 @@ function ChatList({ items, shopOwner, desktop = false, active, historyStatus, ni
                   <div className="min-w-0 space-y-0.5">
                     <div className="flex items-center gap-1.5">
                       <h2 className={`truncate font-bold ${desktop ? 'text-base leading-5' : 'text-sm leading-5 max-lg:text-[15px]'}`}>{displayName}</h2>
-                      {isMuted && <BellOff size={13} className="shrink-0 text-muted" aria-label="Đã tắt thông báo" />}
+                      {isMuted && <BellOff size={13} className="shrink-0 text-muted" aria-label={uiText('Đã tắt thông báo')} />}
                     </div>
                     <p className={`truncate ${desktop ? 'text-sm leading-5' : 'text-xs leading-4 max-lg:text-[13px]'} ${unread > 0 ? 'font-bold' : 'font-medium text-black/75'}`}>{messagePreview(messages.at(-1))}</p>
                   </div>
                   <div className={`flex h-full flex-col items-end justify-start gap-0.5 pt-0.5 tabular-nums ${desktop ? 'text-xs' : 'text-[11px]'}`}>
                     <time>{time}</time>
-                    {unread > 0 && <span className="grid size-4 place-items-center rounded-full bg-amber text-[10px] text-white" aria-label={`${unread} tin nhắn chưa đọc`}>{unread}</span>}
+                    {unread > 0 && <span className="grid size-4 place-items-center rounded-full bg-amber text-[10px] text-white" aria-label={uiText(`${unread} tin nhắn chưa đọc`)}>{unread}</span>}
                   </div>
                 </Link>
               </li>
@@ -1061,8 +1053,8 @@ function ChatThread({
             {displayName}
           </Link>
           <p className="truncate text-[11px] leading-tight text-muted">
-            {!shopOwner && displayName !== name ? `Tên gốc: ${name}` : shopOwner ? 'Khách hàng' : 'Đang hoạt động'}
-            {muted ? ' · Đã tắt thông báo' : ''}
+            {!shopOwner && displayName !== name ? uiText(`Tên gốc: ${name}`) : shopOwner ? uiText('Khách hàng') : uiText('Đang hoạt động')}
+            {muted ? uiText(' · Đã tắt thông báo') : ''}
           </p>
         </div>
         {isShop && !shopOwner && (
@@ -1070,22 +1062,22 @@ function ChatThread({
             <button
               type="button"
               onClick={onOpenPetInfo}
-              aria-label="Thông tin thú cưng"
-              title="Thông tin thú cưng"
+              aria-label={uiText('Thông tin thú cưng')}
+              title={uiText('Thông tin thú cưng')}
               className={`inline-flex h-8 items-center justify-center rounded-pill bg-auth-cream text-xs font-bold text-cocoa hover:bg-amber/20 ${desktop ? 'gap-1 px-2.5' : 'w-8'}`}
             >
               <PawPrint size={desktop ? 14 : 16} aria-hidden="true" />
-              {desktop && <span>Thú cưng</span>}
+              {desktop && <span>{uiText('Thú cưng')}</span>}
             </button>
             <button
               type="button"
               onClick={onOpenQuickBooking}
-              aria-label="Đặt lịch hẹn"
-              title="Đặt lịch hẹn"
+              aria-label={uiText('Đặt lịch hẹn')}
+              title={uiText('Đặt lịch hẹn')}
               className={`inline-flex h-8 items-center justify-center rounded-pill bg-amber text-xs font-bold text-white hover:opacity-95 ${desktop ? 'gap-1 px-2.5' : 'w-8'}`}
             >
               <CalendarPlus size={desktop ? 14 : 16} aria-hidden="true" />
-              {desktop && <span>Đặt lịch</span>}
+              {desktop && <span>{uiText('Đặt lịch')}</span>}
             </button>
           </div>
         )}
@@ -1094,24 +1086,24 @@ function ChatThread({
             <button
               type="button"
               onClick={onOpenShopReschedule}
-              aria-label="Đổi giờ hẹn"
+              aria-label={uiText('Đổi giờ hẹn')}
               className="inline-flex h-8 items-center gap-1 rounded-pill bg-auth-cream px-2.5 text-xs font-bold text-cocoa hover:bg-amber/20"
             >
               <CalendarClock size={14} />
-              <span>Đổi giờ</span>
+              <span>{uiText('Đổi giờ')}</span>
             </button>
             <button
               type="button"
               onClick={onOpenShopEdit}
-              aria-label="Cập nhật lịch hẹn"
+              aria-label={uiText('Cập nhật lịch hẹn')}
               className="inline-flex h-8 items-center gap-1 rounded-pill bg-amber px-2.5 text-xs font-bold text-white hover:opacity-95"
             >
               <Edit3 size={14} />
-              <span>Cập nhật</span>
+              <span>{uiText('Cập nhật')}</span>
             </button>
           </div>
         )}
-        <Link to={`/chat/${id}${optionsOpen ? '' : '/options'}${search}`} aria-label={optionsOpen ? 'Đóng tùy chọn đoạn chat' : 'Tùy chọn đoạn chat'} aria-expanded={optionsOpen} className={`${backClass} ${desktop ? '' : optionsOpen ? 'bg-search-surface max-lg:hover:bg-search-surface' : 'max-lg:hover:bg-search-surface'}`}>
+        <Link to={`/chat/${id}${optionsOpen ? '' : '/options'}${search}`} aria-label={optionsOpen ? uiText('Đóng tùy chọn đoạn chat') : uiText('Tùy chọn đoạn chat')} aria-expanded={optionsOpen} className={`${backClass} ${desktop ? '' : optionsOpen ? 'bg-search-surface max-lg:hover:bg-search-surface' : 'max-lg:hover:bg-search-surface'}`}>
           <EllipsisVertical size={desktop ? 18 : 22} />
         </Link>
       </header>
@@ -1119,7 +1111,7 @@ function ChatThread({
       {searchTarget && (
         <div
           role="region"
-          aria-label="Điều hướng kết quả tìm kiếm"
+          aria-label={uiText('Điều hướng kết quả tìm kiếm')}
           className={`flex shrink-0 items-center justify-between gap-2 border-b border-auth-line bg-auth-cream/70 px-3 py-1.5 text-xs ${desktop ? 'border-x px-4' : ''}`}
         >
           <div className="flex min-w-0 items-center gap-2">
@@ -1134,7 +1126,7 @@ function ChatThread({
           <div className="flex shrink-0 items-center gap-1">
             <button
               type="button"
-              aria-label="Kết quả trước"
+              aria-label={uiText('Kết quả trước')}
               onClick={() => stepSearch(-1)}
               className="grid size-7 place-items-center rounded-full border border-auth-line bg-white text-cocoa hover:bg-auth-cream focus-visible:outline-amber"
             >
@@ -1142,7 +1134,7 @@ function ChatThread({
             </button>
             <button
               type="button"
-              aria-label="Kết quả tiếp theo"
+              aria-label={uiText('Kết quả tiếp theo')}
               onClick={() => stepSearch(1)}
               className="grid size-7 place-items-center rounded-full border border-auth-line bg-white text-cocoa hover:bg-auth-cream focus-visible:outline-amber"
             >
@@ -1150,7 +1142,7 @@ function ChatThread({
             </button>
             <button
               type="button"
-              aria-label="Đóng tìm kiếm"
+              aria-label={uiText('Đóng tìm kiếm')}
               onClick={onClearSearch}
               className="ml-0.5 grid size-7 place-items-center rounded-full text-muted hover:bg-black/5 hover:text-ink focus-visible:outline-amber"
             >
@@ -1185,7 +1177,7 @@ function ChatThread({
                     <div className="flex items-center gap-1 rounded-pill border border-auth-line bg-white px-1 py-0.5 text-[11px] font-bold text-cocoa">
                       <button
                         type="button"
-                        aria-label="Lịch hẹn trước"
+                        aria-label={uiText('Lịch hẹn trước')}
                         onClick={() => {
                           const prevIdx = (activeAppointmentIndex - 1 + appointmentsList.length) % appointmentsList.length
                           onSelectAppointment(appointmentsList[prevIdx].id)
@@ -1197,7 +1189,7 @@ function ChatThread({
                       <span className="tabular-nums">{activeAppointmentIndex + 1}/{appointmentsList.length}</span>
                       <button
                         type="button"
-                        aria-label="Lịch hẹn tiếp theo"
+                        aria-label={uiText('Lịch hẹn tiếp theo')}
                         onClick={() => {
                           const nextIdx = (activeAppointmentIndex + 1) % appointmentsList.length
                           onSelectAppointment(appointmentsList[nextIdx].id)
@@ -1209,7 +1201,7 @@ function ChatThread({
                     </div>
                   )}
                   <span className="rounded-pill bg-auth-cream px-2 py-0.5 text-[11px] font-bold text-cocoa">
-                    {appointment.status}
+                    {uiText(appointment.status)}
                   </span>
                 </div>
                 {appointment.price && <span className="text-[11px] font-bold text-cocoa">{appointment.price}</span>}
@@ -1221,24 +1213,23 @@ function ChatThread({
                 onClick={onOpenAppointmentDetail}
                 className="font-bold text-cocoa hover:underline focus-visible:outline-amber"
               >
-                Xem tại chat
-              </button>
+                {uiText('Xem tại chat')}</button>
               <button
                 type="button"
                 onClick={() => onAskAboutAppointment(appointment)}
                 className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-pill bg-amber px-2.5 py-1 text-[11px] font-bold text-white shadow-xs transition-all hover:brightness-95 active:scale-95 focus-visible:outline-amber"
               >
                 <MessageSquareQuote size={12} aria-hidden="true" />
-                <span>Hỏi về lịch này</span>
+                <span>{uiText('Hỏi về lịch này')}</span>
               </button>
             </div>
           </article>
         </div>
       )}
 
-      <section ref={history} aria-label="Tin nhắn" className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4 pt-3 ${desktop ? 'rounded-b-[25px] border border-t-0 border-auth-line' : ''}`}>
-        {ready && renderedMessages.length === 0 && <p className="mt-3 text-center text-sm text-muted">Chưa có tin nhắn. Hãy gửi lời chào để bắt đầu trò chuyện.</p>}
-        <ol role="log" aria-label="Nội dung cuộc trò chuyện" className="flex flex-col gap-2.5">
+      <section ref={history} aria-label={uiText('Tin nhắn')} className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4 pt-3 ${desktop ? 'rounded-b-[25px] border border-t-0 border-auth-line' : ''}`}>
+        {ready && renderedMessages.length === 0 && <p className="mt-3 text-center text-sm text-muted">{uiText('Chưa có tin nhắn. Hãy gửi lời chào để bắt đầu trò chuyện.')}</p>}
+        <ol role="log" aria-label={uiText('Nội dung cuộc trò chuyện')} className="flex flex-col gap-2.5">
           {renderedMessages.map(({ id: messageId, text, outgoing, before, sentAt, sampleTime, attachments, removedForEveryone, messageType, appointmentId, metadata }, index) => {
             if (messageType === 'SYSTEM') {
               const timeLabel = sentAt ? formatChatMessageTime(sentAt) : sampleTime
@@ -1308,7 +1299,7 @@ function ChatThread({
                           to={`/booking?appointment=${encodeURIComponent(appointmentId)}`}
                           className="inline-flex items-center gap-1 font-bold text-cocoa hover:underline focus-visible:outline-amber"
                         >
-                          <span>Xem chi tiết</span>
+                          <span>{uiText('Xem chi tiết')}</span>
                           <ExternalLink size={11} aria-hidden="true" />
                         </Link>
                       ) : <span />}
@@ -1347,23 +1338,23 @@ function ChatThread({
                         <button
                           type="button"
                           onClick={() => onSelectAppointmentByCode(parsedQuote.code)}
-                          title="Xem lịch hẹn này ở thanh ghim"
+                          title={uiText('Xem lịch hẹn này ở thanh ghim')}
                           className="w-full max-w-[300px] rounded-hero border border-amber/40 bg-post-cream p-2.5 text-left text-xs text-ink shadow-xs transition-colors hover:bg-auth-cream/80 focus-visible:outline-amber"
                         >
                           <div className="flex items-center justify-between gap-2 border-b border-auth-line/70 pb-1.5">
                             <span className="inline-flex items-center gap-1 font-bold text-cocoa">
                               <CalendarClock size={12} aria-hidden="true" className="shrink-0" />
-                              <span>Lịch #{parsedQuote.code}</span>
+                              <span>{uiText('Lịch #')}{parsedQuote.code}</span>
                             </span>
                             {matchedQuoteAppt?.status && (
                               <span className="shrink-0 rounded-pill bg-auth-cream px-2 py-0.5 text-[10px] font-bold text-cocoa">
-                                {matchedQuoteAppt.status}
+                                {uiText(matchedQuoteAppt.status)}
                               </span>
                             )}
                           </div>
                           <div className="mt-2 flex items-start gap-2">
                             {matchedQuoteAppt?.petAvatarUrl ? (
-                              <img src={matchedQuoteAppt.petAvatarUrl} alt={qPet || 'Thú cưng'} className="size-9 shrink-0 rounded-full border border-auth-line object-cover" />
+                              <img src={matchedQuoteAppt.petAvatarUrl} alt={qPet || uiText('Thú cưng')} className="size-9 shrink-0 rounded-full border border-auth-line object-cover" />
                             ) : (
                               <InitialAvatar initials={(qPet || 'P').trim().charAt(0).toUpperCase() || 'P'} className="size-9 shrink-0 bg-amber text-xs text-white" />
                             )}
@@ -1403,16 +1394,16 @@ function ChatThread({
                       </div>
                     ) : <ChatAttachmentItem key={attachment.id} attachment={attachment} />)}
                     {!desktop && !bubbleText && Boolean(attachments?.length) && (
-                      <button type="button" aria-label="Thông tin tin nhắn đính kèm" aria-expanded={expanded} onClick={toggleDetails} className="grid size-8 place-items-center rounded-pill text-muted focus-visible:outline-amber">
+                      <button type="button" aria-label={uiText('Thông tin tin nhắn đính kèm')} aria-expanded={expanded} onClick={toggleDetails} className="grid size-8 place-items-center rounded-pill text-muted focus-visible:outline-amber">
                         <EllipsisVertical size={16} aria-hidden="true" />
                       </button>
                     )}
                     {(desktop || expanded) && timeLabel && (
-                      <time ref={messageTime} aria-label="Giờ gửi" dateTime={sentAt ?? sampleTime} className="px-2 text-[11px] font-semibold text-muted">{timeLabel}</time>
+                      <time ref={messageTime} aria-label={uiText('Giờ gửi')} dateTime={sentAt ?? sampleTime} className="px-2 text-[11px] font-semibold text-muted">{timeLabel}</time>
                     )}
                   </div>
                   {(desktop || expanded) && (
-                    <button type="button" aria-label="Xóa tin nhắn" title="Xóa tin nhắn" aria-haspopup="dialog" disabled={!ready || busy} onClick={() => setSelectedMessageId(messageId)} className={`grid size-9 shrink-0 place-items-center rounded-pill text-muted hover:text-muted focus-visible:outline-amber ${outgoing ? 'order-first' : ''} ${desktop ? 'self-center [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100' : 'self-end'}`}>
+                    <button type="button" aria-label={uiText('Xóa tin nhắn')} title={uiText('Xóa tin nhắn')} aria-haspopup="dialog" disabled={!ready || busy} onClick={() => setSelectedMessageId(messageId)} className={`grid size-9 shrink-0 place-items-center rounded-pill text-muted hover:text-muted focus-visible:outline-amber ${outgoing ? 'order-first' : ''} ${desktop ? 'self-center [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100' : 'self-end'}`}>
                       <Trash2 size={16} aria-hidden="true" />
                     </button>
                   )}
@@ -1425,8 +1416,8 @@ function ChatThread({
       {storageError && <p role="alert" className="shrink-0 px-3 pt-2 text-xs font-semibold text-booking-danger">{storageError}</p>}
       {blocked ? (
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-auth-line px-3 py-2 text-sm">
-          <p role="status" className="min-w-0 break-words text-muted">Bạn đã chặn {displayName}.</p>
-          <button type="button" aria-haspopup="dialog" onClick={onUnblock} className="min-h-10 shrink-0 rounded-field px-2 font-bold text-cocoa focus-visible:outline-amber">Bỏ chặn</button>
+          <p role="status" className="min-w-0 break-words text-muted">{uiText('Bạn đã chặn ')}{displayName}.</p>
+          <button type="button" aria-haspopup="dialog" onClick={onUnblock} className="min-h-10 shrink-0 rounded-field px-2 font-bold text-cocoa focus-visible:outline-amber">{uiText('Bỏ chặn')}</button>
         </div>
       ) : (
         <ChatComposer
@@ -1458,7 +1449,7 @@ function OptionRow({ icon: Icon, label, compact = false, onClick }: { icon: Luci
       ? 'flex min-w-0 flex-col items-center gap-1 rounded-field text-center text-[11px] font-semibold focus-visible:outline-amber'
       : 'flex min-h-11 w-full items-center gap-5 rounded-field px-1 text-left text-sm font-semibold focus-visible:outline-amber'}>
       <Icon size={compact ? 22 : 24} className="shrink-0 text-cocoa" aria-hidden="true" />
-      {label}
+      {uiText(label)}
     </button>
   )
 }
@@ -1484,16 +1475,16 @@ function ChatOptions({ conversation, shopOwner, desktop = false, blocked, muted,
 
   const management = (
     <>
-      <OptionRow icon={OctagonAlert} label="Báo cáo" onClick={() => onAction('report')} />
-      <OptionRow icon={Ban} label={blocked ? 'Bỏ chặn' : 'Chặn'} onClick={() => onAction(blocked ? 'unblock' : 'block')} />
-      <OptionRow icon={Trash2} label="Xóa đoạn chat" onClick={ready ? () => onAction('delete') : undefined} />
+      <OptionRow icon={OctagonAlert} label={uiText('Báo cáo')} onClick={() => onAction('report')} />
+      <OptionRow icon={Ban} label={blocked ? uiText('Bỏ chặn') : uiText('Chặn')} onClick={() => onAction(blocked ? 'unblock' : 'block')} />
+      <OptionRow icon={Trash2} label={uiText('Xóa đoạn chat')} onClick={ready ? () => onAction('delete') : undefined} />
     </>
   )
   const searchMessages = ready ? () => onAction('search') : undefined
 
   if (desktop) {
     return (
-      <aside data-chat-options aria-label="Tùy chọn đoạn chat" className="min-h-0 overflow-y-auto rounded-[25px] border border-auth-line bg-white px-4 pb-5 pt-9 [&_button]:text-[13px]">
+      <aside data-chat-options aria-label={uiText('Tùy chọn đoạn chat')} className="min-h-0 overflow-y-auto rounded-[25px] border border-auth-line bg-white px-4 pb-5 pt-9 [&_button]:text-[13px]">
         <header className="flex flex-col items-center gap-3.5">
           <ChatProfileLink conversation={conversation} size="large" />
           <h2 className="break-words text-center text-base font-bold">{displayName}</h2>
@@ -1501,23 +1492,22 @@ function ChatOptions({ conversation, shopOwner, desktop = false, blocked, muted,
         <div className="mt-10 border-t border-gray-200 pt-2">
           <Link to={profileUrl} state={profileState} className="flex min-h-11 items-center gap-5 rounded-field px-1 text-[13px] font-semibold focus-visible:outline-amber">
             <CircleUserRound size={24} className="shrink-0 text-cocoa" />
-            Trang cá nhân
-          </Link>
+            {uiText('Trang cá nhân')}</Link>
           <OptionRow icon={NotifyIcon} label={notifyLabel} onClick={onToggleMute} />
-          <OptionRow icon={Search} label="Tìm kiếm" onClick={searchMessages} />
+          <OptionRow icon={Search} label={uiText('Tìm kiếm')} onClick={searchMessages} />
           {!shopOwner && (
-            <OptionRow icon={CaseSensitive} label="Chỉnh sửa biệt danh" onClick={() => onAction('nickname')} />
+            <OptionRow icon={CaseSensitive} label={uiText('Chỉnh sửa biệt danh')} onClick={() => onAction('nickname')} />
           )}
           {!shopOwner && isShop && (
             <>
-              <OptionRow icon={PawPrint} label="Thông tin thú cưng" onClick={() => onAction('pet-info')} />
-              <OptionRow icon={CalendarPlus} label="Đặt lịch hẹn" onClick={() => onAction('quick-booking')} />
+              <OptionRow icon={PawPrint} label={uiText('Thông tin thú cưng')} onClick={() => onAction('pet-info')} />
+              <OptionRow icon={CalendarPlus} label={uiText('Đặt lịch hẹn')} onClick={() => onAction('quick-booking')} />
             </>
           )}
           {shopOwner && (
             <>
-              <OptionRow icon={CalendarClock} label="Đổi giờ hẹn" onClick={() => onAction('shop-reschedule')} />
-              <OptionRow icon={Edit3} label="Cập nhật lịch hẹn" onClick={() => onAction('shop-edit-booking')} />
+              <OptionRow icon={CalendarClock} label={uiText('Đổi giờ hẹn')} onClick={() => onAction('shop-reschedule')} />
+              <OptionRow icon={Edit3} label={uiText('Cập nhật lịch hẹn')} onClick={() => onAction('shop-edit-booking')} />
             </>
           )}
         </div>
@@ -1539,21 +1529,20 @@ function ChatOptions({ conversation, shopOwner, desktop = false, blocked, muted,
       <div className={`my-6 grid gap-1 ${shopOwner ? 'grid-cols-3' : 'grid-cols-4'}`}>
         <Link to={profileUrl} state={profileState} className="flex min-w-0 flex-col items-center gap-1 text-center text-[11px] font-semibold">
           <CircleUserRound size={22} className="text-cocoa" />
-          Trang cá nhân
-        </Link>
-        {!shopOwner && <OptionRow compact icon={CaseSensitive} label="Biệt danh" onClick={() => onAction('nickname')} />}
-        <OptionRow compact icon={Search} label="Tìm kiếm" onClick={searchMessages} />
+          {uiText('Trang cá nhân')}</Link>
+        {!shopOwner && <OptionRow compact icon={CaseSensitive} label={uiText('Biệt danh')} onClick={() => onAction('nickname')} />}
+        <OptionRow compact icon={Search} label={uiText('Tìm kiếm')} onClick={searchMessages} />
         <OptionRow compact icon={NotifyIcon} label={notifyLabel} onClick={onToggleMute} />
       </div>
       {!shopOwner && isShop && (
         <div className="mb-4 grid grid-cols-2 gap-2">
           <button type="button" onClick={() => onAction('pet-info')} className="flex h-10 items-center justify-center gap-1.5 rounded-field border border-auth-line bg-auth-cream text-xs font-bold text-cocoa">
             <PawPrint size={15} />
-            <span>Thông tin thú cưng</span>
+            <span>{uiText('Thông tin thú cưng')}</span>
           </button>
           <button type="button" onClick={() => onAction('quick-booking')} className="flex h-10 items-center justify-center gap-1.5 rounded-field bg-amber text-xs font-bold text-white">
             <CalendarPlus size={15} />
-            <span>Đặt lịch hẹn</span>
+            <span>{uiText('Đặt lịch hẹn')}</span>
           </button>
         </div>
       )}
@@ -1561,11 +1550,11 @@ function ChatOptions({ conversation, shopOwner, desktop = false, blocked, muted,
         <div className="mb-4 grid grid-cols-2 gap-2">
           <button type="button" onClick={() => onAction('shop-reschedule')} className="flex h-10 items-center justify-center gap-1.5 rounded-field border border-auth-line bg-auth-cream text-xs font-bold text-cocoa">
             <CalendarClock size={15} />
-            <span>Đổi giờ hẹn</span>
+            <span>{uiText('Đổi giờ hẹn')}</span>
           </button>
           <button type="button" onClick={() => onAction('shop-edit-booking')} className="flex h-10 items-center justify-center gap-1.5 rounded-field bg-amber text-xs font-bold text-white">
             <Edit3 size={15} />
-            <span>Cập nhật lịch</span>
+            <span>{uiText('Cập nhật lịch')}</span>
           </button>
         </div>
       )}
@@ -2242,7 +2231,7 @@ export default function Chat() {
   const conversationStatus = missingConversation && (
     shops.status === 'error'
       ? <p role="alert" className="p-5 text-sm">{shops.message}</p>
-      : <p role="status" className="p-5 text-sm">Đang tải cuộc trò chuyện…</p>
+      : <p role="status" className="p-5 text-sm">{uiText('Đang tải cuộc trò chuyện…')}</p>
   )
 
   const thread = conversation && (
@@ -2307,7 +2296,7 @@ export default function Chat() {
         onClose={() => setDialog(undefined)}
         onReported={(reason) => {
           setStorageError('')
-          window.alert(`Đã gửi báo cáo (${reason}) cho ${conversation.name}.`)
+          window.alert(uiText(`Đã gửi báo cáo (${uiText(reason)}) cho ${conversation.name}.`))
         }}
       />
     ) : activeDialog === 'pet-info' ? (
@@ -2413,18 +2402,18 @@ export default function Chat() {
             mutedIds={mutedIds}
           />
         </div>
-        <main aria-label="Nội dung đoạn chat" className={`grid min-h-0 min-w-0 py-4 pl-2.5 ${showOptions ? 'grid-cols-[minmax(0,1fr)_clamp(225px,22vw,330px)] gap-2.5' : ''}`}>
+        <main aria-label={uiText('Nội dung đoạn chat')} className={`grid min-h-0 min-w-0 py-4 pl-2.5 ${showOptions ? 'grid-cols-[minmax(0,1fr)_clamp(225px,22vw,330px)] gap-2.5' : ''}`}>
           {thread || conversationStatus || (
             <div className="grid place-items-center rounded-[25px] border border-gray-200 bg-white p-8 text-center">
               <div className="max-w-xs space-y-2.5">
                 <span className="mx-auto grid size-14 place-items-center rounded-full bg-auth-cream text-cocoa">
                   <MessageCircle size={26} aria-hidden="true" />
                 </span>
-                <p className="text-base font-bold text-ink">Chọn một cuộc trò chuyện</p>
+                <p className="text-base font-bold text-ink">{uiText('Chọn một cuộc trò chuyện')}</p>
                 <p className="text-xs leading-relaxed text-muted">
                   {shopOwner
-                    ? 'Chọn khách hàng ở danh sách bên trái để xem tin nhắn và lịch hẹn.'
-                    : 'Chọn bạn bè hoặc cửa hàng ở danh sách bên trái để bắt đầu trò chuyện.'}
+                    ? uiText('Chọn khách hàng ở danh sách bên trái để xem tin nhắn và lịch hẹn.')
+                    : uiText('Chọn bạn bè hoặc cửa hàng ở danh sách bên trái để bắt đầu trò chuyện.')}
                 </p>
               </div>
             </div>

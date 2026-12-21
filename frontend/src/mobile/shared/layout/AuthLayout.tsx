@@ -1,3 +1,4 @@
+import { uiText } from '../../../features/settings/accountLanguage'
 import type { ReactNode } from 'react'
 import statusBattery from '../../../assets/status-battery.svg'
 import statusSignal from '../../../assets/status-signal.svg'
@@ -31,7 +32,7 @@ export function AuthLayout({ children, screen, lockViewport = false, compactStat
           <div className="auth-content">
             <div className="auth-content-inner">{children}</div>
             <footer className="desktop-auth-footer">
-              © {new Date().getFullYear()} Pawtner{screen === 'register' && ' · Quyền riêng tư'}
+              © {new Date().getFullYear()} Pawtner{screen === 'register' && uiText(' · Quyền riêng tư')}
             </footer>
           </div>
         </>

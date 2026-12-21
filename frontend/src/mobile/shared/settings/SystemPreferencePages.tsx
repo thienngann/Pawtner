@@ -1,3 +1,4 @@
+import { uiText, applyAccountLanguage, useAccountLanguage, useAccountTranslation } from '../../../features/settings/accountLanguage'
 import { ArrowRight } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -5,7 +6,6 @@ import { notificationPreferenceFields, readBlockedAccounts, readPreference, setA
 import { useNotifications } from '../../../features/notifications/notificationContext'
 import { useAuthSession } from '../../../features/auth/authSession'
 import { userSettingsApi } from '../../../features/settings/userSettingsApi'
-import { applyAccountLanguage, useAccountLanguage, useAccountTranslation } from '../../../features/settings/accountLanguage'
 import { requestBrowserNotificationPermission } from '../../../features/settings/settingsValidation'
 import type { NotificationPreferences } from '../../../features/notifications/notificationApi'
 import Button from '../../../shared/ui/Button'
@@ -125,31 +125,31 @@ export function PrivacySettings({ shop = false }: { shop?: boolean }) {
   }
 
   return (
-    <SettingsLayout title={shop ? 'Quyền riêng tư & dữ liệu' : 'Quyền riêng tư'} backTo={backTo} description="Chủ động quản lý những thông tin bạn chia sẻ.">
+    <SettingsLayout title={shop ? uiText('Quyền riêng tư & dữ liệu') : uiText('Quyền riêng tư')} backTo={backTo} description={uiText('Chủ động quản lý những thông tin bạn chia sẻ.')}>
       <SettingsForm backTo={backTo} primaryOnly={shop} storageKey={shop ? 'privacy' : undefined} value={privacy}
         saveDisabled={loading || saving || (!shop && (!savedPrivacy || JSON.stringify(savedPrivacy) === JSON.stringify(privacy)))} onSave={devUser ? savePrivacy : undefined}
         onCancel={!shop ? () => { if (savedPrivacy) setPrivacy(savedPrivacy); setApiError('') } : undefined}>
-        {loading && <p role="status" className={settingsCopyClass}>Đang tải cài đặt…</p>}
+        {loading && <p role="status" className={settingsCopyClass}>{uiText('Đang tải cài đặt…')}</p>}
         {apiError && (
           <p role="alert" className="text-sm font-semibold text-booking-danger">
-            {apiError}{' '}
-            {devUser && <button type="button" className="underline" onClick={() => void loadPrivacy()}>Thử lại</button>}
+            {uiText(apiError)}{' '}
+            {devUser && <button type="button" className="underline" onClick={() => void loadPrivacy()}>{uiText('Thử lại')}</button>}
           </p>
         )}
-        <SettingsCard title="Hiển thị & kết nối" description="Chọn ai có thể xem thông tin và tương tác với bạn.">
-          <AudienceField name="profile" label="Trang cá nhân" description="Ảnh đại diện, tên và phần giới thiệu." value={privacy.profile} onChange={update('profile')} />
-          <AudienceField name="posts" label="Bài đăng mới" description="Lựa chọn mặc định khi đăng bài trong cộng đồng." value={privacy.posts} onChange={update('posts')} />
-          {!shop && <AudienceField name="messages" label="Tin nhắn" description="Ai có thể gửi tin nhắn cho bạn." value={privacy.messages} onChange={update('messages')} />}
+        <SettingsCard title={uiText('Hiển thị & kết nối')} description={uiText('Chọn ai có thể xem thông tin và tương tác với bạn.')}>
+          <AudienceField name="profile" label={uiText('Trang cá nhân')} description={uiText('Ảnh đại diện, tên và phần giới thiệu.')} value={privacy.profile} onChange={update('profile')} />
+          <AudienceField name="posts" label={uiText('Bài đăng mới')} description={uiText('Lựa chọn mặc định khi đăng bài trong cộng đồng.')} value={privacy.posts} onChange={update('posts')} />
+          {!shop && <AudienceField name="messages" label={uiText('Tin nhắn')} description={uiText('Ai có thể gửi tin nhắn cho bạn.')} value={privacy.messages} onChange={update('messages')} />}
         </SettingsCard>
-        <SettingsCard title="Hồ sơ thú cưng" description="Thông tin chi tiết chỉ được chia sẻ với cơ sở khi bạn đính kèm vào lịch hẹn.">
-          <AudienceField name="pets" label="Hiển thị hồ sơ thú cưng" description="Giới hạn người xem ngoài các lịch hẹn đã đặt." value={privacy.pets} onChange={update('pets')} />
+        <SettingsCard title={uiText('Hồ sơ thú cưng')} description={uiText('Thông tin chi tiết chỉ được chia sẻ với cơ sở khi bạn đính kèm vào lịch hẹn.')}>
+          <AudienceField name="pets" label={uiText('Hiển thị hồ sơ thú cưng')} description={uiText('Giới hạn người xem ngoài các lịch hẹn đã đặt.')} value={privacy.pets} onChange={update('pets')} />
         </SettingsCard>
-        <SettingsCard title="Hoạt động & nội dung đã lưu" description="Kiểm soát ai có thể xem các mục trên trang cá nhân của bạn.">
-          <AudienceField name="savedVideos" label="Video đã lưu" description="Ai có thể xem danh sách video bạn đã lưu." value={privacy.savedVideos} onChange={update('savedVideos')} />
-          <AudienceField name="likedVideos" label="Video đã thích" description="Ai có thể xem danh sách video bạn đã thích." value={privacy.likedVideos} onChange={update('likedVideos')} />
-          <AudienceField name="savedPlaces" label="Địa điểm đã lưu" description="Ai có thể xem các địa điểm thú cưng bạn đã lưu." value={privacy.savedPlaces} onChange={update('savedPlaces')} />
+        <SettingsCard title={uiText('Hoạt động & nội dung đã lưu')} description={uiText('Kiểm soát ai có thể xem các mục trên trang cá nhân của bạn.')}>
+          <AudienceField name="savedVideos" label={uiText('Video đã lưu')} description={uiText('Ai có thể xem danh sách video bạn đã lưu.')} value={privacy.savedVideos} onChange={update('savedVideos')} />
+          <AudienceField name="likedVideos" label={uiText('Video đã thích')} description={uiText('Ai có thể xem danh sách video bạn đã thích.')} value={privacy.likedVideos} onChange={update('likedVideos')} />
+          <AudienceField name="savedPlaces" label={uiText('Địa điểm đã lưu')} description={uiText('Ai có thể xem các địa điểm thú cưng bạn đã lưu.')} value={privacy.savedPlaces} onChange={update('savedPlaces')} />
         </SettingsCard>
-        <SettingsCard title="Tài khoản đã chặn" description={`${blockedCount ? `Bạn đã chặn ${blockedCount} tài khoản.` : 'Bạn chưa chặn tài khoản nào.'} Người bị chặn không thể nhắn tin hoặc tương tác với bạn.`}>
+        <SettingsCard title={uiText('Tài khoản đã chặn')} description={uiText(`${blockedCount ? `Bạn đã chặn ${blockedCount} tài khoản.` : 'Bạn chưa chặn tài khoản nào.'} Người bị chặn không thể nhắn tin hoặc tương tác với bạn.`)}>
           <Link to={`${backTo}/privacy/blocked`} className="flex items-center gap-2 text-sm font-bold text-ink">
             {t('Quản lý người dùng đã chặn')} <ArrowRight size={15} aria-hidden="true" />
           </Link>
@@ -209,13 +209,13 @@ export function BlockedAccountsSettings({ shop = false }: { shop?: boolean }) {
   }
 
   return (
-    <SettingsLayout title="Tài khoản đã chặn" backTo={`${shop ? shopSettingsPath : settingsPath}/privacy`}>
-      <SettingsCard title="Quản lý người dùng đã chặn">
-        {loading && <p role="status" className={settingsCopyClass}>Đang tải danh sách…</p>}
+    <SettingsLayout title={uiText('Tài khoản đã chặn')} backTo={`${shop ? shopSettingsPath : settingsPath}/privacy`}>
+      <SettingsCard title={uiText('Quản lý người dùng đã chặn')}>
+        {loading && <p role="status" className={settingsCopyClass}>{uiText('Đang tải danh sách…')}</p>}
         {apiError && (
           <p role="alert" className="text-sm font-semibold text-booking-danger">
-            {apiError}{' '}
-            {devUser && <button type="button" className="underline" onClick={() => void loadBlocks()}>Thử lại</button>}
+            {uiText(apiError)}{' '}
+            {devUser && <button type="button" className="underline" onClick={() => void loadBlocks()}>{uiText('Thử lại')}</button>}
           </p>
         )}
         {devUser ? (
@@ -230,22 +230,22 @@ export function BlockedAccountsSettings({ shop = false }: { shop?: boolean }) {
                     <span className="break-words font-semibold">{account.fullName}</span>
                   </span>
                   <Button size="social" variant="outline" className="w-auto" disabled={busyId === account.id} onClick={() => void unblock(account.id)}>
-                    {busyId === account.id ? 'Đang xử lý…' : 'Bỏ chặn'}
+                    {busyId === account.id ? uiText('Đang xử lý…') : uiText('Bỏ chặn')}
                   </Button>
                 </li>
               ))}
             </ul>
-          ) : <p className={settingsCopyClass}>Bạn chưa chặn tài khoản nào.</p>)
+          ) : <p className={settingsCopyClass}>{uiText('Bạn chưa chặn tài khoản nào.')}</p>)
         ) : localAccounts.length ? (
           <ul className="flex flex-col gap-2">
             {localAccounts.map((account) => (
               <li key={account} className="flex flex-wrap items-center justify-between gap-2 text-sm">
                 <span>{findProfile(account)?.name ?? account}</span>
-                <Button size="social" variant="outline" className="w-auto" onClick={() => void unblock(account)}>Bỏ chặn</Button>
+                <Button size="social" variant="outline" className="w-auto" onClick={() => void unblock(account)}>{uiText('Bỏ chặn')}</Button>
               </li>
             ))}
           </ul>
-        ) : <p className={settingsCopyClass}>Bạn chưa chặn tài khoản nào.</p>}
+        ) : <p className={settingsCopyClass}>{uiText('Bạn chưa chặn tài khoản nào.')}</p>}
       </SettingsCard>
     </SettingsLayout>
   )
@@ -313,11 +313,11 @@ export function NotificationSettings() {
   }
 
   return (
-    <SettingsLayout title="Thông báo" description="Chọn những cập nhật bạn muốn nhận từ Pawtner.">
+    <SettingsLayout title={uiText('Thông báo')} description={uiText('Chọn những cập nhật bạn muốn nhận từ Pawtner.')}>
       <SettingsForm saveDisabled={savingPreferences || permissionBusy || !dirty}
         onSave={() => savePreferences(changes)} onCancel={() => { setChanges({}); setBrowserError('') }}>
-        {!preferences && !preferenceError && <p role="status">Đang tải cài đặt…</p>}
-        {preferenceError && <p role="alert">{preferenceError} <button type="button" className="underline" onClick={retryPreferences}>Thử lại</button></p>}
+        {!preferences && !preferenceError && <p role="status">{uiText('Đang tải cài đặt…')}</p>}
+        {preferenceError && <p role="alert">{uiText(preferenceError)} <button type="button" className="underline" onClick={retryPreferences}>{uiText('Thử lại')}</button></p>}
         {notificationGroups.map(({ title, description, rows }) => (
           <SettingsCard key={title} title={title} description={description}>
             {rows.map(([key, label, hint]) => {
@@ -347,17 +347,17 @@ export function NotificationSettings() {
             })}
           </SettingsCard>
         ))}
-        {preferences?.pushEnabled && browserPermission !== 'granted' && <p className={settingsCopyClass}>Trình duyệt hiện tại chưa cấp quyền thông báo. Bật quyền trong cài đặt trang web rồi thử lại.</p>}
-        {browserError && <p role="alert" className="text-sm text-booking-danger">{browserError}</p>}
-        {!emailVerified && <p className={settingsCopyClass}>Để nhận qua email, hãy <Link to={`${settingsPath}/edit-profile`} className="underline">xác minh email của bạn</Link>.</p>}
+        {preferences?.pushEnabled && browserPermission !== 'granted' && <p className={settingsCopyClass}>{uiText('Trình duyệt hiện tại chưa cấp quyền thông báo. Bật quyền trong cài đặt trang web rồi thử lại.')}</p>}
+        {browserError && <p role="alert" className="text-sm text-booking-danger">{uiText(browserError)}</p>}
+        {!emailVerified && <p className={settingsCopyClass}>{uiText('Để nhận qua email, hãy ')}<Link to={`${settingsPath}/edit-profile`} className="underline">{uiText('xác minh email của bạn')}</Link>.</p>}
       </SettingsForm>
     </SettingsLayout>
   )
 }
 
 const languages = [
-  { code: 'vi', label: 'Tiếng Việt', translation: 'Vietnamese' },
-  { code: 'en', label: 'English', translation: 'Tiếng Anh' },
+  { code: 'vi', label: 'Tiếng Việt' },
+  { code: 'en', label: 'Tiếng Anh' },
 ] as const
 
 export function LanguageSettings() {
@@ -393,20 +393,19 @@ export function LanguageSettings() {
   }
 
   return (
-    <SettingsLayout title="Ngôn ngữ" description="Chọn ngôn ngữ hiển thị phù hợp với bạn.">
-      <SettingsForm saveLabel="Áp dụng ngôn ngữ" saveDisabled={loading || saving || language === accountLanguage} onSave={save} onCancel={() => setSelected(null)}>
-        {loading && !error && <p role="status">Đang tải ngôn ngữ…</p>}
-        {error && <p role="alert">{error} <button type="button" className="underline" onClick={() => { setError(''); setVersion((v) => v + 1) }}>Thử lại</button></p>}
-        <SettingsCard title="Ngôn ngữ hiển thị" description="Chọn ngôn ngữ dùng cho menu, thông báo và các hướng dẫn trong Pawtner.">
+    <SettingsLayout title={uiText('Ngôn ngữ')} description={uiText('Chọn ngôn ngữ hiển thị phù hợp với bạn.')}>
+      <SettingsForm saveLabel={uiText('Áp dụng ngôn ngữ')} saveDisabled={loading || saving || language === accountLanguage} onSave={save} onCancel={() => setSelected(null)} keepOnPage>
+        {loading && !error && <p role="status">{uiText('Đang tải ngôn ngữ…')}</p>}
+        {error && <p role="alert">{uiText(error)} <button type="button" className="underline" onClick={() => { setError(''); setVersion((v) => v + 1) }}>{uiText('Thử lại')}</button></p>}
+        <SettingsCard title={uiText('Ngôn ngữ hiển thị')} description={uiText('Chọn ngôn ngữ dùng cho menu, thông báo và các hướng dẫn trong Pawtner.')}>
           <fieldset className="flex flex-col gap-4">
-            <legend className="sr-only">Ngôn ngữ hiển thị</legend>
-            {languages.map(({ code, label, translation }) => (
-              <label key={code} className="flex cursor-pointer items-center gap-4 rounded-field border border-auth-line p-4 focus-within:outline focus-within:outline-amber has-[:checked]:border-amber has-[:checked]:bg-auth-tab">
+            <legend className="sr-only">{uiText('Ngôn ngữ hiển thị')}</legend>
+            {languages.map(({ code, label }) => (
+              <label key={code} className="flex min-h-[76px] cursor-pointer items-center gap-4 rounded-field border border-auth-line p-4 focus-within:outline focus-within:outline-amber has-[:checked]:border-amber has-[:checked]:bg-auth-tab">
                 <input type="radio" name="language" className="peer sr-only" checked={language === code} disabled={loading || saving} onChange={() => setSelected(code)} />
                 <span aria-hidden="true" className="grid size-5 shrink-0 place-items-center rounded-full border border-field-placeholder bg-white before:size-2.5 before:rounded-full before:bg-transparent peer-checked:border-booking-accent peer-checked:before:bg-amber" />
                 <span className="flex flex-col gap-1">
-                  <strong className="text-[15px] text-cocoa">{label}</strong>
-                  <span className={settingsCopyClass}>{translation}</span>
+                  <strong className="text-[15px] text-cocoa">{uiText(label)}</strong>
                 </span>
               </label>
             ))}

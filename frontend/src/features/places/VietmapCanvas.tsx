@@ -1,3 +1,4 @@
+import { uiText } from '../settings/accountLanguage'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { Map as Vietmap, Marker } from '@vietmap/vietmap-gl-js'
 import '@vietmap/vietmap-gl-js/dist/vietmap-gl.css'
@@ -111,7 +112,7 @@ export default function VietmapCanvas({ points, center, zoom = 13, focus, editab
   }, [map, sdk, points, editable])
 
   const message = tileKey ? status : 'Bản đồ VIETMAP chưa được cấu hình.'
-  return <section className={`relative min-h-40 overflow-hidden rounded-field bg-search-surface ${className ?? ''}`} aria-label="Bản đồ VIETMAP">
+  return <section className={`relative min-h-40 overflow-hidden rounded-field bg-search-surface ${className ?? ''}`} aria-label={uiText('Bản đồ VIETMAP')}>
     <div ref={node} style={{ position: 'absolute', inset: 0 }} />
     {message && <p role="status" className="pointer-events-none absolute left-1/2 top-1/2 w-max max-w-[85%] -translate-x-1/2 -translate-y-1/2 rounded bg-white p-2 text-center text-xs text-muted shadow-sm">
       {message}

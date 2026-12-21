@@ -1,3 +1,4 @@
+import { uiText } from '../../../features/settings/accountLanguage'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import authBack from '../../../assets/auth-back.svg'
@@ -25,10 +26,10 @@ export function RecoveryLayout({ step, title, icon, backState, description, chil
     <AuthLayout screen="recovery">
       <section aria-labelledby="recovery-title" className="auth-recovery">
         <div className="auth-recovery-nav">
-          <Link to={to} state={backState} aria-label={label}>
+          <Link to={to} state={backState} aria-label={uiText(label)}>
             <img src={authBack} width={20} height={20} alt="" />
           </Link>
-          <span>Khôi phục tài khoản</span>
+          <span>{uiText('Khôi phục tài khoản')}</span>
         </div>
         <div className="auth-recovery-heading">
           <div className="grid grid-cols-3 gap-1.5" aria-hidden="true">
@@ -36,7 +37,7 @@ export function RecoveryLayout({ step, title, icon, backState, description, chil
               <span key={segment} className={`h-1 rounded-sm ${segment <= step ? 'bg-caramel' : 'bg-auth-line'}`} />
             ))}
           </div>
-          <p className="auth-step">BƯỚC {step} / 3</p>
+          <p className="auth-step">{uiText('BƯỚC ')}{step} / 3</p>
           <div className="auth-recovery-icon">
             <img src={icon} width={36} height={36} alt="" />
           </div>

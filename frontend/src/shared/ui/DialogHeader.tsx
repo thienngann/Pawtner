@@ -1,3 +1,4 @@
+import { uiText } from '../../features/settings/accountLanguage'
 import { X } from 'lucide-react'
 import type { ReactNode } from 'react'
 
@@ -20,7 +21,7 @@ export default function DialogHeader({ title, titleId, onClose, centered = false
         <button
           type="button"
           autoFocus={autoFocus}
-          aria-label="Đóng"
+          aria-label={uiText('Đóng')}
           onClick={onClose}
           className="grid size-10 shrink-0 place-items-center rounded-pill focus-visible:outline-amber"
         >

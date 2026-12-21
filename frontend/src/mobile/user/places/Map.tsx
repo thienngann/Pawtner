@@ -1,3 +1,4 @@
+import { accountLocale, uiText } from '../../../features/settings/accountLanguage'
 import { useSavedPlaces } from '../../../features/places/savedPlaces'
 import ShopFinder from '../../shared/search/ShopFinder'
 import { ChevronDown, ChevronUp, Funnel, Heart, Menu, Star } from 'lucide-react'
@@ -64,19 +65,18 @@ function MapFilters({ filters, query, desktop, savedPlaces, onApply, onClose }: 
       onReset={() => { setDraft(resetFilters); setDraftQuery('') }}
       onApply={() => onApply(draft, draftQuery)}
       afterActions={<>
-        <h3 className="mx-4 mt-1 border-t border-auth-line pt-3 text-[15px] font-bold lg:text-base">Địa điểm đã lưu</h3>
+        <h3 className="mx-4 mt-1 border-t border-auth-line pt-3 text-[15px] font-bold lg:text-base">{uiText('Địa điểm đã lưu')}</h3>
         {savedPlaces}
       </>}
     >
       <div className="px-4 max-lg:[&_input]:text-[13px]">
-        <SearchBar value={draftQuery} onChange={setDraftQuery} onClear={() => setDraftQuery('')} placeholder="Tìm địa điểm" asField compact={!desktop} />
+        <SearchBar value={draftQuery} onChange={setDraftQuery} onClear={() => setDraftQuery('')} placeholder={uiText('Tìm địa điểm')} asField compact={!desktop} />
       </div>
       <fieldset className="min-w-0">
-        <legend className="mb-2 px-4 text-sm font-bold">Loại địa điểm</legend>
+        <legend className="mb-2 px-4 text-sm font-bold">{uiText('Loại địa điểm')}</legend>
         <div className="flex flex-wrap gap-1.5 px-3 [&_label]:text-[13px] [&_label>span]:h-7 [&_label>span]:px-2.5 lg:[&_label>span]:h-8">
           <FilterChip type="checkbox" name="map-place-type" value="all" checked={draft.types.length === 0} onChange={() => setDraft((current) => ({ ...current, types: [] }))}>
-            Tất cả
-          </FilterChip>
+            {uiText('Tất cả')}</FilterChip>
           {shopMapTypes.map((type) => (
             <FilterChip key={type} type="checkbox" name="map-place-type" value={type} checked={draft.types.includes(type)} onChange={() => toggleType(type)}>
               {type}
@@ -85,7 +85,7 @@ function MapFilters({ filters, query, desktop, savedPlaces, onApply, onClose }: 
         </div>
       </fieldset>
       <fieldset className="min-w-0 px-2">
-        <legend className="mb-2 px-2 text-sm font-bold">Khoảng cách</legend>
+        <legend className="mb-2 px-2 text-sm font-bold">{uiText('Khoảng cách')}</legend>
         <div className="grid grid-cols-5 gap-1">
           {distances.map((distance, index) => (
             <label key={distance} className="flex min-w-0 cursor-pointer flex-col justify-end gap-1.5">
@@ -100,7 +100,7 @@ function MapFilters({ filters, query, desktop, savedPlaces, onApply, onClose }: 
         </div>
       </fieldset>
       <fieldset className="px-2">
-        <legend className="mb-2 text-sm font-bold">Đánh giá tối thiểu</legend>
+        <legend className="mb-2 text-sm font-bold">{uiText('Đánh giá tối thiểu')}</legend>
         <div className="flex pl-1 text-cocoa">
           {[1, 2, 3, 4, 5].map((rating) => (
             <label key={rating} className="cursor-pointer py-0.5">
@@ -136,7 +136,7 @@ function MapShopList({ shops, onSelect, onRemove }: {
   onRemove?: (shop: ShopSummary) => void
 }) {
   return shops.length === 0 ? <p role="status" className="px-4 py-3 text-sm text-muted">
-    {onRemove ? 'Bạn chưa lưu địa điểm nào.' : 'Không tìm thấy địa điểm phù hợp.'}
+    {onRemove ? uiText('Bạn chưa lưu địa điểm nào.') : uiText('Không tìm thấy địa điểm phù hợp.')}
   </p> : <ul className="divide-y divide-auth-line border-t border-auth-line">
     {shops.map((shop) => <li key={shop.id} className="flex items-center">
       <button type="button" onClick={() => onSelect(shop)} className="flex min-w-0 flex-1 items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-auth-cream/40 active:bg-auth-cream/70 focus-visible:outline-amber">
@@ -144,12 +144,12 @@ function MapShopList({ shops, onSelect, onRemove }: {
           <strong className="block break-words text-sm text-ink">{shop.name}</strong>
           {shop.address && <span className="block break-words">{shop.address}</span>}
           {shop.averageRating !== null && <span className="mt-1 flex items-center gap-1">
-            <Star size={13} className="fill-cocoa text-cocoa" aria-hidden="true" />{shop.averageRating.toLocaleString('vi-VN')} ({shop.reviewCount})
+            <Star size={13} className="fill-cocoa text-cocoa" aria-hidden="true" />{shop.averageRating.toLocaleString(accountLocale())} ({shop.reviewCount})
           </span>}
         </span>
         {shop.imageUrl && <img src={shop.imageUrl} alt="" className="size-[72px] shrink-0 rounded-xl object-cover" />}
       </button>
-      {onRemove && <button type="button" aria-label={`Bỏ lưu ${shop.name}`} className="mr-2 grid size-9 place-items-center rounded-full text-cocoa transition-colors hover:bg-auth-cream active:scale-95" onClick={() => onRemove(shop)}>
+      {onRemove && <button type="button" aria-label={uiText(`Bỏ lưu ${shop.name}`)} className="mr-2 grid size-9 place-items-center rounded-full text-cocoa transition-colors hover:bg-auth-cream active:scale-95" onClick={() => onRemove(shop)}>
         <Heart size={17} fill="currentColor" aria-hidden="true" />
       </button>}
     </li>)}
@@ -222,29 +222,29 @@ function ShopMap({ user }: { user?: string }) {
   }
 
   const savedPlaces = user ? <MapShopList shops={shops.filter(isSaved)} onSelect={(shop) => { select(shop); setPanel(null) }} onRemove={(shop) => void toggleSave(shop)} />
-    : <p className="px-4 py-3 text-sm text-muted">Đăng nhập để lưu địa điểm.</p>
-  const searchBar = <><SearchBar value={query} onChange={search} placeholder="Tìm địa điểm" onClear={() => search('')} compact={!desktop}
+    : <p className="px-4 py-3 text-sm text-muted">{uiText('Đăng nhập để lưu địa điểm.')}</p>
+  const searchBar = <><SearchBar value={query} onChange={search} placeholder={uiText('Tìm địa điểm')} onClear={() => search('')} compact={!desktop}
     onSubmit={(event) => { event.preventDefault(); setFocusRequest((current) => current + 1) }} /><ShopFinder initialName={query} desktop={desktop} /></>
   const controls = <>
     <Button size="compact" variant="outline"
       className={`gap-1.5 px-3.5 shadow-sm ${panel === 'filter' || hasActiveFilters ? '!border-amber !bg-auth-cream !text-cocoa' : ''}`}
       aria-expanded={panel === 'filter'} onClick={() => setPanel(panel === 'filter' ? null : 'filter')}>
       <Funnel size={15} aria-hidden="true" />
-      <span>Bộ lọc</span>
+      <span>{uiText('Bộ lọc')}</span>
       {hasActiveFilters && <span aria-hidden="true" className="size-1.5 rounded-full bg-amber" />}
     </Button>
     <Button size="compact" variant="outline"
       className={`gap-1.5 px-3.5 shadow-sm ${panel === 'saved' ? '!border-amber !bg-auth-cream !text-cocoa' : ''}`}
       aria-expanded={panel === 'saved'} onClick={() => setPanel(panel === 'saved' ? null : 'saved')}>
       <Heart size={15} fill={panel === 'saved' ? 'currentColor' : 'none'} aria-hidden="true" />
-      <span>Đã lưu</span>
+      <span>{uiText('Đã lưu')}</span>
     </Button>
   </>
   const panelContent = panel === 'filter' ? <MapFilters filters={filters} query={query} desktop={desktop} savedPlaces={savedPlaces}
     onApply={(next, nextQuery) => { setFilters(next); search(nextQuery); setPanel(null); setFocusRequest((current) => current + 1) }}
-    onClose={() => setPanel(null)} /> : panel === 'saved' ? <BottomSheet title="Địa điểm đã lưu" desktop={desktop} nonModal={desktop}
+    onClose={() => setPanel(null)} /> : panel === 'saved' ? <BottomSheet title={uiText('Địa điểm đã lưu')} desktop={desktop} nonModal={desktop}
     className={desktop ? 'rounded-hero' : undefined} onClose={() => setPanel(null)}>
-      {savedPlaces}{saveError && <p role="alert" className="p-2 text-sm text-booking-danger">{saveError}</p>}
+      {savedPlaces}{saveError && <p role="alert" className="p-2 text-sm text-booking-danger">{uiText(saveError)}</p>}
     </BottomSheet> : null
 
   function cycleResultsSnap() {
@@ -294,8 +294,8 @@ function ShopMap({ user }: { user?: string }) {
     {desktop ? <div className="absolute left-3 top-3 z-[22] flex w-[460px] items-center gap-2">
       <div className="min-w-0 flex-1">{searchBar}</div>{controls}
       {panelContent && <div className={`absolute left-0 top-full mt-2 ${panel === 'saved' ? 'w-[calc(var(--map-details-width)-1.5rem)]' : 'w-[420px]'}`}>{panelContent}</div>}
-    </div> : <PageHeader title="Bản đồ"><div className="flex items-center gap-2 pb-2">{searchBar}
-      <button type="button" aria-label="Tùy chọn bản đồ" aria-expanded={menu} onClick={() => setMenu(!menu)}
+    </div> : <PageHeader title={uiText('Bản đồ')}><div className="flex items-center gap-2 pb-2">{searchBar}
+      <button type="button" aria-label={uiText('Tùy chọn bản đồ')} aria-expanded={menu} onClick={() => setMenu(!menu)}
         className={`relative grid size-10 shrink-0 place-items-center rounded-full border transition-all duration-150 active:scale-95 focus-visible:outline-amber ${menu || hasActiveFilters ? 'border-amber bg-auth-cream text-cocoa' : 'border-auth-line bg-white text-ink hover:bg-search-surface'}`}>
         <Menu size={20} aria-hidden="true" />
         {hasActiveFilters && <span aria-hidden="true" className="absolute right-1.5 top-1.5 size-2 rounded-full bg-amber" />}
@@ -308,14 +308,14 @@ function ShopMap({ user }: { user?: string }) {
       {!selected && (Boolean(keyword) || !vietmapTileKey || !points.length || request.status !== 'ready') &&
         <section
           ref={resultsRef}
-          aria-label="Kết quả tìm địa điểm"
+          aria-label={uiText('Kết quả tìm địa điểm')}
           style={desktop ? undefined : { height: mobileResultsHeight }}
           className={`order-last flex shrink-0 flex-col bg-white lg:order-first lg:h-auto lg:w-[min(38vw,370px)] lg:border-r lg:border-t-0 lg:pt-[60px] ${desktop ? '' : `rounded-t-[24px] border-t border-auth-line shadow-[0_-8px_24px_rgba(0,0,0,0.06)] ${resultsDragHeight === undefined ? 'transition-[height] duration-300 ease-out motion-reduce:transition-none' : 'transition-none'}`}`}
         >
           {!desktop && (
             <button
               type="button"
-              aria-label={resultsSnap === 'full' ? 'Thu gọn kết quả tìm kiếm' : 'Kéo hoặc nhấn để đổi chiều cao kết quả tìm kiếm'}
+              aria-label={resultsSnap === 'full' ? uiText('Thu gọn kết quả tìm kiếm') : uiText('Kéo hoặc nhấn để đổi chiều cao kết quả tìm kiếm')}
               aria-expanded={resultsSnap === 'full'}
               onClick={(event) => {
                 if (event.detail === 0 || !suppressResultsToggle.current) cycleResultsSnap()
@@ -331,7 +331,7 @@ function ShopMap({ user }: { user?: string }) {
           )}
           <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-2.5 pt-1 lg:py-3">
             <div className="flex items-center gap-2">
-              <h2 className="text-base font-bold">Kết quả tìm kiếm</h2>
+              <h2 className="text-base font-bold">{uiText('Kết quả tìm kiếm')}</h2>
               {request.status === 'ready' && (
                 <span className="rounded-pill bg-auth-cream px-2 py-0.5 text-xs font-bold text-cocoa tabular-nums">
                   {visible.length}
@@ -341,7 +341,7 @@ function ShopMap({ user }: { user?: string }) {
             {!desktop && (
               <button
                 type="button"
-                aria-label={resultsSnap === 'full' ? 'Thu gọn danh sách' : 'Mở rộng danh sách'}
+                aria-label={resultsSnap === 'full' ? uiText('Thu gọn danh sách') : uiText('Mở rộng danh sách')}
                 onClick={cycleResultsSnap}
                 className="grid size-8 place-items-center rounded-full border border-auth-line bg-white text-cocoa transition-all hover:bg-auth-cream active:scale-95 focus-visible:outline-amber"
               >
@@ -350,9 +350,9 @@ function ShopMap({ user }: { user?: string }) {
             )}
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-            {request.status === 'loading' ? <p role="status" className="p-4 text-sm">Đang tải cửa hàng…</p> :
+            {request.status === 'loading' ? <p role="status" className="p-4 text-sm">{uiText('Đang tải cửa hàng…')}</p> :
               request.status === 'error' ? <p role="alert" className="p-4 text-sm">{request.message}</p> :
-                !shops.length ? <p role="status" className="px-4 py-3 text-sm text-muted">Chưa có cửa hàng công khai.</p> :
+                !shops.length ? <p role="status" className="px-4 py-3 text-sm text-muted">{uiText('Chưa có cửa hàng công khai.')}</p> :
                   <MapShopList shops={visible} onSelect={select} />}
           </div>
         </section>}

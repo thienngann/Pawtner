@@ -1,3 +1,4 @@
+import { accountLocale, uiText } from '../../../features/settings/accountLanguage'
 import { useSavedPlaces } from '../../../features/places/savedPlaces'
 import { PlaceSaveButton } from '../profile/SavedPlaceList'
 import ShopFinder from './ShopFinder'
@@ -99,7 +100,7 @@ function ResultProfile({ name, image, initials, shopId, userId, desktop, to, sea
   return (
     <section className={desktop ? 'search-profile-card' : 'px-3.5'}>
       <div className={`${desktop ? '' : 'mt-2 '}flex items-center gap-2.5 pr-1.5`}>
-        <Link to={to ?? accountProfile(name)} state={linkState} aria-label={`Xem hồ sơ ${name}`} className="shrink-0 rounded-full focus-visible:outline-amber">
+        <Link to={to ?? accountProfile(name)} state={linkState} aria-label={uiText(`Xem hồ sơ ${name}`)} className="shrink-0 rounded-full focus-visible:outline-amber">
           {image ? (
             <img src={image} alt="" className={`${desktop ? 'size-14' : 'size-[45px]'} rounded-full ${usePlaceholder && !desktop ? 'bg-auth-tab object-contain p-2' : 'object-cover'}`} />
           ) : (
@@ -115,14 +116,14 @@ function ResultProfile({ name, image, initials, shopId, userId, desktop, to, sea
         <button
           type="button"
           disabled={alreadyFriend || pending}
-          aria-label={isShop ? `Theo dõi ${name}` : alreadyFriend || pending ? undefined : `Kết bạn với ${name}`}
+          aria-label={isShop ? uiText(`Theo dõi ${name}`) : alreadyFriend || pending ? undefined : uiText(`Kết bạn với ${name}`)}
           aria-haspopup={userId && !alreadyFriend && !pending ? 'dialog' : undefined}
           aria-pressed={isShop ? active : alreadyFriend || pending}
           onClick={handleAction}
           className="desktop-action inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-pill border border-transparent bg-amber px-3.5 text-sm font-bold text-white transition-colors hover:brightness-95 aria-pressed:border-amber aria-pressed:bg-auth-cream aria-pressed:text-cocoa disabled:opacity-80"
         >
           {actionIcon}
-          {isShop ? (active ? 'Đang theo dõi' : 'Theo dõi') : alreadyFriend ? 'Bạn bè' : pending ? 'Đã gửi lời mời' : 'Kết bạn'}
+          {isShop ? (active ? uiText('Đang theo dõi') : uiText('Theo dõi')) : alreadyFriend ? uiText('Bạn bè') : pending ? uiText('Đã gửi lời mời') : uiText('Kết bạn')}
         </button>
         {shopId && <PlaceSaveButton id={shopId} name={name} saved={saved} />}
       </div>
@@ -245,7 +246,7 @@ export default function SearchContent({ desktop, autoFocus = false, panel = fals
   const filterButton = query && (
     <button
       type="button"
-      aria-label="Bộ lọc"
+      aria-label={uiText('Bộ lọc')}
       aria-haspopup="dialog"
       aria-expanded={filterOpen}
       onClick={() => setFilterOpen((open) => !open)}
@@ -258,9 +259,9 @@ export default function SearchContent({ desktop, autoFocus = false, panel = fals
   const mobileHeader = !desktop && (
     <header className="flex items-center gap-1.5 px-2.5 pt-1.5 text-black">
         {query ? (
-          <button type="button" aria-label="Quay lại" className="grid h-[30px] w-[22px] shrink-0 place-items-center" onClick={clearSearch}><ChevronLeft size={24} /></button>
+          <button type="button" aria-label={uiText('Quay lại')} className="grid h-[30px] w-[22px] shrink-0 place-items-center" onClick={clearSearch}><ChevronLeft size={24} /></button>
         ) : (
-          <Link to="/home" aria-label="Về trang chủ" className="grid h-[30px] w-[18px] shrink-0 place-items-center"><ChevronLeft size={24} /></Link>
+          <Link to="/home" aria-label={uiText('Về trang chủ')} className="grid h-[30px] w-[18px] shrink-0 place-items-center"><ChevronLeft size={24} /></Link>
         )}
         {searchBar}
         {filterButton}
@@ -271,17 +272,17 @@ export default function SearchContent({ desktop, autoFocus = false, panel = fals
       <div className="px-3.5 py-2"><ShopFinder initialName={draft.trim()} desktop={desktop} /></div>
       {query ? (
         <>
-          {desktop && <h1 className="sr-only">Kết quả tìm kiếm cho {query}</h1>}
+          {desktop && <h1 className="sr-only">{uiText('Kết quả tìm kiếm cho ')}{query}</h1>}
           <div className={desktop ? 'desktop-search-toolbar' : undefined}>
-            <UnderlineTabs label="Loại kết quả" items={categories} selected={category} onChange={setCategory} className="mt-3" />
+            <UnderlineTabs label={uiText('Loại kết quả')} items={categories} selected={category} onChange={setCategory} className="mt-3" />
             {desktop && filterButton}
           </div>
           <div className={`mt-2.5 flex flex-col gap-4 ${desktop ? 'desktop-search-results' : ''}`}>
-            {loading && <p role="status" className="px-3.5 text-sm">Đang tìm kiếm…</p>}
-            {searchError && <p role="alert" className="px-3.5 text-sm text-booking-danger">{searchError}</p>}
+            {loading && <p role="status" className="px-3.5 text-sm">{uiText('Đang tìm kiếm…')}</p>}
+            {searchError && <p role="alert" className="px-3.5 text-sm text-booking-danger">{uiText(searchError)}</p>}
             {!loading && !searchError && searchUsers && matchingUsers.length > 0 && (
               <div className="flex flex-col gap-1.5">
-                <h2 className={`${desktop && !panel ? '' : 'px-3.5 '}text-sm font-bold`}>Người dùng</h2>
+                <h2 className={`${desktop && !panel ? '' : 'px-3.5 '}text-sm font-bold`}>{uiText('Người dùng')}</h2>
                 <div className={desktop && !panel ? 'search-profile-list' : 'flex flex-col gap-2'}>
                   {matchingUsers.map((user) => (
                     <ResultProfile
@@ -295,7 +296,7 @@ export default function SearchContent({ desktop, autoFocus = false, panel = fals
                       requestSent={user.requestSent}
                       alreadyFriend={user.isFriend}
                     >
-                      <span>{user.followerCount.toLocaleString('vi-VN')} Follower · {user.likesCount.toLocaleString('vi-VN')} Lượt thích</span>
+                      <span>{user.followerCount.toLocaleString(accountLocale())} {uiText('Follower')} · {user.likesCount.toLocaleString(accountLocale())} {uiText('Lượt thích')}</span>
                     </ResultProfile>
                   ))}
                 </div>
@@ -303,7 +304,7 @@ export default function SearchContent({ desktop, autoFocus = false, panel = fals
             )}
             {!loading && !searchError && searchShops && matchingShops.length > 0 && (
               <div className="flex flex-col gap-1.5">
-                <h2 className={`${desktop && !panel ? '' : 'px-3.5 '}text-sm font-bold`}>Cửa hàng</h2>
+                <h2 className={`${desktop && !panel ? '' : 'px-3.5 '}text-sm font-bold`}>{uiText('Cửa hàng')}</h2>
                 <div className={desktop && !panel ? 'search-profile-list' : 'flex flex-col gap-2'}>
                   {matchingShops.map((shop) => (
                     <ResultProfile key={shop.id} desktop={desktop} name={shop.name} image={shop.imageUrl ?? (desktop ? searchShop : pawPrint)}
@@ -313,7 +314,7 @@ export default function SearchContent({ desktop, autoFocus = false, panel = fals
                       {typeof shop.averageRating === 'number' && (
                         <span className="flex items-center gap-1">
                           <Star size={12} className="fill-cocoa text-cocoa" aria-hidden="true" />
-                          <strong>{shop.averageRating.toLocaleString('vi-VN', { minimumFractionDigits: 1 })}</strong>
+                          <strong>{shop.averageRating.toLocaleString(accountLocale(), { minimumFractionDigits: 1 })}</strong>
                           <span>({shop.reviewCount})</span>
                         </span>
                       )}
@@ -327,7 +328,7 @@ export default function SearchContent({ desktop, autoFocus = false, panel = fals
             {!loading && !searchError && searchVideos && (videos.length > 0 || (category === 'Video' && hasFilters)) && (
               <section className={desktop ? 'desktop-search-videos' : matchingShops.length > 0 || matchingUsers.length > 0 ? 'pt-1' : undefined}>
                 <h2 className={desktop ? 'sr-only' : 'mb-2.5 px-3.5 text-sm font-bold'}>Video</h2>
-                {videos.length === 0 && <p role="status" className="px-3.5 text-sm">Không có video phù hợp với bộ lọc.</p>}
+                {videos.length === 0 && <p role="status" className="px-3.5 text-sm">{uiText('Không có video phù hợp với bộ lọc.')}</p>}
                 <div className={desktop ? 'search-video-grid' : 'grid grid-cols-3 gap-0.5'}>
                   {videos.map((post, gridIdx) => {
                     const feedItem = toFeedItem(post)
@@ -335,7 +336,7 @@ export default function SearchContent({ desktop, autoFocus = false, panel = fals
                       <article key={post.id} className="search-video-card">
                         <button type="button" className="search-video-cover" aria-label={`Xem video: ${feedItem.mediaAlt}`} onClick={() => setViewerIndex(gridIdx)}>
                           <img src={feedItem.media} alt={feedItem.mediaAlt} loading="lazy" />
-                          <span className="search-video-likes"><Heart size={15} aria-hidden="true" />{post.likes.toLocaleString('vi-VN')}</span>
+                          <span className="search-video-likes"><Heart size={15} aria-hidden="true" />{post.likes.toLocaleString(accountLocale())}</span>
                         </button>
                         <p className="search-video-caption" title={post.caption}>{post.caption}</p>
                         <div className="search-video-meta">
@@ -358,7 +359,7 @@ export default function SearchContent({ desktop, autoFocus = false, panel = fals
                       >
                         <img src={feedItem.media} alt={feedItem.mediaAlt} className="col-start-1 row-start-1 h-0 min-h-full w-full object-cover" />
                         <span className="col-start-1 row-start-1 flex items-center gap-0.5 self-end bg-gradient-to-t from-black/50 to-transparent px-2 pb-2 pt-3 text-xs font-bold">
-                          {desktop ? <img src={searchPlay} alt="" /> : <Play size={12} fill="currentColor" strokeWidth={0} />} {post.likes.toLocaleString('vi-VN')}
+                          {desktop ? <img src={searchPlay} alt="" /> : <Play size={12} fill="currentColor" strokeWidth={0} />} {post.likes.toLocaleString(accountLocale())}
                         </span>
                       </button>
                     )
@@ -367,13 +368,13 @@ export default function SearchContent({ desktop, autoFocus = false, panel = fals
               </section>
             )}
             {!loading && !searchError && !matchingUsers.length && !matchingShops.length && !videos.length && !(category === 'Video' && hasFilters) && (
-              <p role="status" className="px-3.5 text-sm">Không tìm thấy kết quả.</p>
+              <p role="status" className="px-3.5 text-sm">{uiText('Không tìm thấy kết quả.')}</p>
             )}
           </div>
         </>
       ) : recent.length > 0 && (
         <section className={panel ? 'mt-1 px-4 text-black' : 'mt-2.5 px-4 text-black'}>
-          <h1 className={panel ? 'text-[13px] font-bold text-muted' : 'text-sm font-bold text-muted'}>Gần đây</h1>
+          <h1 className={panel ? 'text-[13px] font-bold text-muted' : 'text-sm font-bold text-muted'}>{uiText('Gần đây')}</h1>
           <ul className={panel ? 'mt-2 flex flex-col gap-1.5' : 'mt-2.5 flex flex-col gap-2'}>
             {recent.map((item) => (
               <li key={item} className="flex items-center gap-2">
@@ -383,10 +384,10 @@ export default function SearchContent({ desktop, autoFocus = false, panel = fals
                   </span>
                   <span className="min-w-0">
                     <span className={`block truncate font-semibold leading-4 ${panel ? 'text-[13.5px]' : 'text-sm'}`}>{item}</span>
-                    <span className="mt-0.5 block text-[11px] leading-3.5 text-muted">{matchesProfile(item) ? 'Trang cá nhân' : 'Thông tin'}</span>
+                    <span className="mt-0.5 block text-[11px] leading-3.5 text-muted">{matchesProfile(item) ? uiText('Trang cá nhân') : uiText('Thông tin')}</span>
                   </span>
                 </button>
-                <button type="button" aria-label={`Xóa ${item} khỏi tìm kiếm gần đây`} onClick={() => {
+                <button type="button" aria-label={uiText(`Xóa ${item} khỏi tìm kiếm gần đây`)} onClick={() => {
                   const next = recent.filter((entry) => entry !== item)
                   setRecent(next)
                   saveRecentSearches(next)

@@ -1,10 +1,11 @@
+import { uiText, accountLocale } from '../../../features/settings/accountLanguage'
 import { FileText, Image as ImageIcon, Paperclip } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import DialogHeader from '../../../shared/ui/DialogHeader'
 import { chatAttachmentName, chatAttachmentUrl } from '../../../features/chat/chatMessages'
 import type { ChatAttachment, RemoteChatAttachment } from '../../../features/chat/chatMessages'
 
-const fileNumber = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 })
+const fileNumber = new Intl.NumberFormat(accountLocale(), { maximumFractionDigits: 1 })
 
 function formatFileSize(size: number) {
   if (size < 1000) return `${size} B`
@@ -37,7 +38,7 @@ function ChatAttachmentDownload({ attachment }: { attachment: ChatAttachment }) 
   const size = local ? attachment.file.size : attachment.size
 
   return (
-    <a ref={ref} href={local ? undefined : chatAttachmentUrl(attachment.id)} download={name} aria-label={`Tải xuống ${name}`} className="flex min-w-0 items-center gap-2 rounded-field bg-search-surface px-3 py-2.5 text-sm text-cocoa focus-visible:outline-amber">
+    <a ref={ref} href={local ? undefined : chatAttachmentUrl(attachment.id)} download={name} aria-label={uiText(`Tải xuống ${name}`)} className="flex min-w-0 items-center gap-2 rounded-field bg-search-surface px-3 py-2.5 text-sm text-cocoa focus-visible:outline-amber">
       <FileText size={20} className="shrink-0" aria-hidden="true" />
       <span className="min-w-0">
         <span className="block break-words font-bold">{name}</span>
@@ -74,7 +75,7 @@ export function ChatAttachmentItem({ attachment, thumbnail = false }: { attachme
 
   return (
     <>
-      <button type="button" aria-label={`Xem ảnh ${chatAttachmentName(attachment)}`} onClick={() => setOpen(true)} className={`${thumbnail ? 'w-full' : 'w-[240px] max-w-full'} block overflow-hidden rounded-field bg-search-surface focus-visible:outline-amber`}>
+      <button type="button" aria-label={uiText(`Xem ảnh ${chatAttachmentName(attachment)}`)} onClick={() => setOpen(true)} className={`${thumbnail ? 'w-full' : 'w-[240px] max-w-full'} block overflow-hidden rounded-field bg-search-surface focus-visible:outline-amber`}>
         <ChatAttachmentImage source={'file' in attachment ? attachment.file : attachment} decorative className={`aspect-[4/3] w-full ${thumbnail ? 'object-cover' : 'object-contain'}`} />
       </button>
       {open && <ChatImageDialog attachment={attachment} onClose={() => setOpen(false)} />}
@@ -98,10 +99,10 @@ function SharedAttachmentSection({ attachments, kind, desktop }: { attachments: 
       </button>
       <div id={listId} hidden={!expanded && items.length === 0}>
         {items.length > 0 ? (
-          <ul aria-label={`${title} đã chia sẻ`} className={image ? 'grid grid-cols-3 gap-2' : 'grid gap-2'}>
+          <ul aria-label={uiText(`${title} đã chia sẻ`)} className={image ? 'grid grid-cols-3 gap-2' : 'grid gap-2'}>
             {items.map((attachment) => <li key={attachment.id} className="min-w-0"><ChatAttachmentItem attachment={attachment} thumbnail /></li>)}
           </ul>
-        ) : <p className="px-1 pb-2 text-sm text-muted">Chưa có {title.toLowerCase()} đã chia sẻ.</p>}
+        ) : <p className="px-1 pb-2 text-sm text-muted">{uiText('Chưa có ')}{title.toLowerCase()} {uiText('đã chia sẻ.')}</p>}
       </div>
     </section>
   )

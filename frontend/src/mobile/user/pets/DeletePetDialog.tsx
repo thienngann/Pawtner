@@ -1,4 +1,5 @@
-﻿import { Trash2 } from 'lucide-react'
+import { uiText } from '../../../features/settings/accountLanguage'
+import { Trash2 } from 'lucide-react'
 import { useEffect, useId, useRef } from 'react'
 import Button from '../../../shared/ui/Button'
 
@@ -29,11 +30,11 @@ export default function DeletePetDialog({ name, busy = false, onClose, onConfirm
     >
       <div className="flex flex-col items-center gap-3 p-5 text-center">
         <span className="grid size-11 place-items-center rounded-pill bg-auth-cream text-cocoa"><Trash2 size={21} aria-hidden="true" /></span>
-        <h2 id={titleId} className="text-lg font-bold text-cocoa">Xóa hồ sơ thú cưng?</h2>
-        <p id={descriptionId} className="break-words text-sm text-muted">Hồ sơ của <strong className="text-ink">{name}</strong> và các ghi chép sức khỏe của bé sẽ được ẩn khỏi danh sách.</p>
+        <h2 id={titleId} className="text-lg font-bold text-cocoa">{uiText('Xóa hồ sơ thú cưng?')}</h2>
+        <p id={descriptionId} className="break-words text-sm text-muted">{uiText('Hồ sơ của ')}<strong className="text-ink">{name}</strong> {uiText('và các ghi chép sức khỏe của bé sẽ được ẩn khỏi danh sách.')}</p>
         <div className="mt-2 grid w-full grid-cols-2 gap-2.5">
-          <Button size="social" variant="cancel" autoFocus disabled={busy} onClick={onClose}>Hủy</Button>
-          <Button size="social" variant="danger" disabled={busy} onClick={onConfirm}>{busy ? 'Đang xóa…' : 'Xóa hồ sơ'}</Button>
+          <Button size="social" variant="cancel" autoFocus disabled={busy} onClick={onClose}>{uiText('Hủy')}</Button>
+          <Button size="social" variant="danger" disabled={busy} onClick={onConfirm}>{busy ? uiText('Đang xóa…') : uiText('Xóa hồ sơ')}</Button>
         </div>
       </div>
     </dialog>

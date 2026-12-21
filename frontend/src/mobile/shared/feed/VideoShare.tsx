@@ -1,3 +1,4 @@
+import { uiText } from '../../../features/settings/accountLanguage'
 import { Link as LinkIcon, Search } from 'lucide-react'
 import SearchBar from '../../../shared/ui/SearchBar'
 import { useEffect, useRef, useState } from 'react'
@@ -102,27 +103,27 @@ export default function VideoShare({ postId, onClose, onShared, desktop = false 
     >
       {desktop ? (
         <header className="desktop-home-share-header">
-          <button type="button" aria-label="Tìm người nhận" aria-expanded={searching} onClick={() => setSearching(!searching)}><img src={searchIcon} alt="" /></button>
-          <h2 id="video-share-title">Gửi đến</h2>
-          <button type="button" aria-label="Đóng" onClick={() => dialogRef.current?.close()}><img src={closeIcon} alt="" /></button>
+          <button type="button" aria-label={uiText('Tìm người nhận')} aria-expanded={searching} onClick={() => setSearching(!searching)}><img src={searchIcon} alt="" /></button>
+          <h2 id="video-share-title">{uiText('Gửi đến')}</h2>
+          <button type="button" aria-label={uiText('Đóng')} onClick={() => dialogRef.current?.close()}><img src={closeIcon} alt="" /></button>
         </header>
-      ) : <DialogHeader title="Gửi đến" titleId="video-share-title" paddingClass="pl-4" onClose={() => dialogRef.current?.close()} actions={
-        <button type="button" aria-label="Tìm người nhận" aria-expanded={searching} onClick={() => setSearching(!searching)} className="grid size-10 place-items-center rounded-pill focus-visible:outline-amber">
+      ) : <DialogHeader title={uiText('Gửi đến')} titleId="video-share-title" paddingClass="pl-4" onClose={() => dialogRef.current?.close()} actions={
+        <button type="button" aria-label={uiText('Tìm người nhận')} aria-expanded={searching} onClick={() => setSearching(!searching)} className="grid size-10 place-items-center rounded-pill focus-visible:outline-amber">
           <Search size={19} />
         </button>
       } />}
 
       {searching ? (
         <div>
-          {desktop ? <div className="mb-2"><SearchBar asField autoFocus value={query} onChange={setQuery} onClear={() => setQuery('')} placeholder="Tìm người nhận" /></div> : <input
+          {desktop ? <div className="mb-2"><SearchBar asField autoFocus value={query} onChange={setQuery} onClear={() => setQuery('')} placeholder={uiText('Tìm người nhận')} /></div> : <input
             autoFocus
-            aria-label="Tìm người nhận"
-            placeholder="Tìm người nhận"
+            aria-label={uiText('Tìm người nhận')}
+            placeholder={uiText('Tìm người nhận')}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             className="mb-2 h-9 w-full rounded-field border border-field-border px-3 text-sm focus:outline-none"
           />}
-          {!searchTerm && <p className="mb-1 text-xs font-medium">Bạn bè</p>}
+          {!searchTerm && <p className="mb-1 text-xs font-medium">{uiText('Bạn bè')}</p>}
           <ul className={desktop ? 'space-y-3' : 'space-y-1'}>
             {visibleRecipients.map((recipient) => (
               <li key={recipient.id}>
@@ -138,13 +139,13 @@ export default function VideoShare({ postId, onClose, onShared, desktop = false 
               </li>
             ))}
           </ul>
-          {visibleRecipients.length === 0 && <p className="py-2 text-center text-xs text-muted">{recipients.length === 0 ? 'Chưa có bạn bè nào để gửi.' : 'Không tìm thấy người nhận.'}</p>}
+          {visibleRecipients.length === 0 && <p className="py-2 text-center text-xs text-muted">{recipients.length === 0 ? uiText('Chưa có bạn bè nào để gửi.') : uiText('Không tìm thấy người nhận.')}</p>}
         </div>
       ) : (
         <div className="grid grid-cols-6 gap-1">
           <button type="button" onClick={copyLink} className="flex flex-col items-center gap-1 text-center text-[11px] leading-tight">
             <span className="grid size-[35px] place-items-center rounded-full bg-amber text-white">{desktop ? <img src={copyLinkIcon} alt="" /> : <LinkIcon size={16} />}</span>
-            {desktop ? <span>Sao chép<br />Liên kết</span> : 'Sao chép liên kết'}
+            {desktop ? <span>{uiText('Sao chép')}<br />{uiText('Liên kết')}</span> : uiText('Sao chép liên kết')}
           </button>
           {recipients.map((recipient) => (
             <button
@@ -168,10 +169,10 @@ export default function VideoShare({ postId, onClose, onShared, desktop = false 
           setFeedback(`Đã gửi cho ${selected.length} người (mô phỏng).`)
           setSelected([])
         }}>
-          Gửi ({selected.length})
+          {uiText('Gửi (')}{selected.length})
         </AuthButton>
       )}
-      <p role="status" className={feedback ? 'mt-2 text-center text-xs text-muted' : 'sr-only'}>{feedback}</p>
+      <p role="status" className={feedback ? 'mt-2 text-center text-xs text-muted' : 'sr-only'}>{uiText(feedback)}</p>
       {!desktop && <GestureBar />}
     </dialog>
   )

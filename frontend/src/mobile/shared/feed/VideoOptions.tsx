@@ -1,3 +1,4 @@
+import { uiText } from '../../../features/settings/accountLanguage'
 import { cleanCommentTargetId, demoPost, sendReport } from '../../../features/moderation/moderation'
 import type { ReportTarget } from '../../../features/moderation/moderation'
 import { ModerationApiError, submitReportApi } from '../../../features/moderation/moderationApi'
@@ -126,7 +127,7 @@ export default function VideoOptions({
       >
         <button type="button" onClick={() => setView('report')} className={optionRowClass}>
           <img src={reportIcon} alt="" className="size-4 shrink-0" />
-          Báo cáo {subject}
+          {uiText('Báo cáo ')}{subject}
         </button>
         <button
           type="button"
@@ -134,7 +135,7 @@ export default function VideoOptions({
           className={optionRowClass}
         >
           <img src={comment ? hideIcon : blockIcon} alt="" className="size-4 shrink-0" />
-          {comment ? 'Ẩn bình luận' : 'Chặn người dùng này'}
+          {comment ? uiText('Ẩn bình luận') : uiText('Chặn người dùng này')}
         </button>
       </OptionsDialog>
     )
@@ -152,11 +153,11 @@ export default function VideoOptions({
       {desktop && view === 'report' ? (
         <header className="desktop-home-options-header">
           <h2 id="video-options-title">{titles[view]}</h2>
-          <button type="button" aria-label="Đóng" onClick={() => dialogRef.current?.close()}><img src={closeIcon} alt="" /></button>
+          <button type="button" aria-label={uiText('Đóng')} onClick={() => dialogRef.current?.close()}><img src={closeIcon} alt="" /></button>
         </header>
       ) : (
         <div className={`-mx-4 ${view === 'report' ? '[&_h2]:text-base' : ''}`}>
-          <DialogHeader title={titles[view]} titleId="video-options-title" onClose={() => dialogRef.current?.close()} autoFocus />
+          <DialogHeader title={uiText(titles[view])} titleId="video-options-title" onClose={() => dialogRef.current?.close()} autoFocus />
         </div>
       )}
 
@@ -202,43 +203,42 @@ export default function VideoOptions({
           }
         }}>
           <fieldset className="min-w-0">
-            <legend className="text-sm font-bold">Tại sao bạn báo cáo {subject} này?</legend>
-            <p className="mt-1 text-xs">Thông tin sẽ được gửi đến đội ngũ kiểm duyệt.</p>
+            <legend className="text-sm font-bold">{uiText('Tại sao bạn báo cáo ')}{subject} {uiText('này?')}</legend>
+            <p className="mt-1 text-xs">{uiText('Thông tin sẽ được gửi đến đội ngũ kiểm duyệt.')}</p>
             <div className="mb-4 mt-3 flex flex-col items-start gap-2">
               {(comment ? commentReasons : reportReasons).map((item) => (
                 <label key={item} className="max-w-full cursor-pointer text-xs font-semibold">
                   <input type="radio" name="report-reason" value={item} checked={reason === item} onChange={() => setReason(item)} className="peer sr-only" />
-                  <span className="block rounded-pill bg-black/[0.07] px-3 py-1.5 peer-checked:bg-auth-cream peer-checked:text-caramel peer-focus-visible:ring-2 peer-focus-visible:ring-amber">{item}</span>
+                  <span className="block rounded-pill bg-black/[0.07] px-3 py-1.5 peer-checked:bg-auth-cream peer-checked:text-caramel peer-focus-visible:ring-2 peer-focus-visible:ring-amber">{uiText(item)}</span>
                 </label>
               ))}
             </div>
           </fieldset>
           <label className="mb-3 flex flex-col gap-1.5 text-xs font-semibold">
-            Thông tin bổ sung (không bắt buộc)
-            <textarea
+            {uiText('Thông tin bổ sung (không bắt buộc)')}<textarea
               name="report-details"
               rows={3}
               maxLength={1000}
-              placeholder="Mô tả thêm về nội dung bạn muốn báo cáo…"
+              placeholder={uiText('Mô tả thêm về nội dung bạn muốn báo cáo…')}
               className={`${formControlClass} min-h-16 resize-y py-2`}
             />
           </label>
-          {feedback && <p role="alert" className="mb-2 text-sm text-booking-danger">{feedback}</p>}
+          {feedback && <p role="alert" className="mb-2 text-sm text-booking-danger">{uiText(feedback)}</p>}
           <div className="flex justify-end border-t border-auth-line pt-1.5">
-            <SendButton label={submittingReport ? 'Đang gửi…' : 'Gửi báo cáo'} disabled={!reason || submittingReport} />
+            <SendButton label={submittingReport ? uiText('Đang gửi…') : uiText('Gửi báo cáo')} disabled={!reason || submittingReport} />
           </div>
         </form>
       )}
 
-      {view === 'sent' && <p role="status" className="py-3 text-center text-sm">{feedback}</p>}
+      {view === 'sent' && <p role="status" className="py-3 text-center text-sm">{uiText(feedback)}</p>}
 
       {view === 'block' && (
         <div className="space-y-3">
-          <p className="text-sm font-bold">Chặn {target.author}?</p>
-          <p className="text-xs text-muted">Bạn và {target.author} sẽ không thể xem bài viết hoặc nhắn tin cho nhau nữa.</p>
-          {feedback && <p role="alert" className="text-xs font-semibold text-booking-danger">{feedback}</p>}
+          <p className="text-sm font-bold">{uiText('Chặn ')}{target.author}?</p>
+          <p className="text-xs text-muted">{uiText('Bạn và ')}{target.author} {uiText('sẽ không thể xem bài viết hoặc nhắn tin cho nhau nữa.')}</p>
+          {feedback && <p role="alert" className="text-xs font-semibold text-booking-danger">{uiText(feedback)}</p>}
           <AuthButton type="button" disabled={blocking} onClick={() => void confirmBlockUser()}>
-            {blocking ? 'Đang chặn…' : 'Chặn người dùng'}
+            {blocking ? uiText('Đang chặn…') : uiText('Chặn người dùng')}
           </AuthButton>
         </div>
       )}

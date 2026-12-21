@@ -1,3 +1,4 @@
+import { uiText } from '../../features/settings/accountLanguage'
 import { useEffect, useId, useRef } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 
@@ -29,7 +30,7 @@ export default function OptionsDialog({ label, onClose, children, className, sty
       className={`fixed m-0 max-w-[calc(100%-16px)] rounded-2xl bg-white p-2 text-black shadow-lg backdrop:bg-transparent ${className}`}
     >
       <h2 id={titleId} className="border-b border-auth-line px-2 pb-1.5 pt-1 text-[15px] font-semibold">
-        Tùy chọn <span className="sr-only">{label}</span>
+        {uiText('Tùy chọn ')}<span className="sr-only">{uiText(label)}</span>
       </h2>
       <div className="mt-1 flex flex-col">{children}</div>
     </dialog>

@@ -1,3 +1,4 @@
+import { uiText } from '../../features/settings/accountLanguage'
 import { usePostSaves } from '../../features/feed/usePostSaves'
 import { useFeedPlayback } from '../../features/feed/useFeedPlayback'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -236,20 +237,19 @@ export default function DesktopHome({
     <main className="desktop-home-main" data-comments={Boolean(comments)} onWheel={handleWheel}>
       {!currentPost ? (
         <div role="status" className="m-auto flex gap-2 text-center text-sm text-muted [&_button]:underline">
-          {notice ?? 'Chưa có bài đăng nào.'}
+          {notice ?? uiText('Chưa có bài đăng nào.')}
         </div>
       ) : isDemoPost && unavailable ? (
-        <p className="m-auto text-center">Bài đăng hiện không khả dụng.</p>
+        <p className="m-auto text-center">{uiText('Bài đăng hiện không khả dụng.')}</p>
       ) : isDemoPost && blocked ? (
         <div className="m-auto text-center">
-          <p>Đã chặn {currentPost.author}.</p>
+          <p>{uiText('Đã chặn ')}{currentPost.author}.</p>
           <button type="button" className="mt-2 font-bold text-caramel" onClick={onUnblock}>
-            Hoàn tác
-          </button>
+            {uiText('Hoàn tác')}</button>
         </div>
       ) : (
         <>
-          <article className="desktop-home-post" aria-label={`Bài đăng của ${currentPost.author}`}>
+          <article className="desktop-home-post" aria-label={uiText(`Bài đăng của ${currentPost.author}`)}>
             {transition && (
               <div
                 key={`leaving-${transition.from.id}`}
@@ -285,7 +285,7 @@ export default function DesktopHome({
 
             <button
               type="button"
-              aria-label="Tùy chọn bài đăng"
+              aria-label={uiText('Tùy chọn bài đăng')}
               aria-haspopup="dialog"
               onClick={(event) => onOptions(event.currentTarget.getBoundingClientRect())}
               className="desktop-viewer-circle-btn desktop-viewer-more"
@@ -304,14 +304,14 @@ export default function DesktopHome({
                 <div className="desktop-home-author-avatar">
                   <Link
                     to={accountProfile(currentPost.author, currentPost.authorUsername || currentPost.authorId)}
-                    aria-label={`Trang cá nhân của ${currentPost.author}`}
+                    aria-label={uiText(`Trang cá nhân của ${currentPost.author}`)}
                   >
                     <img src={currentPost.avatar} alt="" />
                   </Link>
                   {!isOwnAuthor(currentPost.authorId) && (
                     <button
                       type="button"
-                      aria-label={`Kết bạn với ${currentPost.author}`}
+                      aria-label={uiText(`Kết bạn với ${currentPost.author}`)}
                       aria-pressed={activeFollowing}
                       onClick={() => void toggleAuthorFriend(currentPost.author, currentPost.authorId)}
                       className={`desktop-home-friend ${activeFollowing ? 'bg-white text-amber' : 'bg-amber text-white'}`}
@@ -349,7 +349,7 @@ export default function DesktopHome({
                         if (isDemoPost) onExpand()
                       }}
                     >
-                      {state.expanded ? 'Ẩn bớt' : '… thêm'}
+                      {state.expanded ? uiText('Ẩn bớt') : uiText('… thêm')}
                     </button>
                   )}
                 </div>
@@ -357,34 +357,34 @@ export default function DesktopHome({
             </div>
             <div className="desktop-home-controls">
               <div className="desktop-home-arrows">
-                <button disabled={currentIndex === 0} type="button" onClick={goPrev} aria-label="Bài đăng trước">
+                <button disabled={currentIndex === 0} type="button" onClick={goPrev} aria-label={uiText('Bài đăng trước')}>
                   <img src={upIcon} alt="" />
                 </button>
-                <button disabled={currentIndex >= posts.length - 1 && !onNextPage} type="button" onClick={goNext} aria-label="Bài đăng tiếp theo">
+                <button disabled={currentIndex >= posts.length - 1 && !onNextPage} type="button" onClick={goNext} aria-label={uiText('Bài đăng tiếp theo')}>
                   <img src={downIcon} alt="" />
                 </button>
               </div>
-              <div className="desktop-home-actions" aria-label="Tương tác với bài đăng">
+              <div className="desktop-home-actions" aria-label={uiText('Tương tác với bài đăng')}>
                 <button
                   type="button"
-                  aria-label="Thích bài đăng"
+                  aria-label={uiText('Thích bài đăng')}
                   aria-pressed={state.liked}
                   onClick={handleLikeClick}
                 >
                   <img src={heartIcon} alt="" />
                   {currentPost.likes}
                 </button>
-                <Link to="/home/comments" aria-label={`Xem ${activeCommentCount} bình luận`}>
+                <Link to="/home/comments" aria-label={uiText(`Xem ${activeCommentCount} bình luận`)}>
                   <img src={commentIcon} alt="" />
                   {activeCommentCount}
                 </Link>
-                <button type="button" aria-label="Chia sẻ" aria-haspopup="dialog" onClick={() => onShare(currentPost.id)}>
+                <button type="button" aria-label={uiText('Chia sẻ')} aria-haspopup="dialog" onClick={() => onShare(currentPost.id)}>
                   <img src={sendIcon} alt="" />
                   {currentPost.shares}
                 </button>
                 <button
                   type="button"
-                  aria-label="Lưu bài đăng"
+                  aria-label={uiText('Lưu bài đăng')}
                   aria-pressed={postSaves.isSaved(currentPost)}
                   disabled={!postSaves.canSave(currentPost.id)}
                   onClick={handleSaveClick}
@@ -394,7 +394,7 @@ export default function DesktopHome({
                 </button>
               </div>
             </div>
-            {postSaves.error && <p role="alert" className="text-sm">{postSaves.error}</p>}
+            {postSaves.error && <p role="alert" className="text-sm">{uiText(postSaves.error)}</p>}
             <footer className="desktop-home-player">
               <div
                 className="desktop-home-progress"
@@ -417,7 +417,7 @@ export default function DesktopHome({
               <div className="desktop-home-player-controls">
                 <button
                   type="button"
-                  aria-label={paused ? 'Tiếp tục phát' : 'Tạm dừng'}
+                  aria-label={paused ? uiText('Tiếp tục phát') : uiText('Tạm dừng')}
                   onClick={() => setPaused((p) => !p)}
                   className="desktop-home-play-btn"
                 >

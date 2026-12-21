@@ -1,3 +1,4 @@
+import { uiText } from '../../../features/settings/accountLanguage'
 import { AtSign, Check, ChevronDown, ChevronLeft, Globe, ImagePlus, Lock, MapPin, Square, SquareCheck, Users, Video, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useLocation, useMatch, useNavigate } from 'react-router-dom'
@@ -32,10 +33,10 @@ const actionClass = 'grid size-9 shrink-0 place-items-center rounded-pill focus-
 function PostHeader({ title, onBack }: { title: string; onBack: () => void }) {
   return (
     <header className="grid h-[34px] shrink-0 grid-cols-[44px_minmax(0,1fr)_44px] items-center bg-white">
-      <button type="button" aria-label="Quay lại" onClick={onBack} className="grid h-full place-items-center focus-visible:outline-amber">
+      <button type="button" aria-label={uiText('Quay lại')} onClick={onBack} className="grid h-full place-items-center focus-visible:outline-amber">
         <ChevronLeft size={22} strokeWidth={2.5} />
       </button>
-      <h1 className="text-center text-lg font-bold lg:text-xl">{title}</h1>
+      <h1 className="text-center text-lg font-bold lg:text-xl">{uiText(title)}</h1>
     </header>
   )
 }
@@ -72,10 +73,10 @@ function PostPicker({ desktop, tags, selectedTags, onToggleTag, onSelectLocation
 
   return (
     <div className="flex w-full min-w-0 flex-1 flex-col bg-white">
-      <PostHeader title={tags ? 'Gắn thẻ' : 'Thêm địa điểm'} onBack={onBack} />
+      <PostHeader title={tags ? uiText('Gắn thẻ') : uiText('Thêm địa điểm')} onBack={onBack} />
       <div className="flex min-w-0 flex-col gap-2 px-[15px] pt-2.5">
         <div className={desktop ? '[&_input]:!text-sm' : undefined}>
-          <SearchBar compact={!desktop} value={query} onChange={setQuery} onClear={() => setQuery('')} placeholder={tags ? 'Tìm kiếm' : 'Tìm kiếm địa điểm'} />
+          <SearchBar compact={!desktop} value={query} onChange={setQuery} onClear={() => setQuery('')} placeholder={tags ? uiText('Tìm kiếm') : uiText('Tìm kiếm địa điểm')} />
         </div>
         {tags ? groups.map(({ title, entries, gap }) => {
           const visible = entries.filter(({ name }) => matches(name))
@@ -83,7 +84,7 @@ function PostPicker({ desktop, tags, selectedTags, onToggleTag, onSelectLocation
 
           return (
             <section key={title} className="flex flex-col gap-2 last:mt-1.5">
-              <h2 className={`${pickerTextSize} font-semibold`}>{title}</h2>
+              <h2 className={`${pickerTextSize} font-semibold`}>{uiText(title)}</h2>
               <ul className={`flex flex-col ${gap}`}>
                 {visible.map((entry) => {
                   const checked = selectedTags.includes(entry.name)
@@ -91,7 +92,7 @@ function PostPicker({ desktop, tags, selectedTags, onToggleTag, onSelectLocation
 
                   return (
                     <li key={entry.name} className="flex items-center gap-2.5">
-                      <Link to={accountProfile(entry.name)} aria-label={`Xem hồ sơ ${entry.name}`} className="shrink-0 rounded-full focus-visible:outline-amber">
+                      <Link to={accountProfile(entry.name)} aria-label={uiText(`Xem hồ sơ ${entry.name}`)} className="shrink-0 rounded-full focus-visible:outline-amber">
                         <PostAvatar size={avatarSize} image={'image' in entry ? entry.image : undefined} initials={'initials' in entry ? entry.initials : undefined} />
                       </Link>
                       <label className={`flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-base font-medium ${desktop ? 'min-h-8' : 'min-h-10'}`}>
@@ -109,7 +110,7 @@ function PostPicker({ desktop, tags, selectedTags, onToggleTag, onSelectLocation
           )
         }) : (
           <section className="flex flex-col gap-1.5">
-            <h2 className={`${pickerTextSize} font-semibold`}>Gợi ý</h2>
+            <h2 className={`${pickerTextSize} font-semibold`}>{uiText('Gợi ý')}</h2>
             <ul className="flex flex-col gap-1.5">
               {locations.filter(matches).map((name) => (
                 <li key={name}>
@@ -151,18 +152,18 @@ function PostVisibilityPicker({ value, onChange }: {
         id={id}
         ref={triggerRef}
         type="button"
-        aria-label={`Quyền riêng tư bài đăng, ${label}`}
+        aria-label={uiText(`Quyền riêng tư bài đăng, ${label}`)}
         aria-expanded={open}
         aria-controls={optionsId}
         onClick={() => setOpen((current) => !current)}
         className="inline-flex items-center gap-1 rounded-pill border border-auth-line bg-post-cream px-2 py-0.5 text-[11px] font-bold text-cocoa focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber"
       >
         <ActiveIcon size={12} aria-hidden="true" />
-        {label}
+        {uiText(label)}
         <ChevronDown size={12} aria-hidden="true" className={open ? 'rotate-180' : undefined} />
       </button>
       <FieldPopover id={optionsId} triggerId={id} open={open} onClose={() => setOpen(false)} minWidth={168}>
-        <div role="group" aria-label="Quyền riêng tư bài đăng" className="space-y-1 rounded-hero border border-auth-line bg-white p-1.5">
+        <div role="group" aria-label={uiText('Quyền riêng tư bài đăng')} className="space-y-1 rounded-hero border border-auth-line bg-white p-1.5">
           {visibilityOptions.map(({ value: option, label, icon: Icon }) => (
             <button
               key={option}
@@ -176,7 +177,7 @@ function PostVisibilityPicker({ value, onChange }: {
               className="flex min-h-10 w-full items-center gap-2 rounded-field px-3 py-2 text-left text-sm font-semibold hover:bg-post-cream focus-visible:outline-amber aria-pressed:bg-amber/20 aria-pressed:text-cocoa"
             >
               <Icon size={16} aria-hidden="true" className="shrink-0" />
-              <span className="flex-1">{label}</span>
+              <span className="flex-1">{uiText(label)}</span>
               {value === option && <Check size={16} aria-hidden="true" className="shrink-0" />}
             </button>
           ))}
@@ -390,7 +391,7 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
         />
       ) : (
         <>
-          <DialogHeader title="Bài đăng mới" as="h1" centered onClose={closeComposer} />
+          <DialogHeader title={uiText('Bài đăng mới')} as="h1" centered onClose={closeComposer} />
           <form
             className="flex w-full min-w-0 flex-1 flex-col px-5 pb-[15px] pt-3"
             onSubmit={async (event) => {
@@ -462,8 +463,8 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
               </div>
             </div>
             <textarea
-              aria-label="Nội dung bài đăng"
-              placeholder="Thú cưng của bạn hôm nay thế nào?"
+              aria-label={uiText('Nội dung bài đăng')}
+              placeholder={uiText('Thú cưng của bạn hôm nay thế nào?')}
               value={caption}
               onChange={(event) => {
                 setCaption(event.target.value)
@@ -504,19 +505,19 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
               <div className="mt-2 grid gap-2 rounded-xl border border-auth-line bg-post-cream/40 p-2.5 text-xs text-cocoa">
                 <div className="flex items-center gap-2 text-sm">
                   <span className="min-w-0 flex-1 truncate font-medium">{video.name}</span>
-                  <button type="button" aria-label="Xóa video" className={actionClass} onClick={() => setVideo(undefined)}><X size={18} /></button>
+                  <button type="button" aria-label={uiText('Xóa video')} className={actionClass} onClick={() => setVideo(undefined)}><X size={18} /></button>
                 </div>
                 <div className="flex items-center gap-3">
                   {thumbnailUrl ? (
-                    <img src={thumbnailUrl} alt="Ảnh bìa video" className="h-16 w-12 shrink-0 rounded-lg border border-auth-line object-cover" />
+                    <img src={thumbnailUrl} alt={uiText('Ảnh bìa video')} className="h-16 w-12 shrink-0 rounded-lg border border-auth-line object-cover" />
                   ) : (
-                    <div className="grid h-16 w-12 shrink-0 place-items-center rounded-lg border border-auth-line bg-white text-[10px] text-muted">Đang tạo…</div>
+                    <div className="grid h-16 w-12 shrink-0 place-items-center rounded-lg border border-auth-line bg-white text-[10px] text-muted">{uiText('Đang tạo…')}</div>
                   )}
                   <div className="min-w-0 flex-1 grid gap-1.5">
                     {videoDuration > 0 && (
                       <label className="grid gap-1">
                         <span className="flex justify-between text-[11px] font-semibold">
-                          <span>Chọn khung hình làm ảnh bìa</span>
+                          <span>{uiText('Chọn khung hình làm ảnh bìa')}</span>
                           <span>{thumbnailTime.toFixed(1)}s / {videoDuration.toFixed(1)}s</span>
                         </span>
                         <input
@@ -553,16 +554,14 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
                         }}
                         className="rounded-full border border-auth-line bg-white px-2.5 py-1 text-[11px] font-semibold hover:border-amber"
                       >
-                        Giữa video
-                      </button>
+                        {uiText('Giữa video')}</button>
                       <button
                         type="button"
                         onClick={() => thumbnailInput.current?.click()}
                         className="inline-flex items-center gap-1 rounded-full border border-auth-line bg-white px-2.5 py-1 text-[11px] font-semibold hover:border-amber"
                       >
                         <ImagePlus size={13} />
-                        Tải ảnh bìa
-                      </button>
+                        {uiText('Tải ảnh bìa')}</button>
                     </div>
                   </div>
                 </div>
@@ -570,25 +569,25 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
             )}
             {!video && thumbnailUrl && (
               <div className="mt-2 flex items-center gap-2 rounded-xl border border-auth-line p-2 text-xs text-cocoa">
-                <img src={thumbnailUrl} alt="Ảnh bìa bài đăng" className="h-12 w-12 rounded-lg object-cover" />
-                <span className="flex-1 truncate font-medium">Ảnh bìa đã chọn</span>
-                <button type="button" aria-label="Xóa ảnh bìa" className={actionClass} onClick={() => setThumbnailUrl(undefined)}><X size={16} /></button>
+                <img src={thumbnailUrl} alt={uiText('Ảnh bìa bài đăng')} className="h-12 w-12 rounded-lg object-cover" />
+                <span className="flex-1 truncate font-medium">{uiText('Ảnh bìa đã chọn')}</span>
+                <button type="button" aria-label={uiText('Xóa ảnh bìa')} className={actionClass} onClick={() => setThumbnailUrl(undefined)}><X size={16} /></button>
               </div>
             )}
             {submitError && (
               <p role="alert" className="mt-1.5 text-xs font-semibold text-booking-danger">
-                {submitError}
+                {uiText(submitError)}
               </p>
             )}
             <div className="mt-2 flex flex-col gap-2">
-              <div role="group" aria-label="Tùy chọn bài đăng" className={`mx-auto flex h-9 items-center justify-center gap-0.5 rounded-pill border-2 border-auth-line text-cocoa ${desktop ? 'w-40' : 'w-44'}`}>
-                <button type="button" aria-label="Thêm video" className={toolbarActionClass} onClick={() => videoInput.current?.click()}><Video size={21} fill="currentColor" /></button>
-                <button type="button" aria-label="Chọn ảnh bìa" className={toolbarActionClass} onClick={() => thumbnailInput.current?.click()}><ImagePlus size={19} strokeWidth={2.5} /></button>
-                <Link to={`${composerPath}/tags`} replace={desktop} state={pickerState} aria-label="Gắn thẻ" className={toolbarActionClass}><AtSign size={20} strokeWidth={3} /></Link>
-                <Link to={`${composerPath}/location`} replace={desktop} state={pickerState} aria-label="Thêm địa điểm" className={toolbarActionClass}><MapPin size={20} strokeWidth={2.75} /></Link>
+              <div role="group" aria-label={uiText('Tùy chọn bài đăng')} className={`mx-auto flex h-9 items-center justify-center gap-0.5 rounded-pill border-2 border-auth-line text-cocoa ${desktop ? 'w-40' : 'w-44'}`}>
+                <button type="button" aria-label={uiText('Thêm video')} className={toolbarActionClass} onClick={() => videoInput.current?.click()}><Video size={21} fill="currentColor" /></button>
+                <button type="button" aria-label={uiText('Chọn ảnh bìa')} className={toolbarActionClass} onClick={() => thumbnailInput.current?.click()}><ImagePlus size={19} strokeWidth={2.5} /></button>
+                <Link to={`${composerPath}/tags`} replace={desktop} state={pickerState} aria-label={uiText('Gắn thẻ')} className={toolbarActionClass}><AtSign size={20} strokeWidth={3} /></Link>
+                <Link to={`${composerPath}/location`} replace={desktop} state={pickerState} aria-label={uiText('Thêm địa điểm')} className={toolbarActionClass}><MapPin size={20} strokeWidth={2.75} /></Link>
               </div>
               <Button type="submit" className={`w-full !h-9 ${desktop ? '!text-base' : '!text-[13px]'}`} disabled={submitting || (!caption.trim() && !video)}>
-                {submitting ? 'Đang đăng…' : 'Đăng bài'}
+                {submitting ? uiText('Đang đăng…') : uiText('Đăng bài')}
               </Button>
             </div>
           </form>
@@ -599,7 +598,7 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
   return desktop ? (
     <dialog
       ref={dialogRef}
-      aria-label="Bài đăng mới"
+      aria-label={uiText('Bài đăng mới')}
       onCancel={(event) => {
         event.preventDefault()
         if (pickingTags || pickingLocation) returnToDraft()

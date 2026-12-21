@@ -1,9 +1,9 @@
+import { uiText, useAccountTranslation } from '../../../features/settings/accountLanguage'
 import { useLogout } from '../../../features/auth/useLogout'
 import { Bell, ChevronRight, CircleHelp, Flag, Globe, Languages, LockKeyhole, LogOut, Shield, ShieldCheck, Store, UserRound } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { settingsPath, shopSettingsPath } from '../../../features/settings/accountPreferences'
-import { useAccountTranslation } from '../../../features/settings/accountLanguage'
 import BottomSheet from '../ui/BottomSheet'
 
 const userGroups = [
@@ -75,11 +75,11 @@ export default function AccountSettings({ onClose, onSwitchRole, onLogout, shopO
   const SwitchIcon = shopOwner ? UserRound : Store
 
   return (
-    <BottomSheet title="Cài đặt" onClose={onClose} desktop={desktop} className={desktop ? 'desktop-profile-dialog' : undefined}>
+    <BottomSheet title={uiText('Cài đặt')} onClose={onClose} desktop={desktop} className={desktop ? 'desktop-profile-dialog' : undefined}>
       <div className={`flex flex-col gap-3.5 px-5 pt-6 text-ink ${desktop ? 'pb-5' : 'pb-2'}`}>
         {groups.map(({ title, rows }) => (
           <section key={title}>
-            <h3 className="mb-2 text-[11px] font-bold uppercase text-muted">{title}</h3>
+            <h3 className="mb-2 text-[11px] font-bold uppercase text-muted">{uiText(title)}</h3>
             <ul className={groupClass}>
               {rows.map((row) => <SettingsRow key={row.path} {...row} path={`${basePath}/${row.path}`} />)}
             </ul>
@@ -89,15 +89,14 @@ export default function AccountSettings({ onClose, onSwitchRole, onLogout, shopO
           {onSwitchRole && <li>
             <button type="button" onClick={onSwitchRole} className={`${rowClass} rounded-hero focus-visible:outline-amber`}>
               <SwitchIcon size={21} className="shrink-0 text-cocoa" aria-hidden="true" />
-              {shopOwner ? 'Chuyển sang tài khoản cá nhân' : 'Chuyển sang tài khoản chủ cửa hàng'}
+              {shopOwner ? uiText('Chuyển sang tài khoản cá nhân') : uiText('Chuyển sang tài khoản chủ cửa hàng')}
             </button>
           </li>}
           <li>
             <button type="button" onClick={logout} disabled={pending} className={`${rowClass} text-booking-danger`}>
               <LogOut size={21} className="shrink-0" aria-hidden="true" />
-              Đăng xuất
-            </button>
-            {error && <p role="alert" className="px-3 pb-2 text-xs text-booking-danger">{error}</p>}
+              {uiText('Đăng xuất')}</button>
+            {error && <p role="alert" className="px-3 pb-2 text-xs text-booking-danger">{uiText(error)}</p>}
           </li>
         </ul>
       </div>

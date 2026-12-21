@@ -1,3 +1,4 @@
+import { uiText, useAccountTranslation } from '../../../features/settings/accountLanguage'
 import { useEffect, useRef, useState } from 'react'
 import avatar from '../../../assets/search/pets.jpg'
 import { useNavigate } from 'react-router-dom'
@@ -5,7 +6,6 @@ import { useNotifications } from '../../../features/notifications/notificationCo
 import DialogHeader from '../../../shared/ui/DialogHeader'
 import GestureBar from '../layout/GestureBar'
 import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
-import { useAccountTranslation } from '../../../features/settings/accountLanguage'
 
 const filters = ['Tất cả', 'Chưa đọc'] as const
 
@@ -68,13 +68,13 @@ export default function Notifications({ open, onClose }: { open: boolean; onClos
                   >
                     <img src={avatar} alt="" className="size-11 shrink-0 rounded-full object-cover" />
                     <span className="min-w-0 flex-1">
-                      <span className={`block text-sm ${unread ? 'font-bold' : 'font-semibold'}`}>{message}</span>
-                      {body && <span className="block text-sm">{body}</span>}
+                      <span className={`block text-sm ${unread ? 'font-bold' : 'font-semibold'}`}>{uiText(message)}</span>
+                      {body && <span className="block text-sm">{uiText(body)}</span>}
                       <span className="mt-1 block text-xs">{time}</span>
                     </span>
                     {unread && (
                       <span className="size-[7px] shrink-0 rounded-full bg-[#a35e00]">
-                        <span className="sr-only">Chưa đọc</span>
+                        <span className="sr-only">{uiText('Chưa đọc')}</span>
                       </span>
                     )}
                   </button>
@@ -86,8 +86,8 @@ export default function Notifications({ open, onClose }: { open: boolean; onClos
           )}
           {inboxUnavailable && <p role="status" className="p-4 text-sm">{inboxUnavailable}</p>}
           {loading && <p role="status" className="p-4 text-sm">{t('Đang tải thông báo…')}</p>}
-          {error && <div role="alert" className="p-4 text-sm">{error} <button type="button" className="underline" onClick={retry}>Thử lại</button></div>}
-          {hasMore && !loading && !error && <button type="button" className="w-full p-3 text-sm font-bold" onClick={loadMore}>Tải thêm</button>}
+          {error && <div role="alert" className="p-4 text-sm">{uiText(error)} <button type="button" className="underline" onClick={retry}>{uiText('Thử lại')}</button></div>}
+          {hasMore && !loading && !error && <button type="button" className="w-full p-3 text-sm font-bold" onClick={loadMore}>{uiText('Tải thêm')}</button>}
         </div>
         <button
           type="button"

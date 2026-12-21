@@ -1,3 +1,4 @@
+import { uiText } from '../../../features/settings/accountLanguage'
 import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import authLock from '../../../assets/auth-lock.svg'
@@ -20,11 +21,11 @@ export default function ResetPassword() {
     <RecoveryLayout
       step={3}
       backState={{ identifier: grant.email }}
-      title="Đổi mật khẩu"
+      title={uiText('Đổi mật khẩu')}
       icon={authLock}
       description={
         <p className="mt-3 text-[15px] font-medium leading-6 text-auth-secondary">
-          Tạo mật khẩu mới để bảo vệ tài khoản Pawtner của bạn.
+          {uiText('Tạo mật khẩu mới để bảo vệ tài khoản Pawtner của bạn.')}
         </p>
       }
     >
@@ -46,8 +47,8 @@ export default function ResetPassword() {
           }
         })}
       >
-        <PasswordFields isReset error={error} />
-        <AuthButton className="mt-0.5 w-full" disabled={pending}>Đổi mật khẩu</AuthButton>
+        <PasswordFields isReset error={uiText(error)} />
+        <AuthButton className="mt-0.5 w-full" disabled={pending}>{uiText('Đổi mật khẩu')}</AuthButton>
       </form>
     </RecoveryLayout>
   )

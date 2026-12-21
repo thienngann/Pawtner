@@ -1,3 +1,4 @@
+import { uiText, useAccountLanguage, useAccountTranslation } from '../../features/settings/accountLanguage'
 import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { X } from 'lucide-react'
@@ -5,7 +6,6 @@ import { useNavigate } from 'react-router-dom'
 import avatar from '../../assets/search/pets.jpg'
 import { useNotifications } from '../../features/notifications/notificationContext'
 import UnderlineTabs from '../../shared/layout/UnderlineTabs'
-import { useAccountLanguage, useAccountTranslation } from '../../features/settings/accountLanguage'
 
 const filters = ['Tất cả', 'Chưa đọc'] as const
 
@@ -103,7 +103,7 @@ export default function DesktopNotifications({ trigger, onClose }: {
         {!groups.length && !loading && !error && !inboxUnavailable && !hasMore && <p role="status">{t(filter === 'Chưa đọc' ? 'Không có thông báo chưa đọc.' : 'Chưa có thông báo.')}</p>}
         {inboxUnavailable && <p role="status">{inboxUnavailable}</p>}
         {loading && <p role="status">{t('Đang tải thông báo…')}</p>}
-        {error && <p role="alert">{error} <button type="button" className="underline" onClick={retry}>{t('Thử lại')}</button></p>}
+        {error && <p role="alert">{uiText(error)} <button type="button" className="underline" onClick={retry}>{t('Thử lại')}</button></p>}
         {hasMore && !loading && !error && <button type="button" className="w-full p-3 text-sm font-bold" onClick={loadMore}>{t('Tải thêm')}</button>}
       </div>
       <button

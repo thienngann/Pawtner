@@ -1,3 +1,4 @@
+import { uiText } from '../../../features/settings/accountLanguage'
 import { Heart, Star } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
@@ -27,7 +28,7 @@ export function PlaceSaveButton({ id, name, saved }: { id: string; name: string;
       className="grid size-9 place-items-center rounded-pill text-cocoa focus-visible:outline-amber disabled:opacity-50">
       <Heart size={19} fill={saved ? 'currentColor' : 'none'} aria-hidden="true" />
     </button>
-    {error && <p role="alert" className="max-w-36 text-xs text-cocoa">Không thể cập nhật địa điểm đã lưu.</p>}
+    {error && <p role="alert" className="max-w-36 text-xs text-cocoa">{uiText('Không thể cập nhật địa điểm đã lưu.')}</p>}
   </div>
 }
 
@@ -40,9 +41,9 @@ export default function SavedPlaceList({ items, loading, error, readOnly = false
   actions?: (place: SavedPlace) => ReactNode
 }) {
   return <div className="space-y-3 py-3">
-    {error && <p role="alert" className="px-3 text-sm text-cocoa">{error}</p>}
-    {loading && !items && <p role="status" className="px-3 text-sm text-muted">Đang tải địa điểm đã lưu.</p>}
-    {!loading && !error && !items?.length && <p role="status" className="px-3 text-sm text-muted">Chưa có địa điểm đã lưu.</p>}
+    {error && <p role="alert" className="px-3 text-sm text-cocoa">{uiText(error)}</p>}
+    {loading && !items && <p role="status" className="px-3 text-sm text-muted">{uiText('Đang tải địa điểm đã lưu.')}</p>}
+    {!loading && !error && !items?.length && <p role="status" className="px-3 text-sm text-muted">{uiText('Chưa có địa điểm đã lưu.')}</p>}
     {items && items.length > 0 && <ul className={actions ? 'grid gap-3 lg:grid-cols-2' : 'space-y-3'}>
       {items.map(place => {
         const name = place.name ?? 'Địa điểm hiện không còn khả dụng'

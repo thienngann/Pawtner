@@ -1,3 +1,4 @@
+import { uiText } from '../../../features/settings/accountLanguage'
 import { Trash2 } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -43,24 +44,24 @@ export default function ChatDeleteMessageDialog({ canRemoveForEveryone, busy, on
       <form onSubmit={confirm} className="grid gap-4 p-5">
         <header className="flex items-center gap-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-pill bg-auth-cream text-cocoa"><Trash2 size={19} aria-hidden="true" /></span>
-          <h2 id={titleId} className="text-lg font-bold text-cocoa">Xóa tin nhắn?</h2>
+          <h2 id={titleId} className="text-lg font-bold text-cocoa">{uiText('Xóa tin nhắn?')}</h2>
         </header>
         <fieldset disabled={busy} className="grid min-w-0 gap-2">
-          <legend className="sr-only">Phạm vi xóa tin nhắn</legend>
+          <legend className="sr-only">{uiText('Phạm vi xóa tin nhắn')}</legend>
           {options.map(({ value, label, description }) => (
             <label key={value} className="flex cursor-pointer items-start gap-2.5 rounded-field border border-auth-line p-3 has-[:checked]:border-amber has-[:checked]:bg-auth-cream">
-              <input type="radio" name="scope" value={value} aria-label={label} checked={scope === value} onChange={() => setScope(value)} className="mt-0.5 shrink-0 accent-amber" />
+              <input type="radio" name="scope" value={value} aria-label={uiText(label)} checked={scope === value} onChange={() => setScope(value)} className="mt-0.5 shrink-0 accent-amber" />
               <span className="min-w-0">
-                <span className="block text-sm font-bold">{label}</span>
-                <span className="mt-0.5 block text-xs text-muted">{description}</span>
+                <span className="block text-sm font-bold">{uiText(label)}</span>
+                <span className="mt-0.5 block text-xs text-muted">{uiText(description)}</span>
               </span>
             </label>
           ))}
         </fieldset>
-        {error && <p role="alert" className="text-sm text-booking-danger">Không thể xóa tin nhắn. Vui lòng thử lại.</p>}
+        {error && <p role="alert" className="text-sm text-booking-danger">{uiText('Không thể xóa tin nhắn. Vui lòng thử lại.')}</p>}
         <div className="grid grid-cols-2 gap-2.5">
-          <Button ref={cancelRef} size="social" variant="cancel" disabled={busy} onClick={onClose}>Hủy</Button>
-          <Button type="submit" size="social" variant="primary" disabled={busy}>{busy ? 'Đang xóa…' : 'Xóa'}</Button>
+          <Button ref={cancelRef} size="social" variant="cancel" disabled={busy} onClick={onClose}>{uiText('Hủy')}</Button>
+          <Button type="submit" size="social" variant="primary" disabled={busy}>{busy ? uiText('Đang xóa…') : uiText('Xóa')}</Button>
         </div>
       </form>
     </dialog>

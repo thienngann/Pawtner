@@ -1,3 +1,4 @@
+import { uiText } from '../../../features/settings/accountLanguage'
 import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
@@ -23,12 +24,12 @@ function PetFormLayout({ title, desktopTitle, backTo, health, children }: {
   const desktop = useDesktopViewport()
   const navigate = useNavigate()
 
-  if (!desktop) return <PetProfileLayout title={title} backTo={backTo}>{children}</PetProfileLayout>
+  if (!desktop) return <PetProfileLayout title={uiText(title)} backTo={backTo}>{children}</PetProfileLayout>
 
   return (
     <>
       {health ? <PetProfileDetails /> : <PetProfiles />}
-      <BottomSheet title={desktopTitle} onClose={() => navigate(backTo)} desktop
+      <BottomSheet title={uiText(desktopTitle)} onClose={() => navigate(backTo)} desktop
         className={`desktop-pet-dialog ${health ? 'desktop-pet-health-dialog' : ''}`}>
         {children}
       </BottomSheet>
@@ -85,7 +86,7 @@ function PetProfileForm({ pet }: { pet?: PetProfile }) {
   }
 
   return (
-    <PetFormLayout title={pet ? 'Chỉnh sửa hồ sơ thú cưng' : 'Thêm hồ sơ thú cưng'}
+    <PetFormLayout title={pet ? uiText('Chỉnh sửa hồ sơ thú cưng') : uiText('Thêm hồ sơ thú cưng')}
       desktopTitle={pet ? 'Sửa hồ sơ thú cưng' : 'Thêm hồ sơ thú cưng mới'} backTo={petsPath}>
       <form onSubmit={submit} className="desktop-pet-form flex min-h-full flex-col gap-4">
         <PetUpload type="photo" requiredPhoto={!pet} preview={preview || draft.photo} onChange={(file) => {
@@ -93,32 +94,32 @@ function PetProfileForm({ pet }: { pet?: PetProfile }) {
           setPreview(URL.createObjectURL(file))
         }} />
         <div className="desktop-pet-fields flex flex-col gap-4">
-          <FormField id="pet-name" name="name" label="Tên thú cưng" placeholder="Ví dụ: Việt Việt" defaultValue={draft.name} pattern={'.*\\S.*'} required className={petInputClass} />
+          <FormField id="pet-name" name="name" label={uiText('Tên thú cưng')} placeholder={uiText('Ví dụ: Việt Việt')} defaultValue={draft.name} pattern={'.*\\S.*'} required className={petInputClass} />
           <div className="desktop-pet-field-pair grid grid-cols-2 gap-3">
-            <PetSelect name="species" label="Loài" placeholder="Chọn loài" defaultValue={draft.species} options={['Chó', 'Mèo', 'Khác']} required />
-            <FormField id="pet-breed" name="breed" label="Giống" placeholder="Ví dụ: Corgi" defaultValue={draft.breed} className={petInputClass} />
+            <PetSelect name="species" label={uiText('Loài')} placeholder={uiText('Chọn loài')} defaultValue={draft.species} options={['Chó', 'Mèo', 'Khác']} required />
+            <FormField id="pet-breed" name="breed" label={uiText('Giống')} placeholder={uiText('Ví dụ: Corgi')} defaultValue={draft.breed} className={petInputClass} />
           </div>
           <div className="desktop-pet-field-pair grid grid-cols-2 gap-3">
-            <PetField label="Cân nặng">
+            <PetField label={uiText('Cân nặng')}>
               <span className="grid items-center">
                 <input name="weight" inputMode="decimal" pattern={'[0-9]+([,.][0-9]+)?'} defaultValue={draft.weight} placeholder="0" className={`col-start-1 row-start-1 min-w-0 ${formControlClass} ${petInputClass} !pr-9`} />
                 <span aria-hidden="true" className="pointer-events-none col-start-1 row-start-1 mr-3 justify-self-end text-xs font-normal text-muted">kg</span>
               </span>
             </PetField>
-            <PetSelect name="sex" label="Giới tính" placeholder="Chọn giới tính" defaultValue={draft.sex} options={['Đực', 'Cái']} />
+            <PetSelect name="sex" label={uiText('Giới tính')} placeholder={uiText('Chọn giới tính')} defaultValue={draft.sex} options={['Đực', 'Cái']} />
           </div>
-          <PetDateField name="date" label="Ngày sinh" defaultValue={draft.date} />
-          {(!pet || desktop) && <PetSelect name="neutered" label="Đã triệt sản" placeholder="Chọn tình trạng triệt sản" defaultValue={draft.neutered} options={['Đã triệt sản', 'Chưa triệt sản']} />}
-          <FormField id="pet-coat" name="coat" label="Màu lông" placeholder="Ví dụ: Nâu trắng" defaultValue={draft.coat} maxLength={100} className={petInputClass} />
+          <PetDateField name="date" label={uiText('Ngày sinh')} defaultValue={draft.date} />
+          {(!pet || desktop) && <PetSelect name="neutered" label={uiText('Đã triệt sản')} placeholder={uiText('Chọn tình trạng triệt sản')} defaultValue={draft.neutered} options={['Đã triệt sản', 'Chưa triệt sản']} />}
+          <FormField id="pet-coat" name="coat" label={uiText('Màu lông')} placeholder={uiText('Ví dụ: Nâu trắng')} defaultValue={draft.coat} maxLength={100} className={petInputClass} />
         </div>
-        <PetField label="Đặc điểm tính cách và hành vi đặc biệt">
-          <textarea name="personality" defaultValue={draft.personality} placeholder="Mô tả tính cách, thói quen của bé..." className={`min-h-20 py-3 !border-filter-border !px-3 !font-normal placeholder:!text-muted ${formControlClass}`} />
+        <PetField label={uiText('Đặc điểm tính cách và hành vi đặc biệt')}>
+          <textarea name="personality" defaultValue={draft.personality} placeholder={uiText('Mô tả tính cách, thói quen của bé...')} className={`min-h-20 py-3 !border-filter-border !px-3 !font-normal placeholder:!text-muted ${formControlClass}`} />
         </PetField>
-        <PetField label="Tiền sử bệnh lý / Dị ứng (nếu có)">
-          <textarea name="history" defaultValue={draft.history} placeholder="Ghi chú thông tin cần lưu ý..." className={`min-h-20 py-3 !border-filter-border !px-3 !font-normal placeholder:!text-muted ${formControlClass}`} />
+        <PetField label={uiText('Tiền sử bệnh lý / Dị ứng (nếu có)')}>
+          <textarea name="history" defaultValue={draft.history} placeholder={uiText('Ghi chú thông tin cần lưu ý...')} className={`min-h-20 py-3 !border-filter-border !px-3 !font-normal placeholder:!text-muted ${formControlClass}`} />
         </PetField>
-        {error && <p role="alert" className="text-sm text-booking-danger">{error}</p>}
-        <PetFormActions backTo={petsPath} label={pet ? 'Lưu thay đổi' : 'Thêm hồ sơ'} add={!pet} busy={busy} />
+        {error && <p role="alert" className="text-sm text-booking-danger">{uiText(error)}</p>}
+        <PetFormActions backTo={petsPath} label={pet ? uiText('Lưu thay đổi') : uiText('Thêm hồ sơ')} add={!pet} busy={busy} />
       </form>
     </PetFormLayout>
   )
@@ -128,8 +129,8 @@ export function PetProfileFormPage() {
   const { petId } = useParams()
   const state = usePetDetails(petId, false)
   const pet = state?.pet
-  if (petId && !pet) return <PetProfileLayout title="Chỉnh sửa hồ sơ thú cưng" backTo={petsPath}>
-    <p role={state?.error ? 'alert' : 'status'} className="text-sm text-muted">{state?.error ?? 'Đang tải hồ sơ thú cưng…'}</p>
+  if (petId && !pet) return <PetProfileLayout title={uiText('Chỉnh sửa hồ sơ thú cưng')} backTo={petsPath}>
+    <p role={state?.error ? 'alert' : 'status'} className="text-sm text-muted">{uiText(state?.error) ?? uiText('Đang tải hồ sơ thú cưng…')}</p>
   </PetProfileLayout>
   return <PetProfileForm key={petId ?? 'new'} pet={pet} />
 }
@@ -172,7 +173,7 @@ function HealthRecordForm({ pet, record }: { pet: PetProfile; record?: HealthRec
   }
 
   return (
-    <PetFormLayout title={record ? 'Chỉnh sửa hồ sơ khám sức khỏe' : 'Thêm hồ sơ khám sức khỏe'}
+    <PetFormLayout title={record ? uiText('Chỉnh sửa hồ sơ khám sức khỏe') : uiText('Thêm hồ sơ khám sức khỏe')}
       desktopTitle={record ? 'Sửa chi tiết' : 'Thêm chi tiết'} backTo={backTo} health>
       <form onSubmit={submit} className="desktop-pet-form flex min-h-full flex-col gap-5 pt-3">
         <div className="desktop-pet-health-identity flex items-center gap-3 px-3">
@@ -183,28 +184,28 @@ function HealthRecordForm({ pet, record }: { pet: PetProfile; record?: HealthRec
           </div>
         </div>
         <fieldset>
-          <legend className="mb-2 text-sm font-bold">Phân loại *</legend>
+          <legend className="mb-2 text-sm font-bold">{uiText('Phân loại *')}</legend>
           <div className="grid grid-cols-3 gap-2 [&_label>span]:h-11 [&_label>span]:text-cocoa">
             {healthCategories.map((category) => (
               <FilterChip compact key={category} name="category" value={category} defaultChecked={category === (record?.category ?? healthCategories[0])} required>
-                {category}
+                {uiText(category)}
               </FilterChip>
             ))}
           </div>
         </fieldset>
-        <FormField id="health-title" name="title" label="Tên thuốc / Loại vaccine / Dịch vụ khám bệnh" placeholder="Ví dụ: Vaccine phòng 7 bệnh" defaultValue={record?.title} pattern={'.*\\S.*'} required className={petInputClass} />
+        <FormField id="health-title" name="title" label={uiText('Tên thuốc / Loại vaccine / Dịch vụ khám bệnh')} placeholder={uiText('Ví dụ: Vaccine phòng 7 bệnh')} defaultValue={record?.title} pattern={'.*\\S.*'} required className={petInputClass} />
         <div className="desktop-pet-health-dates flex flex-col gap-5">
-          <PetDateField name="date" label="Ngày thực hiện" defaultValue={record?.date} required />
-          <PetDateField name="reminder" label="Ngày hẹn nhắc lại" defaultValue={record?.reminder} />
+          <PetDateField name="date" label={uiText('Ngày thực hiện')} defaultValue={record?.date} required />
+          <PetDateField name="reminder" label={uiText('Ngày hẹn nhắc lại')} defaultValue={record?.reminder} />
         </div>
-        <FormField id="health-clinic" name="clinic" label="Cơ sở / Phòng khám thực hiện" placeholder="Tên cơ sở thú y" defaultValue={record?.clinic} className={petInputClass} />
-        <FormField id="health-doctor" name="doctor" label="Bác sĩ thú y" placeholder="Tên bác sĩ" defaultValue={record?.doctor} className={petInputClass} />
-        <PetField label="Ghi chú">
-          <textarea name="notes" defaultValue={record?.notes} placeholder="Kết quả khám hoặc thông tin cần lưu ý..." className={`min-h-20 py-3 !border-filter-border !px-3 !font-normal placeholder:!text-muted ${formControlClass}`} />
+        <FormField id="health-clinic" name="clinic" label={uiText('Cơ sở / Phòng khám thực hiện')} placeholder={uiText('Tên cơ sở thú y')} defaultValue={record?.clinic} className={petInputClass} />
+        <FormField id="health-doctor" name="doctor" label={uiText('Bác sĩ thú y')} placeholder={uiText('Tên bác sĩ')} defaultValue={record?.doctor} className={petInputClass} />
+        <PetField label={uiText('Ghi chú')}>
+          <textarea name="notes" defaultValue={record?.notes} placeholder={uiText('Kết quả khám hoặc thông tin cần lưu ý...')} className={`min-h-20 py-3 !border-filter-border !px-3 !font-normal placeholder:!text-muted ${formControlClass}`} />
         </PetField>
         <PetUpload type="attachment" file={attachment} attachmentName={record?.attachmentName} onChange={setAttachment} />
-        {error && <p role="alert" className="text-sm text-booking-danger">{error}</p>}
-        <PetFormActions backTo={backTo} label="Lưu ghi chép" busy={busy} />
+        {error && <p role="alert" className="text-sm text-booking-danger">{uiText(error)}</p>}
+        <PetFormActions backTo={backTo} label={uiText('Lưu ghi chép')} busy={busy} />
       </form>
     </PetFormLayout>
   )
@@ -214,8 +215,8 @@ export function HealthRecordFormPage() {
   const { petId, recordId } = useParams()
   const state = usePetDetails(petId)
   const pet = state?.pet
-  if (!pet) return <PetProfileLayout title="Hồ sơ sức khỏe" backTo={petsPath}>
-    <p role={state?.error ? 'alert' : 'status'} className="text-sm text-muted">{state?.error ?? 'Đang tải hồ sơ thú cưng…'}</p>
+  if (!pet) return <PetProfileLayout title={uiText('Hồ sơ sức khỏe')} backTo={petsPath}>
+    <p role={state?.error ? 'alert' : 'status'} className="text-sm text-muted">{uiText(state?.error) ?? uiText('Đang tải hồ sơ thú cưng…')}</p>
   </PetProfileLayout>
   const record = pet.records.find(({ id }) => id === recordId)
   if (recordId && !record) return <Navigate to={`${petsPath}/${pet.id}`} replace />

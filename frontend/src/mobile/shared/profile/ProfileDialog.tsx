@@ -1,3 +1,4 @@
+import { uiText } from '../../../features/settings/accountLanguage'
 import { useEffect, useId, useRef } from 'react'
 import type { ReactNode } from 'react'
 import DialogHeader from '../../../shared/ui/DialogHeader'
@@ -21,7 +22,7 @@ export default function ProfileDialog({ title, label, wide = false, onClose, chi
   return (
     <dialog
       ref={ref}
-      aria-label={label}
+      aria-label={uiText(label)}
       aria-labelledby={title ? titleId : undefined}
       onCancel={(event) => { event.preventDefault(); onClose() }}
       onClick={(event) => { if (event.target === event.currentTarget) onClose() }}

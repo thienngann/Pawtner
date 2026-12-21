@@ -1,3 +1,4 @@
+import { uiText } from '../../../features/settings/accountLanguage'
 import { Ban, Search, Trash2 } from 'lucide-react'
 import { Fragment, useEffect, useId, useRef, useState } from 'react'
 import { findChatMessageMatch } from '../../../features/chat/chatMessages'
@@ -91,9 +92,9 @@ export function ChatConversationDialog({ action, name, busy, onClose, onConfirm 
   const Icon = action === 'delete' ? Trash2 : Ban
   const peer = <strong className="text-ink">{name}</strong>
   const description = {
-    delete: <>Tin nhắn và tệp trong đoạn chat với {peer} sẽ bị xóa khỏi hộp thư của bạn.</>,
-    block: <>Bạn sẽ chỉ có thể nhắn tin với {peer} sau khi bỏ chặn.</>,
-    unblock: <>Bạn có thể tiếp tục nhắn tin với {peer} sau khi bỏ chặn.</>,
+    delete: <>{uiText('Tin nhắn và tệp trong đoạn chat với ')}{peer} {uiText('sẽ bị xóa khỏi hộp thư của bạn.')}</>,
+    block: <>{uiText('Bạn sẽ chỉ có thể nhắn tin với ')}{peer} {uiText('sau khi bỏ chặn.')}</>,
+    unblock: <>{uiText('Bạn có thể tiếp tục nhắn tin với ')}{peer} {uiText('sau khi bỏ chặn.')}</>,
   }[action]
 
   useEffect(() => {
@@ -117,13 +118,13 @@ export function ChatConversationDialog({ action, name, busy, onClose, onConfirm 
       }} className="grid gap-4 p-5">
         <header className="flex items-center gap-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-pill bg-auth-cream text-cocoa"><Icon size={19} aria-hidden="true" /></span>
-          <h2 id={titleId} className="text-lg font-bold text-cocoa">{title}</h2>
+          <h2 id={titleId} className="text-lg font-bold text-cocoa">{uiText(title)}</h2>
         </header>
         <p id={descriptionId} className="break-words text-sm text-muted">{description}</p>
-        {error && <p role="alert" className="text-sm text-booking-danger">{errorText} Vui lòng thử lại.</p>}
+        {error && <p role="alert" className="text-sm text-booking-danger">{uiText(errorText)} {uiText('Vui lòng thử lại.')}</p>}
         <div className="grid grid-cols-2 gap-2.5">
-          <Button ref={cancel} size="social" variant="cancel" disabled={busy} onClick={onClose}>Hủy</Button>
-          <Button type="submit" size="social" disabled={busy}>{label}</Button>
+          <Button ref={cancel} size="social" variant="cancel" disabled={busy} onClick={onClose}>{uiText('Hủy')}</Button>
+          <Button type="submit" size="social" disabled={busy}>{uiText(label)}</Button>
         </div>
       </form>
     </dialog>
@@ -158,15 +159,15 @@ export function ChatSearchDialog({ name, messages, onClose, onSelect }: {
       if (event.target === event.currentTarget) onClose()
     }} className="m-auto w-[calc(100%-32px)] max-w-[440px] overflow-hidden rounded-hero bg-white p-0 text-ink shadow-2xl backdrop:bg-black/40">
       <div className="flex max-h-[min(80dvh,540px)] flex-col">
-        <DialogHeader title="Tìm trong đoạn chat" titleId={titleId} onClose={onClose} titleSizeClass="text-lg" />
+        <DialogHeader title={uiText('Tìm trong đoạn chat')} titleId={titleId} onClose={onClose} titleSizeClass="text-lg" />
         <div className="shrink-0 px-4 pb-3 pt-1 [&_form:focus-within]:border-black/30 [&_input:focus]:outline-none">
-          <SearchBar compact inputRef={input} value={query} onChange={setQuery} onClear={() => { setQuery(''); input.current?.focus() }} placeholder="Tìm tin nhắn hoặc tên tệp" />
+          <SearchBar compact inputRef={input} value={query} onChange={setQuery} onClear={() => { setQuery(''); input.current?.focus() }} placeholder={uiText('Tìm tin nhắn hoặc tên tệp')} />
         </div>
         {keyword && (
           <>
-            <p role="status" className="border-t border-auth-line px-4 py-2 text-xs font-semibold text-muted">{results.length ? `${results.length} kết quả` : 'Không tìm thấy tin nhắn phù hợp.'}</p>
+            <p role="status" className="border-t border-auth-line px-4 py-2 text-xs font-semibold text-muted">{results.length ? uiText(`${results.length} kết quả`) : uiText('Không tìm thấy tin nhắn phù hợp.')}</p>
             {results.length > 0 && (
-              <ul aria-label="Kết quả tìm kiếm" className="min-h-0 overflow-y-auto overscroll-contain px-2 pb-2">
+              <ul aria-label={uiText('Kết quả tìm kiếm')} className="min-h-0 overflow-y-auto overscroll-contain px-2 pb-2">
                 {results.map(({ id, sender, text, attachmentId }) => (
                   <li key={id}>
                     <button type="button" onClick={() => onSelect(id, attachmentId, query.trim())} className="flex w-full items-start gap-3 rounded-field px-3 py-2 text-left hover:bg-auth-cream focus-visible:outline-amber">
