@@ -262,14 +262,14 @@ public class PetController {
                 throw conflict("Kết quả chăm sóc không được để trống.");
             }
             events.suppressDbTrigger();
-            db.sql("UPDATE appointments SET care_result=CAST(? AS jsonb), status='COMPLETED' WHERE id=?")
+            db.sql("UPDATE appointments SET care_result=CAST(? AS jsonb), status='COMPLETED', completed_at=clock_timestamp() WHERE id=?")
                     .params(json.writeValueAsString(result), id).update();
         } else {
             if (!Boolean.TRUE.equals(row.get("ready"))) {
                 throw conflict("Cần hoàn tất kết quả chăm sóc trước khi kết thúc lịch.");
             }
             events.suppressDbTrigger();
-            db.sql("UPDATE appointments SET status='COMPLETED' WHERE id=?").param(id).update();
+            db.sql("UPDATE appointments SET status='COMPLETED', completed_at=clock_timestamp() WHERE id=?").param(id).update();
         }
         String petName = (String) row.get("pet_name");
         String message = "Lịch #" + id + " cho " + petName + " đã hoàn tất (IN_PROGRESS → COMPLETED).";

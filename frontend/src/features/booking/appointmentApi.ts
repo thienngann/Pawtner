@@ -23,6 +23,8 @@ export type ServerAppointment = {
   status: string
   scheduledAt: string
   cancellation: AppointmentDetails['cancellation'] | null
+  totalPrice: number | null
+  priceKnown: boolean
   services: { id: string; name: string; price: number | null; durationMinutes: number | null }[]
   reviewId: string | null
   rating: number | null
@@ -79,7 +81,7 @@ export const saveAppointmentReview = (record: ServerAppointment, review: ReviewF
 function serviceDetails(record: ServerAppointment) {
   const service = record.services.map(({ name }) => name).join(' · ')
   const services = record.services.map(({ name, price, durationMinutes }) => ({ name, price, duration: durationMinutes ?? 0 }))
-  const price = services.some((item) => item.price === null) ? null : services.reduce((sum, item) => sum + (item.price ?? 0), 0)
+  const price = record.priceKnown ? record.totalPrice : null
   const duration = record.services.some((item) => item.durationMinutes === null) ? undefined : services.reduce((sum, item) => sum + item.duration, 0)
   return { service, services, price, duration }
 }

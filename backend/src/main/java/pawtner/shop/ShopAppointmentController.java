@@ -34,6 +34,8 @@ public class ShopAppointmentController {
             SELECT jsonb_build_object('id',a.id,'shopId',s.id,'shop',s.name,'address',s.address,'photo',s.image_url,
                 'petId',p.id,'pet',p.name,'scheduledAt',a.scheduled_at,'status',a.status,'notes',a.booking_notes,
                 'customerId',a.user_id,'customer',coalesce(a.contact_name,u.full_name),'phone',a.contact_phone,
+                'totalPrice',CASE WHEN lines.items IS NULL THEN v.price WHEN lines.known=lines.count THEN lines.total END,
+                'priceKnown',CASE WHEN lines.items IS NULL THEN v.price IS NOT NULL ELSE lines.known=lines.count END,
                 'result',a.care_result,'cancellation',CASE WHEN a.cancellation_reason IS NOT NULL
                     THEN jsonb_build_object('reason',a.cancellation_reason,'message',a.cancellation_message,'suggestedSlot',a.suggested_slot)
                     END,'rescheduleReason',a.reschedule_reason,'reviewId',r.id,'rating',r.rating,
@@ -42,7 +44,8 @@ public class ShopAppointmentController {
             """ + JOINS + """
             LEFT JOIN reviews r ON r.appointment_id=a.id AND r.user_id=a.user_id
             LEFT JOIN LATERAL (SELECT jsonb_agg(jsonb_build_object('id',i.service_id,'name',i.name,
-                'price',i.price,'durationMinutes',i.duration_minutes) ORDER BY i.position) AS items
+                'price',i.price,'durationMinutes',i.duration_minutes) ORDER BY i.position) AS items,
+                count(i.price) AS known,count(*) AS count,sum(i.price) AS total
                 FROM appointment_services i WHERE i.appointment_id=a.id) lines ON true
             """;
     private static final String DURATION = """

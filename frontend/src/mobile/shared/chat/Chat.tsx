@@ -1942,7 +1942,7 @@ export default function Chat() {
             ...item,
             reference: shortAppointmentCode(record.id),
             petAvatarUrl: petAvatarById.get(record.petId),
-            price: item.servicePrice == null ? undefined : formatServicePrice(item.servicePrice),
+            price: formatServicePrice(record.priceKnown ? record.totalPrice : null),
           }
         })
     : []
@@ -1954,9 +1954,7 @@ export default function Chat() {
           return {
             ...item,
             reference: shortAppointmentCode(record.id),
-            price: item.price === undefined
-              ? undefined
-              : desktop ? formatServicePrice(item.price) : formatMoney(item.price),
+            price: formatServicePrice(record.priceKnown ? record.totalPrice : null),
           }
         })
     : []

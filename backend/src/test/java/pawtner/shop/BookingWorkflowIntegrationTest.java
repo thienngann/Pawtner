@@ -69,6 +69,47 @@ class BookingWorkflowIntegrationTest {
     }
 
     @Test
+    void usesPriceSnapshotsAndCompletionDatesForTaxedRevenue() throws Exception {
+        UUID shopId = UUID.randomUUID();
+        UUID priced = UUID.randomUUID();
+        UUID unpriced = UUID.randomUUID();
+        try {
+            jdbc.update("""
+                    INSERT INTO shops (id, owner_id, name, approved_at, activated_at, opening_hours)
+                    VALUES (?, ?, 'Shop kiểm thử doanh thu', now(), now(), '08:00 - 20:00')
+                    """, shopId, OWNER_ID);
+            jdbc.update("""
+                    INSERT INTO services (id, shop_id, name, price, duration_minutes, active)
+                    VALUES (?, ?, 'Có giá', 100000, 30, true), (?, ?, 'Báo giá', NULL, 30, true)
+                    """, priced, shopId, unpriced, shopId);
+            var first = mvc.perform(jsonBody(post("/api/me/appointments").cookie(customerCookie),
+                    bookingBody(shopId, CUSTOMER_PET_ID, priced, slot(2, "10:00"))))
+                    .andExpect(status().isCreated()).andExpect(jsonPath("$.totalPrice").value(100000))
+                    .andExpect(jsonPath("$.priceKnown").value(true)).andReturn();
+            var second = mvc.perform(jsonBody(post("/api/me/appointments").cookie(customerCookie),
+                    bookingBody(shopId, CUSTOMER_PET_ID, unpriced, slot(2, "11:00"))))
+                    .andExpect(status().isCreated()).andExpect(jsonPath("$.priceKnown").value(false))
+                    .andExpect(jsonPath("$.totalPrice").value(org.hamcrest.Matchers.nullValue())).andReturn();
+            jdbc.update("UPDATE services SET price=200000 WHERE id=?", priced);
+            UUID firstId = UUID.fromString(readJson(first).get("id").asString());
+            UUID secondId = UUID.fromString(readJson(second).get("id").asString());
+            jdbc.update("UPDATE appointments SET status='COMPLETED', completed_at=now() WHERE id IN (?,?)", firstId, secondId);
+            mvc.perform(jsonBody(patch("/api/owner/shops/" + shopId + "/tax-rate").cookie(ownerCookie),
+                    Map.of("taxRate", 10))).andExpect(status().isOk()).andExpect(jsonPath("$.taxRate").value(10));
+            String today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).toString();
+            mvc.perform(get("/api/owner/shops/" + shopId + "/analytics").cookie(ownerCookie)
+                    .param("from", today).param("to", today))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.overview.estimatedRevenue").value(100000))
+                    .andExpect(jsonPath("$.overview.unpricedCount").value(1))
+                    .andExpect(jsonPath("$.taxAmount").value(10000))
+                    .andExpect(jsonPath("$.grandTotal").value(110000));
+        } finally {
+            cleanupShop(shopId);
+        }
+    }
+
+    @Test
     void exposesOnlyBusyIntervalsAndAllowsLongStayWithinOpeningHours() throws Exception {
         UUID shopId = UUID.randomUUID();
         UUID serviceId = UUID.randomUUID();

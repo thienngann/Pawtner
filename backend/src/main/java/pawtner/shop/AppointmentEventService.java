@@ -51,6 +51,7 @@ public class AppointmentEventService {
             String petName,
             String petAvatarUrl,
             String serviceSummary,
+            java.math.BigDecimal totalPrice,
             OffsetDateTime scheduledAt,
             String status) {}
 
@@ -98,6 +99,10 @@ public class AppointmentEventService {
                            FROM appointment_services aps
                            WHERE aps.appointment_id = a.id
                        ) AS service_summary,
+                       CASE WHEN EXISTS (SELECT FROM appointment_services i WHERE i.appointment_id=a.id)
+                           THEN (SELECT CASE WHEN count(*)=count(price) THEN sum(price) END
+                                 FROM appointment_services i WHERE i.appointment_id=a.id)
+                           ELSE v.price END AS total_price,
                        a.scheduled_at, a.status
                 FROM appointments a
                 JOIN services v ON v.id = a.service_id
@@ -118,6 +123,8 @@ public class AppointmentEventService {
         if (ctx.serviceSummary() != null && !ctx.serviceSummary().isBlank()) {
             metadata.put("serviceSummary", ctx.serviceSummary());
         }
+        metadata.put("totalPrice", ctx.totalPrice());
+        metadata.put("priceKnown", ctx.totalPrice() != null);
         metadata.put("status", ctx.status());
         metadata.put("scheduledAt", ctx.scheduledAt().toInstant().toString());
         metadata.put("scheduledLabel", formatSlot(ctx.scheduledAt()));
@@ -187,10 +194,15 @@ public class AppointmentEventService {
             Set<UUID> recipients = new LinkedHashSet<>();
             recipients.add(row.customerId());
             recipients.add(row.shopOwnerId());
-            String dataJson = json.writeValueAsString(Map.of(
-                    "appointmentId", row.appointmentId().toString(),
-                    "shopId", row.shopId().toString(),
-                    "eventType", row.eventType()));
+            var metadata = json.readTree(row.metadata());
+            Map<String, Object> notificationData = new LinkedHashMap<>();
+            notificationData.put("appointmentId", row.appointmentId().toString());
+            notificationData.put("shopId", row.shopId().toString());
+            notificationData.put("eventType", row.eventType());
+            notificationData.put("priceKnown", metadata.path("priceKnown").asBoolean(false));
+            notificationData.put("totalPrice", metadata.path("totalPrice").isNumber()
+                    ? metadata.path("totalPrice").decimalValue() : null);
+            String dataJson = json.writeValueAsString(notificationData);
             for (UUID recipient : recipients) {
                 notifications.sendBookingIdempotent(
                         recipient,

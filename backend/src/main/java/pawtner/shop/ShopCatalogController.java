@@ -58,6 +58,22 @@ public class ShopCatalogController {
         }
     }
 
+    record TaxRate(@NotNull @DecimalMin("0") @DecimalMax("100") @Digits(integer=3, fraction=2) BigDecimal taxRate) {}
+
+    @GetMapping("/tax-rate")
+    public TaxRate taxRate(HttpServletRequest request, @PathVariable UUID shopId) {
+        owned(request, shopId, false);
+        return new TaxRate(db.sql("SELECT tax_rate FROM shops WHERE id=:shop").param("shop", shopId)
+                .query(BigDecimal.class).single());
+    }
+
+    @PatchMapping("/tax-rate")
+    public TaxRate updateTaxRate(HttpServletRequest request, @PathVariable UUID shopId, @Valid @RequestBody TaxRate input) {
+        owned(request, shopId, true);
+        return new TaxRate(db.sql("UPDATE shops SET tax_rate=:rate WHERE id=:shop RETURNING tax_rate")
+                .param("shop", shopId).param("rate", input.taxRate()).query(BigDecimal.class).single());
+    }
+
     @GetMapping("/services")
     public List<Service> services(HttpServletRequest request, @PathVariable UUID shopId) {
         owned(request, shopId, false);
