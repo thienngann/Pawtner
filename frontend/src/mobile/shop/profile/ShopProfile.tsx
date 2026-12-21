@@ -46,7 +46,7 @@ export default function ShopProfile({ visitor = false, showSettings = false, sho
 }) {
   const navigate = useNavigate()
   const state = useOwnedShop()
-  const owner = visitor ? undefined : state?.profiles?.[0]
+  const owner = visitor ? undefined : state?.activeProfile
   const data = useShopProfileData(visitor ? apiShop?.ownerId : state?.user)
   const placeId = apiShop?.id ?? place?.id
   const shopId = placeId ?? shopPlace.id

@@ -497,7 +497,7 @@ export default function ShopOverview({ desktop = false }: { desktop?: boolean })
   const [analyticsStatus, setAnalyticsStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
 
   const owned = useOwnedShop()
-  const activeShopId = owned?.profiles?.[0]?.shop.id
+  const activeShopId = owned?.activeShopId
   const shouldLoadReviewFallback = Boolean(activeShopId) && analyticsStatus === 'error'
   const rating = useOwnerReviewSummary(shouldLoadReviewFallback ? activeShopId : undefined)
   const serverAppointments = useOwnerServerAppointments()

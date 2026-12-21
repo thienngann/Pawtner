@@ -7,7 +7,7 @@ import { appointmentChangeEvent } from './appointmentEvents'
 
 export default function useOwnerServerAppointments() {
   const profile = useOwnedShop()
-  const shopId = profile?.profiles?.[0]?.shop.id
+  const shopId = profile?.activeShopId
   const [data, setData] = useState<{ shopId: string; items: ServerAppointment[] }>()
   const [failure, setFailure] = useState<{ shopId: string; message: string }>()
   const [attempt, setAttempt] = useState(0)
@@ -46,7 +46,7 @@ export default function useOwnerServerAppointments() {
 
   return {
     loadDetail, records, items: (records ?? []).map(ownerBookingItem), update, error,
-    hours: profile?.profiles?.[0]?.weeklyHours,
+    hours: profile?.activeProfile?.weeklyHours,
     loading: !error && (!profile?.profiles || Boolean(shopId && !records)),
     retry: () => { setFailure(undefined); setAttempt((value) => value + 1) },
   }

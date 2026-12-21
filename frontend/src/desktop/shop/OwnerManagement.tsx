@@ -15,7 +15,7 @@ export default function OwnerManagement() {
   const state = useOwnedShop()
   if (state?.error) return <div className="p-4"><p role="alert">{state.error}</p><button type="button" onClick={() => void refreshOwnedShops(state.user)}>Thử lại</button></div>
   if (!state?.profiles) return <p role="status" className="p-4">Đang tải cửa hàng…</p>
-  const profile = state.profiles[0]
+  const profile = state.activeProfile
   return profile ? <OwnerManagementWorkspace key={profile.shop.id} profile={profile} /> : <p className="p-4">Chưa có cửa hàng.</p>
 }
 

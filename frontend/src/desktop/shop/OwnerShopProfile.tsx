@@ -159,7 +159,7 @@ export default function OwnerShopProfile({ visitor = false, tab = 'videos', show
 }) {
   const state = useOwnedShop()
   if (visitor) return <PublicShopProfile key={apiShop?.id ?? place?.id} tab={tab} showFriends={showFriends} place={place} apiShop={apiShop} />
-  const profile = state?.profiles?.[0]
+  const profile = state?.activeProfile
   if (!profile) return <p role={state?.error ? 'alert' : 'status'} className="p-4">{state?.error ?? (state?.profiles ? 'Chưa có cửa hàng.' : 'Đang tải cửa hàng…')}</p>
   if (tab === 'videos') return <OwnProfile showFriends={showFriends} owned={profile} />
   if (tab === 'photos' || tab === 'services') return <Navigate to={ownShopInformationPath} replace />
