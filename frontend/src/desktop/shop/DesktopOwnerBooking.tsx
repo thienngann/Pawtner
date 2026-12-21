@@ -1,19 +1,18 @@
 import { changeOwnerAppointment, saveAppointmentResult } from '../../features/booking/appointmentApi'
 import { bookingNotificationEvent } from '../../features/booking/appointmentEvents'
 import useOwnerServerAppointments from '../../features/booking/useOwnerServerAppointments'
-import { CalendarDays, Check, ChevronLeft, ChevronRight, ClipboardCheck, Download, Play, Plus, X } from 'lucide-react'
+import { CalendarDays, Check, ChevronLeft, ChevronRight, ClipboardCheck, Download, Play, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { ShopAppointment } from '../../features/booking/shopBookingData'
 import { canEditShopRecord } from '../../features/booking/shopBookingLogic'
-import { updateShopAppointment } from '../../features/booking/shopBookingStore'
-import { appointmentDuration, appointmentSlot, bookingSummary, currentDay, exportOwnerAppointments, money, readOwnerAppointments, saveOwnerAppointment } from '../../features/booking/shopBookingWorkflow'
+import { appointmentDuration, appointmentSlot, bookingSummary, currentDay, exportOwnerAppointments, money } from '../../features/booking/shopBookingWorkflow'
 import type { AppointmentAction } from '../../features/booking/shopBookingWorkflow'
 import { normalizeSearch } from '../../shared/utils/normalizeSearch'
 import FormSelect from '../../shared/forms/FormSelect'
 import Button from '../../shared/ui/Button'
 import ShopBookingDayPicker from '../../mobile/shop/booking/ShopBookingDayPicker'
-import { AppointmentDialog, CreateOwnerAppointmentDialog } from './OwnerBookingDialogs'
+import { AppointmentDialog } from './OwnerBookingDialogs'
 import type { BookingMode } from './OwnerBookingDialogs'
 import OwnerPetRecord from './OwnerPetRecord'
 
@@ -53,10 +52,8 @@ function RowActions({ item, open }: { item: ShopAppointment; open: (mode: Bookin
 
 export default function DesktopOwnerBooking({ requestedId }: { requestedId: string | null }) {
   const [params, setParams] = useSearchParams()
-  const [localItems, setItems] = useState(() => readOwnerAppointments(false))
   const [filters, setFilters] = useState(emptyFilters)
   const [page, setPage] = useState(1)
-  const [creating, setCreating] = useState(false)
   const [dialog, setDialog] = useState<{ mode: BookingMode; id: string }>()
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -64,21 +61,18 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
   const status: StatusFilter = requestedFilter && Object.hasOwn(statusFilters, requestedFilter) ? requestedFilter as StatusFilter : 'all'
 
   useEffect(() => {
-    const reload = () => setItems(readOwnerAppointments(false))
     const onBookingNotice = (event: Event) => {
       const detail = (event as CustomEvent<{ body?: string }>).detail
       if (detail?.body) setNotice(detail.body)
     }
-    window.addEventListener('storage', reload)
     window.addEventListener(bookingNotificationEvent, onBookingNotice)
     return () => {
-      window.removeEventListener('storage', reload)
       window.removeEventListener(bookingNotificationEvent, onBookingNotice)
     }
   }, [])
 
   const server = useOwnerServerAppointments()
-  const items = [...server.items, ...localItems]
+  const items = server.items
   const [busy, setBusy] = useState(false)
 
   const matches = (value: string, query: string) => normalizeSearch(value).includes(normalizeSearch(query.trim()))
@@ -132,10 +126,7 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
     try {
       const record = server.records?.find((item) => item.id === id)
       if (record) server.update(await changeOwnerAppointment(record, action))
-      else {
-        saveOwnerAppointment(id, action)
-        setItems(readOwnerAppointments(false))
-      }
+      else throw new Error('Không tìm thấy lịch hẹn trên máy chủ.')
       setError('')
       setNotice(action.type === 'cancel' && items.find((item) => item.id === id)?.status === 'Chờ xác nhận' ? 'Đã từ chối lịch hẹn.' : messages[action.type])
       setDialog(undefined)
@@ -143,7 +134,6 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
       return true
     } catch (issue) {
       setError(issue instanceof Error ? issue.message : 'Không thể lưu thay đổi.')
-      setItems(readOwnerAppointments(false))
       return false
     } finally {
       setBusy(false)
@@ -154,14 +144,13 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
     try {
       const record = server.records?.find((item) => item.id === id)
       if (record) server.update(await saveAppointmentResult(record, patch))
-      else updateShopAppointment(id, patch, message)
+      else throw new Error('Không tìm thấy lịch hẹn trên máy chủ.')
       setNotice(message)
       return true
     } catch {
       setNotice('')
       return false
     } finally {
-      setItems(readOwnerAppointments(false))
     }
   }
 
@@ -171,9 +160,6 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
       <div className="flex items-center gap-2">
         <Button size="compact" variant="outline" className="w-auto whitespace-nowrap" onClick={() => exportOwnerAppointments(visible)}>
           <Download size={15} aria-hidden="true" />Xuất danh sách
-        </Button>
-        <Button size="compact" className="w-auto whitespace-nowrap" aria-haspopup="dialog" onClick={() => setCreating(true)}>
-          <Plus size={15} aria-hidden="true" />Tạo lịch trên thiết bị
         </Button>
       </div>
     </header>
@@ -233,13 +219,6 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
     </section>
     {appointment && <OwnerPetRecord item={appointment} onClose={() => showRecord()} onSave={(patch, message) => saveRecord(appointment.id, patch, message)} notice={notice} />}
     {dialog && dialogItem && <AppointmentDialog key={`${dialog.id}-${dialog.mode}`} mode={dialog.mode} item={dialogItem} items={items} error={error} busy={busy} weeklyHours={server.records?.some(({ id }) => id === dialogItem.id) ? server.hours : undefined} close={() => { setDialog(undefined); setError('') }} apply={(action) => { save(dialog.id, action) }} editRecord={() => { showRecord(dialog.id); setDialog(undefined) }} />}
-    {creating && <CreateOwnerAppointmentDialog close={() => setCreating(false)} onCreated={(id) => {
-      setItems(readOwnerAppointments(false))
-      setCreating(false)
-      setFilters(emptyFilters)
-      setPage(1)
-      setParams({ appointment: id })
-      setNotice(`Đã tạo lịch hẹn ${id}.`)
-    }} />}
+
   </main>
 }

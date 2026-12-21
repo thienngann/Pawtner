@@ -1,6 +1,6 @@
 import { jsonRequest, ownerShopPath, shopJson } from '../shops/shopManagementApi'
 import { notifyAppointmentsChanged } from './appointmentEvents'
-import type { Appointment, AppointmentDetails } from './bookingTypes'
+import type { AppointmentDetails } from './bookingTypes'
 import type { BookingItem } from './scheduledAppointments'
 import type { HealthDraft, ShopAppointment } from './shopBookingData'
 import type { AppointmentAction } from './shopBookingWorkflow'
@@ -35,9 +35,7 @@ const mine = '/me/appointments'
 const zone = 'Asia/Ho_Chi_Minh'
 const date = new Intl.DateTimeFormat('en-GB', { timeZone: zone })
 const hour = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-const statuses: Partial<Record<string, Appointment['status']>> = {
-  PENDING: 'Chờ xác nhận', CONFIRMED: 'Đã xác nhận', IN_PROGRESS: 'Đang thực hiện', COMPLETED: 'Hoàn thành',
-}
+import { appointmentStatus } from './appointmentStatus'
 
 export type RemotePetProfile = {
   id: string
@@ -93,7 +91,7 @@ export function customerBookingItem(record: ServerAppointment): BookingItem {
     id: record.id, shopId: record.shopId, shop: record.shop, pet: record.pet, address: record.address ?? undefined,
     photo: record.photo ?? groomingPhoto, date: `${hour.format(time)} • ${date.format(time)}`,
     service: details.service, services: details.services, servicePrice: details.price,
-    status: statuses[record.status] ?? 'Đã hủy', ownerDetails: { cancellation: record.cancellation ?? undefined },
+    status: appointmentStatus(record.status), ownerDetails: { cancellation: record.cancellation ?? undefined },
   }
 }
 
@@ -105,7 +103,7 @@ export function ownerBookingItem(record: ServerAppointment): ShopAppointment {
     id: record.id, customer: record.customer, pet: record.pet, phone: record.phone ?? undefined, notes: record.notes ?? undefined,
     conversationId: `shop:${record.shopId}:${record.customerId}`, date: `${date.format(time)} - ${hour.format(time)}`, service: details.service,
     services: details.services, price: details.price ?? undefined, duration: details.duration,
-    status: statuses[record.status] ?? 'Đã hủy', details: { cancellation: record.cancellation ?? undefined },
+    status: appointmentStatus(record.status), details: { cancellation: record.cancellation ?? undefined },
     cancellationReason: record.cancellation?.reason, rescheduleReason: record.rescheduleReason ?? undefined,
     weight: result?.weight, health: result?.health ?? undefined,
     care: result ? { weight: result.weight ?? '', condition: result.findings ?? '', performed: result.performed, notes: result.notes ?? '' } : undefined,

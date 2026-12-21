@@ -13,14 +13,11 @@ import type { Appointment } from '../../../features/booking/bookingTypes'
 import Button from '../../../shared/ui/Button'
 import HomeNavigation from '../../shared/layout/HomeNavigation'
 import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
-import { cancelCustomerAppointment, readCustomerAppointments } from '../../../features/booking/scheduledAppointments'
 import type { BookingItem } from '../../../features/booking/scheduledAppointments'
 import DesktopSidebar from '../../../desktop/user/DesktopSidebar'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
-import { places } from '../../../features/places/mapPlaces'
 import ScheduleBookingDialog from './ScheduleBookingDialog'
-import { readPublishedShop, readShopServices, shopPlace } from '../../../features/profile/shop/shopProfileData'
-import type { MapPlace } from '../../../features/places/mapPlaces'
+import ChooseBookingShop from './ChooseBookingShop'
 import clock from '../../../assets/booking/clock.svg'
 import clockAlt from '../../../assets/booking/clock-alt.svg'
 import location from '../../../assets/booking/location.svg'
@@ -36,6 +33,7 @@ const statusStyles: Record<Appointment['status'], string> = {
   'Đang thực hiện': 'bg-amber/20 text-cocoa',
   'Hoàn thành': 'bg-emerald-100 text-emerald-800',
   'Đã hủy': 'bg-neutral-100 text-neutral-600',
+  'Không xác định': 'bg-neutral-100 text-neutral-600',
 }
 
 function BookingCard({ appointment, review, canReview, onAction, onMessage, onRebook }: {
@@ -160,27 +158,17 @@ function ExploreShopsCallout({ emptyTitle, compact = false }: {
   )
 }
 
-function currentShopBookingPlace(): MapPlace | undefined {
-  const [first, ...rest] = readShopServices().filter(({ active }) => active).map((service) => ({
-    ...service,
-    description: service.description || shopPlace.services.find(({ name }) => name === service.name)?.description || '',
-  }))
-  if (!first) return
-  const shop = readPublishedShop()
-  return { ...shopPlace, name: shop.name, address: shop.address, services: [first, ...rest] }
-}
-
 export default function CustomerBooking({ requestedId }: { requestedId: string | null }) {
   const navigate = useNavigate()
   const desktop = useDesktopViewport()
   const [selectedTab, setSelectedTab] = useState<(typeof tabs)[number]>('Tất cả')
-  const [localAppointments, setLocalAppointments] = useState(() => readCustomerAppointments(false))
+  const [choosingShop, setChoosingShop] = useState(false)
   const [records, setRecords] = useState<ServerAppointment[]>()
   const [attempt, retry] = useState(0)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [shop, setShop] = useState<ShopDetails>()
-  const appointments = [...(records ?? []).map(customerBookingItem), ...localAppointments]
+  const appointments = (records ?? []).map(customerBookingItem)
   const [active, setActive] = useState<{ id: string; mode: 'cancel' | 'review' | 'rebook' }>()
   const tabCounts = {
     'Chờ xác nhận': appointments.filter(({ status }) => status === 'Chờ xác nhận').length,
@@ -193,13 +181,10 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
     : appointments.filter(({ status }) => selectedTab === 'Tất cả' || selectedTab === status)
   const activeAppointment = appointments.find(({ id }) => id === active?.id)
   const record = records?.find(({ id }) => id === active?.id)
-  const realShopId = activeAppointment?.shopId && /^[0-9a-f-]{36}$/i.test(activeAppointment.shopId) ? activeAppointment.shopId : undefined
-  const rebookShopId = active?.mode === 'rebook' ? (record?.shopId ?? realShopId) : undefined
+  const rebookShopId = active?.mode === 'rebook' ? record?.shopId : undefined
   const rebookServices = shop?.id === rebookShopId ? shopBookingServices(shop).filter(({ duration }) => duration) : []
   const rebookIds = record?.services.flatMap(({ id }) => rebookServices.some((service) => service.id === id) ? [id] : [])
-  const rebookPlace = !rebookShopId && active?.mode === 'rebook' && (activeAppointment?.shopId === shopPlace.id
-    ? currentShopBookingPlace()
-    : places.find(({ id }) => id === activeAppointment?.shopId))
+
 
   useEffect(() => {
     const refresh = () => retry((current) => current + 1)
@@ -238,7 +223,6 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
   }
 
   function refreshAppointments() {
-    setLocalAppointments(readCustomerAppointments(false))
     retry((current) => current + 1)
     setSelectedTab('Tất cả')
     closeDialog()
@@ -253,7 +237,10 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
   const content = (
     <div className="flex min-h-0 flex-1 flex-col lg:h-dvh lg:px-5 lg:pt-4">
       <header className="shrink-0 px-4 pt-3 lg:px-0 lg:pt-0">
-        <h1 className="text-lg font-bold text-black max-lg:leading-tight lg:text-[25px]">Lịch hẹn của tôi</h1>
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="text-lg font-bold text-black max-lg:leading-tight lg:text-[25px]">Lịch hẹn của tôi</h1>
+          <Button size="compact" onClick={() => setChoosingShop(true)}>Đặt lịch mới</Button>
+        </div>
       </header>
       {requestedId ? (
         <Link to="/booking" className="mx-4 mb-3 mt-4 self-start text-sm font-bold text-cocoa max-lg:hover:underline focus-visible:outline-amber">Xem tất cả lịch hẹn</Link>
@@ -310,13 +297,8 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
       ) : <AuthLayout lockViewport>{content}</AuthLayout>}
       {active?.mode === 'cancel' && activeAppointment && (
         <CancelBookingDialog appointment={activeAppointment} onClose={closeDialog} onConfirm={async () => {
-          if (record) {
-            updateRecord(await cancelMyAppointment(record.id, 'Khách hàng yêu cầu hủy lịch'))
-          } else {
-            cancelCustomerAppointment(active.id)
-            setLocalAppointments(readCustomerAppointments(false))
-            closeDialog()
-          }
+          if (!record) throw new Error('Không tìm thấy lịch hẹn trên máy chủ.')
+          updateRecord(await cancelMyAppointment(record.id, 'Khách hàng yêu cầu hủy lịch'))
           setNotice('Đã hủy lịch hẹn.')
         }} />
       )}
@@ -340,15 +322,7 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
             : <p role="status">Cửa hàng hiện chưa có dịch vụ nhận đặt lịch.</p>
           : !error && <p role="status">Đang tải dịch vụ…</p>}
       </div>}
-      {rebookPlace ? (
-        <ScheduleBookingDialog
-          place={rebookPlace}
-          initialServiceNames={activeAppointment?.services?.map(({ name }) => name).filter((name) => rebookPlace.services.some((service) => service.name === name))}
-          initialService={rebookPlace.services.find(({ name }) => name === activeAppointment?.service)}
-          onClose={closeDialog}
-          onBooked={refreshAppointments}
-        />
-      ) : !rebookShopId && active?.mode === 'rebook' && <ScheduleBookingDialog bookingPlaces={places.filter(({ id }) => id !== shopPlace.id)} onClose={closeDialog} onBooked={refreshAppointments} />}
+      {choosingShop && <ChooseBookingShop onClose={() => setChoosingShop(false)} onBooked={() => { setChoosingShop(false); refreshAppointments() }} />}
     </>
   )
 }

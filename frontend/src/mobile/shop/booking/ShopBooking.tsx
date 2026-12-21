@@ -3,9 +3,8 @@ import { bookingNotificationEvent } from '../../../features/booking/appointmentE
 import { appointmentSlot } from '../../../features/booking/shopBookingWorkflow'
 import useOwnerServerAppointments from '../../../features/booking/useOwnerServerAppointments'
 import { errorMessage } from '../../../features/shops/shopManagementApi'
-import { CalendarClock, CalendarDays, ChevronRight, CircleCheck, Download, MessageCircle, Plus, Search, X } from 'lucide-react'
+import { CalendarClock, CalendarDays, ChevronRight, CircleCheck, Download, MessageCircle, Search, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AuthLayout } from '../../shared/layout/AuthLayout'
 import HomeNavigation from '../../shared/layout/HomeNavigation'
@@ -15,7 +14,6 @@ import BottomSheet from '../../shared/ui/BottomSheet'
 import Button from '../../../shared/ui/Button'
 import { shopToday } from '../../../features/booking/shopBookingData'
 import type { ShopAppointment } from '../../../features/booking/shopBookingData'
-import { createShopAppointment, readShopAppointments, updateShopAppointment } from '../../../features/booking/shopBookingStore'
 import { shopBookingChatPath } from '../../../features/booking/shopBookingChat'
 import { dateParts, displayDate, endTime, filterShopBookings, getShopBookingActions, isoDate, matchesShopBookingFilter, type ShopBookingFilter } from '../../../features/booking/shopBookingLogic'
 import { AppointmentActions, BookingButton, BookingModal, StatusBadge, type BookingAction } from './ShopBookingUi'
@@ -23,16 +21,11 @@ import ShopBookingProfile from './ShopBookingProfile'
 import ShopBookingActionDialog from './ShopBookingActionDialog'
 import ShopBookingReschedule from './ShopBookingReschedule'
 import ShopBookingDayPicker from './ShopBookingDayPicker'
-import ShopBookingTimePicker from './ShopBookingTimePicker'
 import styles from './ShopBooking.module.css'
 import detailStyles from './ShopBookingDetails.module.css'
 
 const tabs = ['Tất cả', 'Sắp tới', 'Chờ xác nhận', 'Đang thực hiện', 'Đã hoàn thành', 'Đã hủy'] as const
 const pageSize = 10
-const actionClass = `${styles.action} desktop-action focus-visible:outline-amber`
-const fieldClass = 'min-h-10 w-full rounded-field border border-auth-line px-3 py-2 font-normal focus-visible:outline-amber'
-const pickerFieldClass = `${fieldClass} flex items-center justify-between gap-1 text-left tabular-nums`
-
 function exportAppointments(items: ShopAppointment[]) {
   const cell = (value: string | number) => {
     const text = String(value)
@@ -72,68 +65,11 @@ function AppointmentRow({ item, onAction, onMenu, menuOpen }: { item: ShopAppoin
   </article>
 }
 
-function CreateAppointment({ initialDay, today, onClose, onSave }: {
-  initialDay: string
-  today: string
-  onClose: () => void
-  onSave: (item: ShopAppointment) => void
-}) {
-  const [error, setError] = useState('')
-  const [day, setDay] = useState(initialDay)
-  const [time, setTime] = useState('')
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const fields = new FormData(event.currentTarget)
-    const customer = String(fields.get('customer')).trim()
-    const pet = String(fields.get('pet')).trim()
-    const service = String(fields.get('service')).trim()
-    if (!customer || !pet || !service) {
-      setError('Vui lòng nhập tên khách hàng, thú cưng và dịch vụ.')
-      return
-    }
-    if (!time) {
-      setError('Vui lòng chọn giờ hẹn.')
-      return
-    }
-    try {
-      onSave({
-        id: `PL-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
-        customer, pet, service, date: `${displayDate(day)} - ${time}`,
-        price: Number(fields.get('price')), status: 'Đã xác nhận',
-      })
-    } catch {
-      setError('Chưa lưu được lịch hẹn. Vui lòng thử lại.')
-    }
-  }
-
-  return (
-    <BottomSheet title="Tạo lịch hẹn" onClose={onClose}>
-      <form className="space-y-3 px-4 py-4 text-sm font-medium" onSubmit={submit}>
-        <label className="grid gap-1">Khách hàng<input name="customer" required className={fieldClass} /></label>
-        <label className="grid gap-1">Thú cưng<input name="pet" required className={fieldClass} /></label>
-        <label className="grid gap-1">Dịch vụ<input name="service" required className={fieldClass} /></label>
-        <div className="grid grid-cols-2 gap-3">
-          <div className="grid min-w-0 gap-1">
-            <span>Ngày hẹn</span>
-            <ShopBookingDayPicker value={day} today={today} onChange={setDay} fieldClassName={pickerFieldClass} />
-          </div>
-          <ShopBookingTimePicker value={time} onChange={value => { setTime(value); setError('') }} className={pickerFieldClass} />
-        </div>
-        <label className="grid gap-1">Giá (đ)<input type="number" name="price" min="0" step="1" required className={fieldClass} /></label>
-        {error && <p role="alert" className="text-red-700">{error}</p>}
-        <button className={`${actionClass} w-full bg-amber text-white`} type="submit">Lưu lịch hẹn</button>
-      </form>
-    </BottomSheet>
-  )
-}
-
 export default function ShopBooking({ requestedId }: { requestedId: string | null }) {
   const [, setSearchParams] = useSearchParams()
   const [tab, setTab] = useState<ShopBookingFilter>('Sắp tới')
-  const [localAppointments, setAppointments] = useState(() => readShopAppointments(false))
   const server = useOwnerServerAppointments()
-  const appointments = [...server.items, ...localAppointments]
+  const appointments = server.items
   const today = isoDate(shopToday())
   const [selectedDate, setSelectedDate] = useState(() => {
     const item = appointments.find(item => item.id === requestedId || item.reference === requestedId)
@@ -142,20 +78,16 @@ export default function ShopBooking({ requestedId }: { requestedId: string | nul
   const [query, setQuery] = useState('')
   const [limit, setLimit] = useState(pageSize)
   const listRef = useRef<HTMLDivElement>(null)
-  const [creating, setCreating] = useState(false)
   const [action, setAction] = useState<{ id: string; type: BookingAction }>()
   const [menuId, setMenuId] = useState<string>()
   const [notice, setNotice] = useState('')
   useEffect(() => {
-    const refresh = () => setAppointments(readShopAppointments(false))
     const onBookingNotice = (event: Event) => {
       const detail = (event as CustomEvent<{ body?: string }>).detail
       if (detail?.body) setNotice(detail.body)
     }
-    window.addEventListener('storage', refresh)
     window.addEventListener(bookingNotificationEvent, onBookingNotice)
     return () => {
-      window.removeEventListener('storage', refresh)
       window.removeEventListener(bookingNotificationEvent, onBookingNotice)
     }
   }, [])
@@ -175,16 +107,6 @@ export default function ShopBooking({ requestedId }: { requestedId: string | nul
   }
   function changeDate(day: string) { setSelectedDate(day); resetList() }
   function changeTab(tab: ShopBookingFilter) { setTab(tab); resetList() }
-
-  function save(item: ShopAppointment) {
-    createShopAppointment(item)
-    setAppointments(readShopAppointments(false))
-    changeDate(isoDate(dateParts(item).date))
-    setQuery('')
-    setTab('Sắp tới')
-    setCreating(false)
-    setNotice(`Đã tạo lịch hẹn cho ${item.pet}.`)
-  }
 
   function closeDetail() {
     setAction(undefined)
@@ -221,8 +143,7 @@ export default function ShopBooking({ requestedId }: { requestedId: string | nul
         }
         server.update(record)
       } else {
-        updateShopAppointment(id, patch, message)
-        setAppointments(readShopAppointments(false))
+        throw new Error('Không tìm thấy lịch hẹn trên máy chủ.')
       }
       setNotice(message)
       if (patch.date) changeDate(isoDate(dateParts({ date: patch.date }).date))
@@ -242,7 +163,6 @@ export default function ShopBooking({ requestedId }: { requestedId: string | nul
         }>
           <div className={styles.headingActions}>
             <button type="button" onClick={() => changeTab('Tất cả')} aria-pressed={tab === 'Tất cả'} className={styles.totalCount}>{dayAppointments.length} lịch trong ngày</button>
-            <Button size="compact" className="min-h-10 gap-1.5 px-3 !text-xs" onClick={() => setCreating(true)}><Plus size={16} aria-hidden="true" />Tạo lịch trên thiết bị</Button>
           </div>
         </PageHeader>
         <div className={styles.controls}>
@@ -273,7 +193,6 @@ export default function ShopBooking({ requestedId }: { requestedId: string | nul
         </section>
       </div>
       <HomeNavigation onBooking />
-      {creating && <CreateAppointment initialDay={selectedDate} today={today} onClose={() => setCreating(false)} onSave={save} />}
       {requestedId && (detail ? <ShopBookingProfile key={detail.id} item={detail} onClose={closeDetail} onSave={(patch, message) => updateAppointment(detail.id, patch, message)}
         actions={<AppointmentActions item={detail} onAction={type => openAction(detail, type)} onMenu={() => setMenuId(detail.id)} menuOpen={menuId === detail.id} />} />
         : <BookingModal title="Chi tiết lịch hẹn" onClose={closeDetail}><p role="status">{server.loading ? 'Đang tải lịch hẹn…' : 'Không tìm thấy lịch hẹn.'}</p></BookingModal>)}

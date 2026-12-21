@@ -1,27 +1,29 @@
 import { useEffect, useState } from 'react'
 import { appointmentChangeEvent } from './appointmentEvents'
-import { readCustomerAppointments } from './scheduledAppointments'
-import { readShopAppointments } from './shopBookingStore'
+import { getMyAppointments } from './appointmentApi'
+import useOwnerServerAppointments from './useOwnerServerAppointments'
 
-const finishedStatuses = new Set(['Hoàn thành', 'Đã trả thú cưng', 'Đã hủy'])
-
-export function readOpenAppointmentCount(shopOwner: boolean) {
-  const appointments = shopOwner ? readShopAppointments() : readCustomerAppointments()
-  return appointments.filter(({ status }) => !finishedStatuses.has(status)).length
-}
+const openStatuses = new Set(['PENDING', 'CONFIRMED', 'IN_PROGRESS'])
 
 export function useOpenAppointmentCount(shopOwner: boolean) {
-  const [count, setCount] = useState(() => readOpenAppointmentCount(shopOwner))
+  const owner = useOwnerServerAppointments()
+  const [customerCount, setCustomerCount] = useState(0)
 
   useEffect(() => {
-    const refresh = () => setCount(readOpenAppointmentCount(shopOwner))
-    window.addEventListener(appointmentChangeEvent, refresh)
-    window.addEventListener('storage', refresh)
-    return () => {
-      window.removeEventListener(appointmentChangeEvent, refresh)
-      window.removeEventListener('storage', refresh)
+    if (shopOwner) return
+    let request: AbortController | undefined
+    const refresh = () => {
+      request?.abort()
+      request = new AbortController()
+      const signal = request.signal
+      getMyAppointments(signal).then((items) => {
+        if (!signal.aborted) setCustomerCount(items.filter(({ status }) => openStatuses.has(status)).length)
+      }).catch(() => {})
     }
+    refresh()
+    window.addEventListener(appointmentChangeEvent, refresh)
+    return () => { request?.abort(); window.removeEventListener(appointmentChangeEvent, refresh) }
   }, [shopOwner])
 
-  return count
+  return shopOwner ? (owner.records ?? []).filter(({ status }) => openStatuses.has(status)).length : customerCount
 }
