@@ -11,12 +11,14 @@ public class NotificationService {
     private final NotificationRepository notifications;
     private final NotificationPreferenceRepository preferences;
     private final NotificationStreamRegistry streams;
+    private final NotificationEmail email;
 
     public NotificationService(NotificationRepository notifications, NotificationPreferenceRepository preferences,
-            NotificationStreamRegistry streams) {
+            NotificationStreamRegistry streams, NotificationEmail email) {
         this.notifications = notifications;
         this.preferences = preferences;
         this.streams = streams;
+        this.email = email;
     }
 
 
@@ -30,7 +32,9 @@ public class NotificationService {
     public void send(UUID userId, NotificationType type, String title, String body, String url) {
         var settings = preferences.get(userId);
         if (!settings.enabled(type)) return;
+        if (!settings.inAppEnabled() && preferences.personalAccount(userId)) return;
         deliver(userId, type, title, body, url, settings.inAppEnabled());
+        sendEmailAfterCommit(userId, type, title, body, settings);
     }
 
     @Transactional
@@ -47,6 +51,7 @@ public class NotificationService {
             String dataJson,
             String eventKey) {
         var settings = preferences.get(userId);
+        if (preferences.personalAccount(userId) && (!settings.inAppEnabled() || !settings.bookingEnabled())) return;
         var item = notifications.insertIdempotent(userId, NotificationType.BOOKING, title, body, url, dataJson, eventKey);
         if (item != null && settings.inAppEnabled() && settings.bookingEnabled()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
@@ -56,6 +61,17 @@ public class NotificationService {
                 }
             });
         }
+        if (item != null) sendEmailAfterCommit(userId, NotificationType.BOOKING, title, body, settings);
+    }
+
+    private void sendEmailAfterCommit(UUID userId, NotificationType type, String title, String body, NotificationPreferences settings) {
+        if (!settings.inAppEnabled() || !settings.enabled(type) || !Boolean.TRUE.equals(settings.emailEnabled())) return;
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                email.send(userId, type, title, body);
+            }
+        });
     }
 
     public void shopReviewQueueChanged() {

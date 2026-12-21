@@ -149,6 +149,16 @@ public class AuthService {
         if (!matches(currentPassword, account.passwordHash())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_CURRENT_PASSWORD", "Mật khẩu hiện tại không đúng.");
         }
+        if (user.role() == Role.USER) {
+            String lower = newPassword.toLowerCase(Locale.ROOT);
+            String name = user.fullName().toLowerCase(Locale.ROOT);
+            String compactName = name.replaceAll("\\s+", "");
+            if (!newPassword.matches("(?s)(?=.*\\p{Lu})(?=.*\\p{Ll})(?=.*[0-9]).{8,}")
+                    || (!compactName.isBlank() && lower.replaceAll("\\s+", "").contains(compactName))
+                    || lower.matches("(?:password|qwerty|12345678)[0-9!@#$]*")) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_PASSWORD", "Mật khẩu cần chữ hoa, chữ thường, số và không chứa thông tin dễ đoán.");
+            }
+        }
         updatePassword(user.id(), newPassword);
     }
 

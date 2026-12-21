@@ -14,6 +14,7 @@ import { useUnreadChatConversationCount } from '../../features/chat/chatNavigati
 import DesktopNotifications from './DesktopNotifications'
 import DesktopSearch from './DesktopSearch'
 import './desktopHome.css'
+import { useAccountTranslation } from '../../features/settings/accountLanguage'
 
 const navigation = [
   { label: 'Trang chủ', icon: House, to: '/home' },
@@ -34,6 +35,7 @@ const ownerNavigation = navigation.map((item) => {
 export default function DesktopSidebar({ compact = false }: {
   compact?: boolean
 }) {
+  const t = useAccountTranslation()
   const location = useLocation()
   const navigate = useNavigate()
   const { logout, error, pending } = useLogout(() => setShopOwner(false))
@@ -45,7 +47,7 @@ export default function DesktopSidebar({ compact = false }: {
   const trigger = useRef<HTMLButtonElement>(null)
   const searchTrigger = useRef<HTMLButtonElement>(null)
   const [activePanel, setActivePanel] = useState<{ kind: 'search' | 'notifications'; locationKey: string } | null>(null)
-  const closePanel = useCallback(() => setActivePanel(null), [])
+  const closePanel = useCallback(() => setActivePanel(null), [setActivePanel])
   if (activePanel !== null && activePanel.locationKey !== location.key) setActivePanel(null)
   const { unreadCount, retry } = useNotifications()
   const appointmentCount = useOpenAppointmentCount(shopOwner)
@@ -60,9 +62,9 @@ export default function DesktopSidebar({ compact = false }: {
       <Link to="/home" state={{ refreshVideoFeed: true }} className="desktop-home-brand"><img src={brandIcon} alt="" /><span>Pawtner</span></Link>
       <button ref={searchTrigger} type="button" className="desktop-home-search" aria-haspopup="dialog" aria-expanded={searchOpen} aria-controls={searchOpen ? 'desktop-search-panel' : undefined}
         onClick={() => setActivePanel(searchOpen ? null : { kind: 'search', locationKey: location.key })}>
-        <Search size={21} aria-hidden="true" /><span className="truncate">{searchLabel}</span>
+        <Search size={21} aria-hidden="true" /><span className="truncate">{searchLabel === 'Tìm kiếm' ? t(searchLabel) : searchLabel}</span>
       </button>
-      <nav aria-label="Điều hướng chính">
+      <nav aria-label={t('Điều hướng chính')}>
         {(shopOwner ? ownerNavigation : navigation).map(({ label, icon: Icon, to, activeIconClass }) => {
           const uploads = to === '/posts/new'
           const ownerSettings = to === ownShopProfilePath && (location.pathname === shopSettingsPath || location.pathname.startsWith(`${shopSettingsPath}/`))
@@ -73,7 +75,7 @@ export default function DesktopSidebar({ compact = false }: {
           const badgeClass = isCompact
             ? 'absolute left-1/2 top-0.5 translate-x-0.5 rounded-full bg-amber px-1 text-[10px] leading-4 font-semibold text-white'
             : 'ml-auto rounded-full bg-amber px-1.5 text-xs text-white'
-          const content = <><Icon size={24} color={selected ? 'black' : undefined} fill={selected ? 'black' : 'none'} className={selected ? activeIconClass : undefined} aria-hidden="true" /><span>{label}</span>{badgeCount > 0 && <small aria-label={badgeLabel} className={badgeClass}>{badgeCount}</small>}</>
+          const content = <><Icon size={24} color={selected ? 'black' : undefined} fill={selected ? 'black' : 'none'} className={selected ? activeIconClass : undefined} aria-hidden="true" /><span>{t(label)}</span>{badgeCount > 0 && <small aria-label={badgeLabel} className={badgeClass}>{badgeCount}</small>}</>
           return to ? (
             <Link key={label} to={to} state={to === '/home' ? { refreshVideoFeed: true } : uploads ? { composerBackground: location } : undefined} aria-haspopup={uploads ? 'dialog' : undefined} aria-current={active ? 'page' : undefined} className="relative">{content}</Link>
           ) : (

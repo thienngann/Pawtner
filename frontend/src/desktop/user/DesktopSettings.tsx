@@ -7,15 +7,16 @@ import { readPreference, settingsPath } from '../../features/settings/accountPre
 import { SettingsCard, SettingsLayout, settingsCopyClass } from '../../mobile/shared/settings/SettingsLayout'
 import DesktopSidebar from './DesktopSidebar'
 import './desktopSettings.css'
+import { useAccountTranslation } from '../../features/settings/accountLanguage'
 
 const settingsLinks = [
   ['edit-profile', 'Chỉnh sửa hồ sơ'],
   ['password', 'Đổi mật khẩu'],
   ['privacy', 'Quyền riêng tư'],
-  ['report-history', 'Lịch sử bị tố cáo'],
   ['notifications', 'Thông báo'],
   ['language', 'Ngôn ngữ'],
   ['help', 'Trung tâm trợ giúp'],
+  ['report-history', 'Lịch sử tố cáo'],
 ] as const
 
 export function DesktopShopAccountSettings() {
@@ -34,6 +35,7 @@ export function DesktopShopAccountSettings() {
 }
 
 export default function DesktopSettings() {
+  const t = useAccountTranslation()
   const { key } = useLocation()
   const navigate = useNavigate()
   const page = useOutlet()
@@ -41,15 +43,15 @@ export default function DesktopSettings() {
   return (
     <div className="desktop-home desktop-settings">
       <DesktopSidebar compact />
-      <nav className="desktop-settings-nav" aria-label="Quản lý cài đặt">
-        <h2>Quản lý cài đặt</h2>
+      <nav className="desktop-settings-nav" aria-label={t('Quản lý cài đặt')}>
+        <h2>{t('Quản lý cài đặt')}</h2>
         {settingsLinks.map(([path, label]) => (
           <NavLink key={path} to={`${settingsPath}/${path}`}>
-            <span>{label}</span>
+            <span>{t(label)}</span>
           </NavLink>
         ))}
-        <button type="button" className="mt-3 rounded-lg border border-auth-line px-3 py-2 text-left text-sm font-bold" onClick={() => void switchToShopAccount().then((path) => navigate(path))}>
-          <span>Chuyển sang tài khoản chủ cửa hàng</span>
+        <button type="button" onClick={() => void switchToShopAccount().then((path) => navigate(path))}>
+          <span>{t('Tài khoản chủ cửa hàng')}</span>
           <ArrowLeftRight size={19} className="shrink-0" aria-hidden="true" />
         </button>
       </nav>

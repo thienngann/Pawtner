@@ -6,10 +6,12 @@ export type AccountSummary = Identity & { createdAt: string; lockReason: string 
 
 export class AuthError extends Error {
   readonly status: number
+  readonly code?: string
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, code?: string) {
     super(message)
     this.status = status
+    this.code = code
   }
 }
 
@@ -21,8 +23,8 @@ async function request<T>(path: string, method: string, body?: object): Promise<
     body: body ? JSON.stringify(body) : undefined,
   })
   if (!response.ok) {
-    const error: { message?: string } | null = await response.json().catch(() => null)
-    throw new AuthError(response.status, error?.message ?? 'Không thể thực hiện yêu cầu. Vui lòng thử lại.')
+    const error: { message?: string; code?: string } | null = await response.json().catch(() => null)
+    throw new AuthError(response.status, error?.message ?? 'Không thể thực hiện yêu cầu. Vui lòng thử lại.', error?.code)
   }
   return response.headers.get('content-type')?.includes('application/json') ? response.json() : undefined as T
 }

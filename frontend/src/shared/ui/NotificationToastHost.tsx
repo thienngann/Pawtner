@@ -3,8 +3,10 @@ import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { notificationTargetPath, type NotificationItem } from '../../features/notifications/notificationApi'
 import { useNotifications } from '../../features/notifications/notificationContext'
+import { useAccountTranslation } from '../../features/settings/accountLanguage'
 
 function NotificationToast({ item }: { item: NotificationItem }) {
+  const t = useAccountTranslation()
   const { markRead, dismissToast } = useNotifications()
   const navigate = useNavigate()
   const expire = useEffectEvent(() => dismissToast(item.id))
@@ -21,10 +23,10 @@ function NotificationToast({ item }: { item: NotificationItem }) {
         const path = notificationTargetPath(item)
         if (path) navigate(path)
       }}>
-        <strong className="block break-words text-sm">{item.title}</strong>
-        <span className="line-clamp-3 break-words text-sm">{item.body}</span>
+        <strong className="block break-words text-sm">{t(item.title)}</strong>
+        <span className="line-clamp-3 break-words text-sm">{t(item.body)}</span>
       </button>
-      <button type="button" aria-label="Đóng thông báo" className="size-11 shrink-0" onClick={() => dismissToast(item.id)}>×</button>
+      <button type="button" aria-label={t('Đóng thông báo')} className="size-11 shrink-0" onClick={() => dismissToast(item.id)}>×</button>
     </div>
   )
 }

@@ -7,6 +7,9 @@ import { formControlClass } from '../../../shared/forms/formControlClass'
 import { SettingsCard, SettingsField, SettingsLayout, settingsCopyClass } from './SettingsLayout'
 import { normalizeSearch } from '../../../shared/utils/normalizeSearch'
 import { petsPath } from '../../../features/pets/petProfileStore'
+import { userSettingsApi } from '../../../features/settings/userSettingsApi'
+import { useAccountTranslation } from '../../../features/settings/accountLanguage'
+import { validSettingsImage } from '../../../features/settings/settingsValidation'
 
 const topics = ['Tài khoản & bảo mật', 'Đặt lịch dịch vụ', 'Cộng đồng']
 const questions = [
@@ -18,12 +21,14 @@ const questions = [
   {
     topic: topics[0],
     title: 'Tôi quên mật khẩu đăng nhập thì làm thế nào?',
-    answer: <>Mở <Link className="font-bold text-cocoa underline" to="/forgot-password">Khôi phục mật khẩu</Link> và làm theo hướng dẫn.</>,
+    answer: 'Mở Khôi phục mật khẩu và làm theo hướng dẫn.',
+    link: { path: '/forgot-password', label: 'Khôi phục mật khẩu' },
   },
   {
     topic: topics[0],
     title: 'Tôi có thể chỉnh sửa hồ sơ thú cưng ở đâu?',
-    answer: <>Mở <Link className="font-bold text-cocoa underline" to={petsPath}>Hồ sơ thú cưng</Link>, chọn thú cưng rồi chọn chỉnh sửa.</>,
+    answer: 'Mở Hồ sơ thú cưng, chọn thú cưng rồi chọn chỉnh sửa.',
+    link: { path: petsPath, label: 'Hồ sơ thú cưng' },
   },
   {
     topic: topics[2],
@@ -32,50 +37,76 @@ const questions = [
   },
 ]
 
-function IssueReport() {
+function IssueReport({ shop = false }: { shop?: boolean }) {
+  const t = useAccountTranslation()
   const [description, setDescription] = useState('')
   const [attachment, setAttachment] = useState<File>()
   const [fileError, setFileError] = useState('')
   const [sent, setSent] = useState(false)
+  const [feature, setFeature] = useState('')
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+  const [reportId, setReportId] = useState('')
 
   return (
     <SettingsCard title="Bạn đang gặp vấn đề gì?" description="Mô tả chi tiết để Pawtner có thể hỗ trợ bạn tốt hơn.">
-      <form className="flex flex-col gap-3" onChange={() => setSent(false)} onSubmit={(event) => {
+      <form className="flex flex-col gap-3" onChange={() => { setSent(false); setError('') }} onSubmit={async (event) => {
         event.preventDefault()
-        if (fileError) return
-        setSent(true)
+        if (fileError || pending || !feature.trim() || !description.trim()) return
+        if (shop) { setSent(true); return }
+        setPending(true)
+        setError('')
+        const data = new FormData()
+        data.append('feature', feature)
+        data.append('description', description)
+        if (attachment) data.append('attachment', attachment)
+        try {
+          const receipt = await userSettingsApi.report(data)
+          setReportId(receipt.id)
+          setSent(true)
+          setFeature('')
+          setDescription('')
+          setAttachment(undefined)
+        } catch (cause) {
+          setError(cause instanceof Error ? cause.message : 'Không thể gửi báo cáo.')
+        } finally { setPending(false) }
       }}>
-        <SettingsField id="issue-feature" label="Tính năng gặp sự cố" placeholder="Trang cá nhân" required />
+        <label htmlFor="issue-feature" className="text-sm font-bold">{t('Tính năng gặp sự cố *')}</label>
+        <select id="issue-feature" className={`${formControlClass} w-full !rounded-lg`} value={feature} onChange={(event) => setFeature(event.target.value)} required disabled={pending}>
+          <option value="">{t('Chọn tính năng')}</option>
+          {['Trang cá nhân', 'Tài khoản & bảo mật', 'Lịch hẹn', 'Nhắn tin', 'Cộng đồng', 'Hồ sơ thú cưng', 'Thông báo', 'Khác'].map((item) => <option key={item} value={item}>{t(item)}</option>)}
+        </select>
         <div className="flex flex-col gap-field-gap">
-          <label htmlFor="issue-description" className="text-sm font-bold">Mô tả sự cố *</label>
+          <label htmlFor="issue-description" className="text-sm font-bold">{t('Mô tả sự cố *')}</label>
           <div className={`${formControlClass} flex min-h-[170px] flex-col gap-2 !border-filter-border !px-3 py-3 focus-within:outline focus-within:outline-amber`}>
-            <textarea id="issue-description" required maxLength={1000} rows={4} aria-describedby="issue-length"
+            <textarea id="issue-description" required disabled={pending} maxLength={1000} rows={4} aria-describedby="issue-length"
               className="w-full resize-y bg-transparent outline-none" value={description} onChange={(event) => setDescription(event.target.value)}
               placeholder="Tôi không thể tải ảnh lên trang cá nhân. Sau khi chọn ảnh và nhấn lưu, ảnh đại diện vẫn không thay đổi. Tôi đã thử tải lại trang nhưng sự cố vẫn tiếp diễn." />
             <span id="issue-length" className="self-end text-xs text-muted">{description.length} / 1.000</span>
           </div>
         </div>
         <div className="flex flex-col gap-3">
-          <label htmlFor="issue-image" className="text-sm font-bold">Ảnh chụp màn hình</label>
+          <label htmlFor="issue-image" className="text-sm font-bold">{t('Ảnh chụp màn hình')}</label>
           <label className="relative flex min-h-[120px] cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-booking-accent/50 bg-post-cream px-4 py-4 text-center text-cocoa focus-within:outline focus-within:outline-amber">
-            <input id="issue-image" type="file" accept="image/jpeg,image/png" className="sr-only" aria-describedby="issue-image-hint"
+            <input id="issue-image" type="file" accept="image/jpeg,image/png" disabled={pending} className="sr-only" aria-describedby="issue-image-hint"
               onChange={(event) => {
                 const file = event.target.files?.[0]
-                const invalid = file && (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 10 * 1024 * 1024)
+                const invalid = file && !validSettingsImage(file, 10_000_000)
                 setFileError(invalid ? 'Chọn ảnh PNG hoặc JPG tối đa 10 MB.' : '')
                 setAttachment(invalid ? undefined : file)
-                if (invalid) event.target.value = ''
+                event.target.value = ''
               }} />
             <Upload size={20} className="mb-1" aria-hidden="true" />
-            <strong className="max-w-full break-all text-[15px]">{attachment?.name ?? 'Tải ảnh lên'}</strong>
+            <strong className="max-w-full break-all text-[15px]">{attachment?.name ?? t('Tải ảnh lên')}</strong>
             <span id="issue-image-hint" className="text-xs text-muted">PNG, JPG tối đa 10MB</span>
           </label>
           {fileError && <p role="alert" className="text-xs text-booking-danger">{fileError}</p>}
         </div>
         <div className="settings-report-actions flex flex-col gap-2 border-t border-auth-line px-3 pb-3 pt-5">
-          <p className="text-xs text-muted">* Thông tin bắt buộc</p>
-          <Button type="submit" size="large">Gửi báo cáo</Button>
-          {sent && <p role="status" className="text-center text-xs font-semibold text-cocoa">Đã gửi báo cáo (mô phỏng).</p>}
+          <p className="text-xs text-muted">{t('* Thông tin bắt buộc')}</p>
+          <Button type="submit" size="large" disabled={pending || Boolean(fileError) || !feature || !description.trim()}>{t(pending ? 'Đang gửi…' : 'Gửi báo cáo')}</Button>
+          {error && <p role="alert" className="text-sm text-booking-danger">{error}</p>}
+          {sent && <p role="status" className="break-words text-center text-xs font-semibold text-cocoa">{shop ? 'Đã gửi báo cáo (mô phỏng).' : `Đã tiếp nhận báo cáo. Mã yêu cầu: ${reportId}`}</p>}
         </div>
       </form>
     </SettingsCard>
@@ -83,11 +114,12 @@ function IssueReport() {
 }
 
 export default function HelpCenter({ backTo }: { backTo?: string }) {
+  const t = useAccountTranslation()
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState<string | null>(questions[0].title)
   const keywords = normalizeSearch(query.trim()).split(/\s+/)
   const results = questions.filter(({ title, topic, answer }) => {
-    const text = normalizeSearch(`${title} ${topic} ${typeof answer === 'string' ? answer : ''}`)
+    const text = normalizeSearch(`${title} ${topic} ${t(title)} ${t(topic)} ${typeof answer === 'string' ? `${answer} ${t(answer)}` : ''}`)
     return keywords.every((keyword) => text.includes(keyword))
   })
 
@@ -96,18 +128,18 @@ export default function HelpCenter({ backTo }: { backTo?: string }) {
       <SettingsCard title="Tôi có thể giúp gì cho bạn?" description="Tìm hướng dẫn sử dụng tài khoản, cộng đồng và lịch hẹn.">
         <SettingsField id="help-search" type="search" label="Tìm kiếm trợ giúp" value={query}
           placeholder="Nhập từ khóa, ví dụ: đổi lịch hẹn" onChange={(event) => setQuery(event.target.value)} />
-        <h3 className="text-sm font-bold">Chủ đề phổ biến</h3>
+        <h3 className="text-sm font-bold">{t('Chủ đề phổ biến')}</h3>
         <div role="group" aria-label="Chủ đề phổ biến" className="flex flex-wrap gap-2">
           {topics.map((topic) => (
             <FilterChip key={topic} type="checkbox" checked={query === topic}
               onChange={(event) => setQuery(event.target.checked ? topic : '')}>
-              {topic}
+              {t(topic)}
             </FilterChip>
           ))}
         </div>
       </SettingsCard>
       <SettingsCard title="Câu hỏi thường gặp" description="Những hướng dẫn hữu ích để bắt đầu.">
-        {results.map(({ title, answer }) => {
+        {results.map(({ title, answer, link }) => {
           const expanded = title === open
           const Icon = expanded ? Minus : Plus
           const id = `help-answer-${questions.findIndex((question) => question.title === title)}`
@@ -115,16 +147,16 @@ export default function HelpCenter({ backTo }: { backTo?: string }) {
             <div key={title} className="flex flex-col gap-4">
               <button type="button" aria-expanded={expanded} aria-controls={id} onClick={() => setOpen(expanded ? null : title)}
                 className="flex w-full items-center justify-between gap-2 text-left text-sm font-bold text-cocoa">
-                <span className="min-w-0">{title}</span>
+                <span className="min-w-0">{t(title)}</span>
                 <Icon size={13} className="shrink-0" aria-hidden="true" />
               </button>
-              <p id={id} hidden={!expanded} className={settingsCopyClass}>{answer}</p>
+              <p id={id} hidden={!expanded} className={settingsCopyClass}>{t(answer)}{link && <> <Link className="font-bold text-cocoa underline" to={link.path}>{t(link.label)}</Link></>}</p>
             </div>
           )
         })}
-        {!results.length && <p role="status" className={settingsCopyClass}>Không tìm thấy câu hỏi phù hợp.</p>}
+        {!results.length && <p role="status" className={settingsCopyClass}>{t('Không tìm thấy câu hỏi phù hợp.')}</p>}
       </SettingsCard>
-      <IssueReport />
+      <IssueReport shop={Boolean(backTo?.startsWith('/shop/'))} />
     </SettingsLayout>
   )
 }

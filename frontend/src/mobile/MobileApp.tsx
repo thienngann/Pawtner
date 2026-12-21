@@ -49,6 +49,8 @@ import OwnerManagement from '../desktop/shop/OwnerManagement'
 import OwnerShopProfile, { ownShopPhotosPath, publicShopPhotosPath } from '../desktop/shop/OwnerShopProfile'
 import useDesktopViewport from '../shared/layout/useDesktopViewport'
 import { DesktopComposerContext } from '../shared/layout/desktopComposerContext'
+import { applyAccountLanguage } from '../features/settings/accountLanguage'
+import { userSettingsApi } from '../features/settings/userSettingsApi'
 
 const publicPaths = new Set(['/', '/login', '/register', '/forgot-password', '/verify-otp', '/reset-password', '/reset-success'])
 
@@ -85,6 +87,15 @@ function AppRoutes() {
     return () => window.removeEventListener('storage', update)
   }, [])
   const session = useAuthSession()
+  const userId = session?.user.role === 'USER' ? session.user.id : undefined
+  useEffect(() => {
+    if (!userId) { document.documentElement.lang = 'vi'; return }
+    const controller = new AbortController()
+    void userSettingsApi.get(controller.signal).then((settings) => {
+      if (!controller.signal.aborted) applyAccountLanguage(userId, settings.language)
+    }).catch(() => { /* Keep the default language if settings cannot be loaded. */ })
+    return () => controller.abort()
+  }, [userId])
   const desktop = useDesktopViewport()
   const admin = session?.user.role === 'ADMIN'
   const owner = session?.user.role === 'SHOP_OWNER'
@@ -104,6 +115,9 @@ function AppRoutes() {
     return <Navigate to="/login" replace />
   }
   if (admin && ['/home', '/home/comments'].includes(path)) return <Navigate to="/admin" replace />
+  if (session && (path === settingsPath || path.startsWith(`${settingsPath}/`)) && session.user.role !== 'USER') {
+    return <Navigate to={admin ? '/admin' : shopSettingsPath} replace />
+  }
   if (session && authEntryPath) {
     const shopMode = owner && readPreference('shop-owner', false)
     return <Navigate to={admin ? '/admin' : shopMode ? ownShopOverviewPath : '/home'} replace />

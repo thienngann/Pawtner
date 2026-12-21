@@ -5,10 +5,12 @@ import { useNotifications } from '../../../features/notifications/notificationCo
 import DialogHeader from '../../../shared/ui/DialogHeader'
 import GestureBar from '../layout/GestureBar'
 import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
+import { useAccountTranslation } from '../../../features/settings/accountLanguage'
 
 const filters = ['Tất cả', 'Chưa đọc'] as const
 
 export default function Notifications({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const t = useAccountTranslation()
   const { items, unreadCount, loading, error, inboxUnavailable, retry, hasMore, loadMore, markRead, markAllRead } = useNotifications()
   const navigate = useNavigate()
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -36,10 +38,11 @@ export default function Notifications({ open, onClose }: { open: boolean; onClos
     >
       <div className="flex h-full flex-col">
         <header className="shrink-0 pb-2.5">
-          <DialogHeader title="Thông báo" titleId="notifications-title" centered onClose={() => dialogRef.current?.close()} />
+          <DialogHeader title={t('Thông báo')} titleId="notifications-title" centered onClose={() => dialogRef.current?.close()} />
           <UnderlineTabs
-            label="Lọc thông báo"
+            label={t('Lọc thông báo')}
             items={filters}
+            renderLabel={t}
             selected={filter}
             onChange={setFilter}
             counts={{ 'Tất cả': items.length, 'Chưa đọc': unreadCount }}
@@ -79,10 +82,10 @@ export default function Notifications({ open, onClose }: { open: boolean; onClos
               ))}
             </ul>
           ) : !loading && !error && !inboxUnavailable && !hasMore && (
-            <p role="status" className="px-4 py-8 text-center text-sm text-muted">{filter === 'Chưa đọc' ? 'Không có thông báo chưa đọc.' : 'Chưa có thông báo.'}</p>
+            <p role="status" className="px-4 py-8 text-center text-sm text-muted">{t(filter === 'Chưa đọc' ? 'Không có thông báo chưa đọc.' : 'Chưa có thông báo.')}</p>
           )}
           {inboxUnavailable && <p role="status" className="p-4 text-sm">{inboxUnavailable}</p>}
-          {loading && <p role="status" className="p-4 text-sm">Đang tải thông báo…</p>}
+          {loading && <p role="status" className="p-4 text-sm">{t('Đang tải thông báo…')}</p>}
           {error && <div role="alert" className="p-4 text-sm">{error} <button type="button" className="underline" onClick={retry}>Thử lại</button></div>}
           {hasMore && !loading && !error && <button type="button" className="w-full p-3 text-sm font-bold" onClick={loadMore}>Tải thêm</button>}
         </div>
@@ -92,7 +95,7 @@ export default function Notifications({ open, onClose }: { open: boolean; onClos
           onClick={markAllRead}
           className="min-h-11 shrink-0 border-t border-black/5 px-3 text-sm font-bold disabled:text-search-inactive"
         >
-          Đánh dấu tất cả đã đọc
+          {t('Đánh dấu tất cả đã đọc')}
         </button>
         <GestureBar />
       </div>

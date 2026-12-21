@@ -29,6 +29,7 @@ export function ReportHistoryPanel({
   isAdmin = false,
   onInspectReport,
   onNavigate,
+  remoteOnly = false,
 }: {
   criteria: EntityReportCriteria
   entityLabel: string
@@ -36,16 +37,18 @@ export function ReportHistoryPanel({
   isAdmin?: boolean
   onInspectReport?: (group: EntityReportGroup) => void
   onNavigate?: () => void
+  remoteOnly?: boolean
 }) {
-  const [moderation, setModeration] = useState(readModeration)
+  const [moderation, setModeration] = useState(() => remoteOnly ? null : readModeration())
   const [apiGroups, setApiGroups] = useState<EntityReportGroup[]>([])
   const [version, setVersion] = useState(0)
   const [filter, setFilter] = useState<'all' | 'pending' | 'resolved'>('all')
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({})
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading')
 
   useEffect(() => {
     const refresh = () => {
-      setModeration(readModeration())
+      if (!remoteOnly) setModeration(readModeration())
       setVersion((v) => v + 1)
     }
     const onStorage = (event: StorageEvent) => {
@@ -57,7 +60,7 @@ export function ReportHistoryPanel({
       window.removeEventListener('storage', onStorage)
       window.removeEventListener(moderationChangedEvent, refresh)
     }
-  }, [])
+  }, [remoteOnly])
 
   useEffect(() => {
     const userId = criteria.id && isUuid(criteria.id) ? criteria.id : undefined
@@ -65,14 +68,14 @@ export function ReportHistoryPanel({
     if (!userId && !shopId) return
     const controller = new AbortController()
     void fetchEntityReportHistoryApi({ userId, shopId }, controller.signal)
-      .then((rows) => { if (!controller.signal.aborted) setApiGroups(rows) })
-      .catch(() => { /* keep local fallback */ })
+      .then((rows) => { if (!controller.signal.aborted) { setApiGroups(rows); setLoadState('ready') } })
+      .catch(() => { if (!controller.signal.aborted) setLoadState('error') })
     return () => controller.abort()
   }, [criteria.id, criteria.shopId, version])
 
-  const localSummary = reportsForEntity(moderation, criteria)
+  const localGroups = moderation ? reportsForEntity(moderation, criteria).groups : []
   const apiTargetIds = new Set(apiGroups.map((g) => g.target.id))
-  const groups = [...apiGroups, ...localSummary.groups.filter((g) => !apiTargetIds.has(g.target.id))]
+  const groups = remoteOnly ? apiGroups : [...apiGroups, ...localGroups.filter((g) => !apiTargetIds.has(g.target.id))]
   const totalReports = groups.reduce((sum, g) => sum + g.reports.length, 0)
   const resolvedTargets = groups.filter((g) => Boolean(g.resolution)).length
   const pendingTargets = groups.length - resolvedTargets
@@ -82,6 +85,10 @@ export function ReportHistoryPanel({
     return true
   })
 
+  if (remoteOnly && loadState !== 'ready') return loadState === 'loading'
+    ? <p role="status">Đang tải lịch sử tố cáo…</p>
+    : <p role="alert">Không thể tải lịch sử tố cáo. <button type="button" className="underline" onClick={() => { setLoadState('loading'); setVersion((v) => v + 1) }}>Thử lại</button></p>
+
   return (
     <div className="space-y-4 text-ink">
       <div className="grid grid-cols-3 gap-2.5 text-center sm:text-left">
@@ -90,11 +97,11 @@ export function ReportHistoryPanel({
           <strong className="mt-1 block text-lg font-bold text-ink">{totalReports}</strong>
         </div>
         <div className="rounded-xl border border-auth-line bg-white p-3">
-          <span className="block text-[11px] font-semibold text-muted">Chờ xử lý</span>
+          <span className="block text-[11px] font-semibold text-muted">Nội dung chờ xử lý</span>
           <strong className="mt-1 block text-lg font-bold text-[#895000]">{pendingTargets}</strong>
         </div>
         <div className="rounded-xl border border-auth-line bg-white p-3">
-          <span className="block text-[11px] font-semibold text-muted">Đã xử lý</span>
+          <span className="block text-[11px] font-semibold text-muted">Nội dung đã xử lý</span>
           <strong className="mt-1 block text-lg font-bold text-[#21634d]">{resolvedTargets}</strong>
         </div>
       </div>
@@ -200,6 +207,7 @@ export function ReportHistoryPanel({
                 {resolution && (
                   <div className="mt-3 rounded-xl border border-[#dfad58]/50 bg-[#fff8eb] p-3 text-xs">
                     <strong className="text-cocoa">Kết quả xử lý: {statusText}</strong>
+                    <p className="mt-1 text-muted">Cập nhật: {new Date(resolution.date).toLocaleString('vi-VN')}</p>
                     <p className="mt-1 text-ink">{resolution.note}</p>
                     {(resolution.lockDurationLabel || resolution.lockUntil) && (
                       <p className="mt-1 text-muted">

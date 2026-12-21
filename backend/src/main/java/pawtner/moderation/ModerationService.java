@@ -116,8 +116,25 @@ public class ModerationService {
             throw badRequest("Cần cung cấp userId hoặc shopId.");
         }
         boolean admin = visibility.isAdmin(actorId);
-        List<ModerationRow> rows = jdbc.sql(MODERATION_SELECT + " ORDER BY m.updated_at DESC, m.id DESC")
-                .query(ModerationRow.class).list();
+        if (!admin && userId != null && !actorId.equals(userId)) {
+            throw forbidden("Bạn chỉ có thể xem lịch sử tố cáo của chính mình.");
+        }
+        if (!admin && shopId != null && !jdbc.sql("SELECT EXISTS (SELECT 1 FROM shops WHERE id = :shopId AND owner_id = :actorId)")
+                .param("shopId", shopId).param("actorId", actorId).query(Boolean.class).single()) {
+            throw forbidden("Bạn không có quyền xem lịch sử tố cáo của cửa hàng này.");
+        }
+        List<ModerationRow> rows;
+        if (userId != null && shopId == null) {
+            rows = jdbc.sql(MODERATION_SELECT + """
+                    WHERE (m.target_type = 'ACCOUNT' AND m.target_id = :userId)
+                       OR (m.target_type = 'POST' AND EXISTS (SELECT 1 FROM posts p WHERE p.id = m.target_id AND p.user_id = :userId))
+                       OR (m.target_type = 'COMMENT' AND EXISTS (SELECT 1 FROM post_comments c WHERE c.id = m.target_id AND c.user_id = :userId))
+                       OR (m.target_type = 'SHOP' AND EXISTS (SELECT 1 FROM shops s WHERE s.id = m.target_id AND s.owner_id = :userId))
+                    ORDER BY m.updated_at DESC, m.id DESC
+                    """).param("userId", userId).query(ModerationRow.class).list();
+        } else {
+            rows = jdbc.sql(MODERATION_SELECT + " ORDER BY m.updated_at DESC, m.id DESC").query(ModerationRow.class).list();
+        }
         List<ModerationQueueItem> all = hydrateQueueItems(rows, admin);
         return all.stream()
                 .filter(item -> !item.reports().isEmpty())
@@ -498,7 +515,7 @@ public class ModerationService {
                             includeSensitive ? row.getString("reporter_name") : null,
                             includeSensitive ? row.getString("reporter_email") : null,
                             row.getString("reason"),
-                            row.getString("details"),
+                            includeSensitive ? row.getString("details") : "",
                             ModerationStatus.valueOf(row.getString("status")),
                             row.getString("decision_note"),
                             row.getObject("revise_deadline", OffsetDateTime.class),

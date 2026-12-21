@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import avatar from '../../assets/search/pets.jpg'
 import { useNotifications } from '../../features/notifications/notificationContext'
 import UnderlineTabs from '../../shared/layout/UnderlineTabs'
+import { useAccountLanguage, useAccountTranslation } from '../../features/settings/accountLanguage'
 
 const filters = ['Tất cả', 'Chưa đọc'] as const
 
@@ -26,6 +27,8 @@ export default function DesktopNotifications({ trigger, onClose }: {
   trigger: RefObject<HTMLButtonElement | null>
   onClose: () => void
 }) {
+  const t = useAccountTranslation()
+  const language = useAccountLanguage()
   const panel = useRef<HTMLElement>(null)
   const navigate = useNavigate()
   const { items: notifications, unreadCount, loading, error, inboxUnavailable, retry, hasMore, loadMore, markRead, markAllRead } = useNotifications()
@@ -62,15 +65,16 @@ export default function DesktopNotifications({ trigger, onClose }: {
   return (
     <section ref={panel} id="desktop-notifications" role="dialog" aria-labelledby="desktop-notifications-title" className="desktop-notifications">
       <header>
-        <h2 id="desktop-notifications-title">Thông báo</h2>
-        <button type="button" autoFocus aria-label="Đóng thông báo" className="desktop-notifications-close" onClick={() => {
+        <h2 id="desktop-notifications-title">{t('Thông báo')}</h2>
+        <button type="button" autoFocus aria-label={t('Đóng thông báo')} className="desktop-notifications-close" onClick={() => {
           onClose()
           trigger.current?.focus()
         }}><X size={20} /></button>
       </header>
       <UnderlineTabs
-        label="Lọc thông báo"
+        label={t('Lọc thông báo')}
         items={filters}
+        renderLabel={t}
         selected={filter}
         onChange={setFilter}
         counts={{ 'Tất cả': notifications.length, 'Chưa đọc': unreadCount }}
@@ -79,7 +83,7 @@ export default function DesktopNotifications({ trigger, onClose }: {
       <div className="desktop-notifications-list">
         {groups.map(({ label, items }) => (
           <section key={label}>
-            <h3>{label}</h3>
+            <h3>{t(label)}</h3>
             <ul>
               {items.map(({ id, message, body, time, to, unread }) => (
                 <li key={id}>
@@ -88,19 +92,19 @@ export default function DesktopNotifications({ trigger, onClose }: {
                     if (to) { onClose(); navigate(to) }
                   }}>
                     <img src={avatar} alt="" />
-                    <span>{formatNotificationText(message)}{body && <span className="block text-sm font-normal">{formatNotificationText(body)}</span>}<small>{time}</small></span>
-                    {unread && <span className="desktop-notifications-dot"><span className="sr-only">Chưa đọc</span></span>}
+                    <span>{language === 'en' ? t(message) : formatNotificationText(message)}{body && <span className="block text-sm font-normal">{language === 'en' ? t(body) : formatNotificationText(body)}</span>}<small>{time}</small></span>
+                    {unread && <span className="desktop-notifications-dot"><span className="sr-only">{t('Chưa đọc')}</span></span>}
                   </button>
                 </li>
               ))}
             </ul>
           </section>
         ))}
-        {!groups.length && !loading && !error && !inboxUnavailable && !hasMore && <p role="status">{filter === 'Chưa đọc' ? 'Không có thông báo chưa đọc.' : 'Chưa có thông báo.'}</p>}
+        {!groups.length && !loading && !error && !inboxUnavailable && !hasMore && <p role="status">{t(filter === 'Chưa đọc' ? 'Không có thông báo chưa đọc.' : 'Chưa có thông báo.')}</p>}
         {inboxUnavailable && <p role="status">{inboxUnavailable}</p>}
-        {loading && <p role="status">Đang tải thông báo…</p>}
-        {error && <p role="alert">{error} <button type="button" className="underline" onClick={retry}>Thử lại</button></p>}
-        {hasMore && !loading && !error && <button type="button" className="w-full p-3 text-sm font-bold" onClick={loadMore}>Tải thêm</button>}
+        {loading && <p role="status">{t('Đang tải thông báo…')}</p>}
+        {error && <p role="alert">{error} <button type="button" className="underline" onClick={retry}>{t('Thử lại')}</button></p>}
+        {hasMore && !loading && !error && <button type="button" className="w-full p-3 text-sm font-bold" onClick={loadMore}>{t('Tải thêm')}</button>}
       </div>
       <button
         className="desktop-notifications-read-all"
@@ -108,7 +112,7 @@ export default function DesktopNotifications({ trigger, onClose }: {
         disabled={!unreadCount}
         onClick={markAllRead}
       >
-        Đánh dấu tất cả đã đọc
+        {t('Đánh dấu tất cả đã đọc')}
       </button>
     </section>
   )

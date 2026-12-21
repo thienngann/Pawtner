@@ -4,6 +4,9 @@ import { Link } from 'react-router-dom'
 import { notificationPreferenceFields, readBlockedAccounts, readPreference, setAccountBlocked, settingsPath, shopSettingsPath } from '../../../features/settings/accountPreferences'
 import { useNotifications } from '../../../features/notifications/notificationContext'
 import { useAuthSession } from '../../../features/auth/authSession'
+import { userSettingsApi } from '../../../features/settings/userSettingsApi'
+import { applyAccountLanguage, useAccountLanguage, useAccountTranslation } from '../../../features/settings/accountLanguage'
+import { requestBrowserNotificationPermission } from '../../../features/settings/settingsValidation'
 import type { NotificationPreferences } from '../../../features/notifications/notificationApi'
 import Button from '../../../shared/ui/Button'
 import InitialAvatar from '../../../shared/ui/InitialAvatar'
@@ -30,19 +33,22 @@ function AudienceField({ name, label, description, value, onChange }: {
   value: string
   onChange: (value: string) => void
 }) {
+  const t = useAccountTranslation()
   return (
     <div className="desktop-settings-privacy-row">
-      <PetSelect name={name} label={label} description={<p className={settingsCopyClass}>{description}</p>}
-        options={audiences} placeholder="Chọn đối tượng" value={value} onChange={onChange} />
+      <PetSelect name={name} label={t(label)} description={<p className={settingsCopyClass}>{t(description)}</p>}
+        options={audiences.map(t)} placeholder={t('Chọn đối tượng')} value={t(value)} onChange={(next) => onChange(audiences.find((audience) => t(audience) === next) ?? next)} />
     </div>
   )
 }
 
 export function PrivacySettings({ shop = false }: { shop?: boolean }) {
+  const t = useAccountTranslation()
   const backTo = shop ? shopSettingsPath : settingsPath
   const devUser = useAuthSession()?.user.id ?? getDevSocialUser()
-  const [privacy, setPrivacy] = useState(() => ({ ...privacyDefaults, ...readPreference('privacy', privacyDefaults) }))
-  const [blockedCount, setBlockedCount] = useState(() => readBlockedAccounts().length)
+  const [privacy, setPrivacy] = useState(() => shop ? ({ ...privacyDefaults, ...readPreference('privacy', privacyDefaults) }) : privacyDefaults)
+  const [savedPrivacy, setSavedPrivacy] = useState<typeof privacy | null>(null)
+  const [blockedCount, setBlockedCount] = useState(() => shop ? readBlockedAccounts().length : 0)
   const [loading, setLoading] = useState(Boolean(devUser))
   const [saving, setSaving] = useState(false)
   const [apiError, setApiError] = useState('')
@@ -58,7 +64,7 @@ export function PrivacySettings({ shop = false }: { shop?: boolean }) {
         socialApi.listBlocks(devUser, signal),
       ])
       if (signal?.aborted) return
-      setPrivacy({
+      const loaded = {
         profile: visibilityToLabel(remotePrivacy.profile),
         posts: visibilityToLabel(remotePrivacy.posts),
         messages: visibilityToLabel(remotePrivacy.messages),
@@ -66,7 +72,9 @@ export function PrivacySettings({ shop = false }: { shop?: boolean }) {
         savedVideos: visibilityToLabel(remotePrivacy.savedVideos ?? 'PRIVATE'),
         likedVideos: visibilityToLabel(remotePrivacy.likedVideos ?? 'PRIVATE'),
         savedPlaces: visibilityToLabel(remotePrivacy.savedPlaces ?? 'PRIVATE'),
-      })
+      }
+      setPrivacy(loaded)
+      setSavedPrivacy(loaded)
       setBlockedCount(remoteBlocks.length)
     } catch (cause) {
       if (!signal?.aborted) setApiError(cause instanceof Error ? cause.message : 'Không thể tải cài đặt quyền riêng tư.')
@@ -118,8 +126,9 @@ export function PrivacySettings({ shop = false }: { shop?: boolean }) {
 
   return (
     <SettingsLayout title={shop ? 'Quyền riêng tư & dữ liệu' : 'Quyền riêng tư'} backTo={backTo} description="Chủ động quản lý những thông tin bạn chia sẻ.">
-      <SettingsForm backTo={backTo} primaryOnly={shop} storageKey="privacy" value={privacy}
-        saveDisabled={loading || saving} onSave={devUser ? savePrivacy : undefined}>
+      <SettingsForm backTo={backTo} primaryOnly={shop} storageKey={shop ? 'privacy' : undefined} value={privacy}
+        saveDisabled={loading || saving || (!shop && (!savedPrivacy || JSON.stringify(savedPrivacy) === JSON.stringify(privacy)))} onSave={devUser ? savePrivacy : undefined}
+        onCancel={!shop ? () => { if (savedPrivacy) setPrivacy(savedPrivacy); setApiError('') } : undefined}>
         {loading && <p role="status" className={settingsCopyClass}>Đang tải cài đặt…</p>}
         {apiError && (
           <p role="alert" className="text-sm font-semibold text-booking-danger">
@@ -142,7 +151,7 @@ export function PrivacySettings({ shop = false }: { shop?: boolean }) {
         </SettingsCard>
         <SettingsCard title="Tài khoản đã chặn" description={`${blockedCount ? `Bạn đã chặn ${blockedCount} tài khoản.` : 'Bạn chưa chặn tài khoản nào.'} Người bị chặn không thể nhắn tin hoặc tương tác với bạn.`}>
           <Link to={`${backTo}/privacy/blocked`} className="flex items-center gap-2 text-sm font-bold text-ink">
-            Quản lý người dùng đã chặn <ArrowRight size={15} aria-hidden="true" />
+            {t('Quản lý người dùng đã chặn')} <ArrowRight size={15} aria-hidden="true" />
           </Link>
         </SettingsCard>
       </SettingsForm>
@@ -151,7 +160,7 @@ export function PrivacySettings({ shop = false }: { shop?: boolean }) {
 }
 
 export function BlockedAccountsSettings({ shop = false }: { shop?: boolean }) {
-  const devUser = getDevSocialUser()
+  const devUser = useAuthSession()?.user.id ?? (shop ? getDevSocialUser() : undefined)
   const [localAccounts, setLocalAccounts] = useState(readBlockedAccounts)
   const [apiAccounts, setApiAccounts] = useState<BlockedAccountDto[]>([])
   const [loading, setLoading] = useState(Boolean(devUser))
@@ -190,7 +199,7 @@ export function BlockedAccountsSettings({ shop = false }: { shop?: boolean }) {
     setApiError('')
     try {
       await socialApi.unblockUser(devUser, id)
-      setAccountBlocked(id, false)
+      if (shop) setAccountBlocked(id, false)
       setApiAccounts((current) => current.filter(({ account }) => account.id !== id))
     } catch (cause) {
       setApiError(cause instanceof Error ? cause.message : 'Không thể bỏ chặn tài khoản.')
@@ -256,7 +265,6 @@ const notificationGroups = [
       ['appointments', 'Lịch hẹn & nhắc lịch', 'Xác nhận, thay đổi, hủy lịch và lời nhắc trước giờ hẹn.'],
       ['messages', 'Tin nhắn', 'Tin nhắn mới từ cửa hàng và bạn bè.'],
       ['community', 'Tương tác cộng đồng', 'Lượt yêu thích, bình luận và lời mời kết bạn.'],
-      ['system', 'Cập nhật hệ thống', 'Thông tin về tài khoản và ứng dụng Pawtner.'],
       ['offers', 'Ưu đãi & gợi ý', 'Khám phá dịch vụ, chương trình và nội dung mới.'],
     ],
   },
@@ -271,35 +279,64 @@ const notificationGroups = [
 ] as const
 
 export function NotificationSettings() {
+  const t = useAccountTranslation()
   const { preferences, savingPreferences, preferenceError, retryPreferences, savePreferences } = useNotifications()
   const [changes, setChanges] = useState<Partial<NotificationPreferences>>({})
-  const [local, setLocal] = useState(() => readPreference('notifications', { offers: false, email: false }))
+  const [browserError, setBrowserError] = useState('')
+  const [browserPermission, setBrowserPermission] = useState<NotificationPermission>(() => 'Notification' in window ? Notification.permission : 'denied')
+  const [emailVerified, setEmailVerified] = useState(false)
+  const [permissionBusy, setPermissionBusy] = useState(false)
+  useEffect(() => {
+    const controller = new AbortController()
+    void userSettingsApi.get(controller.signal).then((settings) => {
+      if (!controller.signal.aborted) setEmailVerified(settings.emailVerified)
+    }).catch((cause: unknown) => { if (!controller.signal.aborted) setBrowserError(cause instanceof Error ? cause.message : 'Không thể kiểm tra email.') })
+    return () => controller.abort()
+  }, [])
+  const enabled = changes.inAppEnabled ?? preferences?.inAppEnabled ?? false
+  const dirty = preferences && Object.entries(changes).some(([key, value]) => preferences[key as keyof NotificationPreferences] !== value)
+
+  async function toggleBrowser(checked: boolean) {
+    setBrowserError('')
+    if (!checked) { setChanges((current) => ({ ...current, pushEnabled: false })); return }
+    if (!('Notification' in window)) { setBrowserError('Trình duyệt này không hỗ trợ thông báo.'); return }
+    setPermissionBusy(true)
+    try {
+      const permission = await requestBrowserNotificationPermission(Notification)
+      setBrowserPermission(permission === 'unsupported' ? 'denied' : permission)
+      if (permission !== 'granted') {
+        setBrowserError('Quyền thông báo chưa được cấp. Mở cài đặt trang web trong trình duyệt và cho phép thông báo, rồi thử lại.')
+        setChanges((current) => ({ ...current, pushEnabled: false }))
+      } else setChanges((current) => ({ ...current, pushEnabled: true }))
+    } catch { setBrowserError('Không thể yêu cầu quyền thông báo trong trình duyệt này.') }
+    finally { setPermissionBusy(false) }
+  }
 
   return (
     <SettingsLayout title="Thông báo" description="Chọn những cập nhật bạn muốn nhận từ Pawtner.">
-      <SettingsForm storageKey="notifications" value={local} saveDisabled={savingPreferences}
-        onSave={() => Object.keys(changes).length ? savePreferences(changes) : true}>
+      <SettingsForm saveDisabled={savingPreferences || permissionBusy || !dirty}
+        onSave={() => savePreferences(changes)} onCancel={() => { setChanges({}); setBrowserError('') }}>
         {!preferences && !preferenceError && <p role="status">Đang tải cài đặt…</p>}
         {preferenceError && <p role="alert">{preferenceError} <button type="button" className="underline" onClick={retryPreferences}>Thử lại</button></p>}
         {notificationGroups.map(({ title, description, rows }) => (
           <SettingsCard key={title} title={title} description={description}>
             {rows.map(([key, label, hint]) => {
-              const field = key in notificationPreferenceFields
-                ? notificationPreferenceFields[key as keyof typeof notificationPreferenceFields] : undefined
-              const checked = field ? changes[field] ?? preferences?.[field] ?? notificationDefaults[key as keyof typeof notificationDefaults]
-                : key === 'browser' ? preferences?.pushEnabled ?? false : local[key as keyof typeof local]
+              const field = notificationPreferenceFields[key]
+              const requested = changes[field] ?? preferences?.[field] ?? notificationDefaults[key as keyof typeof notificationDefaults] ?? false
+              const checked = key === 'browser' ? requested && browserPermission === 'granted' : requested
+              const disabled = !preferences || savingPreferences || permissionBusy || (key !== 'enabled' && !enabled) || (key === 'email' && !emailVerified)
               return (
-                <label key={key} className="flex cursor-pointer items-center justify-between gap-3">
+                <label key={key} className={`flex items-center justify-between gap-3 ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}>
                   <span className="flex min-w-0 flex-col gap-2">
-                    <strong id={`notification-${key}`} className="text-sm">{label}</strong>
-                    <span id={`notification-${key}-hint`} className={settingsCopyClass}>{hint}</span>
+                    <strong id={`notification-${key}`} className="text-sm">{t(label)}</strong>
+                    <span id={`notification-${key}-hint`} className={settingsCopyClass}>{t(hint)}</span>
                   </span>
                   <span className="flex shrink-0">
-                    <input role="switch" type="checkbox" checked={checked} disabled={key === 'browser' || Boolean(field && (!preferences || savingPreferences))} aria-labelledby={`notification-${key}`} aria-describedby={`notification-${key}-hint`}
+                    <input role="switch" type="checkbox" checked={checked} disabled={disabled} aria-labelledby={`notification-${key}`} aria-describedby={`notification-${key}-hint`}
                       onChange={(event) => {
                         const checked = event.target.checked
-                        if (field) setChanges((current) => ({ ...current, [field]: checked }))
-                        else setLocal((current) => ({ ...current, [key]: checked }))
+                        if (key === 'browser') void toggleBrowser(checked)
+                        else setChanges((current) => ({ ...current, [field]: checked }))
                       }} className="peer sr-only" />
                     <span aria-hidden="true" className="flex h-6 w-[42px] items-center rounded-pill border border-field-placeholder bg-settings-toggle px-0.5 peer-checked:justify-end peer-checked:border-amber peer-checked:bg-amber peer-focus-visible:outline peer-focus-visible:outline-amber">
                       <span className="size-[18px] shrink-0 rounded-full border border-field-placeholder bg-white" />
@@ -310,6 +347,9 @@ export function NotificationSettings() {
             })}
           </SettingsCard>
         ))}
+        {preferences?.pushEnabled && browserPermission !== 'granted' && <p className={settingsCopyClass}>Trình duyệt hiện tại chưa cấp quyền thông báo. Bật quyền trong cài đặt trang web rồi thử lại.</p>}
+        {browserError && <p role="alert" className="text-sm text-booking-danger">{browserError}</p>}
+        {!emailVerified && <p className={settingsCopyClass}>Để nhận qua email, hãy <Link to={`${settingsPath}/edit-profile`} className="underline">xác minh email của bạn</Link>.</p>}
       </SettingsForm>
     </SettingsLayout>
   )
@@ -321,17 +361,48 @@ const languages = [
 ] as const
 
 export function LanguageSettings() {
-  const [language, setLanguage] = useState(() => readPreference<'vi' | 'en'>('language', 'vi'))
+  const accountLanguage = useAccountLanguage()
+  const user = useAuthSession()?.user
+  const [selected, setSelected] = useState<'vi' | 'en' | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [version, setVersion] = useState(0)
+  const t = useAccountTranslation()
+  const language = selected ?? accountLanguage
+  useEffect(() => {
+    const controller = new AbortController()
+    void userSettingsApi.get(controller.signal).then((settings) => {
+      if (controller.signal.aborted || !user) return
+      applyAccountLanguage(user.id, settings.language)
+      setLoading(false)
+    }).catch((cause: unknown) => {
+      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Không thể tải ngôn ngữ.')
+    })
+    return () => controller.abort()
+  }, [user, version])
+  async function save() {
+    if (!user) return false
+    setSaving(true)
+    try {
+      const settings = await userSettingsApi.language(language)
+      applyAccountLanguage(user.id, settings.language)
+      setSelected(null)
+      return true
+    } finally { setSaving(false) }
+  }
 
   return (
     <SettingsLayout title="Ngôn ngữ" description="Chọn ngôn ngữ hiển thị phù hợp với bạn.">
-      <SettingsForm storageKey="language" value={language} saveLabel="Áp dụng ngôn ngữ">
+      <SettingsForm saveLabel="Áp dụng ngôn ngữ" saveDisabled={loading || saving || language === accountLanguage} onSave={save} onCancel={() => setSelected(null)}>
+        {loading && !error && <p role="status">Đang tải ngôn ngữ…</p>}
+        {error && <p role="alert">{error} <button type="button" className="underline" onClick={() => { setError(''); setVersion((v) => v + 1) }}>Thử lại</button></p>}
         <SettingsCard title="Ngôn ngữ hiển thị" description="Chọn ngôn ngữ dùng cho menu, thông báo và các hướng dẫn trong Pawtner.">
           <fieldset className="flex flex-col gap-4">
             <legend className="sr-only">Ngôn ngữ hiển thị</legend>
             {languages.map(({ code, label, translation }) => (
               <label key={code} className="flex cursor-pointer items-center gap-4 rounded-field border border-auth-line p-4 focus-within:outline focus-within:outline-amber has-[:checked]:border-amber has-[:checked]:bg-auth-tab">
-                <input type="radio" name="language" className="peer sr-only" checked={language === code} onChange={() => setLanguage(code)} />
+                <input type="radio" name="language" className="peer sr-only" checked={language === code} disabled={loading || saving} onChange={() => setSelected(code)} />
                 <span aria-hidden="true" className="grid size-5 shrink-0 place-items-center rounded-full border border-field-placeholder bg-white before:size-2.5 before:rounded-full before:bg-transparent peer-checked:border-booking-accent peer-checked:before:bg-amber" />
                 <span className="flex flex-col gap-1">
                   <strong className="text-[15px] text-cocoa">{label}</strong>
@@ -341,7 +412,7 @@ export function LanguageSettings() {
             ))}
           </fieldset>
         </SettingsCard>
-        <p className={settingsCopyClass}>Thay đổi ngôn ngữ không làm thay đổi bài đăng, tin nhắn hoặc nội dung do người dùng chia sẻ.</p>
+        <p className={settingsCopyClass}>{t('Thay đổi ngôn ngữ không làm thay đổi bài đăng, tin nhắn hoặc nội dung do người dùng chia sẻ.')}</p>
       </SettingsForm>
     </SettingsLayout>
   )

@@ -180,6 +180,9 @@ function NotificationSession({ email, user, children }: { email: string; user?: 
     if (document.visibilityState === 'visible' && (preferences?.inAppEnabled ?? true)) {
       setToasts((current) => [...current.slice(-2), item])
     }
+    if (preferences?.inAppEnabled && preferences.pushEnabled && 'Notification' in window && Notification.permission === 'granted') {
+      try { new Notification(item.title, { body: item.body, tag: item.id }) } catch { /* Some browsers require a service worker to show notifications. */ }
+    }
     if (item.type === 'BOOKING') {
       notifyAppointmentsChanged()
       notifyBookingNotification({ title: item.title, body: item.body, appointmentId: bookingAppointmentId(item.data) })

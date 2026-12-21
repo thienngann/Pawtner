@@ -9,6 +9,9 @@ export const notificationPreferenceFields = {
   community: 'communityEnabled',
   reviews: 'systemEnabled',
   system: 'systemEnabled',
+  offers: 'offersEnabled',
+  browser: 'pushEnabled',
+  email: 'emailEnabled',
 } as const satisfies Record<string, keyof NotificationPreferences>
 
 export const settingsPath = '/profile/settings'

@@ -4,7 +4,7 @@ import jakarta.validation.constraints.NotNull;
 
 public record NotificationPreferences(@NotNull Boolean inAppEnabled, @NotNull Boolean pushEnabled,
         @NotNull Boolean bookingEnabled, @NotNull Boolean messageEnabled,
-        @NotNull Boolean communityEnabled, @NotNull Boolean systemEnabled) {
+        @NotNull Boolean communityEnabled, @NotNull Boolean systemEnabled, Boolean offersEnabled, Boolean emailEnabled) {
 
     boolean enabled(NotificationType type) {
         return switch (type) {
@@ -12,6 +12,7 @@ public record NotificationPreferences(@NotNull Boolean inAppEnabled, @NotNull Bo
             case MESSAGE -> messageEnabled;
             case COMMUNITY -> communityEnabled;
             case SYSTEM -> systemEnabled;
+            case OFFER -> Boolean.TRUE.equals(offersEnabled);
         };
     }
 }

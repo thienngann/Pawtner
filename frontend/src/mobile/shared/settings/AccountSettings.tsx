@@ -3,6 +3,7 @@ import { Bell, ChevronRight, CircleHelp, Flag, Globe, Languages, LockKeyhole, Lo
 import type { LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { settingsPath, shopSettingsPath } from '../../../features/settings/accountPreferences'
+import { useAccountTranslation } from '../../../features/settings/accountLanguage'
 import BottomSheet from '../ui/BottomSheet'
 
 const userGroups = [
@@ -49,11 +50,12 @@ const rowClass = 'flex min-h-12 w-full items-center gap-5 px-3.5 py-2 text-left 
 const groupClass = 'rounded-hero border border-auth-line'
 
 function SettingsRow({ label, icon: Icon, path }: { label: string; icon: LucideIcon; path: string }) {
+  const t = useAccountTranslation()
   return (
     <li>
       <Link to={path} className={`${rowClass} rounded-hero focus-visible:outline-amber`}>
         <Icon size={21} className="shrink-0 text-cocoa" aria-hidden="true" />
-        <span className="flex-1">{label}</span>
+        <span className="flex-1">{t(label)}</span>
         <ChevronRight size={18} className="shrink-0 text-muted" aria-hidden="true" />
       </Link>
     </li>

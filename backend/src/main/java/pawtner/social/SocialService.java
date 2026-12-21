@@ -4,6 +4,7 @@ import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Base64;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -15,6 +16,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pawtner.common.ApiException;
+import pawtner.common.ImageValidation;
 import pawtner.moderation.ModerationVisibility;
 import pawtner.notification.NotificationService;
 import pawtner.notification.NotificationType;
@@ -60,6 +62,9 @@ public class SocialService {
     }
 
     public Profile updateProfile(UUID userId, ProfileUpdate body) {
+        if (body.avatarUrl() != null && body.avatarUrl().startsWith("data:")) {
+            validateAvatar(body.avatarUrl());
+        }
         String normalizedUsername = null;
         if (body.username() != null) {
             normalizedUsername = body.username().strip().toLowerCase(Locale.ROOT);
@@ -90,6 +95,20 @@ public class SocialService {
 
     public record ProfileUpdate(String fullName, String username, String avatarUrl, LocalDate birthday, String gender,
             String bio, String phone) {}
+
+    private static void validateAvatar(String value) {
+        int comma = value.indexOf(',');
+        String header = comma < 0 ? "" : value.substring(0, comma);
+        try {
+            if (!header.equals("data:image/jpeg;base64") && !header.equals("data:image/png;base64")) throw new IllegalArgumentException();
+            byte[] bytes = Base64.getDecoder().decode(value.substring(comma + 1));
+            if (bytes.length > 2 * 1024 * 1024 || bytes.length < 8) throw new IllegalArgumentException();
+            String type = header.substring("data:".length(), header.indexOf(';'));
+            if (!ImageValidation.matches(bytes, type)) throw new IllegalArgumentException();
+        } catch (IllegalArgumentException exception) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_AVATAR", "Chỉ chấp nhận ảnh JPG hoặc PNG tối đa 2 MB.");
+        }
+    }
 
     public PublicProfile publicProfile(UUID viewerId, String idOrUsername) {
         return publicProfile(viewerId, resolveUserId(idOrUsername));

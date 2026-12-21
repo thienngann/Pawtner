@@ -11,10 +11,11 @@ type UnderlineTabsProps<T extends string> = {
   className?: string
   scrollable?: boolean
   variant?: 'default' | 'profile' | 'friends'
+  renderLabel?: (item: T) => string
 }
 
 export default function UnderlineTabs<T extends string>({
-  label, items, selected, onChange, counts, icons, lockedItems, className = '', scrollable = false, variant = 'default',
+  label, items, selected, onChange, counts, icons, lockedItems, className = '', scrollable = false, variant = 'default', renderLabel,
 }: UnderlineTabsProps<T>) {
   const social = variant !== 'default'
   return (
@@ -23,7 +24,8 @@ export default function UnderlineTabs<T extends string>({
         const Icon: LucideIcon | undefined = icons?.[item]
         const locked = lockedItems?.includes(item)
         const count = counts?.[item]
-        const text = count && count > 0 ? `${item} (${count})` : item
+        const itemLabel = renderLabel?.(item) ?? item
+        const text = count && count > 0 ? `${itemLabel} (${count})` : itemLabel
         return (
           <button
             key={item}

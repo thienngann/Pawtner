@@ -1,9 +1,12 @@
 import { Eye, EyeOff } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { authApi, authMessage } from '../../../features/auth/authApi'
-import { setAuthSession } from '../../../features/auth/authSession'
+import { authApi, authMessage, AuthError } from '../../../features/auth/authApi'
+import { refreshAuthSession, setAuthSession, useAuthSession } from '../../../features/auth/authSession'
+import { userSettingsApi, type UserSettings } from '../../../features/settings/userSettingsApi'
+import { useAccountTranslation } from '../../../features/settings/accountLanguage'
+import { validAccountPassword, validSettingsImage } from '../../../features/settings/settingsValidation'
 import { validNewPassword } from '../auth/submitPasswordForm'
 import { readPreference, shopSettingsPath } from '../../../features/settings/accountPreferences'
 import Button from '../../../shared/ui/Button'
@@ -16,11 +19,58 @@ import { getDevSocialUser, reservedUsernames, socialApi, SocialApiError, usernam
 const genders = ['Nam', 'Nữ', 'Khác', 'Không muốn tiết lộ']
 const profileDefaults = { name: 'Đỗ Mỹ Diệu', username: '', birthday: '', gender: genders[3], bio: '', phone: '', email: '', avatar: ownProfile.image }
 
+function EmailSettings({ resetVersion }: { resetVersion: number }) {
+  const t = useAccountTranslation()
+  const [settings, setSettings] = useState<UserSettings | null>(null)
+  const [draft, setDraft] = useState<{ version: number; email: string; code: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [version, setVersion] = useState(0)
+  const email = draft?.version === resetVersion ? draft.email : settings?.pendingEmail ?? settings?.email ?? ''
+  const code = draft?.version === resetVersion ? draft.code : ''
+  useEffect(() => {
+    const controller = new AbortController()
+    void userSettingsApi.get(controller.signal).then((result) => {
+      if (controller.signal.aborted) return
+      setSettings(result)
+    }).catch((cause: unknown) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Không thể tải email.') })
+    return () => controller.abort()
+  }, [version])
+  async function send(verify = false) {
+    setBusy(true)
+    setError('')
+    try {
+      const next = verify ? await userSettingsApi.verifyEmail(code) : await userSettingsApi.requestEmail(email.trim())
+      setSettings(next)
+      setDraft(null)
+      if (verify) await refreshAuthSession()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Không thể xác minh email.')
+    } finally { setBusy(false) }
+  }
+  return <div className="flex flex-col gap-3">
+    <SettingsField id="profile-email" label="Email" type="email" autoComplete="email" disabled={busy || !settings} value={email} onChange={(event) => setDraft({ version: resetVersion, email: event.target.value, code })} hint="Email mới được cập nhật sau khi xác minh." />
+    {!settings && !error && <p role="status" className={settingsCopyClass}>Đang tải email…</p>}
+    {settings && <>
+      <p role="status" className={settingsCopyClass}>{settings.pendingEmail ? `Đang chờ xác minh: ${settings.pendingEmail}. Email đăng nhập hiện tại: ${settings.email}` : settings.emailVerified ? 'Email đã xác minh.' : 'Email chưa xác minh.'}</p>
+      <Button type="button" variant="outline" className="self-start" disabled={busy || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || (settings.emailVerified && email.trim().toLowerCase() === settings.email && !settings.pendingEmail)} onClick={() => void send()}>{t('Gửi mã xác minh')}</Button>
+      {settings.pendingEmail && <>
+        <SettingsField id="email-code" label="Mã xác minh" autoComplete="one-time-code" inputMode="numeric" maxLength={6} value={code} onChange={(event) => setDraft({ version: resetVersion, email, code: event.target.value })} disabled={busy} />
+        <Button type="button" className="self-start" disabled={busy || !/^\d{6}$/.test(code)} onClick={() => void send(true)}>{t('Xác minh email')}</Button>
+      </>}
+    </>}
+    {error && <p role="alert" className="text-sm text-booking-danger">{error} {!settings && <button type="button" className="underline" onClick={() => { setError(''); setVersion((v) => v + 1) }}>Thử lại</button>}</p>}
+  </div>
+}
+
 export function EditProfileSettings({ shop = false }: { shop?: boolean }) {
+  const t = useAccountTranslation()
   const desktop = useDesktopViewport()
   const stackedAvatar = shop && !desktop
-  const devUser = getDevSocialUser()
-  const [profile, setProfile] = useState(() => readPreference('profile', profileDefaults))
+  const session = useAuthSession()
+  const devUser = session?.user.id ?? (shop ? getDevSocialUser() : undefined)
+  const [profile, setProfile] = useState(() => shop ? readPreference('profile', profileDefaults) : { ...profileDefaults, name: '', avatar: '' })
+  const [savedProfile, setSavedProfile] = useState<typeof profile | null>(null)
   const [customAvatar, setCustomAvatar] = useState<string | null>(null)
   const [loading, setLoading] = useState(Boolean(devUser))
   const [saving, setSaving] = useState(false)
@@ -28,6 +78,8 @@ export function EditProfileSettings({ shop = false }: { shop?: boolean }) {
   const [usernameError, setUsernameError] = useState('')
   const [avatarError, setAvatarError] = useState('')
   const [loadingAvatar, setLoadingAvatar] = useState(false)
+  const [emailResetVersion, setEmailResetVersion] = useState(0)
+  const avatarReader = useRef<FileReader | null>(null)
   const update = (key: keyof typeof profile, value: string) => {
     if (key === 'username') setUsernameError('')
     setProfile((current) => ({ ...current, [key]: value }))
@@ -41,7 +93,7 @@ export function EditProfileSettings({ shop = false }: { shop?: boolean }) {
       const data = await socialApi.getOwnProfile(devUser, signal)
       if (signal?.aborted) return
       setCustomAvatar(data.avatarUrl)
-      setProfile({
+      const loaded = {
         name: data.fullName,
         username: data.username ?? '',
         birthday: data.birthday ?? '',
@@ -49,8 +101,10 @@ export function EditProfileSettings({ shop = false }: { shop?: boolean }) {
         bio: data.bio ?? '',
         phone: data.phone ?? '',
         email: data.email ?? '',
-        avatar: data.avatarUrl ?? ownProfile.image,
-      })
+        avatar: data.avatarUrl ?? '',
+      }
+      setProfile(loaded)
+      setSavedProfile(loaded)
     } catch (cause) {
       if (!signal?.aborted) setApiError(cause instanceof Error ? cause.message : 'Không thể tải hồ sơ.')
     } finally {
@@ -66,25 +120,28 @@ export function EditProfileSettings({ shop = false }: { shop?: boolean }) {
     })
     return () => controller.abort()
   }, [devUser, loadProfile])
+  useEffect(() => () => avatarReader.current?.abort(), [])
 
   function changeAvatar(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
-    if (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 2 * 1024 * 1024) {
+    if (!validSettingsImage(file, 2 * 1024 * 1024)) {
       setAvatarError('Chọn ảnh JPG hoặc PNG tối đa 2 MB.')
       return
     }
     setAvatarError('')
+    avatarReader.current?.abort()
     setLoadingAvatar(true)
     const reader = new FileReader()
+    avatarReader.current = reader
     reader.onload = () => {
       const result = String(reader.result)
       setCustomAvatar(result)
       update('avatar', result)
     }
     reader.onerror = () => setAvatarError('Không thể đọc ảnh này.')
-    reader.onloadend = () => setLoadingAvatar(false)
+    reader.onloadend = () => { if (avatarReader.current === reader) { avatarReader.current = null; setLoadingAvatar(false) } }
     reader.readAsDataURL(file)
   }
 
@@ -97,7 +154,7 @@ export function EditProfileSettings({ shop = false }: { shop?: boolean }) {
     try {
       const saved = await socialApi.updateOwnProfile(devUser, {
         fullName: profile.name.trim(),
-        username: normalizedUsername || undefined,
+        username: shop ? normalizedUsername || undefined : undefined,
         avatarUrl: customAvatar,
         birthday: profile.birthday || null,
         gender: profile.gender || genders[3],
@@ -131,14 +188,15 @@ export function EditProfileSettings({ shop = false }: { shop?: boolean }) {
   return (
     <SettingsLayout title={shop ? 'Thông tin cá nhân' : 'Chỉnh sửa hồ sơ'} backTo={shop ? shopSettingsPath : undefined}
       description={shop ? undefined : 'Cập nhật thông tin và cách Pawtner liên hệ với bạn.'}>
-      <SettingsForm backTo={shop ? shopSettingsPath : undefined} primaryOnly={shop} storageKey="profile"
+      <SettingsForm backTo={shop ? shopSettingsPath : undefined} primaryOnly={shop} storageKey={shop ? 'profile' : undefined}
         value={{ ...profile, name: profile.name.trim() }}
-        saveDisabled={loading || saving || loadingAvatar}
+        saveDisabled={loading || saving || loadingAvatar || (!shop && (!savedProfile || JSON.stringify(savedProfile) === JSON.stringify(profile) || !profile.name.trim()))}
+        onCancel={!shop ? () => { avatarReader.current?.abort(); if (savedProfile) { setProfile(savedProfile); setCustomAvatar(savedProfile.avatar || null) } setEmailResetVersion((version) => version + 1); setApiError(''); setAvatarError(''); setUsernameError('') } : undefined}
         onSave={devUser ? saveToApi : undefined}
         onValidate={() => {
           if (loadingAvatar) return 'Ảnh đang được tải.'
           if (!profile.name.trim()) return 'Nhập họ và tên.'
-          if (devUser) {
+          if (devUser && shop) {
             const candidate = profile.username.trim().toLowerCase()
             if (!usernamePattern.test(candidate)) {
               const message = 'Username chỉ gồm chữ thường a-z, số 0-9, dấu chấm hoặc gạch dưới (3–30 ký tự).'
@@ -164,16 +222,16 @@ export function EditProfileSettings({ shop = false }: { shop?: boolean }) {
           <div>
             <label className={`flex cursor-pointer items-center gap-4 rounded-field focus-within:outline focus-within:outline-amber ${stackedAvatar ? 'flex-col text-center' : ''}`}>
               <input type="file" accept="image/jpeg,image/png" disabled={loadingAvatar || loading || saving} className="sr-only" onChange={changeAvatar} />
-              <img src={profile.avatar} alt="" className={`shrink-0 rounded-full object-cover ${stackedAvatar ? 'size-24' : 'size-[68px]'}`} />
+              {profile.avatar ? <img src={profile.avatar} alt="" className={`shrink-0 rounded-full object-cover ${stackedAvatar ? 'size-24' : 'size-[68px]'}`} /> : <span className="grid size-[68px] shrink-0 place-items-center rounded-full bg-auth-cream text-xl font-bold text-cocoa">{profile.name.trim().slice(0, 1) || 'P'}</span>}
               <span className="flex flex-col gap-3">
-                <strong className="text-sm">Đổi ảnh đại diện</strong>
-                <span className="text-xs font-medium text-settings-copy">JPG hoặc PNG · Tối đa 2 MB</span>
+                <strong className="text-sm">{t('Đổi ảnh đại diện')}</strong>
+                <span className="text-xs font-medium text-settings-copy">{t('JPG hoặc PNG · Tối đa 2 MB')}</span>
               </span>
             </label>
             {avatarError && <p role="alert" className="mt-2 text-xs text-booking-danger">{avatarError}</p>}
           </div>
-          <SettingsField id="profile-name" label="Họ và tên" autoComplete="name" value={profile.name} onChange={(event) => update('name', event.target.value)} />
-          {devUser && (
+          <SettingsField id="profile-name" label="Họ và tên" autoComplete="name" maxLength={120} value={profile.name} error={!loading && savedProfile && !profile.name.trim() ? 'Nhập họ và tên.' : undefined} onChange={(event) => update('name', event.target.value)} />
+          {devUser && shop && (
             <SettingsField
               id="profile-username"
               label="Username"
@@ -186,30 +244,30 @@ export function EditProfileSettings({ shop = false }: { shop?: boolean }) {
             />
           )}
           {!shop && <><div className="desktop-settings-profile-fields flex flex-col gap-4">
-            <PetDateField name="birthday" label="Ngày sinh" placeholder="Chọn ngày sinh" limitToToday
+            <PetDateField name="birthday" label={t('Ngày sinh')} placeholder={t('Chọn ngày sinh')} limitToToday
               value={profile.birthday} onChange={(value) => update('birthday', value)} />
-            <PetSelect name="gender" label="Giới tính" placeholder="Chọn giới tính" options={genders}
-              value={profile.gender} onChange={(value) => update('gender', value)} />
+            <PetSelect name="gender" label={t('Giới tính')} placeholder={t('Chọn giới tính')} options={genders.map(t)}
+              value={t(profile.gender)} onChange={(value) => update('gender', genders.find((gender) => t(gender) === value) ?? value)} />
           </div>
           <SettingsField id="profile-bio" label="Giới thiệu" maxLength={160} value={profile.bio} onChange={(event) => update('bio', event.target.value)}
             placeholder="Chia sẻ một chút về bạn và các bé cưng..." hint="Tối đa 160 ký tự. Giới thiệu sẽ hiển thị trên trang cá nhân." /></>}
         </SettingsCard>
         <SettingsCard title="Thông tin liên hệ" description="Chỉ bạn có thể xem thông tin liên hệ.">
-          <SettingsField id="profile-phone" label="Số điện thoại" type="tel" autoComplete="tel" value={profile.phone} onChange={(event) => update('phone', event.target.value)}
+          <SettingsField id="profile-phone" label="Số điện thoại" type="tel" autoComplete="tel" maxLength={40} value={profile.phone} onChange={(event) => update('phone', event.target.value)}
             placeholder="Thêm số điện thoại" hint="Sử dụng để nhận cập nhật quan trọng về lịch hẹn." />
-          <SettingsField id="profile-email" label="Email" type="email" autoComplete="email" readOnly={Boolean(devUser)} value={profile.email} onChange={(event) => update('email', event.target.value)}
-            placeholder="Thêm địa chỉ email" hint={devUser ? 'Email gắn với tài khoản đăng nhập hiện tại.' : 'Bạn cần xác minh khi thêm hoặc thay đổi địa chỉ email.'} />
+          {shop ? <SettingsField id="profile-email" label="Email" type="email" autoComplete="email" readOnly={Boolean(devUser)} value={profile.email} onChange={(event) => update('email', event.target.value)}
+            placeholder="Thêm địa chỉ email" hint={devUser ? 'Email gắn với tài khoản đăng nhập hiện tại.' : 'Bạn cần xác minh khi thêm hoặc thay đổi địa chỉ email.'} /> : <EmailSettings resetVersion={emailResetVersion} />}
         </SettingsCard>
       </SettingsForm>
     </SettingsLayout>
   )
 }
 
-function PasswordSettingField({ name, label, current = false }: { name: string; label: string; current?: boolean }) {
+function PasswordSettingField({ name, label, current = false, error }: { name: string; label: string; current?: boolean; error?: string }) {
   const [visible, setVisible] = useState(false)
   const Icon = visible ? EyeOff : Eye
   return (
-    <SettingsField id={name} name={name} label={label} aria-required="true" autoComplete={current ? 'current-password' : 'new-password'}
+    <SettingsField id={name} name={name} label={label} error={error} aria-required="true" autoComplete={current ? 'current-password' : 'new-password'}
       type={visible ? 'text' : 'password'} placeholder={`Nhập ${label.toLocaleLowerCase('vi')}`} className="!pr-12" tall
       trailingControl={<Button size="icon" variant="socialOutline" className="!border-0" aria-label={`${visible ? 'Ẩn' : 'Hiện'} ${label.toLocaleLowerCase('vi')}`}
         aria-pressed={visible} onClick={() => setVisible(!visible)}><Icon size={22} /></Button>} />
@@ -217,12 +275,26 @@ function PasswordSettingField({ name, label, current = false }: { name: string; 
 }
 
 export function PasswordSettings({ shop = false }: { shop?: boolean }) {
+  const t = useAccountTranslation()
   const backTo = shop ? `${shopSettingsPath}/security` : undefined
   const navigate = useNavigate()
   const [pending, setPending] = useState(false)
+  const [valid, setValid] = useState(false)
+  const [newError, setNewError] = useState('')
+  const [confirmationError, setConfirmationError] = useState('')
+  const [currentError, setCurrentError] = useState('')
+  const fullName = useAuthSession()?.user.fullName ?? ''
+  const strongPassword = (password: string) => shop ? validNewPassword(password) : validAccountPassword(password, fullName)
   return (
     <SettingsLayout title="Đổi mật khẩu" backTo={backTo} description="Bảo vệ tài khoản bằng mật khẩu an toàn.">
-      <SettingsForm backTo={backTo} primaryOnly={shop} saveLabel="Cập nhật mật khẩu" saveDisabled={pending}
+      <SettingsForm backTo={backTo} primaryOnly={shop} saveLabel="Cập nhật mật khẩu" saveDisabled={pending || (!shop && !valid)} onChange={(data) => {
+        const password = String(data.get('new-password') ?? '')
+        const confirmation = String(data.get('confirm-password') ?? '')
+        setNewError(password && !strongPassword(password) ? 'Dùng ít nhất 8 ký tự, chữ hoa, chữ thường và số.' : '')
+        setConfirmationError(confirmation && password !== confirmation ? 'Mật khẩu xác nhận không khớp.' : '')
+        setCurrentError('')
+        setValid(Boolean(data.get('current-password')) && strongPassword(password) && password === confirmation)
+      }} onCancel={!shop ? () => { setValid(false); setNewError(''); setConfirmationError(''); setCurrentError('') } : undefined}
         note="Sau khi đổi mật khẩu, bạn cần đăng nhập lại trên mọi thiết bị."
         onSave={async (data) => {
           setPending(true)
@@ -232,6 +304,8 @@ export function PasswordSettings({ shop = false }: { shop?: boolean }) {
             navigate('/login', { replace: true })
             return false
           } catch (cause) {
+            if (cause instanceof AuthError && cause.code === 'INVALID_CURRENT_PASSWORD') { setCurrentError(cause.message); return false }
+            if (cause instanceof AuthError && cause.code === 'INVALID_PASSWORD') { setNewError(cause.message); return false }
             throw new Error(authMessage(cause), { cause })
           } finally {
             setPending(false)
@@ -240,22 +314,22 @@ export function PasswordSettings({ shop = false }: { shop?: boolean }) {
         onValidate={(data) => {
           const password = String(data.get('new-password'))
           if (!data.get('current-password')) return 'Nhập mật khẩu hiện tại.'
-          if (!validNewPassword(password)) {
-            return 'Mật khẩu mới cần ít nhất 8 ký tự, gồm chữ và số, và tối đa 72 byte UTF-8.'
+          if (!strongPassword(password)) {
+            return 'Mật khẩu mới cần ít nhất 8 ký tự, có chữ hoa, chữ thường và số, tối đa 72 byte UTF-8.'
           }
           if (password !== data.get('confirm-password')) return 'Mật khẩu xác nhận không khớp.'
           return ''
         }}>
         <SettingsCard title="Thay đổi mật khẩu" description="Sử dụng mật khẩu riêng cho tài khoản Pawtner, không dùng lại ở nơi khác.">
-          <PasswordSettingField name="current-password" label="Mật khẩu hiện tại" current />
-          <PasswordSettingField name="new-password" label="Mật khẩu mới" />
-          <PasswordSettingField name="confirm-password" label="Xác nhận mật khẩu mới" />
+          <PasswordSettingField name="current-password" label="Mật khẩu hiện tại" current error={currentError || undefined} />
+          <PasswordSettingField name="new-password" label="Mật khẩu mới" error={newError || undefined} />
+          <PasswordSettingField name="confirm-password" label="Xác nhận mật khẩu mới" error={confirmationError || undefined} />
           <div className={settingsCopyClass}>
-            <p>Yêu cầu mật khẩu</p>
+            <p>{t('Yêu cầu mật khẩu')}</p>
             <ul className="list-inside list-disc">
-              <li>Ít nhất 8 ký tự</li>
-              <li>Bao gồm chữ và số</li>
-              <li>Không chứa họ tên hoặc thông tin dễ đoán</li>
+              <li>{t('Ít nhất 8 ký tự')}</li>
+              <li>{t('Bao gồm chữ hoa, chữ thường và số')}</li>
+              <li>{t('Không chứa họ tên hoặc thông tin dễ đoán')}</li>
             </ul>
           </div>
           <Link to="/forgot-password" className="text-[13px] font-semibold leading-5 text-cocoa">Quên mật khẩu hiện tại? <span className="ml-1">Khôi phục mật khẩu</span></Link>

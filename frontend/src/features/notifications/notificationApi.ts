@@ -1,4 +1,4 @@
-export type NotificationType = 'BOOKING' | 'MESSAGE' | 'COMMUNITY' | 'SYSTEM'
+export type NotificationType = 'BOOKING' | 'MESSAGE' | 'COMMUNITY' | 'SYSTEM' | 'OFFER'
 export type NotificationItem = {
   id: string
   type: NotificationType
@@ -16,6 +16,8 @@ export type NotificationPreferences = {
   messageEnabled: boolean
   communityEnabled: boolean
   systemEnabled: boolean
+  offersEnabled: boolean
+  emailEnabled: boolean
 }
 export type NotificationPage = { items: NotificationItem[]; nextCursor: string | null }
 

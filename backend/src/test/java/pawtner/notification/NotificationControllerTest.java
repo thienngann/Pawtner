@@ -84,6 +84,17 @@ class NotificationControllerTest {
                                         {"type":"%s","title":"Thử nghiệm","body":"Thông báo","url":"/home"}
                                         """.formatted(type))).andExpect(status().isNoContent());
                     }
+                    mvc.perform(get(COUNT).header(HEADER, USER)).andExpect(jsonPath("$.unreadCount").value(0));
+                    mvc.perform(put(PREFERENCES).header(HEADER, USER).contentType("application/json").content("""
+                            {"inAppEnabled":true,"pushEnabled":false,"bookingEnabled":false,
+                            "messageEnabled":true,"communityEnabled":true,"systemEnabled":true}
+                            """)).andExpect(status().isOk());
+                    for (String type : new String[] {"BOOKING", "SYSTEM", "MESSAGE"}) {
+                        mvc.perform(post("/api/dev/notifications/test").header(HEADER, USER)
+                                .contentType("application/json").content("""
+                                        {"type":"%s","title":"Thử nghiệm","body":"Thông báo","url":"/home"}
+                                        """.formatted(type))).andExpect(status().isNoContent());
+                    }
                     mvc.perform(get(COUNT).header(HEADER, USER)).andExpect(jsonPath("$.unreadCount").value(2));
                     mvc.perform(get(COUNT).header(HEADER, OWNER)).andExpect(jsonPath("$.unreadCount").value(0));
                     mvc.perform(get(INBOX).header(HEADER, OWNER)).andExpect(jsonPath("$.items").isEmpty());

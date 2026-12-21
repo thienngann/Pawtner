@@ -267,6 +267,10 @@ export async function fetchEntityReportHistoryApi(
   return items.map(mapQueueItemToGroup)
 }
 
+export function fetchMyReportsApi(signal?: AbortSignal) {
+  return requestJson<BackendReportResponse[]>('/reports/me', { signal })
+}
+
 export async function fetchPendingWarningsApi(signal?: AbortSignal): Promise<(UserWarning & { fromBackend: true })[]> {
   const rows = await requestJson<BackendWarningResponse[]>('/moderation/warnings/me', { signal })
   return rows.map((row) => ({
