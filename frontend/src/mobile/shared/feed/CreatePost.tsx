@@ -414,6 +414,7 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
                 const created = await createPostApi(
                   {
                     author: author.name,
+                    shopId: shopOwner && ownedShop ? ownedShop.shop.id : null,
                     caption: trimmedCaption,
                     hashtags: '',
                     placeName: location || null,

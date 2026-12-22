@@ -40,6 +40,7 @@ import ScheduleBookingDialog from '../../user/booking/ScheduleBookingDialog'
 import { blockedAccountsKey, readBlockedAccounts, readPreference, setAccountBlocked } from '../../../features/settings/accountPreferences'
 import { signedInEmail } from '../../../features/moderation/session'
 import { useAuthSession } from '../../../features/auth/authSession'
+import { useOwnedShop } from '../../../features/profile/shop/ownedShop'
 import {
   chatAttachmentName,
   deleteChatConversation,
@@ -48,6 +49,7 @@ import {
   findChatMessageMatch,
   formatChatMessageTime,
   markRemoteConversationRead,
+  markRemoteConversationUnread,
   readChatHistory,
   recallRemoteMessage,
   removeChatMessage,
@@ -98,6 +100,7 @@ type Conversation = {
   id: string
   name: string
   initials: string
+  avatar?: string
   time: string
   unread: number
   messages: Message[]
@@ -260,7 +263,7 @@ function shopServicesForId(shopId: string): string[] {
   return fallbackShopServices
 }
 
-function ChatAvatar({ initials, size = 'default' }: { initials: string; size?: AvatarSize }) {
+function ChatAvatar({ initials, image, size = 'default' }: { initials: string; image?: string; size?: AvatarSize }) {
   const sizeClass = {
     small: 'size-9 text-sm',
     conversation: 'size-10 text-[15px]',
@@ -268,6 +271,10 @@ function ChatAvatar({ initials, size = 'default' }: { initials: string; size?: A
     default: 'size-[50px] text-base',
     large: 'size-[100px] text-5xl',
   }[size]
+
+  if (image) {
+    return <img src={image} alt="" className={`shrink-0 rounded-full object-cover ${sizeClass}`} />
+  }
 
   return (
     <InitialAvatar
@@ -285,7 +292,7 @@ function ChatBack({ to }: { to: string }) {
   )
 }
 
-function ChatProfileLink({ conversation, size }: { conversation: Pick<Conversation, 'id' | 'name' | 'initials' | 'isShop'>; size?: AvatarSize }) {
+function ChatProfileLink({ conversation, size }: { conversation: Pick<Conversation, 'id' | 'name' | 'initials' | 'avatar' | 'isShop'>; size?: AvatarSize }) {
   return (
     <Link
       to={peerProfilePath(conversation)}
@@ -293,7 +300,7 @@ function ChatProfileLink({ conversation, size }: { conversation: Pick<Conversati
       aria-label={`Xem trang cá nhân ${conversation.name}`}
       className="shrink-0 rounded-full focus-visible:outline-amber"
     >
-      <ChatAvatar initials={conversation.initials} size={size} />
+      <ChatAvatar initials={conversation.initials} image={conversation.avatar} size={size} />
     </Link>
   )
 }
@@ -440,13 +447,14 @@ function ChatReportDialog({ conversationId, targetName, account, onClose, onRepo
   )
 }
 
-function ShopPetInfoDialog({ shopName, pets, serverPets, bookingBusy = false, onClose, onQuickBook }: {
+function ShopPetInfoDialog({ shopName, pets, serverPets, bookingBusy = false, onClose, onQuickBook, onSendPetInfo }: {
   shopName: string
   pets: PetProfile[]
   serverPets: boolean
   bookingBusy?: boolean
   onClose: () => void
   onQuickBook: (petSelection: string) => void
+  onSendPetInfo?: (pet: PetProfile) => void
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
@@ -538,18 +546,30 @@ function ShopPetInfoDialog({ shopName, pets, serverPets, bookingBusy = false, on
                     </p>
                     {pet.personality && <p className="mt-1 text-xs text-black/80">Tính cách: {pet.personality}</p>}
                     {pet.history && <p className="mt-0.5 text-xs text-muted">Lưu ý/tiền sử: {pet.history}</p>}
-                    <button
-                      type="button"
-                      disabled={bookingBusy}
-                      onClick={() => {
-                        setSelectedPetId(pet.id)
-                        onQuickBook(petSelection)
-                      }}
-                      className="mt-2 inline-flex items-center gap-1 rounded-pill bg-amber px-3 py-1 text-xs font-bold text-white disabled:opacity-60"
-                    >
-                      <CalendarPlus size={13} />
-                      {isBusyHere ? 'Đang mở…' : 'Đặt lịch cho bé này'}
-                    </button>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={bookingBusy}
+                        onClick={() => {
+                          setSelectedPetId(pet.id)
+                          onQuickBook(petSelection)
+                        }}
+                        className="inline-flex items-center gap-1 rounded-pill bg-amber px-3 py-1 text-xs font-bold text-white disabled:opacity-60"
+                      >
+                        <CalendarPlus size={13} />
+                        {isBusyHere ? 'Đang mở…' : 'Đặt lịch'}
+                      </button>
+                      {onSendPetInfo && (
+                        <button
+                          type="button"
+                          disabled={bookingBusy}
+                          onClick={() => onSendPetInfo(pet)}
+                          className="inline-flex items-center gap-1 rounded-pill bg-auth-cream px-3 py-1 text-xs font-bold text-cocoa hover:bg-amber/20 disabled:opacity-60"
+                        >
+                          Gửi thông tin
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </article>
               )
@@ -883,7 +903,7 @@ function ShopBookingActionModal({ mode, appointment, customerName, shopOwner, on
   )
 }
 
-function ChatList({ items, shopOwner, desktop = false, active, historyStatus, nicknames, mutedIds }: {
+function ChatList({ items, shopOwner, desktop = false, active, historyStatus, nicknames, mutedIds, blockedIds, onMarkUnread, onMarkRead, onToggleMute, onOpenAction }: {
   items: Conversation[]
   shopOwner: boolean
   desktop?: boolean
@@ -891,13 +911,35 @@ function ChatList({ items, shopOwner, desktop = false, active, historyStatus, ni
   historyStatus?: string
   nicknames: Record<string, string>
   mutedIds: string[]
+  blockedIds: string[]
+  onMarkUnread: (id: string) => void
+  onMarkRead: (id: string) => void
+  onToggleMute: (id: string) => void
+  onOpenAction: (id: string, kind: 'block' | 'report' | 'delete') => void
 }) {
   const [query, setQuery] = useState('')
   const [tab, setTab] = useState<(typeof tabs)[number]>()
   const selectedTab = tab ?? (active?.isShop ? 'Cửa hàng' : 'Bạn bè')
   const [customerTab, setCustomerTab] = useState<(typeof customerTabs)[number]>('Tất cả')
+  const [menuId, setMenuId] = useState<string>()
+
+  useEffect(() => {
+    if (!menuId) return
+    const close = () => setMenuId(undefined)
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') close()
+    }
+    document.addEventListener('click', close)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('click', close)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [menuId])
   const keyword = normalizeSearch(query.trim())
   const unreadCount = items.filter(({ unread }) => unread > 0).length
+  const friendsUnreadCount = items.filter((conv) => !conv.isShop && conv.unread > 0).length
+  const shopsUnreadCount = items.filter((conv) => Boolean(conv.isShop) && conv.unread > 0).length
   const matches = items.filter((conv) => {
     const displayName = (!shopOwner && nicknames[conv.id]) || conv.name
     return (shopOwner ? customerTab === 'Tất cả' || conv.unread > 0 : Boolean(conv.isShop) === (selectedTab === 'Cửa hàng')) &&
@@ -908,14 +950,14 @@ function ChatList({ items, shopOwner, desktop = false, active, historyStatus, ni
   const searchBar = <SearchBar compact value={query} onChange={setQuery} onClear={() => setQuery('')} placeholder={shopOwner ? 'Tìm khách hàng...' : 'Tìm kiếm cuộc trò chuyện'} />
   const filters = shopOwner
     ? <UnderlineTabs label="Lọc tin nhắn khách hàng" items={customerTabs} selected={customerTab} onChange={setCustomerTab} counts={{ 'Chưa đọc': unreadCount }} />
-    : <UnderlineTabs label="Loại cuộc trò chuyện" items={tabs} selected={selectedTab} onChange={setTab} />
+    : <UnderlineTabs label="Loại cuộc trò chuyện" items={tabs} selected={selectedTab} onChange={setTab} counts={{ 'Bạn bè': friendsUnreadCount, 'Cửa hàng': shopsUnreadCount }} />
 
   return (
     <div className={`${viewportClass} ${desktop ? 'overflow-hidden rounded-[25px] border border-gray-200 bg-white' : ''}`}>
       {desktop ? (
         <header className="grid gap-3 border-b border-gray-200 px-5 pb-2.5 pt-3.5">
           <h1 className="text-2xl font-bold leading-tight">{title}</h1>
-          <div className="[&_button]:min-h-11 [&_button]:text-base [&_button_span]:w-[97px]">{filters}</div>
+          <div className="[&_button]:min-h-11 [&_button]:text-base [&_button>span:last-child]:w-[97px]">{filters}</div>
           {searchBar}
         </header>
       ) : (
@@ -930,25 +972,78 @@ function ChatList({ items, shopOwner, desktop = false, active, historyStatus, ni
       <section aria-label="Cuộc trò chuyện" className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {matches.length === 0 && <p role="status" className="mt-7 px-5 text-center text-sm text-muted">{historyStatus ?? (query.trim() ? 'Không tìm thấy cuộc trò chuyện.' : shopOwner && customerTab === 'Chưa đọc' ? 'Không có cuộc trò chuyện chưa đọc.' : 'Chưa có cuộc trò chuyện.')}</p>}
         <ul className={`flex flex-col ${desktop ? 'gap-2 p-2.5' : 'gap-2.5 py-2.5 pl-2.5 pr-4'}`}>
-          {matches.map(({ id, name, initials, time, unread, messages }) => {
+          {matches.map(({ id, name, initials, avatar, time, unread, messages }) => {
             const displayName = (!shopOwner && nicknames[id]) || name
             const isMuted = mutedIds.includes(id)
+            const isBlocked = blockedIds.includes(id)
+            const menuOpen = menuId === id
             return (
-              <li key={id}>
-                <Link to={`/chat/${id}`} aria-current={active?.id === id ? 'true' : undefined} className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-center rounded-hero max-lg:hover:bg-search-surface focus-visible:outline-amber aria-[current=true]:bg-search-surface ${desktop ? 'min-h-16 gap-2.5 px-3 py-2' : 'min-h-14 gap-2.5 px-2.5 py-2'}`}>
-                  <ChatAvatar initials={initials} size={desktop ? 'desktopConversation' : 'conversation'} />
-                  <div className="min-w-0 space-y-0.5">
-                    <div className="flex items-center gap-1.5">
-                      <h2 className={`truncate font-bold ${desktop ? 'text-base leading-5' : 'text-sm leading-5 max-lg:text-[15px]'}`}>{displayName}</h2>
-                      {isMuted && <BellOff size={13} className="shrink-0 text-muted" aria-label="Đã tắt thông báo" />}
+              <li key={id} className="relative">
+                <div className={`grid grid-cols-[minmax(0,1fr)_auto] items-center rounded-hero max-lg:hover:bg-search-surface ${active?.id === id ? 'bg-search-surface' : ''}`}>
+                  <Link to={`/chat/${id}`} aria-current={active?.id === id ? 'true' : undefined} className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-center focus-visible:outline-amber ${desktop ? 'min-h-16 gap-2.5 py-2 pl-3 pr-1' : 'min-h-14 gap-2.5 py-2 pl-2.5 pr-1'}`}>
+                    <ChatAvatar initials={initials} image={avatar} size={desktop ? 'desktopConversation' : 'conversation'} />
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex items-center gap-1.5">
+                        <h2 className={`truncate font-bold ${desktop ? 'text-base leading-5' : 'text-sm leading-5 max-lg:text-[15px]'}`}>{displayName}</h2>
+                        {isMuted && <BellOff size={13} className="shrink-0 text-muted" aria-label="Đã tắt thông báo" />}
+                      </div>
+                      <p className={`truncate ${desktop ? 'text-sm leading-5' : 'text-xs leading-4 max-lg:text-[13px]'} ${unread > 0 ? 'font-bold' : 'font-medium text-black/75'}`}>{messagePreview(messages.at(-1))}</p>
                     </div>
-                    <p className={`truncate ${desktop ? 'text-sm leading-5' : 'text-xs leading-4 max-lg:text-[13px]'} ${unread > 0 ? 'font-bold' : 'font-medium text-black/75'}`}>{messagePreview(messages.at(-1))}</p>
+                    <div className={`flex h-full flex-col items-end justify-start gap-0.5 pt-0.5 tabular-nums ${desktop ? 'text-xs' : 'text-[11px]'}`}>
+                      <time>{time}</time>
+                      {unread > 0 && <span className="grid size-4 place-items-center rounded-full bg-amber text-[10px] text-white" aria-label={`${unread} tin nhắn chưa đọc`}>{unread}</span>}
+                    </div>
+                  </Link>
+                  <button
+                    type="button"
+                    aria-label={`Thao tác nhanh cho ${displayName}`}
+                    aria-haspopup="menu"
+                    aria-expanded={menuOpen}
+                    onClick={(event) => {
+                      event.preventDefault()
+                      event.stopPropagation()
+                      setMenuId((current) => (current === id ? undefined : id))
+                    }}
+                    className="mr-1.5 grid size-7 shrink-0 place-items-center rounded-full text-muted hover:bg-black/5 hover:text-black focus-visible:outline-amber"
+                  >
+                    <EllipsisVertical size={16} aria-hidden="true" />
+                  </button>
+                </div>
+                {menuOpen && (
+                  <div
+                    role="menu"
+                    onClick={(event) => event.stopPropagation()}
+                    className="absolute right-2 top-12 z-30 min-w-[185px] rounded-2xl border border-auth-line bg-white py-1.5 text-sm font-medium text-ink shadow-lg"
+                  >
+                    {unread > 0 ? (
+                      <button type="button" role="menuitem" className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left hover:bg-search-surface" onClick={() => { setMenuId(undefined); onMarkRead(id) }}>
+                        <CheckCircle2 size={15} className="shrink-0 text-cocoa" aria-hidden="true" />
+                        <span>Đánh dấu đã đọc</span>
+                      </button>
+                    ) : (
+                      <button type="button" role="menuitem" className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left hover:bg-search-surface" onClick={() => { setMenuId(undefined); onMarkUnread(id) }}>
+                        <MessageCircle size={15} className="shrink-0 text-cocoa" aria-hidden="true" />
+                        <span>Đánh dấu chưa đọc</span>
+                      </button>
+                    )}
+                    <button type="button" role="menuitem" className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left hover:bg-search-surface" onClick={() => { setMenuId(undefined); onToggleMute(id) }}>
+                      {isMuted ? <Bell size={15} className="shrink-0 text-cocoa" aria-hidden="true" /> : <BellOff size={15} className="shrink-0 text-cocoa" aria-hidden="true" />}
+                      <span>{isMuted ? 'Bật thông báo' : 'Tắt thông báo'}</span>
+                    </button>
+                    <button type="button" role="menuitem" className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left hover:bg-search-surface" onClick={() => { setMenuId(undefined); onOpenAction(id, 'block') }}>
+                      <Ban size={15} className="shrink-0 text-cocoa" aria-hidden="true" />
+                      <span>{isBlocked ? 'Bỏ chặn' : 'Chặn'}</span>
+                    </button>
+                    <button type="button" role="menuitem" className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left hover:bg-search-surface" onClick={() => { setMenuId(undefined); onOpenAction(id, 'report') }}>
+                      <OctagonAlert size={15} className="shrink-0 text-cocoa" aria-hidden="true" />
+                      <span>Báo cáo</span>
+                    </button>
+                    <button type="button" role="menuitem" className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-booking-danger hover:bg-search-surface" onClick={() => { setMenuId(undefined); onOpenAction(id, 'delete') }}>
+                      <Trash2 size={15} className="shrink-0" aria-hidden="true" />
+                      <span>Xóa đoạn chat</span>
+                    </button>
                   </div>
-                  <div className={`flex h-full flex-col items-end justify-start gap-0.5 pt-0.5 tabular-nums ${desktop ? 'text-xs' : 'text-[11px]'}`}>
-                    <time>{time}</time>
-                    {unread > 0 && <span className="grid size-4 place-items-center rounded-full bg-amber text-[10px] text-white" aria-label={`${unread} tin nhắn chưa đọc`}>{unread}</span>}
-                  </div>
-                </Link>
+                )}
               </li>
             )
           })}
@@ -962,7 +1057,7 @@ function ChatList({ items, shopOwner, desktop = false, active, historyStatus, ni
 function ChatThread({
   conversation, appointmentsList, activeAppointmentIndex, shopOwner, desktop, optionsOpen, ready, busy, blocked, muted, displayName, storageError, searchTarget,
   quotedAppointment, composerFocusSeq,
-  onSend, onRead, onRemove, onUnblock, onSelectSearchStep, onClearSearch, onOpenPetInfo, onOpenQuickBooking, onOpenAppointmentDetail,
+  onSend, onRead, onRemove, onUnblock, onSelectSearchStep, onClearSearch, onOpenPetInfo, onOpenAppointmentDetail,
   onSelectAppointment, onSelectAppointmentByCode, onAskAboutAppointment, onClearQuotedAppointment, onOpenShopReschedule, onOpenShopEdit,
 }: {
   conversation: Conversation
@@ -1077,16 +1172,6 @@ function ChatThread({
             >
               <PawPrint size={desktop ? 14 : 16} aria-hidden="true" />
               {desktop && <span>Thú cưng</span>}
-            </button>
-            <button
-              type="button"
-              onClick={onOpenQuickBooking}
-              aria-label="Đặt lịch hẹn"
-              title="Đặt lịch hẹn"
-              className={`inline-flex h-8 items-center justify-center rounded-pill bg-amber text-xs font-bold text-white hover:opacity-95 ${desktop ? 'gap-1 px-2.5' : 'w-8'}`}
-            >
-              <CalendarPlus size={desktop ? 14 : 16} aria-hidden="true" />
-              {desktop && <span>Đặt lịch</span>}
             </button>
           </div>
         )}
@@ -1464,7 +1549,7 @@ function OptionRow({ icon: Icon, label, compact = false, onClick }: { icon: Luci
   )
 }
 
-function ChatOptions({ conversation, shopOwner, desktop = false, blocked, muted, displayName, ready, onAction, onToggleMute }: {
+function ChatOptions({ conversation, shopOwner, desktop = false, blocked, muted, displayName, ready, onAction, onToggleMute, onMarkUnread }: {
   conversation: Conversation
   shopOwner: boolean
   desktop?: boolean
@@ -1474,6 +1559,7 @@ function ChatOptions({ conversation, shopOwner, desktop = false, blocked, muted,
   ready: boolean
   onAction: (action: ChatDialog) => void
   onToggleMute: () => void
+  onMarkUnread: () => void
 }) {
   const { id, messages, isShop } = conversation
   const { search } = useLocation()
@@ -1505,6 +1591,7 @@ function ChatOptions({ conversation, shopOwner, desktop = false, blocked, muted,
             Trang cá nhân
           </Link>
           <OptionRow icon={NotifyIcon} label={notifyLabel} onClick={onToggleMute} />
+          <OptionRow icon={MessageCircle} label="Đánh dấu là chưa đọc" onClick={onMarkUnread} />
           <OptionRow icon={Search} label="Tìm kiếm" onClick={searchMessages} />
           {!shopOwner && (
             <OptionRow icon={CaseSensitive} label="Chỉnh sửa biệt danh" onClick={() => onAction('nickname')} />
@@ -1545,6 +1632,7 @@ function ChatOptions({ conversation, shopOwner, desktop = false, blocked, muted,
         {!shopOwner && <OptionRow compact icon={CaseSensitive} label="Biệt danh" onClick={() => onAction('nickname')} />}
         <OptionRow compact icon={Search} label="Tìm kiếm" onClick={searchMessages} />
         <OptionRow compact icon={NotifyIcon} label={notifyLabel} onClick={onToggleMute} />
+        <OptionRow compact icon={MessageCircle} label="Đánh dấu là chưa đọc" onClick={onMarkUnread} />
       </div>
       {!shopOwner && isShop && (
         <div className="mb-4 grid grid-cols-2 gap-2">
@@ -1583,6 +1671,7 @@ export default function Chat() {
   const shopOwner = readPreference('shop-owner', false)
   const session = useAuthSession()
   const sessionUserId = session?.user.id
+  const activeShopId = useOwnedShop()?.activeShopId
   const [account] = useState(() => signedInEmail() || 'guest')
   const [chatHistory, setChatHistory] = useState<ChatHistory>()
   const [remoteConversations, setRemoteConversations] = useState<RemoteChatConversation[]>([])
@@ -1616,13 +1705,15 @@ export default function Chat() {
   const [busy, setBusy] = useState(false)
   const [storageError, setStorageError] = useState('')
   const [readIds, setReadIds] = useState(() => (localStorage.getItem(readChatsKey) ?? '').split(',').filter(Boolean))
+  const skipAutoReadIdRef = useRef<string | null>(null)
 
   const markRead = useCallback((id: string) => {
+    if (skipAutoReadIdRef.current === id) return
     setReadIds((current) => current.includes(id) ? current : [...current, id])
     setRemoteConversations((current) => current.map((conv) => (
       conv.id === id || conv.shopId === id ? { ...conv, unreadCount: 0 } : conv
     )))
-    void markRemoteConversationRead(id, account)
+    void markRemoteConversationRead(id, account).then(() => notifyChatReadStateChanged())
   }, [account])
 
   useEffect(() => {
@@ -1664,14 +1755,17 @@ export default function Chat() {
   const requestedAppointmentId = searchParams.get('appointment')
   const showOptions = useMatch('/chat/:conversationId/options')
 
-  const remoteLoadKey = `${account}:${sessionUserId ?? ''}`
+  const remoteLoadKey = `${account}:${sessionUserId ?? ''}:${shopOwner ? `shop:${activeShopId ?? ''}` : 'personal'}`
   const [remoteLoadedKey, setRemoteLoadedKey] = useState('')
   const remoteLoaded = remoteLoadedKey === remoteLoadKey
 
   useEffect(() => {
     let cancelled = false
     const pullConversations = async () => {
-      const list = await fetchRemoteConversations(account)
+      const list = await fetchRemoteConversations(account, {
+        scope: shopOwner ? 'SHOP' : 'PERSONAL',
+        shopId: shopOwner ? activeShopId : undefined,
+      })
       if (!cancelled) {
         setRemoteConversations(list)
         setRemoteLoadedKey(remoteLoadKey)
@@ -1686,7 +1780,7 @@ export default function Chat() {
       window.removeEventListener(appointmentChangeEvent, onRefresh)
       window.clearInterval(timer)
     }
-  }, [account, remoteLoadKey, sessionUserId])
+  }, [account, activeShopId, remoteLoadKey, sessionUserId, shopOwner])
 
   const ownerAppointments = shopOwner ? readShopAppointments().sort((a, b) => {
     const key = (item: typeof a) => `${isoDate(dateParts(item).date)} ${dateParts(item).time}`
@@ -1709,6 +1803,7 @@ export default function Chat() {
         id: rc.id,
         name: display,
         initials: initialsFromName(display),
+        avatar: rc.peerAvatarUrl ?? undefined,
         time: rc.lastMessage?.sentAt ? formatChatMessageTime(rc.lastMessage.sentAt) : '',
         unread: rc.unreadCount,
         messages: preview,
@@ -1753,6 +1848,7 @@ export default function Chat() {
       id: friend.id,
       name,
       initials: initialsFromName(name),
+      avatar: friend.avatarUrl ?? remote?.peerAvatarUrl ?? undefined,
       profilePath: `/profile/${encodeURIComponent(friend.id)}`,
       time: remote?.lastMessage?.sentAt ? formatChatMessageTime(remote.lastMessage.sentAt) : '',
       unread: remote?.unreadCount ?? 0,
@@ -1767,6 +1863,7 @@ export default function Chat() {
         id: peerIdKey,
         name,
         initials: initialsFromName(name),
+        avatar: remote.peerAvatarUrl ?? undefined,
         profilePath: `/profile/${encodeURIComponent(peerIdKey)}`,
         time: remote.lastMessage?.sentAt ? formatChatMessageTime(remote.lastMessage.sentAt) : '',
         unread: remote.unreadCount,
@@ -1785,11 +1882,11 @@ export default function Chat() {
   }
   const shopConversationsMap = new Map<string, Conversation>()
   if (shops.status === 'ready') {
-    for (const { id, name } of shops.data) {
+    for (const { id, name, imageUrl } of shops.data) {
       const remote = remoteCustomerShops.get(id)
       const preview = remote?.lastMessage ? [mapRemoteChatMessage(remote.lastMessage, account, sessionUserId)] : []
       shopConversationsMap.set(id, {
-        id, name, initials: initialsFromName(name), profilePath: shopProfilePath(id),
+        id, name, initials: initialsFromName(name), avatar: imageUrl ?? remote?.peerAvatarUrl ?? undefined, profilePath: shopProfilePath(id),
         time: remote?.lastMessage?.sentAt ? formatChatMessageTime(remote.lastMessage.sentAt) : '',
         unread: remote?.unreadCount ?? 0, messages: preview, isShop: true, showWhenActive: true,
       })
@@ -1800,7 +1897,7 @@ export default function Chat() {
       const name = remote.shopName || remote.peerName || 'Cửa hàng'
       const preview = remote.lastMessage ? [mapRemoteChatMessage(remote.lastMessage, account, sessionUserId)] : []
       shopConversationsMap.set(shopId, {
-        id: shopId, name, initials: initialsFromName(name), profilePath: shopProfilePath(shopId),
+        id: shopId, name, initials: initialsFromName(name), avatar: remote.peerAvatarUrl ?? undefined, profilePath: shopProfilePath(shopId),
         time: remote.lastMessage?.sentAt ? formatChatMessageTime(remote.lastMessage.sentAt) : '',
         unread: remote.unreadCount, messages: preview, isShop: true, showWhenActive: true,
       })
@@ -1846,6 +1943,12 @@ export default function Chat() {
     ? items.find(({ id }) => id === conversationId)
     : undefined
   const activeId = conversation?.id
+
+  useEffect(() => {
+    if (activeId !== skipAutoReadIdRef.current) {
+      skipAutoReadIdRef.current = null
+    }
+  }, [activeId])
 
   useEffect(() => {
     if (!activeId) return
@@ -2144,11 +2247,35 @@ export default function Chat() {
     setDialog({ conversationId: activeId, kind })
   }
 
-  function handleToggleMute() {
-    if (!activeId) return
-    const nextMuted = !mutedIds.includes(activeId)
-    setMutedIds((prev) => nextMuted ? [...prev, activeId] : prev.filter((id) => id !== activeId))
-    void syncRemoteConversationSettings(activeId, { muted: nextMuted }, account)
+  function handleMarkUnread(conversationId: string) {
+    skipAutoReadIdRef.current = conversationId
+    setReadIds((current) => current.filter((item) => item !== conversationId))
+    setRemoteConversations((current) => current.map((conv) => (
+      conv.id === conversationId || conv.shopId === conversationId || conv.peerId === conversationId
+        ? { ...conv, unreadCount: Math.max(1, conv.unreadCount) }
+        : conv
+    )))
+    void markRemoteConversationUnread(conversationId, account).then(() => notifyChatReadStateChanged())
+    if (activeId === conversationId) {
+      navigate(shopOwner ? '/shop/chat' : '/chat', { replace: true })
+    }
+  }
+
+  function handleMarkRead(conversationId: string) {
+    if (skipAutoReadIdRef.current === conversationId) skipAutoReadIdRef.current = null
+    markRead(conversationId)
+    setRemoteConversations((current) => current.map((conv) => (
+      conv.id === conversationId || conv.shopId === conversationId || conv.peerId === conversationId
+        ? { ...conv, unreadCount: 0 }
+        : conv
+    )))
+  }
+
+  function handleToggleMute(conversationId = activeId) {
+    if (!conversationId) return
+    const nextMuted = !mutedIds.includes(conversationId)
+    setMutedIds((prev) => nextMuted ? [...prev, conversationId] : prev.filter((id) => id !== conversationId))
+    void syncRemoteConversationSettings(conversationId, { muted: nextMuted }, account)
   }
 
   function handleSaveNickname(nextNickname: string) {
@@ -2319,6 +2446,17 @@ export default function Chat() {
         onQuickBook={(petSelection) => {
           void startShopBooking(conversation.id, petSelection)
         }}
+        onSendPetInfo={(pet) => {
+          const details = [
+            `Thông tin thú cưng: ${pet.name}${pet.breed ? ` (${pet.breed})` : ''}`,
+            pet.sex ? `Giới tính: ${pet.sex}` : '',
+            pet.weight ? `Cân nặng: ${pet.weight} kg` : '',
+            pet.personality ? `Tính cách: ${pet.personality}` : '',
+            pet.history ? `Lưu ý/tiền sử: ${pet.history}` : '',
+          ].filter(Boolean).join('\n')
+          setDialog(undefined)
+          void send(details, [])
+        }}
       />
     ) : activeDialog === 'schedule-booking' && bookingShopDetails?.id === conversation.id ? (
       <ScheduleBookingDialog
@@ -2409,6 +2547,11 @@ export default function Chat() {
             historyStatus={historyStatus}
             nicknames={nicknames}
             mutedIds={mutedIds}
+            blockedIds={blockedIds}
+            onMarkUnread={handleMarkUnread}
+            onMarkRead={handleMarkRead}
+            onToggleMute={handleToggleMute}
+            onOpenAction={(id, kind) => setDialog({ conversationId: id, kind })}
           />
         </div>
         <main aria-label="Nội dung đoạn chat" className={`grid min-h-0 min-w-0 py-4 pl-2.5 ${showOptions ? 'grid-cols-[minmax(0,1fr)_clamp(225px,22vw,330px)] gap-2.5' : ''}`}>
@@ -2438,6 +2581,7 @@ export default function Chat() {
               ready={chatHistory !== undefined}
               onAction={openDialog}
               onToggleMute={handleToggleMute}
+              onMarkUnread={() => handleMarkUnread(conversation.id)}
             />
           )}
         </main>
@@ -2461,6 +2605,7 @@ export default function Chat() {
               ready={chatHistory !== undefined}
               onAction={openDialog}
               onToggleMute={handleToggleMute}
+              onMarkUnread={() => handleMarkUnread(conversation.id)}
             />
           )
           : thread
@@ -2471,6 +2616,11 @@ export default function Chat() {
             historyStatus={historyStatus}
             nicknames={nicknames}
             mutedIds={mutedIds}
+            blockedIds={blockedIds}
+            onMarkUnread={handleMarkUnread}
+            onMarkRead={handleMarkRead}
+            onToggleMute={handleToggleMute}
+            onOpenAction={(id, kind) => setDialog({ conversationId: id, kind })}
           />
         )}
       {activeDialogModal}

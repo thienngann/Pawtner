@@ -26,6 +26,8 @@ export type ShopAppointment = {
   audit?: { date: string; action: string; by: string }[]
   cancellationReason?: string
   rescheduleReason?: string
+  proposedAt?: string
+  rescheduleStatus?: 'PROPOSED' | 'ACCEPTED' | 'DECLINED'
 }
 
 export type CareRecord = { weight: string; condition: string; performed: string; notes: string }

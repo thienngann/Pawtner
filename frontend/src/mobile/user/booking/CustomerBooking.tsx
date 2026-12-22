@@ -1,4 +1,7 @@
 import { cancelMyAppointment, respondToMove, customerBookingItem, getAppointmentReview, getMyAppointments, saveAppointmentReview } from '../../../features/booking/appointmentApi'
+import { readPets } from '../../../features/pets/petProfileStore'
+import { initialsFromName } from '../../../features/profile/socialApi'
+import InitialAvatar from '../../../shared/ui/InitialAvatar'
 import { appointmentChangeEvent, bookingNotificationEvent } from '../../../features/booking/appointmentEvents'
 import type { ServerAppointment } from '../../../features/booking/appointmentApi'
 import { errorMessage } from '../../../features/shops/shopManagementApi'
@@ -28,17 +31,17 @@ import message from '../../../assets/booking/message.svg'
 
 const tabs = ['Tất cả', 'Chờ xác nhận', 'Đã xác nhận', 'Đang thực hiện', 'Hoàn thành', 'Đã hủy', 'Đã hết hạn', 'Vắng mặt'] as const
 const statusStyles: Record<Appointment['status'], string> = {
-  'Chờ xác nhận': 'bg-auth-cream text-cocoa',
+  'Chờ xác nhận': 'bg-amber-100 text-amber-800',
   'Đã xác nhận': 'bg-blue-100 text-blue-800',
-  'Đang thực hiện': 'bg-amber/20 text-cocoa',
+  'Đang thực hiện': 'bg-violet-100 text-violet-800',
   'Hoàn thành': 'bg-emerald-100 text-emerald-800',
-  'Đã hủy': 'bg-neutral-100 text-neutral-600',
+  'Đã hủy': 'bg-rose-100 text-rose-700',
   'Không xác định': 'bg-neutral-100 text-neutral-600',
-  'Đã hết hạn': 'bg-neutral-100 text-neutral-600',
-  'Vắng mặt': 'bg-neutral-100 text-neutral-600',
+  'Đã hết hạn': 'bg-orange-100 text-orange-800',
+  'Vắng mặt': 'bg-slate-200 text-slate-700',
 }
 
-function BookingCard({ appointment, review, canReview, proposal, onMove, onAction, onMessage, onRebook }: {
+function BookingCard({ appointment, review, canReview, proposal, onMove, onAction, onMessage, onRebook, onViewDetail }: {
   appointment: BookingItem
   review?: { rating: number }
   canReview?: boolean
@@ -47,41 +50,67 @@ function BookingCard({ appointment, review, canReview, proposal, onMove, onActio
   onAction: (mode: 'cancel' | 'review') => void
   onMessage: () => void
   onRebook: () => void
+  onViewDetail: () => void
 }) {
   const { id, service, status, photo, pet, shop, date } = appointment
   const completed = status === 'Hoàn thành'
   const canceled = status === 'Đã hủy'
+  const closed = completed || canceled || status === 'Đã hết hạn' || status === 'Vắng mặt' || status === 'Không xác định'
   const pending = status === 'Chờ xác nhận'
   const readOnly = !canReview && /^[0-9a-f-]{36}$/i.test(appointment.shopId)
   const cancellation = canceled ? appointment.ownerDetails?.cancellation : undefined
   const details = [
     { icon: pending ? clock : clockAlt, text: date },
     ...(appointment.address ? [{ icon: pending ? location : locationAlt, text: appointment.address }] : []),
-    { icon: pending ? store : storeAlt, text: shop },
+    { icon: pending ? store : storeAlt, text: shop, to: appointment.shopId ? `/shops/${encodeURIComponent(appointment.shopId)}/profile` : undefined },
   ]
+
+  const serviceList = appointment.services?.length
+    ? appointment.services.map((item) => item.name)
+    : service.split(',').map((item) => item.trim()).filter(Boolean)
+  const visibleServices = serviceList.length >= 3 ? serviceList.slice(0, 2) : serviceList
 
   return (
     <li className="min-w-0">
       <article className="flex h-full flex-col overflow-hidden rounded-hero border border-auth-line bg-white shadow-[0_8px_20px_rgb(77_21_0/5%)]">
-        <header className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 px-[18px] pb-3.5 pt-4 lg:px-6 lg:py-5">
-          <p className="self-center text-[10px] font-bold tracking-[0.08em] text-cocoa lg:text-xs">DỊCH VỤ CHĂM SÓC</p>
-          <span className={`row-span-2 rounded-pill px-2.5 py-1.5 text-[10px] font-bold lg:px-3 lg:text-xs ${statusStyles[status]}`}>{status}</span>
-          <h2 className="col-start-1 mt-1.5 text-base font-bold leading-tight text-neutral-800 lg:text-xl">{service}</h2>
-          <p className="col-span-2 mt-1.5 text-[10px] text-cocoa lg:text-xs">Mã đơn: {id}</p>
+        <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 px-[18px] pb-3 pt-3.5 lg:px-4 lg:py-3.5">
+          <p className="text-sm font-bold tracking-[0.04em] text-neutral-800 lg:text-base" title={id}>Mã lịch hẹn: #{id.length > 16 ? id.slice(-6).toUpperCase() : id}</p>
+          <span className={`rounded-pill px-2.5 py-1.5 text-[10px] font-bold lg:px-3 lg:text-xs ${statusStyles[status]}`}>{status}</span>
         </header>
-        <div className="grid flex-1 grid-cols-[2fr_3fr] items-center gap-2.5 border-y border-auth-line px-3.5 py-3.5 lg:grid-cols-[minmax(0,min(38%,184px))_minmax(0,1fr)] lg:items-start lg:gap-5 lg:px-6 lg:py-5">
-          <img src={photo} alt="" className="aspect-[155/168] w-full rounded-field object-cover" />
-          <div className="flex min-w-0 flex-col items-start gap-3.5 text-[11px] font-bold leading-tight text-neutral-800 lg:gap-6 lg:text-sm">
+        <div className="grid flex-1 grid-cols-[2fr_3fr] items-center gap-2.5 border-y border-auth-line px-3.5 py-3 lg:grid-cols-[minmax(0,min(34%,120px))_minmax(0,1fr)] lg:items-start lg:gap-3.5 lg:px-4 lg:py-3.5">
+          {photo ? (
+            <img src={photo} alt={pet} className="aspect-[155/168] w-full rounded-field object-cover" />
+          ) : (
+            <InitialAvatar initials={initialsFromName(pet)} className="aspect-[155/168] w-full rounded-field bg-amber text-2xl font-bold text-white" />
+          )}
+          <div className="flex min-w-0 flex-col items-start gap-2.5 text-[11px] font-bold leading-tight text-neutral-800 lg:gap-3 lg:text-xs">
             <p className="inline-flex items-center gap-2 rounded-pill bg-post-cream px-2.5 py-1.5 text-[10px] text-caramel lg:px-3 lg:text-xs">
               <PawPrint aria-hidden="true" size={13} className="shrink-0 lg:hidden" />
               {pet}
             </p>
-            {typeof appointment.servicePrice === 'number' && <p>{appointment.servicePrice.toLocaleString('vi-VN')} đ</p>}
-            {appointment.servicePrice === null && <p>Liên hệ để biết giá</p>}
-            {details.map(({ icon, text }) => (
+            <p className="inline-flex items-center rounded-field bg-auth-cream px-2.5 py-1 text-sm font-extrabold text-cocoa lg:text-base">
+              {typeof appointment.servicePrice === 'number'
+                ? `${appointment.servicePrice.toLocaleString('vi-VN')} đ`
+                : 'Liên hệ để biết giá'}
+            </p>
+            {visibleServices.length > 0 && (
+              <div className="space-y-1 text-xs font-medium text-neutral-700 lg:text-sm">
+                <ul className="list-disc space-y-0.5 pl-4">
+                  {visibleServices.map((name, index) => (
+                    <li key={`${name}-${index}`}>{name}</li>
+                  ))}
+                </ul>
+                {serviceList.length >= 3 && (
+                  <button type="button" onClick={onViewDetail} className="text-xs font-bold text-cocoa underline">
+                    Xem thêm
+                  </button>
+                )}
+              </div>
+            )}
+            {details.map(({ icon, text, to }) => (
               <p key={icon} className="flex items-center gap-2">
                 <img src={icon} alt="" width={17} height={17} className="shrink-0" />
-                <span>{text}</span>
+                {to ? <Link to={to} className="hover:underline">{text}</Link> : <span>{text}</span>}
               </p>
             ))}
           </div>
@@ -98,14 +127,14 @@ function BookingCard({ appointment, review, canReview, proposal, onMove, onActio
         </aside>}
         <footer className="flex flex-wrap items-center justify-end gap-1.5 bg-post-cream/30 px-2.5 py-3.5 lg:gap-2 lg:px-6 lg:py-3 lg:[&>button]:min-h-10">
           <p className="min-w-[72px] flex-1 text-[10px] leading-tight text-ink lg:text-xs">
-            {review ? `Đã đánh giá ${review.rating}/5 sao` : completed ? 'Dịch vụ đã hoàn thành' : status === 'Đã hủy' ? 'Lịch hẹn đã hủy' : 'Cần hỗ trợ? Hãy nhắn với shop'}
+            {review ? `Đã đánh giá ${review.rating}/5 sao` : completed ? 'Dịch vụ đã hoàn thành' : canceled ? 'Lịch hẹn đã hủy' : status === 'Đã hết hạn' ? 'Lịch hẹn đã hết hạn' : status === 'Vắng mặt' ? 'Lịch hẹn vắng mặt' : 'Cần hỗ trợ? Hãy nhắn với shop'}
           </p>
           {completed ? (
             <>
               <Button size="compact" variant="outline" aria-haspopup="dialog" className="px-2.5" onClick={onRebook}>Đặt lại</Button>
               {canReview && <Button size="compact" aria-haspopup="dialog" className="px-2.5" onClick={() => onAction('review')}>{review ? 'Chỉnh sửa đánh giá' : 'Viết đánh giá'}</Button>}
             </>
-          ) : !canceled && (
+          ) : !closed && (
             <>
               {!readOnly && status !== 'Đang thực hiện' && <Button size="compact" variant="outline" aria-haspopup="dialog" className="px-2.5" onClick={() => onAction('cancel')}>Hủy lịch hẹn</Button>}
               <Button size="compact" className="gap-1.5 px-2.5" onClick={onMessage}>
@@ -177,13 +206,20 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [shop, setShop] = useState<ShopDetails>()
-  const appointments = (records ?? []).map(customerBookingItem)
+  const petPhotos = new Map(readPets().map((p) => [p.name.trim().toLowerCase(), p.photo]))
+  const appointments = (records ?? []).map((record) => {
+    const item = customerBookingItem(record)
+    const petPhoto = petPhotos.get(item.pet.trim().toLowerCase())
+    return { ...item, photo: petPhoto ?? '' }
+  })
   const [active, setActive] = useState<{ id: string; mode: 'cancel' | 'review' | 'rebook' }>()
   const tabCounts = {
     'Chờ xác nhận': appointments.filter(({ status }) => status === 'Chờ xác nhận').length,
     'Đã xác nhận': appointments.filter(({ status }) => status === 'Đã xác nhận').length,
     'Đang thực hiện': appointments.filter(({ status }) => status === 'Đang thực hiện').length,
     'Hoàn thành': appointments.filter(({ status }) => status === 'Hoàn thành').length,
+    'Đã hết hạn': appointments.filter(({ status }) => status === 'Đã hết hạn').length,
+    'Vắng mặt': appointments.filter(({ status }) => status === 'Vắng mặt').length,
   }
   const visible = requestedId
     ? appointments.filter(({ id }) => id === requestedId)
@@ -226,6 +262,7 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
     return () => request.abort()
   }, [rebookShopId])
 
+  const [detailAppointment, setDetailAppointment] = useState<BookingItem>()
   function closeDialog() {
     setActive(undefined)
     setShop(undefined)
@@ -248,7 +285,6 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
       <header className="shrink-0 px-4 pt-3 lg:px-0 lg:pt-0">
         <div className="flex items-center justify-between gap-2">
           <h1 className="text-lg font-bold text-black max-lg:leading-tight lg:text-[25px]">Lịch hẹn của tôi</h1>
-          <Button size="compact" onClick={() => setChoosingShop(true)}>Đặt lịch mới</Button>
         </div>
       </header>
       {requestedId ? (
@@ -272,7 +308,7 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
             : <ExploreShopsCallout emptyTitle={appointments.length === 0 ? 'Bạn chưa có lịch hẹn nào' : `Chưa có lịch hẹn ở mục "${selectedTab}"`} />
         ) : (
           <>
-            <ul className="grid gap-4 lg:grid-cols-2">
+            <ul className="grid grid-cols-1 gap-3 lg:grid-cols-[repeat(auto-fill,minmax(360px,1fr))]">
               {visible.map((appointment) => (
                 <BookingCard
                   key={appointment.id}
@@ -290,6 +326,7 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
                   onAction={(mode) => setActive({ id: appointment.id, mode })}
                   onMessage={() => navigate(`/chat/${appointment.shopId}?appointment=${encodeURIComponent(appointment.id)}`)}
                   onRebook={() => { setError(''); setActive({ id: appointment.id, mode: 'rebook' }) }}
+                  onViewDetail={() => setDetailAppointment(appointment)}
                 />
               ))}
             </ul>
@@ -337,6 +374,36 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
           : !error && <p role="status">Đang tải dịch vụ…</p>}
       </div>}
       {choosingShop && <ChooseBookingShop onClose={() => setChoosingShop(false)} onBooked={() => { setChoosingShop(false); refreshAppointments() }} />}
+      {detailAppointment && (
+        <div role="dialog" aria-modal="true" aria-label="Chi tiết lịch hẹn" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setDetailAppointment(undefined)}>
+          <div className="w-full max-w-md rounded-hero bg-white p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between gap-2 border-b border-auth-line pb-3">
+              <h2 className="text-base font-bold text-neutral-800">
+                Mã lịch hẹn: #{detailAppointment.id.length > 16 ? detailAppointment.id.slice(-6).toUpperCase() : detailAppointment.id}
+              </h2>
+              <button type="button" onClick={() => setDetailAppointment(undefined)} className="text-xs font-bold text-cocoa">Đóng</button>
+            </div>
+            <div className="mt-3 space-y-2 text-sm text-neutral-700">
+              <p><strong>Trạng thái:</strong> {detailAppointment.status}</p>
+              <p><strong>Thú cưng:</strong> {detailAppointment.pet}</p>
+              <p><strong>Thời gian:</strong> {detailAppointment.date}</p>
+              <p><strong>Cửa hàng:</strong> {detailAppointment.shop}</p>
+              {detailAppointment.address && <p><strong>Địa chỉ:</strong> {detailAppointment.address}</p>}
+              <div>
+                <p className="font-bold">Danh sách dịch vụ:</p>
+                <ul className="mt-1 list-disc space-y-1 pl-5">
+                  {(detailAppointment.services?.length
+                    ? detailAppointment.services.map((s) => s.name)
+                    : detailAppointment.service.split(',').map((s) => s.trim()).filter(Boolean)
+                  ).map((name, idx) => (
+                    <li key={`${name}-${idx}`}>{name}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   )
 }

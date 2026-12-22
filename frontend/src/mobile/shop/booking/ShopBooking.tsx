@@ -24,7 +24,7 @@ import ShopBookingDayPicker from './ShopBookingDayPicker'
 import styles from './ShopBooking.module.css'
 import detailStyles from './ShopBookingDetails.module.css'
 
-const tabs = ['Tất cả', 'Sắp tới', 'Chờ xác nhận', 'Đang thực hiện', 'Đã hoàn thành', 'Đã hủy'] as const
+const tabs = ['Tất cả', 'Sắp tới', 'Chờ xác nhận', 'Đang thực hiện', 'Đã hoàn thành', 'Đã hủy', 'Đã hết hạn', 'Vắng mặt'] as const
 const pageSize = 10
 function exportAppointments(items: ShopAppointment[]) {
   const cell = (value: string | number) => {
@@ -69,7 +69,8 @@ export default function ShopBooking({ requestedId }: { requestedId: string | nul
   const [, setSearchParams] = useSearchParams()
   const [tab, setTab] = useState<ShopBookingFilter>('Sắp tới')
   const server = useOwnerServerAppointments()
-  useEffect(() => { if (requestedId && /^[0-9a-f-]{36}$/i.test(requestedId)) void server.loadDetail(requestedId) }, [requestedId, server])
+  const { loadDetail } = server
+  useEffect(() => { if (requestedId && /^[0-9a-f-]{36}$/i.test(requestedId)) void loadDetail(requestedId) }, [requestedId, loadDetail])
   const appointments = server.items
   const today = isoDate(shopToday())
   const [selectedDate, setSelectedDate] = useState(() => {
@@ -116,6 +117,7 @@ export default function ShopBooking({ requestedId }: { requestedId: string | nul
 
   function openAction(item: ShopAppointment, type: BookingAction) {
     setMenuId(undefined)
+    if (type === 'finish' && /^[0-9a-f-]{36}$/i.test(item.id)) void loadDetail(item.id)
     setAction({ id: item.id, type })
   }
 
@@ -213,7 +215,7 @@ export default function ShopBooking({ requestedId }: { requestedId: string | nul
         if (!await updateAppointment(actionItem.id, patch, `Đã cập nhật lịch hẹn: ${patch.date}. Lý do: ${patch.rescheduleReason}`)) return false
         setAction(undefined)
         return true
-      }} /> : <ShopBookingActionDialog key={`${actionItem.id}-${action.type}`} item={actionItem} action={action.type} onClose={() => setAction(undefined)} onOpenHealth={() => { setSearchParams(current => { current.set('appointment', actionItem.id); return current }); setAction(undefined) }} onSave={async (patch, message) => {
+      }} /> : <ShopBookingActionDialog key={`${actionItem.id}-${action.type}-${Boolean(actionItem.care || actionItem.health)}`} item={actionItem} action={action.type} onClose={() => setAction(undefined)} onOpenHealth={() => { setSearchParams(current => { current.set('appointment', actionItem.id); return current }); setAction(undefined) }} onSave={async (patch, message) => {
         if (!await updateAppointment(actionItem.id, patch, message)) return false
         setAction(undefined)
         return true

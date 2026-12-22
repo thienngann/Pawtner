@@ -96,7 +96,7 @@ export function CancelBookingDialog({ appointment, onClose, onConfirm }: {
       <header className="flex shrink-0 items-center justify-between gap-3">
         <div>
           <h2 id={titleId} className="text-lg font-bold lg:text-[23px]">Hủy lịch hẹn</h2>
-          <p className="mt-1 text-xs text-muted">Mã lịch hẹn #{appointment.id}</p>
+          <p className="mt-1 text-xs text-muted" title={appointment.id}>Mã lịch hẹn #{appointment.id.length > 16 ? appointment.id.slice(-6).toUpperCase() : appointment.id}</p>
         </div>
         <button type="button" onClick={close} aria-label="Đóng" className="grid size-9 shrink-0 place-items-center rounded-pill max-lg:hover:bg-booking-surface focus-visible:outline-amber">
           <img src={cancelClose} width={20} height={20} alt="" />

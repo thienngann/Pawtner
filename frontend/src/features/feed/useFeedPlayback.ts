@@ -93,13 +93,13 @@ export function useFeedPlayback(videoKey: string | undefined, playing: boolean, 
   }, [videoKey, playing])
 
   useEffect(() => {
-    if (measured || !playing || !videoKey || recordedViewKeyRef.current === videoKey) return
+    if (!playing || !videoKey || recordedViewKeyRef.current === videoKey) return
     const timer = window.setTimeout(() => {
       recordedViewKeyRef.current = videoKey
       void recordPostViewApi(videoKey)
     }, 400)
     return () => window.clearTimeout(timer)
-  }, [videoKey, playing, measured])
+  }, [videoKey, playing])
 
   useLayoutEffect(() => {
     watch.current = { total: 0, submitted: false }

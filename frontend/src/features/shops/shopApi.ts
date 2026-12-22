@@ -3,6 +3,7 @@ import type { DayHours } from '../profile/shop/shopRegistration'
 
 export type ShopSummary = {
   id: string
+  username: string
   name: string
   address: string | null
   phone: string | null
@@ -17,6 +18,8 @@ export type ShopSummary = {
   contactEmail: string | null
   acceptingBookings: boolean
   isSaved: boolean
+  followerCount: number
+  isFollowing: boolean
 }
 
 export type SavedShop = {
@@ -102,4 +105,17 @@ export async function setShopSaved(id: string, saved: boolean) {
   const response = await fetch(`/api/me/saved-places/${encodeURIComponent(id)}`, { method: saved ? 'PUT' : 'DELETE' })
   if (!response.ok) throw new Error('Không thể cập nhật địa điểm đã lưu.')
   savedCollectionChanged('places')
+}
+
+export type ShopStats = { followerCount: number; views: number; likes: number }
+export type FollowShopResult = { following: boolean; followerCount: number }
+
+export function getShopStats(id: string, signal?: AbortSignal) {
+  return get<ShopStats>(`/api/shops/${encodeURIComponent(id)}/stats`, signal)
+}
+
+export async function followShop(id: string, following: boolean): Promise<FollowShopResult> {
+  const response = await fetch(`/api/shops/${encodeURIComponent(id)}/follow`, { method: following ? 'PUT' : 'DELETE' })
+  if (!response.ok) throw new Error('Không thể cập nhật trạng thái theo dõi.')
+  return response.json()
 }

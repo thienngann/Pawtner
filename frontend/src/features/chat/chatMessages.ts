@@ -66,6 +66,7 @@ export type RemoteChatConversation = {
   customerName: string | null
   peerId: string
   peerName: string
+  peerAvatarUrl?: string | null
   unreadCount: number
   lastMessage: RemoteChatMessage | null
   latestAppointmentId: string | null
@@ -114,9 +115,16 @@ function authHeaders(userEmail?: string): Record<string, string> {
   return headers
 }
 
-export async function fetchRemoteConversations(userEmail?: string): Promise<RemoteChatConversation[]> {
+export async function fetchRemoteConversations(
+  userEmail?: string,
+  options?: { scope?: 'ALL' | 'PERSONAL' | 'SHOP'; shopId?: string },
+): Promise<RemoteChatConversation[]> {
   try {
-    const res = await fetch(`${CHAT_API_BASE}/api/chat/conversations`, { headers: authHeaders(userEmail) })
+    const params = new URLSearchParams()
+    if (options?.scope) params.set('scope', options.scope)
+    if (options?.shopId) params.set('shopId', options.shopId)
+    const query = params.toString()
+    const res = await fetch(`${CHAT_API_BASE}/api/chat/conversations${query ? `?${query}` : ''}`, { headers: authHeaders(userEmail) })
     if (!res.ok) return []
     const data = await res.json()
     return Array.isArray(data) ? (data as RemoteChatConversation[]) : []
@@ -197,6 +205,21 @@ export async function markRemoteConversationRead(conversationId: string, userEma
     })
   } catch {
     // Giữ trạng thái đọc cục bộ nếu ngắt kết nối
+  }
+}
+
+export async function markRemoteConversationUnread(conversationId: string, userEmail?: string): Promise<void> {
+  try {
+    await fetch(`${CHAT_API_BASE}/api/chat/unread`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...authHeaders(userEmail),
+      },
+      body: JSON.stringify({ conversationId }),
+    })
+  } catch {
+    // Giữ trạng thái cục bộ nếu ngắt kết nối
   }
 }
 

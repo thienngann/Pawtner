@@ -283,9 +283,7 @@ class VideoFeedService {
                 SELECT last_counted_at IS NULL OR last_counted_at <= :now - interval '48 hours'
                 FROM video_watch_history WHERE user_id = :viewer AND video_key = :key
                 """).param("viewer", viewer).param("key", key).param("now", now).query(Boolean.class).single();
-        String query = counted
-                ? "UPDATE posts p SET views = views + 1 WHERE p.id = :id AND " + VISIBLE + " RETURNING views"
-                : "SELECT views FROM posts p WHERE p.id = :id AND " + VISIBLE;
+        String query = "SELECT views FROM posts p WHERE p.id = :id AND " + VISIBLE;
         int views = jdbc.sql(query).param("id", postId).param("viewer", viewer).query(Integer.class)
                 .optional().orElseThrow(VideoFeedController::missing);
         jdbc.sql("""

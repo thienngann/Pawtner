@@ -39,6 +39,8 @@ export const authApi = {
     request<void>('/auth/recovery/reset', 'POST', { email, resetToken, password }),
   changePassword: (currentPassword: string, password: string) =>
     request<void>('/auth/password', 'PUT', { currentPassword, password }),
+  requestEmailChangeOtp: (email: string) => request<void>('/auth/email/request', 'POST', { email }),
+  confirmEmailChange: (email: string, code: string) => request<{ email: string }>('/auth/email', 'PUT', { email, code }),
   accounts: () => request<AccountSummary[]>('/admin/accounts', 'GET'),
   setAccountLock: (email: string, locked: boolean, reason?: string, lockUntil?: string) =>
     request<void>('/admin/accounts/lock', 'PATCH', { email, locked, reason, lockUntil }),

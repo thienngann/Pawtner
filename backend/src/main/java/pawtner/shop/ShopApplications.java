@@ -48,6 +48,29 @@ class ShopApplications {
         return toApplication(find(id, false));
     }
 
+    @Transactional
+    public Application updatePending(UUID user, Details details, ShopMedia.Upload license, List<ShopMedia.Upload> photos) {
+        requireRole(user, Role.USER, true);
+        details.check();
+        UUID id = jdbc.sql("""
+                UPDATE shop_applications
+                SET details = CAST(:details AS jsonb), submitted_at = clock_timestamp()
+                WHERE applicant_id = :user AND status = 'PENDING'
+                RETURNING id
+                """).param("user", user).param("details", json.writeValueAsString(details))
+                .query(UUID.class).optional().orElseThrow(ShopReviewData::conflict);
+        if (license != null) {
+            jdbc.sql("DELETE FROM shop_media WHERE application_id = :id AND kind = 'LICENSE'").param("id", id).update();
+            media.save(id, null, true, license, 0);
+        }
+        if (photos != null && !photos.isEmpty()) {
+            jdbc.sql("DELETE FROM shop_media WHERE application_id = :id AND kind = 'PHOTO'").param("id", id).update();
+            for (int i = 0; i < photos.size(); i++) media.save(id, null, false, photos.get(i), i);
+        }
+        notifications.shopReviewQueueChanged();
+        return toApplication(find(id, false));
+    }
+
     List<Application> history(UUID user) {
         return jdbc.sql(SELECT + " WHERE a.applicant_id=:user ORDER BY a.submitted_at DESC, a.id")
                 .param("user", user).query(Row.class).list().stream().map(this::toApplication).toList();

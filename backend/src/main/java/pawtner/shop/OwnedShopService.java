@@ -11,7 +11,10 @@ import jakarta.validation.constraints.Size;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -22,8 +25,10 @@ import tools.jackson.databind.ObjectMapper;
 
 @Service
 class OwnedShopService {
+    private static final java.util.regex.Pattern USERNAME_PATTERN = java.util.regex.Pattern.compile("^[a-z0-9._]{3,30}$");
+    private static final Set<String> RESERVED_USERNAMES = Set.of("me", "settings", "friends", "saved-places", "pets", "admin", "shops");
     private static final String SHOP = """
-            SELECT s.id, s.owner_id, s.name, s.category, s.address, s.phone, s.description,
+            SELECT s.id, s.owner_id, s.username, s.name, s.category, s.address, s.phone, s.description,
                    s.contact_email AS email, s.latitude AS lat, s.longitude AS lng, s.image_url, s.opening_hours,
                    s.approved_at
             FROM shops s
@@ -154,13 +159,30 @@ class OwnedShopService {
         if (direct.weeklyHours() != null) direct.weeklyHours().forEach(Hours::check);
         String hoursDisplay = direct.hours() != null ? direct.hours().opensAt() + " – " + direct.hours().closesAt()
                 : direct.weeklyHours() != null ? "Giờ hoạt động theo ngày" : null;
-        jdbc.sql("""
-                UPDATE shops SET phone=coalesce(:phone, phone), description=coalesce(:description, description),
-                    contact_email=coalesce(:email, contact_email),
-                    opening_hours=coalesce(:hours, opening_hours)
-                WHERE id=:id
-                """).param("id", id).param("phone", direct.phone() == null ? null : direct.phone().strip()).param("description", direct.description())
-                .param("email", direct.email()).param("hours", hoursDisplay).update();
+        String normalizedUsername = null;
+        if (direct.username() != null) {
+            normalizedUsername = direct.username().strip().toLowerCase(Locale.ROOT);
+            if (!USERNAME_PATTERN.matcher(normalizedUsername).matches()) {
+                throw error(HttpStatus.BAD_REQUEST, "INVALID_SHOP_USERNAME",
+                        "User ID cửa hàng chỉ gồm chữ thường a-z, số 0-9, dấu chấm hoặc gạch dưới (3–30 ký tự).");
+            }
+            if (RESERVED_USERNAMES.contains(normalizedUsername)) {
+                throw error(HttpStatus.BAD_REQUEST, "INVALID_SHOP_USERNAME", "User ID cửa hàng này không được phép sử dụng.");
+            }
+        }
+        try {
+            jdbc.sql("""
+                    UPDATE shops SET username=coalesce(:username, username),
+                        phone=coalesce(:phone, phone), description=coalesce(:description, description),
+                        contact_email=coalesce(:email, contact_email),
+                        opening_hours=coalesce(:hours, opening_hours)
+                    WHERE id=:id
+                    """).param("id", id).param("username", normalizedUsername)
+                    .param("phone", direct.phone() == null ? null : direct.phone().strip()).param("description", direct.description())
+                    .param("email", direct.email()).param("hours", hoursDisplay).update();
+        } catch (DataIntegrityViolationException ex) {
+            throw error(HttpStatus.CONFLICT, "SHOP_USERNAME_ALREADY_EXISTS", "User ID cửa hàng này đã được sử dụng.");
+        }
         if (direct.hours() != null) applications.setHours(id, direct.hours().opensAt(), direct.hours().closesAt());
         if (direct.weeklyHours() != null) {
             jdbc.sql("DELETE FROM shop_weekly_hours WHERE shop_id=:id").param("id", id).update();
@@ -237,10 +259,10 @@ class OwnedShopService {
         void check() { if (!opensAt.isBefore(closesAt)) throw invalid(); }
     }
     record DayHours(int isoDay, LocalTime opensAt, LocalTime closesAt) {}
-    record Direct(@Pattern(regexp = "[+0-9(). -]{7,25}") String phone, @Size(max = 3000) String description,
+    record Direct(String username, @Pattern(regexp = "[+0-9(). -]{7,25}") String phone, @Size(max = 3000) String description,
             @Email @Size(max = 254) String email, @Valid Hours hours, @Size(min = 7, max = 7) List<@NotNull @Valid Hours> weeklyHours) {}
     record Edit(@Valid Direct direct, @Valid Important important, UUID pendingId, Boolean replacePhotos, @Size(max = 8) List<UUID> photoIds) {}
-    record Shop(UUID id, UUID ownerId, String name, String category, String address, String phone,
+    record Shop(UUID id, UUID ownerId, String username, String name, String category, String address, String phone,
             String description, String email, Double lat, Double lng, String imageUrl, String openingHours, OffsetDateTime approvedAt) {}
     record Profile(Shop shop, Hours hours, List<DayHours> weeklyHours, List<ShopMedia.Reference> photos, ShopMedia.Reference license, List<Change> history) {}
     private record ChangeRow(UUID id, UUID shopId, UUID submittedBy, String email, String previous, String proposed,

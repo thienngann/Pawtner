@@ -116,6 +116,7 @@ export function ownerBookingItem(record: ServerAppointment): ShopAppointment {
     services: details.services, price: details.price ?? undefined, duration: details.duration,
     status: appointmentStatus(record.status), details: { cancellation: record.cancellation ?? undefined },
     cancellationReason: record.cancellation?.reason, rescheduleReason: record.rescheduleReason ?? undefined,
+    proposedAt: record.proposedAt ?? undefined, rescheduleStatus: record.rescheduleStatus ?? undefined,
     weight: result?.weight, health: result?.health ?? undefined,
     care: result ? { weight: result.weight ?? '', condition: result.findings ?? '', performed: result.performed, notes: result.notes ?? '' } : undefined,
   }

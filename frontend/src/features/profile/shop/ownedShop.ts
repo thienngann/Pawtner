@@ -64,7 +64,7 @@ export function ownerIdentity(profile: OwnedShop) {
 }
 
 export type ShopEdit = {
-  direct?: { phone?: string; description?: string; email?: string; hours?: ShopHours; weeklyHours?: ShopHours[] }
+  direct?: { username?: string; phone?: string; description?: string; email?: string; hours?: ShopHours; weeklyHours?: ShopHours[] }
   important?: ImportantFields
   pendingId?: string
   replacePhotos?: boolean

@@ -51,6 +51,7 @@ function FreeSlotPicker({ item, items, close, apply, error, busy, weeklyHours }:
   const [anchor, setAnchor] = useState(currentDay)
   const [selectedDay, setSelectedDay] = useState(currentDay)
   const [slot, setSlot] = useState<Slot>()
+  const [reason, setReason] = useState('')
   const [review, setReview] = useState(false)
   const weekStart = addDays(anchor, -weekday(anchor))
   const monthStart = relativeMonth(anchor, 0)
@@ -74,8 +75,8 @@ function FreeSlotPicker({ item, items, close, apply, error, busy, weeklyHours }:
   return <BookingDialog title={review ? 'Kiểm tra thay đổi lịch hẹn' : labels.move} close={close} variant="wide">
     <AppointmentSummary item={item} />
     {review && slot ? <>
-      <div className="owner-card owner-stack"><h2>Thời gian hẹn</h2><p>Khung hiện tại <strong>{item.date}</strong></p><p>Khung mới <strong>{formatSlot(slot)}</strong></p></div>
-      <div className="owner-actions justify-end"><button className="owner-button" type="button" onClick={() => setReview(false)}>Quay lại</button><button className="owner-button owner-button-primary" type="button" disabled={busy} onClick={() => apply({ type: 'move', slot })}>Xác nhận đổi lịch</button></div>
+      <div className="owner-card owner-stack"><h2>Thời gian hẹn</h2><p>Khung hiện tại <strong>{item.date}</strong></p><p>Khung mới <strong>{formatSlot(slot)}</strong></p><p>Lý do <strong>{reason.trim()}</strong></p></div>
+      <div className="owner-actions justify-end"><button className="owner-button" type="button" onClick={() => setReview(false)}>Quay lại</button><button className="owner-button owner-button-primary" type="button" disabled={busy} onClick={() => apply({ type: 'move', slot, reason: reason.trim() })}>Xác nhận đổi lịch</button></div>
     </> : <>
       <div className="owner-actions"><button className="owner-button" type="button" aria-pressed={mode === 'near'} onClick={() => { setMode('near'); setSlot(undefined) }}>Khung trống gần nhất</button><button className="owner-button" type="button" aria-pressed={mode === 'calendar'} onClick={() => { setMode('calendar'); setSlot(undefined) }}>Tự chọn trên lịch</button></div>
       {mode === 'near' ? <div className="owner-actions">
@@ -105,7 +106,8 @@ function FreeSlotPicker({ item, items, close, apply, error, busy, weeklyHours }:
         {availableSlots(activeDay, item, items, weeklyHours).map((option) => <button type="button" className="owner-button" key={option.time} aria-pressed={slot?.day === option.day && slot.time === option.time} onClick={() => setSlot(option)}>{option.time}</button>)}
         {!availableSlots(activeDay, item, items, weeklyHours).length && <p role="status">Ngày này không còn khung giờ phù hợp.</p>}
       </div></section>}
-      <div className="owner-actions justify-between"><p>{slot ? `Đã chọn ${formatSlot(slot)}` : 'Chọn ngày và giờ để tiếp tục.'}</p><button type="button" className="owner-button owner-button-primary" disabled={!slot} onClick={() => setReview(true)}>Kiểm tra thay đổi</button></div>
+      <label className="owner-field">Lý do đổi giờ *<textarea maxLength={200} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Nhập lý do đề xuất đổi lịch hẹn…" required /></label>
+      <div className="owner-actions justify-between"><p>{slot ? `Đã chọn ${formatSlot(slot)}` : 'Chọn ngày và giờ để tiếp tục.'}</p><button type="button" className="owner-button owner-button-primary" disabled={!slot || !reason.trim()} onClick={() => setReview(true)}>Kiểm tra thay đổi</button></div>
     </>}
     {error && <p role="alert" className="owner-error">{error}</p>}
   </BookingDialog>

@@ -255,6 +255,26 @@ export function useVideoFeed(suspendPreload: boolean) {
   }, [target, mount, namespace, sessionId, handleError])
 
   useEffect(() => {
+    const onViewsUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<{ postId?: string; views?: number }>).detail
+      const postId = detail?.postId
+      const views = detail?.views
+      if (!postId || typeof views !== 'number' || !cache) return
+      let changed = false
+      cache.entries = cache.entries.map((entry) => {
+        if (entry.post.id !== postId) return entry
+        const nextViews = Math.max(entry.post.views ?? 0, views)
+        if (nextViews === entry.post.views) return entry
+        changed = true
+        return { ...entry, post: { ...entry.post, views: nextViews } }
+      })
+      if (changed) notify()
+    }
+    window.addEventListener('pawtner:post-views-updated', onViewsUpdated)
+    return () => window.removeEventListener('pawtner:post-views-updated', onViewsUpdated)
+  }, [])
+
+  useEffect(() => {
     if (!target?.enabled || loadError || loading) return
     queueMicrotask(() => {
       if (!page) load(null)
