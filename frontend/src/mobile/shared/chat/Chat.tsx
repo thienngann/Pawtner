@@ -191,10 +191,12 @@ const systemEventTitles: Record<string, string> = {
 
 const appointmentStatusPriority: Record<string, number> = {
   'Đang thực hiện': 0,
-  'Đã xác nhận': 1,
-  'Chờ xác nhận': 2,
-  'Hoàn thành': 3,
-  'Đã hủy': 4,
+  'Đã tiếp nhận': 1,
+  'Đã xác nhận': 2,
+  'Chờ xác nhận': 3,
+  'Hoàn thành': 4,
+  'Đã trả thú cưng': 5,
+  'Đã hủy': 6,
 }
 
 function sortAppointmentsByPriority(list: ChatAppointmentInfo[]): ChatAppointmentInfo[] {
@@ -751,14 +753,14 @@ function AppointmentDetailModal({ appointment, shopOwner, onClose, onOpenResched
                 <span className="whitespace-nowrap">Sửa thông tin</span>
               </button>
             </div>
-            {appointment.status === 'Chờ xác nhận' && (
+            {(appointment.status === 'Chờ xác nhận' || appointment.status === 'Đã xác nhận') && (
               <button
                 type="button"
                 onClick={() => { onConfirmStatus(); onClose() }}
                 className="flex h-10 items-center justify-center gap-1.5 rounded-field bg-amber text-xs font-bold text-white"
               >
                 <CheckCircle2 size={15} className="shrink-0" />
-                <span>Xác nhận lịch hẹn ngay</span>
+                <span>{appointment.status === 'Chờ xác nhận' ? 'Xác nhận lịch hẹn ngay' : 'Đánh dấu đã tiếp nhận'}</span>
               </button>
             )}
           </div>
@@ -2016,7 +2018,7 @@ export default function Chat() {
     }
   }, [activeShopPeerId, appointmentsLoadKey, shopOwner])
 
-  const myPetsLoadKey = !shopOwner && sessionUserId ? sessionUserId : ''
+  const myPetsLoadKey = sessionUserId ? `${shopOwner ? 'owner' : 'customer'}:${sessionUserId}` : ''
   useEffect(() => {
     if (!myPetsLoadKey) return
     const controller = new AbortController()
@@ -2054,9 +2056,13 @@ export default function Chat() {
         .filter((record) => record.customerId === activeCustomerPeerId)
         .map((record) => {
           const item = ownerBookingItem(record)
+          const matchedMsgAvatar = conversation?.messages.find(
+            (m) => m.appointmentId === record.id && typeof m.metadata?.petAvatarUrl === 'string',
+          )?.metadata?.petAvatarUrl
           return {
             ...item,
             reference: shortAppointmentCode(record.id),
+            petAvatarUrl: typeof matchedMsgAvatar === 'string' && matchedMsgAvatar ? matchedMsgAvatar : petAvatarById.get(record.petId),
             price: formatServicePrice(record.priceKnown ? record.totalPrice : null),
           }
         })
@@ -2497,12 +2503,14 @@ export default function Chat() {
         onOpenReschedule={() => openDialog('shop-reschedule')}
         onOpenEdit={() => openDialog('shop-edit-booking')}
         onConfirmStatus={() => {
+          const nextStatus = appointment.status === 'Chờ xác nhận' ? 'Đã xác nhận' : 'Đã tiếp nhận'
           setAppointmentOverrides((prev) => ({
             ...prev,
-            [appointment.id]: { ...(prev[appointment.id] ?? {}), status: 'Đã xác nhận' },
+            [appointment.id]: { ...(prev[appointment.id] ?? {}), status: nextStatus },
           }))
-          void send(`Cửa hàng đã xác nhận lịch hẹn #${appointment.reference ?? appointment.id} cho ${appointment.pet}.`, [])
+          void send(`Cửa hàng đã cập nhật lịch hẹn #${appointment.reference ?? appointment.id} cho ${appointment.pet} sang "${nextStatus}".`, [])
         }}
+
       />
     ) : activeDialog === 'shop-reschedule' || activeDialog === 'shop-edit-booking' ? (
       <ShopBookingActionModal

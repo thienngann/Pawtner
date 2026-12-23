@@ -25,7 +25,7 @@ import tools.jackson.databind.ObjectMapper;
 public class ShopAppointmentController {
     private static final ZoneId SHOP_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final Pattern OPENING_HOURS = Pattern.compile("^(\\d{1,2}:\\d{2})\\s*[-–]\\s*(\\d{1,2}:\\d{2})$");
-    private static final String ACTIVE = "('PENDING','CONFIRMED','IN_PROGRESS')";
+    private static final String ACTIVE = "('PENDING','CONFIRMED','RECEIVED','IN_PROGRESS')";
     private static final String JOINS = """
             FROM appointments a JOIN services v ON v.id=a.service_id JOIN shops s ON s.id=v.shop_id
             JOIN pets p ON p.id=a.pet_id JOIN users u ON u.id=a.user_id
@@ -76,7 +76,7 @@ public class ShopAppointmentController {
     record Booking(@NotNull UUID shopId, @NotNull UUID petId, @NotEmpty @Size(max=30) List<@NotNull UUID> serviceIds,
             @NotNull OffsetDateTime scheduledAt, @NotBlank @Size(max=200) String customer,
             @NotBlank @Size(max=40) String phone, @Size(max=4000) String notes) {}
-    enum Action { CONFIRM, START, MOVE, CANCEL, ACCEPT_MOVE, DECLINE_MOVE }
+    enum Action { CONFIRM, RECEIVE, START, COMPLETE_RETURN, MOVE, CANCEL, ACCEPT_MOVE, DECLINE_MOVE }
     record Change(@NotNull Action action, OffsetDateTime scheduledAt, @Size(max=200) String reason,
             @Size(max=4000) String message, @Size(max=200) String suggestedSlot) {}
     record SlotService(UUID id, String name, java.math.BigDecimal price, Integer durationMinutes, boolean active, boolean ignoreOpeningHours) {}
@@ -98,7 +98,7 @@ public class ShopAppointmentController {
         return db.sql("SELECT a.scheduled_at AS start_at, a.scheduled_at + (" + DURATION + """
                 ) * interval '1 minute' AS end_at
                 FROM appointments a JOIN services v ON v.id=a.service_id
-                WHERE v.shop_id=:shop AND a.status IN ('PENDING','CONFIRMED','IN_PROGRESS')
+                WHERE v.shop_id=:shop AND a.status IN """ + ACTIVE + """
                   AND a.scheduled_at < :end AND a.scheduled_at + (
                 """ + DURATION + """
                 ) * interval '1 minute' > :start ORDER BY a.scheduled_at
@@ -155,8 +155,13 @@ public class ShopAppointmentController {
         if (services.stream().anyMatch(item -> item.durationMinutes() == null)) {
             throw conflict("Một hoặc nhiều dịch vụ chưa có thời lượng. Vui lòng liên hệ cửa hàng.");
         }
-        long duration = services.stream().mapToLong(SlotService::durationMinutes).sum();
-        long openingMinutes = services.stream().filter(item -> !item.ignoreOpeningHours()).mapToLong(SlotService::durationMinutes).sum();
+        long duration = services.stream()
+                .mapToLong(item -> item.durationMinutes() == null ? 0L : item.durationMinutes().longValue())
+                .sum();
+        long openingMinutes = services.stream()
+                .filter(item -> !item.ignoreOpeningHours())
+                .mapToLong(item -> item.durationMinutes() == null ? 0L : item.durationMinutes().longValue())
+                .sum();
         checkSlot(shop.id(), input.scheduledAt(), duration, openingMinutes, null);
         UUID visitId = db.sql("""
                 INSERT INTO appointments (user_id,pet_id,service_id,scheduled_at,contact_name,contact_phone,booking_notes)
@@ -164,12 +169,15 @@ public class ShopAppointmentController {
                 """).param("user", user).param("pet", input.petId()).param("service", input.serviceIds().getFirst())
                 .param("time", input.scheduledAt()).param("customer", input.customer().strip()).param("phone", phone)
                 .param("notes", input.notes() == null ? null : input.notes().strip()).query(UUID.class).single();
+        List<String> serviceIdStrings = input.serviceIds().stream()
+                .map(id -> Objects.requireNonNull(id).toString())
+                .toList();
         db.sql("""
                 INSERT INTO appointment_services (appointment_id,service_id,position,name,price,duration_minutes,ignore_opening_hours)
                 SELECT :visit,s.id,booked.position-1,s.name,s.price,s.duration_minutes,s.ignore_opening_hours
                 FROM unnest(string_to_array(:ids, ',')::uuid[]) WITH ORDINALITY booked(id,position)
                 JOIN services s ON s.id=booked.id
-                """).param("visit", visitId).param("ids", String.join(",", input.serviceIds().stream().map(UUID::toString).toList())).update();
+                """).param("visit", visitId).param("ids", String.join(",", serviceIdStrings)).update();
 
         String slotLabel = AppointmentEventService.formatSlot(input.scheduledAt());
         String summary = "Đã đặt lịch #" + visitId + " cho " + petName + " tại " + shop.name() + " lúc " + slotLabel + ".";
@@ -202,17 +210,31 @@ public class ShopAppointmentController {
                 events.recordAndDeliver(appointmentId, "appointment:" + appointmentId + ":CONFIRMED", "CONFIRMED", actorId,
                         "Lịch hẹn đã xác nhận", msg, msg, Map.of("fromStatus", "PENDING", "toStatus", "CONFIRMED"));
             }
+            case RECEIVE -> {
+                setStatus(appointmentId, visit, "CONFIRMED", "RECEIVED");
+                String msg = "Cửa hàng đã tiếp nhận thú cưng " + visit.petName() + " cho lịch #" + appointmentId + " (CONFIRMED → RECEIVED).";
+                events.recordAndDeliver(appointmentId, "appointment:" + appointmentId + ":RECEIVED", "RECEIVED", actorId,
+                        "Đã tiếp nhận thú cưng", msg, msg, Map.of("fromStatus", "CONFIRMED", "toStatus", "RECEIVED"));
+            }
             case START -> {
+                if (!List.of("CONFIRMED", "RECEIVED").contains(visit.status())) throw statusConflict();
                 if (Instant.now().isBefore(visit.scheduledAt().toInstant().minusSeconds(1800))) {
                     throw conflict("Chỉ có thể bắt đầu trong vòng 30 phút trước giờ hẹn.");
                 }
-                setStatus(appointmentId, visit, "CONFIRMED", "IN_PROGRESS");
-                String msg = "Lịch #" + appointmentId + " cho " + visit.petName() + " đã bắt đầu thực hiện (CONFIRMED → IN_PROGRESS).";
+                String fromStatus = visit.status();
+                db.sql("UPDATE appointments SET status='IN_PROGRESS' WHERE id=:id").param("id", appointmentId).update();
+                String msg = "Lịch #" + appointmentId + " cho " + visit.petName() + " đã bắt đầu thực hiện (" + fromStatus + " → IN_PROGRESS).";
                 events.recordAndDeliver(appointmentId, "appointment:" + appointmentId + ":STARTED", "STARTED", actorId,
-                        "Dịch vụ đang thực hiện", msg, msg, Map.of("fromStatus", "CONFIRMED", "toStatus", "IN_PROGRESS"));
+                        "Dịch vụ đang thực hiện", msg, msg, Map.of("fromStatus", fromStatus, "toStatus", "IN_PROGRESS"));
+            }
+            case COMPLETE_RETURN -> {
+                setStatus(appointmentId, visit, "COMPLETED", "RETURNED");
+                String msg = "Cửa hàng đã trả thú cưng " + visit.petName() + " cho lịch #" + appointmentId + " (COMPLETED → RETURNED).";
+                events.recordAndDeliver(appointmentId, "appointment:" + appointmentId + ":RETURNED", "RETURNED", actorId,
+                        "Đã trả thú cưng", msg, msg, Map.of("fromStatus", "COMPLETED", "toStatus", "RETURNED"));
             }
             case MOVE -> {
-                if (!List.of("PENDING", "CONFIRMED").contains(visit.status())) throw statusConflict();
+                if (!List.of("PENDING", "CONFIRMED", "RECEIVED").contains(visit.status())) throw statusConflict();
                 checkSlot(shopId, change.scheduledAt(), visit.minutes(), visit.openingMinutes(), appointmentId);
                 if (change.reason() == null || change.reason().isBlank()) throw invalid("Vui lòng nhập lý do đổi giờ.");
                 db.sql("UPDATE appointments SET proposed_at=:time,reschedule_reason=:reason,reschedule_status='PROPOSED' WHERE id=:id")
@@ -302,7 +324,7 @@ public class ShopAppointmentController {
                     outcome, user, "Phản hồi đổi giờ hẹn", msg, msg, Map.of("rescheduleStatus", outcome));
             return appointment(appointmentId);
         }
-        if ("IN_PROGRESS".equals(visit.status())) throw statusConflict();
+        if (List.of("RECEIVED", "IN_PROGRESS").contains(visit.status())) throw statusConflict();
         cancel(appointmentId, visit, change, "CANCELLED_BY_CUSTOMER");
         String reason = Objects.requireNonNullElse(change.reason(), "").strip();
         String msg = "Lịch #" + appointmentId + " cho " + visit.petName() + " đã được khách hủy. Lý do: " + reason + ".";
@@ -321,7 +343,7 @@ public class ShopAppointmentController {
     }
 
     private void cancel(UUID id, Visit visit, Change change, String status) {
-        if (!List.of("PENDING", "CONFIRMED", "IN_PROGRESS").contains(visit.status())) throw statusConflict();
+        if (!List.of("PENDING", "CONFIRMED", "RECEIVED", "IN_PROGRESS").contains(visit.status())) throw statusConflict();
         String reason = Objects.requireNonNullElse(change.reason(), "").strip();
         if (reason.isEmpty()) throw invalid("Vui lòng nhập lý do hủy lịch.");
         db.sql("""

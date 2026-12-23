@@ -3,7 +3,7 @@ import { bookingNotificationEvent } from '../../../features/booking/appointmentE
 import { appointmentSlot } from '../../../features/booking/shopBookingWorkflow'
 import useOwnerServerAppointments from '../../../features/booking/useOwnerServerAppointments'
 import { errorMessage } from '../../../features/shops/shopManagementApi'
-import { CalendarClock, CalendarDays, ChevronRight, CircleCheck, Download, MessageCircle, Search, X } from 'lucide-react'
+import { CalendarClock, CalendarDays, ChevronRight, CircleCheck, Download, MessageCircle, PackageCheck, Search, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AuthLayout } from '../../shared/layout/AuthLayout'
@@ -24,8 +24,20 @@ import ShopBookingDayPicker from './ShopBookingDayPicker'
 import styles from './ShopBooking.module.css'
 import detailStyles from './ShopBookingDetails.module.css'
 
-const tabs = ['Tất cả', 'Sắp tới', 'Chờ xác nhận', 'Đang thực hiện', 'Đã hoàn thành', 'Đã hủy', 'Đã hết hạn', 'Vắng mặt'] as const
+const tabs = [
+  'Tất cả',
+  'Sắp tới',
+  'Chờ xác nhận',
+  'Đã tiếp nhận',
+  'Đang thực hiện',
+  'Đã hoàn thành',
+  'Đã trả thú cưng',
+  'Đã hủy',
+  'Đã hết hạn',
+  'Vắng mặt',
+] as const
 const pageSize = 10
+
 function exportAppointments(items: ShopAppointment[]) {
   const cell = (value: string | number) => {
     const text = String(value)
@@ -134,7 +146,9 @@ export default function ShopBooking({ requestedId }: { requestedId: string | nul
         } else {
           if (patch.care || patch.health) record = await saveAppointmentResult(record, patch)
           if (patch.status === 'Đã xác nhận') record = await changeOwnerAppointment(record, { type: 'confirm' })
+          if (patch.status === 'Đã tiếp nhận') record = await changeOwnerAppointment(record, { type: 'receive' })
           if (patch.status === 'Đang thực hiện') record = await changeOwnerAppointment(record, { type: 'start' })
+          if (patch.status === 'Đã trả thú cưng') record = await changeOwnerAppointment(record, { type: 'complete_return' })
           if (patch.status === 'Đã hủy') record = await changeOwnerAppointment(record, {
             type: 'cancel', details: { reason: patch.cancellationReason ?? '' },
           })
@@ -206,7 +220,7 @@ export default function ShopBooking({ requestedId }: { requestedId: string | nul
           <div className="overflow-hidden rounded-hero border border-auth-line">
             <Link to={shopBookingChatPath(menuItem)} className={`${styles.menuAction} text-cocoa`} onClick={() => setMenuId(undefined)}><MessageCircle size={19} aria-hidden="true" />Nhắn khách</Link>
             {getShopBookingActions(menuItem.status).secondary.map(({ type, label }) => <button type="button" key={type} className={`${styles.menuAction} ${type === 'cancel' ? 'text-booking-danger' : 'text-cocoa'}`} onClick={() => openAction(menuItem, type)}>
-              {type === 'change' ? <CalendarClock size={19} aria-hidden="true" /> : <X size={19} aria-hidden="true" />}{label}
+              {type === 'change' ? <CalendarClock size={19} aria-hidden="true" /> : type === 'cancel' ? <X size={19} aria-hidden="true" /> : <PackageCheck size={19} aria-hidden="true" />}{label}
             </button>)}
           </div>
         </div>

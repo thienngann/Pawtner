@@ -1,7 +1,7 @@
 import { changeOwnerAppointment, saveAppointmentResult } from '../../features/booking/appointmentApi'
 import { bookingNotificationEvent } from '../../features/booking/appointmentEvents'
 import useOwnerServerAppointments from '../../features/booking/useOwnerServerAppointments'
-import { CalendarDays, Check, ChevronLeft, ChevronRight, ClipboardCheck, Download, Play, X } from 'lucide-react'
+import { CalendarDays, Check, ChevronLeft, ChevronRight, ClipboardCheck, Download, PackageCheck, Play, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { ShopAppointment } from '../../features/booking/shopBookingData'
@@ -20,8 +20,10 @@ const statusFilters = {
   all: 'Tất cả',
   pending: 'Chờ xác nhận',
   confirmed: 'Đã xác nhận',
+  received: 'Đã tiếp nhận',
   active: 'Đang thực hiện',
   complete: 'Hoàn thành',
+  returned: 'Đã trả thú cưng',
   cancelled: 'Đã hủy',
   expired: 'Đã hết hạn',
   no_show: 'Vắng mặt',
@@ -30,12 +32,33 @@ type StatusFilter = keyof typeof statusFilters
 const pageSize = 10
 type TableFilters = { code: string; day: string; customer: string; pet: string; service: string }
 const emptyFilters: TableFilters = { code: '', day: '', customer: '', pet: '', service: '' }
-const labels: Record<BookingMode, string> = { confirm: 'Xác nhận', start: 'Bắt đầu', finish: 'Hoàn tất', move: 'Đổi lịch', cancel: 'Hủy lịch' }
-const messages: Record<AppointmentAction['type'], string> = {
-  confirm: 'Đã xác nhận lịch hẹn.', start: 'Đã bắt đầu dịch vụ.', finish: 'Đã hoàn tất lịch hẹn.',
-  cancel: 'Đã hủy lịch hẹn.', move: 'Đã cập nhật lịch hẹn.',
+const labels: Record<BookingMode, string> = {
+  confirm: 'Xác nhận',
+  receive: 'Tiếp nhận',
+  start: 'Bắt đầu',
+  finish: 'Hoàn tất',
+  complete_return: 'Đã trả thú cưng',
+  move: 'Đổi lịch',
+  cancel: 'Hủy lịch',
 }
-const actionIcons = { confirm: Check, start: Play, finish: ClipboardCheck, move: CalendarDays, cancel: X }
+const messages: Record<AppointmentAction['type'], string> = {
+  confirm: 'Đã xác nhận lịch hẹn.',
+  receive: 'Đã tiếp nhận thú cưng.',
+  start: 'Đã bắt đầu dịch vụ.',
+  finish: 'Đã hoàn tất lịch hẹn.',
+  complete_return: 'Đã xác nhận trả thú cưng.',
+  cancel: 'Đã hủy lịch hẹn.',
+  move: 'Đã cập nhật lịch hẹn.',
+}
+const actionIcons = {
+  confirm: Check,
+  receive: PackageCheck,
+  start: Play,
+  finish: ClipboardCheck,
+  complete_return: PackageCheck,
+  move: CalendarDays,
+  cancel: X,
+}
 function appointmentSortKey(date: string) {
   const slot = appointmentSlot(date)
   return slot ? `${slot.day} ${slot.time}` : ''
@@ -44,8 +67,10 @@ function appointmentSortKey(date: string) {
 function RowActions({ item, open }: { item: ShopAppointment; open: (mode: BookingMode) => void }) {
   let modes: BookingMode[] = []
   if (item.status === 'Chờ xác nhận') modes = ['confirm', 'move', 'cancel']
-  if (item.status === 'Đã xác nhận') modes = ['start', 'move', 'cancel']
+  if (item.status === 'Đã xác nhận') modes = ['receive', 'start', 'move', 'cancel']
+  if (item.status === 'Đã tiếp nhận') modes = ['start', 'move', 'cancel']
   if (item.status === 'Đang thực hiện') modes = ['finish', 'cancel']
+  if (item.status === 'Hoàn thành') modes = ['complete_return']
   return <div className="owner-row-actions">{modes.map((mode) => {
     const Icon = actionIcons[mode]
     return <button key={mode} type="button" data-mode={mode} aria-label={`${labels[mode]} · ${item.pet}`} onClick={() => open(mode)}><Icon size={17} /><span>{labels[mode]}</span></button>
@@ -176,6 +201,7 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
         }
         setFilters(emptyFilters)
         if (label === 'Chờ xác nhận') changeStatus('pending')
+        else if (label === 'Đã tiếp nhận') changeStatus('received')
         else if (label === 'Đang thực hiện') changeStatus('active')
         else if (label === 'Đã hoàn thành') changeStatus('complete')
       }
@@ -222,7 +248,6 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
       <footer className="owner-booking-list-heading"><p className="owner-muted">Hiển thị {visible.length ? (displayedPage - 1) * pageSize + 1 : 0}–{Math.min(displayedPage * pageSize, visible.length)} / {visible.length} lịch hẹn</p><div className="owner-actions"><span className="text-xs owner-muted mr-2">{pageSize} dòng / trang</span><button className="owner-booking-page-btn" type="button" aria-label="Trang trước" disabled={displayedPage <= 1} onClick={() => setPage(displayedPage - 1)}><ChevronLeft size={15} /></button>{Array.from({ length: pages }, (_, i) => i + 1).map((p) => (<button key={p} type="button" className="owner-booking-page-btn" data-active={p === displayedPage || undefined} onClick={() => setPage(p)}>{p}</button>))}<button className="owner-booking-page-btn" type="button" aria-label="Trang sau" disabled={displayedPage >= pages} onClick={() => setPage(displayedPage + 1)}><ChevronRight size={15} /></button></div></footer>
     </section>
     {appointment && <OwnerPetRecord item={appointment} onClose={() => showRecord()} onSave={(patch, message) => saveRecord(appointment.id, patch, message)} notice={notice} />}
-    {dialog && dialogItem && <AppointmentDialog key={`${dialog.id}-${dialog.mode}`} mode={dialog.mode} item={dialogItem} items={items} error={error} busy={busy} weeklyHours={server.records?.some(({ id }) => id === dialogItem.id) ? server.hours : undefined} close={() => { setDialog(undefined); setError('') }} apply={(action) => { save(dialog.id, action) }} editRecord={() => { showRecord(dialog.id); setDialog(undefined) }} />}
-
+    {dialog && dialogItem && <AppointmentDialog key={`${dialog.id}-${dialog.mode}`} mode={dialog.mode} item={dialogItem} items={items} error={error} busy={busy} weeklyHours={server.records?.some(({ id }) => id === dialogItem.id) ? server.hours : undefined} close={() => { setDialog(undefined); setError('') }} apply={(action) => { void save(dialog.id, action) }} editRecord={() => { showRecord(dialog.id); setDialog(undefined) }} />}
   </main>
 }
