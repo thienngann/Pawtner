@@ -8,7 +8,7 @@ import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import Button from '../../../shared/ui/Button'
 import ShopBookingTimePicker from '../booking/ShopBookingTimePicker'
 import { placeTypes } from '../../../features/places/mapPlaces'
-import { shopInformation, shopWeekdays } from '../../../features/profile/shop/shopProfileData'
+import { readShopClosures, saveShopClosures, shopInformation, shopWeekdays, type ShopClosure } from '../../../features/profile/shop/shopProfileData'
 import { findPendingShopUpdate, saveOwnedShop } from '../../../features/profile/shop/ownedShop'
 import ShopLocationPicker from '../../../features/places/ShopLocationPicker'
 import type { Coordinates, OwnedShop, ShopHours, ShopRegistration, ShopRegistrationDetails } from '../../../features/profile/shop/shopRegistration'
@@ -31,12 +31,13 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
   const desktopRegistration = useDesktopViewport() && Boolean(onRegister)
   const pending = findPendingShopUpdate(profile)
   const [draft] = useState(() => ({
-    name: '', phone: '', address: '', category: shopInformation.category, opensAt: shopInformation.opensAt,
+    name: '', username: '', phone: '', address: '', category: shopInformation.category, opensAt: shopInformation.opensAt,
     closesAt: shopInformation.closesAt, lat: null as number | null, lng: null as number | null,
     description: '', email: '', ...profile?.shop, ...profile?.hours, ...pending?.proposed, ...previousRegistration?.details,
   }))
   const [location, setLocation] = useState<Coordinates | undefined>(() => draft.lat == null || draft.lng == null ? undefined : { lat: draft.lat, lng: draft.lng })
   const [name, setName] = useState(draft.name)
+  const [username, setUsername] = useState(draft.username ?? '')
   const [phone, setPhone] = useState(draft.phone ?? '')
   const [category, setCategory] = useState(draft.category)
   const [address, setAddress] = useState(draft.address)
@@ -53,6 +54,14 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const closureScopeId = profile?.shop.id ?? 'pending-registration'
+  const [closures, setClosures] = useState<ShopClosure[]>(() => readShopClosures(closureScopeId))
+  const [closureMode, setClosureMode] = useState<'days' | 'from-now'>('days')
+  const [closureStartDate, setClosureStartDate] = useState('')
+  const [closureEndDate, setClosureEndDate] = useState('')
+  const [closureEndAt, setClosureEndAt] = useState('')
+  const [closureReason, setClosureReason] = useState('')
+  const [closureError, setClosureError] = useState('')
   const fullWidthSubmit = !desktop && !onRegister
   const locationChanged = (location?.lat ?? null) !== savedDraft.lat || (location?.lng ?? null) !== savedDraft.lng
   const importantChanged = locationChanged || name.trim() !== savedDraft.name || category.trim() !== savedDraft.category || address.trim() !== savedDraft.address
@@ -88,7 +97,8 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
     }
     const selected = form.get('business-license')
     const license = selected instanceof File && selected.size ? selected : undefined
-    if ((onRegister && !license) || (license && (!licenseTypes.includes(license.type) || license.size > maxLicenseSize))) {
+    const licenseRequired = Boolean(onRegister && !previousRegistration)
+    if ((licenseRequired && !license) || (license && (!licenseTypes.includes(license.type) || license.size > maxLicenseSize))) {
       setError('Chọn giấy phép dạng PDF, JPG hoặc PNG, tối đa 5 MB.')
       return
     }
@@ -103,25 +113,33 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
     }
     setBusy(true)
     try {
-      if (onRegister && license && location) {
-        await onRegister({ ...fields, ...location, phone: direct.phone, email: direct.email, description: direct.description, ...hours }, license)
+      if (onRegister && (license || previousRegistration) && location) {
+        await onRegister({ ...fields, ...location, phone: direct.phone, email: direct.email, description: direct.description, ...hours }, license as File)
       } else if (profile) {
         const hoursChanged = schedule !== savedSchedule
+        const normalizedUsername = username.trim().toLowerCase()
+        const usernameChanged = normalizedUsername !== (savedDraft.username ?? '').toLowerCase()
+        if (usernameChanged && !/^[a-z0-9._]{3,30}$/.test(normalizedUsername)) {
+          setError('User ID cửa hàng chỉ gồm chữ thường a-z, số 0-9, dấu chấm hoặc gạch dưới (3–30 ký tự).')
+          return
+        }
         const phone = direct.phone !== (savedDraft.phone ?? '') ? direct.phone : undefined
         const email = direct.email !== (savedDraft.email ?? '') ? direct.email : undefined
         const description = direct.description !== (savedDraft.description ?? '') ? direct.description : undefined
-        const directChanged = hoursChanged || phone !== undefined || email !== undefined || description !== undefined
+        const directChanged = usernameChanged || hoursChanged || phone !== undefined || email !== undefined || description !== undefined
         if (!directChanged && !importantChanged && !license) {
           setStatus('Không có thay đổi mới để lưu.')
           return
         }
         const saved = await saveOwnedShop(profile.shop.id, {
-          direct: directChanged ? { phone, email, description, hours: hoursChanged && !daily ? hours : undefined,
+          direct: directChanged ? { username: usernameChanged ? normalizedUsername : undefined, phone, email, description,
+            hours: hoursChanged && !daily ? hours : undefined,
             weeklyHours: hoursChanged && daily ? dailyHours : undefined } : undefined,
           important: importantChanged && location ? { ...fields, ...location } : undefined,
           pendingId: pending?.id,
         }, license)
-        setSavedDraft({ ...savedDraft, ...fields, phone: direct.phone, email: direct.email,
+        setUsername(saved.shop.username)
+        setSavedDraft({ ...savedDraft, ...fields, username: saved.shop.username, phone: direct.phone, email: direct.email,
           description: direct.description, ...hours, lat: location?.lat ?? null, lng: location?.lng ?? null })
         setSavedSchedule(schedule)
         if (licenseInput) licenseInput.value = ''
@@ -142,7 +160,7 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
       <h3 className="text-sm font-bold">Giấy phép kinh doanh</h3>
       <label className="grid gap-2 text-xs font-bold">
         {onRegister ? 'Tải giấy phép kinh doanh *' : 'Đề xuất thay giấy phép kinh doanh'}
-        <input type="file" name="business-license" form={formId} accept={licenseTypes.join(',')} aria-describedby="shop-license-hint" required={Boolean(onRegister)}
+        <input type="file" name="business-license" form={formId} accept={licenseTypes.join(',')} aria-describedby="shop-license-hint" required={Boolean(onRegister && !previousRegistration)}
           onChange={(event) => { setHasLicense(Boolean(event.currentTarget.files?.[0]?.size)); setError('') }}
           className="w-full rounded-field border border-auth-line p-2 font-medium file:mr-2 file:rounded-pill file:border-0 file:bg-auth-cream file:px-3 file:py-1.5 file:font-bold file:text-cocoa focus-visible:outline-amber" />
       </label>
@@ -167,13 +185,27 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
 
         <div className={`space-y-4 [&>div]:flex-row [&>div]:items-center [&>div>label]:w-24 [&>div>label]:shrink-0 [&>div>label]:text-xs [&_input]:min-w-0 ${onRegister ? 'owner-registration-contact' : ''}`}>
           <FormField id="shop-name" name="name" label="Tên Shop" value={name} onChange={(event) => setName(event.target.value)} className={inputClass} maxLength={150} required />
+          {profile && (
+            <FormField id="shop-username" name="username" label="User ID" value={username} onChange={(event) => setUsername(event.target.value.toLowerCase())}
+              className={inputClass} maxLength={30} placeholder="vd: petcarepawpaw"
+              hint="Chữ thường a-z, số 0-9, dấu chấm hoặc gạch dưới (3–30 ký tự)." required />
+          )}
           <FormField id="shop-phone" name="phone" type="tel" label="Số điện thoại" value={phone} onChange={(event) => setPhone(event.target.value)} className={inputClass} required />
           <FormField id="shop-email" name="email" type="email" label="Email liên hệ" defaultValue={draft.email ?? ''} className={inputClass} maxLength={254} required={false} />
 
           <FormSelect id="shop-category" name="category" label="Loại hình" inline required={false} className={inputClass}
             labelClassName="!w-20" popoverMinWidth={260}
             value={category} onChange={(value) => { setCategory(value); setStatus(''); setError('') }}
-            options={[...new Set([shopInformation.category, ...placeTypes, draft.category])].map((entry) => ({ value: entry, label: entry }))} />
+            options={[...new Set([
+              shopInformation.category,
+              ...placeTypes,
+              'Spa & Grooming',
+              'Pet coffee',
+              'Huấn luyện thú cưng',
+              'Cứu hộ & nhận nuôi',
+              'Phụ kiện & thức ăn thú cưng',
+              draft.category,
+            ])].map((entry) => ({ value: entry, label: entry }))} />
         </div>
 
         {'description' in draft && (
@@ -186,14 +218,14 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
 
         <fieldset className="space-y-2">
           <legend className="mb-2 text-xs font-bold">Giờ mở cửa *</legend>
-          {profile && <label className="flex items-center gap-2 text-xs">
+          <label className="flex items-center gap-2 text-xs">
             <input type="checkbox" checked={daily} onChange={(event) => {
               if (event.currentTarget.checked && !dailyHours.some((entry) => entry.opensAt !== dailyHours[0].opensAt || entry.closesAt !== dailyHours[0].closesAt)) {
                 setDailyHours(shopWeekdays.map(() => hours))
               }
               setDaily(event.currentTarget.checked)
-            }} /> Giờ hoạt động theo ngày
-          </label>}
+            }} /> Giờ hoạt động theo từng ngày trong tuần
+          </label>
           {daily ? dailyHours.map((entry, index) => <fieldset key={shopWeekdays[index]} className="grid grid-cols-2 gap-2">
             <legend className="text-xs font-bold">{shopWeekdays[index]}</legend>
             {(['opensAt', 'closesAt'] as const).map((field) => <label key={field} className="grid gap-1 text-xs">
@@ -219,6 +251,134 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
         </fieldset>
 
         <ShopLocationPicker address={address} location={location} onChange={(value, point) => { setAddress(value); setLocation(point) }} />
+
+        {profile && !onRegister && (
+        <fieldset className="space-y-3 rounded-field border border-auth-line bg-post-cream/30 p-3.5">
+          <legend className="px-1 text-xs font-bold">Lịch nghỉ cửa hàng</legend>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => { setClosureMode('days'); setClosureError('') }}
+              className={`rounded-pill px-3 py-1.5 text-xs font-bold ${closureMode === 'days' ? 'bg-amber text-white' : 'bg-white text-cocoa border border-auth-line'}`}
+            >
+              Nghỉ theo ngày (1 hoặc nhiều ngày)
+            </button>
+            <button
+              type="button"
+              onClick={() => { setClosureMode('from-now'); setClosureError('') }}
+              className={`rounded-pill px-3 py-1.5 text-xs font-bold ${closureMode === 'from-now' ? 'bg-amber text-white' : 'bg-white text-cocoa border border-auth-line'}`}
+            >
+              Nghỉ từ bây giờ đến tương lai
+            </button>
+          </div>
+
+          {closureMode === 'days' ? (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <label className="grid gap-1 text-xs font-bold">
+                Từ ngày
+                <input
+                  type="date"
+                  min={new Date().toISOString().slice(0, 10)}
+                  value={closureStartDate}
+                  onChange={(e) => { setClosureStartDate(e.target.value); setClosureError('') }}
+                  className={formControlClass}
+                />
+              </label>
+              <label className="grid gap-1 text-xs font-bold">
+                Đến ngày (bằng Từ ngày nếu nghỉ 1 ngày)
+                <input
+                  type="date"
+                  min={closureStartDate || new Date().toISOString().slice(0, 10)}
+                  value={closureEndDate}
+                  onChange={(e) => { setClosureEndDate(e.target.value); setClosureError('') }}
+                  className={formControlClass}
+                />
+              </label>
+            </div>
+          ) : (
+            <label className="grid gap-1 text-xs font-bold">
+              Nghỉ từ bây giờ đến thời điểm
+              <input
+                type="datetime-local"
+                min={new Date().toISOString().slice(0, 16)}
+                value={closureEndAt}
+                onChange={(e) => { setClosureEndAt(e.target.value); setClosureError('') }}
+                className={formControlClass}
+              />
+            </label>
+          )}
+
+          <label className="grid gap-1 text-xs font-bold">
+            Lý do nghỉ (không bắt buộc)
+            <input
+              type="text"
+              value={closureReason}
+              onChange={(e) => setClosureReason(e.target.value)}
+              placeholder="Ví dụ: Nghỉ lễ, bảo trì cửa hàng..."
+              className={formControlClass}
+            />
+          </label>
+
+          {closureError && <p role="alert" className="text-xs font-semibold text-booking-danger">{closureError}</p>}
+
+          <button
+            type="button"
+            onClick={() => {
+              const today = new Date().toISOString().slice(0, 10)
+              let nextItem: ShopClosure | undefined
+              if (closureMode === 'days') {
+                if (!closureStartDate) { setClosureError('Chọn ngày bắt đầu nghỉ.'); return }
+                const end = closureEndDate || closureStartDate
+                if (closureStartDate < today) { setClosureError('Ngày nghỉ phải từ hôm nay trở đi.'); return }
+                if (end < closureStartDate) { setClosureError('Ngày kết thúc phải từ ngày bắt đầu trở đi.'); return }
+                nextItem = { id: `${Date.now()}`, mode: 'days', startDate: closureStartDate, endDate: end, reason: closureReason.trim() || undefined }
+              } else {
+                if (!closureEndAt) { setClosureError('Chọn thời điểm kết thúc nghỉ.'); return }
+                if (new Date(closureEndAt).getTime() <= Date.now()) { setClosureError('Thời điểm kết thúc phải ở tương lai.'); return }
+                nextItem = { id: `${Date.now()}`, mode: 'from-now', startAt: new Date().toISOString(), endAt: closureEndAt, reason: closureReason.trim() || undefined }
+              }
+              const updated = [...closures, nextItem]
+              setClosures(updated)
+              saveShopClosures(closureScopeId, updated)
+              setClosureStartDate('')
+              setClosureEndDate('')
+              setClosureEndAt('')
+              setClosureReason('')
+              setClosureError('')
+            }}
+            className="inline-flex items-center rounded-pill bg-amber px-3.5 py-1.5 text-xs font-bold text-white"
+          >
+            Thêm lịch nghỉ
+          </button>
+
+          {closures.length > 0 && (
+            <ul className="space-y-1.5 pt-1 text-xs">
+              {closures.map((item) => (
+                <li key={item.id} className="flex items-center justify-between gap-2 rounded-field border border-auth-line bg-white px-3 py-2">
+                  <span>
+                    {item.mode === 'days'
+                      ? (item.startDate === item.endDate ? `Nghỉ ngày ${item.startDate}` : `Nghỉ từ ${item.startDate} đến ${item.endDate}`)
+                      : `Nghỉ từ bây giờ đến ${item.endAt.replace('T', ' ')}`}
+                    {item.reason ? ` · ${item.reason}` : ''}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const updated = closures.filter((c) => c.id !== item.id)
+                      setClosures(updated)
+                      saveShopClosures(closureScopeId, updated)
+                    }}
+                    className="shrink-0 font-bold text-booking-danger"
+                  >
+                    Xóa
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </fieldset>
+        )}
+
         {!desktopRegistration && licenseField}
         {profile && <p className="text-xs leading-[17px] text-settings-copy">Tên, loại hình, địa chỉ, vị trí và giấy phép cần được xét duyệt. Điện thoại, email, mô tả, giờ mở cửa và ảnh cập nhật ngay.</p>}
         {pending && <p className="text-xs font-bold text-cocoa">Có yêu cầu đang chờ duyệt. Lưu thay đổi các trường cần duyệt sẽ thay thế yêu cầu đang chờ.</p>}

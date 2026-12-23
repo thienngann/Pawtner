@@ -1,6 +1,6 @@
 import { jsonRequest, ownerShopPath, shopJson } from '../shops/shopManagementApi'
 import { notifyAppointmentsChanged } from './appointmentEvents'
-import type { Appointment, AppointmentDetails } from './bookingTypes'
+import type { AppointmentDetails } from './bookingTypes'
 import type { BookingItem } from './scheduledAppointments'
 import type { HealthDraft, ShopAppointment } from './shopBookingData'
 import type { AppointmentAction } from './shopBookingWorkflow'
@@ -23,21 +23,23 @@ export type ServerAppointment = {
   status: string
   scheduledAt: string
   cancellation: AppointmentDetails['cancellation'] | null
+  totalPrice: number | null
+  priceKnown: boolean
   services: { id: string; name: string; price: number | null; durationMinutes: number | null }[]
   reviewId: string | null
   rating: number | null
   result: CareResult | null
   customerId: string
   rescheduleReason: string | null
+  proposedAt: string | null
+  rescheduleStatus: 'PROPOSED' | 'ACCEPTED' | 'DECLINED' | null
 }
 
 const mine = '/me/appointments'
 const zone = 'Asia/Ho_Chi_Minh'
 const date = new Intl.DateTimeFormat('en-GB', { timeZone: zone })
 const hour = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-const statuses: Partial<Record<string, Appointment['status']>> = {
-  PENDING: 'Chờ xác nhận', CONFIRMED: 'Đã xác nhận', IN_PROGRESS: 'Đang thực hiện', COMPLETED: 'Hoàn thành',
-}
+import { appointmentStatus } from './appointmentStatus'
 
 export type RemotePetProfile = {
   id: string
@@ -57,6 +59,16 @@ export const serverTime = (day: string, time: string) => `${day}T${time}:00+07:0
 export const getMyAppointments = (signal?: AbortSignal) => shopJson<ServerAppointment[]>(mine, { signal })
 export const getOwnerAppointments = (shopId: string, signal?: AbortSignal) =>
   shopJson<ServerAppointment[]>(`${ownerShopPath(shopId)}/appointments`, { signal })
+export type BusySlot = { start: string; end: string }
+export const getBusySlots = (shopId: string, day: string, signal: AbortSignal) =>
+  shopJson<BusySlot[]>(`/shops/${encodeURIComponent(shopId)}/busy-slots?from=${day}&to=${day}`, { signal })
+export const getOwnerAppointmentDetail = (shopId: string, id: string, signal?: AbortSignal) =>
+  shopJson<ServerAppointment>(`${ownerShopPath(shopId)}/appointments/${encodeURIComponent(id)}`, { signal })
+export const respondToMove = async (id: string, action: 'ACCEPT_MOVE' | 'DECLINE_MOVE') => {
+  const updated = await shopJson<ServerAppointment>(`${mine}/${encodeURIComponent(id)}`, jsonRequest('PATCH', { action }))
+  notifyAppointmentsChanged()
+  return updated
+}
 export const getBookingPets = (signal: AbortSignal) => shopJson<{ id: string; name: string }[]>('/me/pets', { signal })
 export const getMyPetProfiles = (signal?: AbortSignal) => shopJson<RemotePetProfile[]>('/me/pets', { signal })
 export const bookAppointment = async (input: {
@@ -78,7 +90,7 @@ export const saveAppointmentReview = (record: ServerAppointment, review: ReviewF
 function serviceDetails(record: ServerAppointment) {
   const service = record.services.map(({ name }) => name).join(' · ')
   const services = record.services.map(({ name, price, durationMinutes }) => ({ name, price, duration: durationMinutes ?? 0 }))
-  const price = services.some((item) => item.price === null) ? null : services.reduce((sum, item) => sum + (item.price ?? 0), 0)
+  const price = record.priceKnown ? record.totalPrice : null
   const duration = record.services.some((item) => item.durationMinutes === null) ? undefined : services.reduce((sum, item) => sum + item.duration, 0)
   return { service, services, price, duration }
 }
@@ -90,7 +102,7 @@ export function customerBookingItem(record: ServerAppointment): BookingItem {
     id: record.id, shopId: record.shopId, shop: record.shop, pet: record.pet, address: record.address ?? undefined,
     photo: record.photo ?? groomingPhoto, date: `${hour.format(time)} • ${date.format(time)}`,
     service: details.service, services: details.services, servicePrice: details.price,
-    status: statuses[record.status] ?? 'Đã hủy', ownerDetails: { cancellation: record.cancellation ?? undefined },
+    status: appointmentStatus(record.status), ownerDetails: { cancellation: record.cancellation ?? undefined },
   }
 }
 
@@ -102,8 +114,9 @@ export function ownerBookingItem(record: ServerAppointment): ShopAppointment {
     id: record.id, customer: record.customer, pet: record.pet, phone: record.phone ?? undefined, notes: record.notes ?? undefined,
     conversationId: `shop:${record.shopId}:${record.customerId}`, date: `${date.format(time)} - ${hour.format(time)}`, service: details.service,
     services: details.services, price: details.price ?? undefined, duration: details.duration,
-    status: statuses[record.status] ?? 'Đã hủy', details: { cancellation: record.cancellation ?? undefined },
+    status: appointmentStatus(record.status), details: { cancellation: record.cancellation ?? undefined },
     cancellationReason: record.cancellation?.reason, rescheduleReason: record.rescheduleReason ?? undefined,
+    proposedAt: record.proposedAt ?? undefined, rescheduleStatus: record.rescheduleStatus ?? undefined,
     weight: result?.weight, health: result?.health ?? undefined,
     care: result ? { weight: result.weight ?? '', condition: result.findings ?? '', performed: result.performed, notes: result.notes ?? '' } : undefined,
   }

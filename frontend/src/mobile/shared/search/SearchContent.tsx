@@ -1,6 +1,5 @@
 import { useSavedPlaces } from '../../../features/places/savedPlaces'
 import { PlaceSaveButton } from '../profile/SavedPlaceList'
-import ShopFinder from './ShopFinder'
 import PostFeedViewer from '../feed/PostFeedViewer'
 import { BookmarkPlus, Check, ChevronLeft, Funnel, Heart, Play, Search as SearchIcon, Star, UserRoundCheck, UserRoundPlus, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -268,7 +267,6 @@ export default function SearchContent({ desktop, autoFocus = false, panel = fals
   )
   const content = (
     <>
-      <div className="px-3.5 py-2"><ShopFinder initialName={draft.trim()} desktop={desktop} /></div>
       {query ? (
         <>
           {desktop && <h1 className="sr-only">Kết quả tìm kiếm cho {query}</h1>}
@@ -295,7 +293,7 @@ export default function SearchContent({ desktop, autoFocus = false, panel = fals
                       requestSent={user.requestSent}
                       alreadyFriend={user.isFriend}
                     >
-                      <span>{user.followerCount.toLocaleString('vi-VN')} Follower · {user.likesCount.toLocaleString('vi-VN')} Lượt thích</span>
+                      <span>{user.followerCount.toLocaleString('vi-VN')} Bạn bè · {user.likesCount.toLocaleString('vi-VN')} Lượt thích</span>
                     </ResultProfile>
                   ))}
                 </div>
@@ -307,7 +305,7 @@ export default function SearchContent({ desktop, autoFocus = false, panel = fals
                 <div className={desktop && !panel ? 'search-profile-list' : 'flex flex-col gap-2'}>
                   {matchingShops.map((shop) => (
                     <ResultProfile key={shop.id} desktop={desktop} name={shop.name} image={shop.imageUrl ?? (desktop ? searchShop : pawPrint)}
-                      usePlaceholder={!shop.imageUrl} to={shopProfilePath(shop.id)} shopId={shop.id}
+                      usePlaceholder={!shop.imageUrl} to={shopProfilePath((shop as { username?: string | null }).username || shop.id)} shopId={shop.id}
                       saved={savedPlaces.items && !savedPlaces.loading ? savedPlaces.items.some(item => item.shopId === shop.id) : undefined}
                       searchBackTo={`/search?${new URLSearchParams({ q: query })}`}>
                       {typeof shop.averageRating === 'number' && (

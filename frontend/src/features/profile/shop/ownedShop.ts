@@ -2,8 +2,9 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { getAuthSession, useAuthSession } from '../../auth/authSession'
 import { attachmentBody, shopRequest, type ImportantFields, type OwnedShop, type ShopHours } from './shopRegistration'
 import type { ShopPhoto } from './shopPhotos'
+import { selectOwnedShopId } from './ownedShopSelection'
 
-type State = { user: string; profiles?: OwnedShop[]; error?: string }
+type State = { user: string; profiles?: OwnedShop[]; error?: string; activeShopId?: string; activeProfile?: OwnedShop }
 let state: State | undefined
 let loading: { user: string; promise: Promise<void> } | undefined
 const listeners = new Set<() => void>()
@@ -12,9 +13,21 @@ const subscribe = (listener: () => void) => {
   return () => { listeners.delete(listener) }
 }
 const snapshot = () => state
+const selectionKey = (user: string) => `pawtner.activeShop.${user}`
+function storedShop(user: string) {
+  try { return sessionStorage.getItem(selectionKey(user)) ?? undefined } catch { return undefined }
+}
 const publish = (value: State) => {
-  state = value
+  const preferred = value.activeShopId ?? (state?.user === value.user ? state.activeShopId : undefined) ?? storedShop(value.user)
+  const activeShopId = selectOwnedShopId(value.profiles ?? [], preferred)
+  state = { ...value, activeShopId, activeProfile: value.profiles?.find(({ shop }) => shop.id === activeShopId) }
   for (const listener of listeners) listener()
+}
+
+export function setActiveOwnedShop(id: string) {
+  if (!state?.profiles?.some(({ shop }) => shop.id === id)) return
+  try { sessionStorage.setItem(selectionKey(state.user), id) } catch { /* Session storage may be unavailable. */ }
+  publish({ ...state, activeShopId: id })
 }
 
 export function refreshOwnedShops(user: string) {
@@ -51,7 +64,7 @@ export function ownerIdentity(profile: OwnedShop) {
 }
 
 export type ShopEdit = {
-  direct?: { phone?: string; description?: string; email?: string; hours?: ShopHours; weeklyHours?: ShopHours[] }
+  direct?: { username?: string; phone?: string; description?: string; email?: string; hours?: ShopHours; weeklyHours?: ShopHours[] }
   important?: ImportantFields
   pendingId?: string
   replacePhotos?: boolean

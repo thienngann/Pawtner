@@ -1,3 +1,4 @@
+import OwnedShopScope from '../features/profile/shop/OwnedShopScope'
 import AdminWorkspace from '../desktop/admin/AdminWorkspace'
 import { useEffect, useState } from 'react'
 import { refreshAuthSession, useAuthSession } from '../features/auth/authSession'
@@ -117,7 +118,9 @@ function AppRoutes() {
         <Route path="/login" element={<Login />} />
         <Route element={desktopOwner ? <DesktopOwnerLayout /> : undefined}>
           <Route path="/home/comments?" element={<Home insideOwnerLayout={desktopOwner} />} />
-          <Route path="/booking" element={<BookingRoute />} />
+          <Route element={owner && readPreference('shop-owner', false) ? <OwnedShopScope /> : undefined}>
+            <Route path="/booking" element={<BookingRoute />} />
+          </Route>
           <Route path="/chat" element={<Chat />}>
             <Route path=":conversationId" element={<></>}>
               <Route path="options" element={<></>} />
@@ -142,6 +145,7 @@ function AppRoutes() {
           <Route path={shopRegistrationPath} element={<ShopRegistrationPage />} />
         </Route>
         <Route element={!owner ? <Navigate to="/profile" replace /> : desktop && desktopOwner ? <DesktopOwnerLayout /> : undefined}>
+          <Route element={<OwnedShopScope />}>
           <Route path={ownShopProfilePath} element={desktop ? <OwnerShopProfile /> : <ShopProfile />} />
           <Route path={`${ownShopProfilePath}/friends`} element={desktop ? <OwnerShopProfile showFriends /> : <ShopProfile showFriends />} />
           <Route path={`${ownShopProfilePath}/friends/requests`} element={desktop ? <OwnerShopProfile showFriends /> : <ShopProfile showFriends />} />
@@ -164,6 +168,7 @@ function AppRoutes() {
             <Route path="privacy/blocked" element={<BlockedAccountsSettings shop />} />
             <Route path="report-history" element={<ReportHistorySettings shop />} />
             <Route path="help" element={<HelpCenter backTo={shopSettingsPath} />} />
+          </Route>
           </Route>
         </Route>
         <Route path={settingsPath} element={desktop ? <DesktopSettings /> : undefined}>

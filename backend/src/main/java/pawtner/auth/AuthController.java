@@ -25,12 +25,14 @@ import static pawtner.auth.SessionCurrentUserResolver.token;
 class AuthController {
     private final AuthService auth;
     private final PasswordRecoveryService recovery;
+    private final EmailChangeService emailChange;
     private final boolean secureCookie;
 
-    AuthController(AuthService auth, PasswordRecoveryService recovery,
+    AuthController(AuthService auth, PasswordRecoveryService recovery, EmailChangeService emailChange,
             @Value("${pawtner.auth.secure-cookie}") boolean secureCookie) {
         this.auth = auth;
         this.recovery = recovery;
+        this.emailChange = emailChange;
         this.secureCookie = secureCookie;
     }
 
@@ -86,6 +88,18 @@ class AuthController {
     ResponseEntity<Void> changePassword(HttpServletRequest request, @Valid @RequestBody ChangePassword body) {
         auth.changePassword(token(request), body.currentPassword(), body.password());
         return clearCookie(request);
+    }
+
+    @PostMapping("/auth/email/request")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    void requestEmailChange(HttpServletRequest request, @Valid @RequestBody EmailAddress body) {
+        emailChange.request(token(request), body.email());
+    }
+
+    @PutMapping("/auth/email")
+    ResponseEntity<EmailAddress> confirmEmailChange(HttpServletRequest request, @Valid @RequestBody Otp body) {
+        String updated = emailChange.confirm(token(request), body.email(), body.code());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new EmailAddress(updated));
     }
 
     @GetMapping("/admin/accounts")

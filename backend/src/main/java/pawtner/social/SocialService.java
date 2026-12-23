@@ -102,7 +102,7 @@ public class SocialService {
         int friendCount = visibleFriends(viewerId, targetId).size();
         return jdbc.sql("""
                 SELECT COALESCE(SUM(p.views), 0) AS views, COALESCE(SUM(p.likes), 0) AS likes
-                FROM posts p WHERE p.user_id = :targetId
+                FROM posts p WHERE p.user_id = :targetId AND p.shop_id IS NULL
                   AND (:own OR p.visibility = 'PUBLIC' OR (:friend AND p.visibility = 'FRIENDS_ONLY'))
                   AND
                 """ + ModerationVisibility.POST_NOT_HIDDEN_SQL)

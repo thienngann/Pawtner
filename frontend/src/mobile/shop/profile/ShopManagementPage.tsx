@@ -19,7 +19,7 @@ export default function ShopManagementPage() {
   const state = useOwnedShop()
   if (state?.error) return <div className="p-4"><p role="alert">{state.error}</p><Button onClick={() => void refreshOwnedShops(state.user)}>Thử lại</Button></div>
   if (!state?.profiles) return <p role="status" className="p-4">Đang tải cửa hàng…</p>
-  const profile = state.profiles[0]
+  const profile = state.activeProfile
   return profile ? <ShopManagementWorkspace key={profile.shop.id} profile={profile} /> : <Navigate to="/profile" replace />
 }
 

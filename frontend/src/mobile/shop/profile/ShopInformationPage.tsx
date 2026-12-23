@@ -25,7 +25,7 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
 export default function ShopInformationPage({ visitor = false }: { visitor?: boolean }) {
   const navigate = useNavigate()
   const state = useOwnedShop()
-  const owner = visitor ? undefined : state?.profiles?.[0]
+  const owner = visitor ? undefined : state?.activeProfile
   const shopInformation = owner ? { ...owner.shop, headline: 'Giới thiệu', pets: '' } : readPublishedShop()
   const [services] = useState(() => readShopServices().filter(({ active }) => active))
   const profilePath = visitor ? publicShopProfilePath : ownShopProfilePath

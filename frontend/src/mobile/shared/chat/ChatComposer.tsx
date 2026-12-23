@@ -31,15 +31,12 @@ export default function ChatComposer({ shopOwner, desktop, ready, busy, quotedAp
   const [attachments, setAttachments] = useState<LocalChatAttachment[]>([])
   const [error, setError] = useState('')
   const [pickerOpen, setPickerOpen] = useState(false)
+  const pickerVisible = pickerOpen && !busy
   const fileInput = useRef<HTMLInputElement>(null)
   const imageInput = useRef<HTMLInputElement>(null)
   const textInput = useRef<HTMLInputElement>(null)
   const pickerRef = useRef<HTMLDivElement>(null)
   const cursorPos = useRef<{ start: number; end: number }>({ start: 0, end: 0 })
-
-  useEffect(() => {
-    if (busy) setPickerOpen(false)
-  }, [busy])
 
   useEffect(() => {
     if (focusSeq) textInput.current?.focus()
@@ -179,7 +176,7 @@ export default function ChatComposer({ shopOwner, desktop, ready, busy, quotedAp
       )}
       {error && <p role="alert" className="break-words px-1 text-xs font-semibold text-booking-danger">{error}</p>}
 
-      {pickerOpen && !busy && (
+      {pickerVisible && !busy && (
         <div
           ref={pickerRef}
           role="dialog"

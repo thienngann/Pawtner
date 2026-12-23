@@ -22,47 +22,88 @@ function SavedPlaceCard({ place, onRemove, removing, desktop }: {
   const { shopId: id, name, category, imageUrl, averageRating: rating, reviewCount: reviews, address, openingHours: hours, phone, available } = place
   const title = name ?? 'Địa điểm không còn khả dụng'
   return (
-    <article className="overflow-hidden rounded-hero border border-auth-line bg-white text-ink lg:grid lg:h-full lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-5 lg:p-5">
-      <div className="lg:h-44">
-        {imageUrl ? <img src={imageUrl} alt="" className="aspect-square max-h-44 w-full rounded-field object-cover lg:aspect-auto lg:h-full lg:max-h-none" />
-          : <div className="grid h-36 place-items-center rounded-field bg-search-surface text-muted lg:h-full"><Pin size={28} aria-hidden="true" /></div>}
-      </div>
-      <div className="flex min-w-0 flex-col gap-3 px-3.5 pb-4 pt-3.5 lg:gap-2 lg:p-0">
-        <div className="flex items-start justify-between gap-2 lg:items-center">
-          <h3 className="text-lg font-bold leading-6 lg:text-xl">{available ? <Link to={shopDetailsPath(id)}>{title}</Link> : title}</h3>
-          {onRemove && <button type="button" aria-label={`Bỏ lưu ${title}`} onClick={onRemove} disabled={removing} className="grid size-8 shrink-0 place-items-center rounded-pill text-cocoa focus-visible:outline-amber disabled:opacity-50 lg:size-7">
-            <Heart size={22} className="lg:size-[18px]" fill="currentColor" aria-hidden="true" />
-          </button>}
+    <article className="flex h-full flex-col overflow-hidden rounded-hero border border-auth-line bg-white text-ink shadow-[0_6px_16px_rgb(77_21_0/4%)]">
+      <div className="flex gap-3.5 p-3.5 lg:gap-4 lg:p-4">
+        <div className="size-24 shrink-0 overflow-hidden rounded-field bg-search-surface lg:size-28">
+          {imageUrl ? (
+            <img src={imageUrl} alt="" className="size-full object-cover" />
+          ) : (
+            <div className="grid size-full place-items-center text-muted">
+              <Pin size={24} aria-hidden="true" />
+            </div>
+          )}
         </div>
-        {category && <p className="text-sm text-muted">{category}</p>}
-        {rating !== null && (
-          <div className="flex items-center gap-1.5 text-sm text-muted">
-            <span role="img" className="flex text-cocoa lg:text-amber" aria-label={`${rating} sao`}>
-              {[1, 2, 3, 4, 5].map((star) => <Star key={star} size={17} fill={star <= Math.round(rating) ? 'currentColor' : 'none'} aria-hidden="true" />)}
-            </span>
-            {reviews !== null && <span>({reviews})</span>}
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <h3 className="truncate text-base font-bold leading-snug lg:text-lg">
+                {available ? <Link to={shopDetailsPath(id)} className="hover:underline focus-visible:outline-amber">{title}</Link> : title}
+              </h3>
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                {category && (
+                  <span className="inline-flex rounded-pill bg-post-cream px-2 py-0.5 text-[11px] font-bold text-cocoa">
+                    {category}
+                  </span>
+                )}
+                {rating !== null && (
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted">
+                    <Star size={14} className="fill-amber text-amber" aria-hidden="true" />
+                    <span className="font-bold text-ink">{rating.toFixed(1)}</span>
+                    {reviews !== null && <span>({reviews})</span>}
+                  </span>
+                )}
+              </div>
+            </div>
+            {onRemove && (
+              <button
+                type="button"
+                aria-label={`Bỏ lưu ${title}`}
+                onClick={onRemove}
+                disabled={removing}
+                className="grid size-8 shrink-0 place-items-center rounded-pill text-cocoa transition hover:bg-auth-cream/60 focus-visible:outline-amber disabled:opacity-50"
+              >
+                <Heart size={19} fill="currentColor" aria-hidden="true" />
+              </button>
+            )}
           </div>
-        )}
-        {(address || hours || phone) && (
-          <ul className="mt-1 space-y-3 text-sm lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-x-3 lg:gap-y-1.5 lg:space-y-0 lg:font-medium lg:[&_svg]:size-4">
-            {address && <li className="lg:flex lg:items-start lg:gap-2"><Pin size={17} className="hidden shrink-0 text-cocoa lg:block" aria-hidden="true" />{address}</li>}
-            {hours && <li className="lg:flex lg:items-start lg:gap-2"><Clock size={17} className="hidden shrink-0 text-cocoa lg:block" aria-hidden="true" />{hours}</li>}
-            {phone && <li className="lg:col-span-2 lg:flex lg:items-center lg:gap-2"><Phone size={17} className="hidden shrink-0 text-cocoa lg:block" aria-hidden="true" /><a href={`tel:${phone}`}>{phone}</a></li>}
-          </ul>
-        )}
-        {available && <div className="contents lg:mt-auto lg:flex lg:flex-wrap lg:items-center lg:justify-between lg:gap-2 lg:pt-2">
+          {(address || hours || phone) && (
+            <ul className="mt-1 space-y-1.5 text-xs text-muted lg:text-[13px]">
+              {address && (
+                <li className="flex items-start gap-1.5">
+                  <Pin size={14} className="mt-0.5 shrink-0 text-cocoa" aria-hidden="true" />
+                  <span className="line-clamp-2">{address}</span>
+                </li>
+              )}
+              {hours && (
+                <li className="flex items-center gap-1.5">
+                  <Clock size={14} className="shrink-0 text-cocoa" aria-hidden="true" />
+                  <span>{hours}</span>
+                </li>
+              )}
+              {phone && (
+                <li className="flex items-center gap-1.5">
+                  <Phone size={14} className="shrink-0 text-cocoa" aria-hidden="true" />
+                  <a href={`tel:${phone}`} className="font-medium text-ink hover:underline">{phone}</a>
+                </li>
+              )}
+            </ul>
+          )}
+          {!available && <p className="mt-1 text-xs text-muted">Cửa hàng hiện không còn công khai.</p>}
+        </div>
+      </div>
+      {available && (
+        <footer className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-auth-line bg-post-cream/30 px-3.5 py-2.5 lg:px-4">
+          <Link to={`/map?place=${id}`} className="inline-flex items-center gap-1 text-xs font-bold text-cocoa hover:underline lg:text-sm">
+            Xem trên bản đồ <ChevronRight size={14} className="shrink-0" aria-hidden="true" />
+          </Link>
           <ShopVisitActions shop={{ id, acceptingBookings: Boolean(place.acceptingBookings) }} desktop={desktop} loadOnBook renderBookingButton={(props) => (
-            <div className="mt-1 grid grid-cols-2 gap-2 lg:order-2 lg:ml-auto lg:mt-0 lg:[&>button]:whitespace-nowrap">
-              <Button size="large" variant="outline" onClick={() => navigate(`/chat/${id}`)}>Liên hệ</Button>
-              <Button size="large" {...props} />
+            <div className="flex items-center gap-2">
+              <Button size="compact" variant="outline" className="px-3" onClick={() => navigate(`/chat/${id}`)}>Liên hệ</Button>
+              <Button size="compact" className="px-3" {...props} />
             </div>
           )} />
-          <Link to={`/map?place=${id}`} className="mt-1 flex items-center justify-end gap-1 text-right text-sm font-bold text-cocoa lg:order-1 lg:mt-0 lg:justify-self-start lg:text-left">
-            Xem địa điểm trên bản đồ <ChevronRight size={15} className="shrink-0" aria-hidden="true" />
-          </Link>
-        </div>}
-        {!available && <p className="text-sm text-muted">Cửa hàng hiện không còn công khai.</p>}
-      </div>
+        </footer>
+      )}
     </article>
   )
 }

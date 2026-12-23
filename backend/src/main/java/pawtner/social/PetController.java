@@ -15,6 +15,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.*;
 import pawtner.common.ApiException;
 
+/** Handles pet profile and social interactions such as follows and feed visibility. */
 @RestController("socialPetController")
 @RequestMapping("/api/pets")
 public class PetController {

@@ -9,7 +9,7 @@ import { SettingsCard, SettingsLayout } from './SettingsLayout'
 
 export default function ReportHistorySettings({ shop = false }: { shop?: boolean }) {
   const user = useAuthSession()?.user
-  const owned = useOwnedShop()?.profiles?.[0]
+  const owned = useOwnedShop()?.activeProfile
   const published = readPublishedShop()
   const profilePref = readPreference<{ name?: string; username?: string } | null>('profile', null)
   const email = (shop ? owned?.shop.email : undefined) || readAccountEmail() || (shop ? published.email : '')

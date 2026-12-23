@@ -92,7 +92,7 @@
 }
 .search-results-page .desktop-search-toolbar nav { flex: 1; align-self: stretch; gap: 18px; }
 .search-results-page .desktop-search-toolbar nav button { flex: 0 1 124px; min-width: 72px; gap: 10px; padding: 10px 6px 0; font-size: 14px; }
-.search-results-page .desktop-search-toolbar nav button span { width: 100%; height: 2.5px; border-radius: 0; }
+.search-results-page .desktop-search-toolbar nav button > span:last-child { width: 100%; height: 2.5px; border-radius: 0; }
 .search-results-page .desktop-search-results { margin-top: 14px; gap: 18px; }
 
 .search-profile-list {

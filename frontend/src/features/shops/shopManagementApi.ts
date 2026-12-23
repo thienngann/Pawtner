@@ -38,6 +38,7 @@ export type ShopAnalyticsOverview = {
   estimatedRevenue: number
   averageRating: number | null
   reviewCount: number
+  unpricedCount: number
 }
 
 export type ShopPeakHourStat = {
@@ -81,7 +82,7 @@ export type ShopInvoiceRecord = {
   customer: string
   pet: string
   service: string
-  subtotal: number
+  subtotal: number | null
 }
 
 export type ShopRecentAppointmentItem = {
@@ -91,7 +92,7 @@ export type ShopRecentAppointmentItem = {
   pet: string
   service: string
   status: string
-  amount: number
+  amount: number | null
 }
 
 export type ShopAnalyticsResponse = {
@@ -104,6 +105,9 @@ export type ShopAnalyticsResponse = {
   topPets: ShopPetTypeStat[]
   invoices: ShopInvoiceRecord[]
   recentAppointments: ShopRecentAppointmentItem[]
+  taxRate: number
+  taxAmount: number
+  grandTotal: number
 }
 
 export function getShopAnalytics(
@@ -120,7 +124,8 @@ export function getShopAnalytics(
 
 export type ServiceFields = {
   name: string
-  price: number
+  price: number | null
+  ignoreOpeningHours: boolean
   durationMinutes: number
   description: string
   category: string
@@ -150,3 +155,8 @@ export type ReviewPage = {
   hasMore: boolean
 }
 export type ShopReply = { reviewId: string; content: string; createdAt: string; updatedAt: string }
+
+export const getShopTaxRate = (shopId: string, signal?: AbortSignal) =>
+  shopJson<{ taxRate: number }>(`${ownerShopPath(shopId)}/tax-rate`, { signal })
+export const updateShopTaxRate = (shopId: string, taxRate: number) =>
+  shopJson<{ taxRate: number }>(`${ownerShopPath(shopId)}/tax-rate`, jsonRequest('PATCH', { taxRate }))

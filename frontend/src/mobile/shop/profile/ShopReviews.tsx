@@ -268,7 +268,7 @@ export function ReviewWithReply({ review, children }: { review: ShopReview; chil
 
 function OwnerReviews({ embedded }: { embedded: boolean }) {
   const state = useOwnedShop()
-  const shop = state?.profiles?.[0]?.shop
+  const shop = state?.activeProfile?.shop
   const content = state?.error ? <p role="alert">{state.error} <button type="button" onClick={() => void refreshOwnedShops(state.user)}>Thử lại</button></p>
     : shop ? <OwnerReviewDashboard key={shop.id} shopId={shop.id} shopName={shop.name} />
       : <p role="status">{state?.profiles ? 'Chưa có cửa hàng.' : 'Đang tải cửa hàng…'}</p>

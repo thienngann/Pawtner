@@ -80,7 +80,7 @@ export default function DesktopSidebar({ compact = false }: {
             <button key={label} ref={trigger} type="button" className="relative" onClick={() => {
               if (!notificationsOpen) retry()
               setActivePanel(notificationsOpen ? null : { kind: 'notifications', locationKey: location.key })
-            }} aria-haspopup="dialog" aria-expanded={notificationsOpen} aria-controls={notificationsOpen ? 'desktop-notifications' : undefined} aria-label={`Thông báo, ${unreadCount} chưa đọc`}>{content}{unreadCount > 0 && <small aria-hidden="true" className={isCompact ? 'absolute left-1/2 top-0.5 translate-x-0.5 rounded-full bg-amber px-1 text-[10px] leading-4 font-semibold text-white' : 'absolute right-0 top-1/2 -translate-y-1/2 rounded-full bg-amber px-1.5 text-xs text-white'}>{unreadCount}</small>}</button>
+            }} aria-haspopup="dialog" aria-expanded={notificationsOpen} aria-controls={notificationsOpen ? 'desktop-notifications' : undefined} aria-label={`Thông báo, ${unreadCount} chưa đọc`}>{content}{unreadCount > 0 && <small aria-hidden="true" className={badgeClass}>{unreadCount}</small>}</button>
           )
         })}
       </nav>

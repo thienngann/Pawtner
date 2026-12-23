@@ -4,8 +4,6 @@ import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { getShopHours, ownShopInformationPath, ownShopManagementPath, ownShopProfilePath, ownShopReviewsPath, publicShopInformationPath, publicShopLocationPath, publicShopProfilePath, publicShopReviewsPath, publicShopServicesPath, readPublishedShop, readShopServices, shopPlace, shopWeekdays } from '../../features/profile/shop/shopProfileData'
 import { shopAccountId, shopProfile } from '../../features/profile/shop/shopProfileData'
-import { readAccountEmail } from '../../features/profile/accountEmail'
-import { useAuthSession } from '../../features/auth/authSession'
 import { ownerIdentity, saveOwnedShopPhotos, shopPhotosFor, useOwnedShop } from '../../features/profile/shop/ownedShop'
 import { shopVideoGridItems, useShopProfileData } from '../../features/profile/shop/useShopProfileData'
 import type { OwnedShop } from '../../features/profile/shop/shopRegistration'
@@ -15,7 +13,7 @@ import { bookingShops } from '../../features/booking/bookingShops'
 import { accountId } from '../../features/profile/user/profileData'
 import { initialsFromName } from '../../features/profile/socialApi'
 import type { ShopDetails } from '../../features/shops/shopApi'
-import { shopDetailsPath, shopProfilePath } from '../../features/shops/shopApi'
+import { followShop, shopDetailsPath, shopProfilePath } from '../../features/shops/shopApi'
 import { isFollowingShop, toggleShopFollowing } from '../../features/shops/shopFollowing'
 import UnderlineTabs from '../../shared/layout/UnderlineTabs'
 import Button from '../../shared/ui/Button'
@@ -102,17 +100,15 @@ function ShopProfilePosts({ data }: { data: ReturnType<typeof useShopProfileData
   )
 }
 
-function OwnProfile({ showFriends, owned }: { showFriends: boolean; owned: OwnedShop }) {
+function OwnProfile({ owned }: { owned: OwnedShop }) {
   const navigate = useNavigate()
   const profile = ownerIdentity(owned)
-  const ownerId = useAuthSession()?.user.id
-  const data = useShopProfileData(ownerId)
-  const email = owned.shop.email || readAccountEmail()
+  const data = useShopProfileData(owned.shop.id)
   return (
     <main className="desktop-profile-main" aria-label="Hồ sơ cửa hàng">
       <div className="desktop-profile-summary">
-        <ProfileIdentity desktop profile={profile} subtitle={email}
-          friendsPath={`${ownShopProfilePath}/friends`} friendCount={data.friendCount} views={data.views} likes={data.likes} />
+        <ProfileIdentity desktop profile={profile} subtitle={`@${owned.shop.username}`}
+          friendCount={data.followerCount} statsLabel="Người theo dõi" views={data.views} likes={data.likes} />
         <div className="desktop-profile-actions">
           <ProfileShortcut icon={MapPin} title="Địa điểm đã lưu" to="/profile/saved-places" />
           <ProfileShortcut icon={Store} title="Thông tin cửa hàng" to={ownShopInformationPath} />
@@ -124,8 +120,6 @@ function OwnProfile({ showFriends, owned }: { showFriends: boolean; owned: Owned
         </div>
       </div>
       <ShopProfilePosts data={data} />
-      {showFriends && <Friends ownFriendsPath={`${ownShopProfilePath}/friends`}
-        desktopAccount={{ name: profile.name, email }} backTo={ownShopProfilePath} />}
     </main>
   )
 }
@@ -159,9 +153,9 @@ export default function OwnerShopProfile({ visitor = false, tab = 'videos', show
 }) {
   const state = useOwnedShop()
   if (visitor) return <PublicShopProfile key={apiShop?.id ?? place?.id} tab={tab} showFriends={showFriends} place={place} apiShop={apiShop} />
-  const profile = state?.profiles?.[0]
+  const profile = state?.activeProfile
   if (!profile) return <p role={state?.error ? 'alert' : 'status'} className="p-4">{state?.error ?? (state?.profiles ? 'Chưa có cửa hàng.' : 'Đang tải cửa hàng…')}</p>
-  if (tab === 'videos') return <OwnProfile showFriends={showFriends} owned={profile} />
+  if (tab === 'videos') return <OwnProfile owned={profile} />
   if (tab === 'photos' || tab === 'services') return <Navigate to={ownShopInformationPath} replace />
   return <OwnProfilePage tab={tab} profile={profile} />
 }
@@ -174,20 +168,31 @@ function PublicShopProfile({ tab, showFriends, place, apiShop }: {
   const profile = apiShop
     ? { name: apiShop.name, initials: initialsFromName(apiShop.name), image: apiShop.imageUrl || apiShop.photos[0], isShop: true }
     : place ? { ...bookingShops[place.id], image: place.photos[0], isShop: true } : { ...shopProfile, name: shop.name }
-  const subtitle = apiShop ? apiShop.address ?? apiShop.category ?? '' : place?.description ?? (shop.email || shopProfile.email)
+  const subtitle = apiShop ? `@${apiShop.username}` : place?.description ?? (shop.email || shopProfile.email)
   const profileId = apiShop || place ? accountId(profile.name) : shopAccountId
   const placeId = apiShop?.id ?? place?.id
   const shopId = placeId ?? shopPlace.id
-  const data = useShopProfileData(apiShop?.ownerId)
+  const data = useShopProfileData(apiShop?.id)
   const profilePath = placeId ? shopProfilePath(placeId) : publicShopProfilePath
-  const [following, setFollowing] = useState(() => isFollowingShop(shopId))
+  const [followState, setFollowState] = useState<{ shopId: string; following: boolean; count: number }>()
+  const following = apiShop
+    ? (followState?.shopId === apiShop.id ? followState.following : apiShop.isFollowing)
+    : isFollowingShop(shopId)
+  const followerCount = apiShop
+    ? (followState?.shopId === apiShop.id ? followState.count : Math.max(apiShop.followerCount, data.followerCount))
+    : data.followerCount
   const [accountActionsAnchor, setAccountActionsAnchor] = useState<DOMRect>()
   const [notice, setNotice] = useState('')
   const FollowIcon = following ? UserRoundCheck : UserRoundPlus
 
-  function toggleFollow() {
+  async function toggleFollow() {
     try {
-      setFollowing(toggleShopFollowing(shopId))
+      if (apiShop) {
+        const res = await followShop(apiShop.id, !following)
+        setFollowState({ shopId: apiShop.id, following: res.following, count: res.followerCount })
+      } else {
+        toggleShopFollowing(shopId)
+      }
       setNotice('')
     } catch {
       setNotice('Không thể lưu trạng thái theo dõi.')
@@ -205,9 +210,9 @@ function PublicShopProfile({ tab, showFriends, place, apiShop }: {
             <>
               <div className="desktop-profile-summary">
                 <ProfileIdentity desktop profile={profile} subtitle={subtitle} bio={apiShop?.description ?? undefined}
-                  friendCount={data.friendCount} views={data.views} likes={data.likes} />
+                  friendCount={followerCount} statsLabel="Người theo dõi" views={data.views} likes={data.likes} />
                 <div className="owner-actions shop-profile-visitor-actions">
-                  <button className="owner-button" type="button" aria-pressed={following} onClick={toggleFollow}>
+                  <button className="owner-button" type="button" aria-pressed={following} onClick={() => void toggleFollow()}>
                     <FollowIcon size={17} aria-hidden="true" />{following ? 'Đang theo dõi' : 'Theo dõi'}
                   </button>
                   <Link className="owner-button" to={`/chat/${encodeURIComponent(shopId)}`}><MessageCircle size={17} aria-hidden="true" />Nhắn tin</Link>
