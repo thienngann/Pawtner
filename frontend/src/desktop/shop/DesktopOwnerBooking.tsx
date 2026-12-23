@@ -1,10 +1,11 @@
 import { changeOwnerAppointment, saveAppointmentResult } from '../../features/booking/appointmentApi'
 import { bookingNotificationEvent } from '../../features/booking/appointmentEvents'
 import useOwnerServerAppointments from '../../features/booking/useOwnerServerAppointments'
-import { CalendarDays, Check, ChevronLeft, ChevronRight, ClipboardCheck, Download, PackageCheck, Play, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { CalendarDays, Check, ChevronLeft, ChevronRight, ClipboardCheck, Download, MessageCircle, PackageCheck, Play, X } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import type { ShopAppointment } from '../../features/booking/shopBookingData'
+import { shopBookingChatPath } from '../../features/booking/shopBookingChat'
 import { canEditShopRecord } from '../../features/booking/shopBookingLogic'
 import { appointmentDuration, appointmentSlot, bookingSummary, currentDay, exportOwnerAppointments, money } from '../../features/booking/shopBookingWorkflow'
 import type { AppointmentAction } from '../../features/booking/shopBookingWorkflow'
@@ -102,6 +103,7 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
   const { loadDetail } = server
   useEffect(() => { if (requestedId && /^[0-9a-f-]{36}$/i.test(requestedId)) void loadDetail(requestedId) }, [requestedId, loadDetail])
   const items = server.items
+  const recordById = useMemo(() => new Map((server.records ?? []).map((record) => [record.id, record])), [server.records])
   const [busy, setBusy] = useState(false)
 
   const matches = (value: string, query: string) => normalizeSearch(value).includes(normalizeSearch(query.trim()))
@@ -234,9 +236,27 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
             </tr></thead>
           <tbody>{pageItems.map((item) => {
             const [date, time] = item.date.split(' - ')
+            const record = recordById.get(item.id)
+            const chatPath = shopBookingChatPath({
+              ...item,
+              shopId: record?.shopId ?? item.shopId,
+              customerId: record?.customerId ?? item.customerId,
+            })
             return <tr key={item.id} data-selected={appointment?.id === item.id || undefined}>
               <td><strong title={item.reference ?? item.id}>#{item.reference ?? (item.id.length > 16 ? item.id.slice(-6).toUpperCase() : item.id)}</strong></td><td>{date}<small>{time}</small></td>
-              <td>{item.customer}{item.phone && <small>{item.phone}</small>}</td>
+              <td>
+                {item.customer}
+                {item.phone && <small>{item.phone}</small>}
+                <Link
+                  to={chatPath}
+                  className="owner-profile-button"
+                  style={{ display: 'inline-flex', width: 'fit-content', alignItems: 'center', gap: 6, whiteSpace: 'nowrap', marginTop: 6 }}
+                  aria-label={`Nhắn khách ${item.customer}`}
+                >
+                  <MessageCircle size={14} className="shrink-0" aria-hidden="true" />
+                  <span>Nhắn khách</span>
+                </Link>
+              </td>
               <td><strong>{item.pet}</strong>{item.breed && <small>{item.breed}</small>}<button type="button" className="owner-profile-button" aria-label={`Xem hồ sơ · ${item.pet}`} onClick={() => showRecord(item.id)}>{canEditShopRecord(item) ? 'Cập nhật hồ sơ' : 'Xem hồ sơ'}</button></td>
               <td>{item.service}<small>{item.price === undefined ? '' : `${money.format(item.price)}đ · `}{appointmentDuration(item)} phút</small></td>
               <td><span className="owner-status" data-status={item.status}>{item.status}</span>{item.status === 'Đã hủy' && item.cancellationReason && <small title={item.cancellationReason}>{item.cancellationReason}</small>}{item.rescheduleStatus === 'PROPOSED' && <small>Chờ khách xác nhận đổi giờ</small>}{item.rescheduleStatus === 'DECLINED' && <small>Khách từ chối đổi giờ</small>}</td>

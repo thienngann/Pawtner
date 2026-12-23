@@ -237,6 +237,21 @@ function peerProfilePath(conversation: Pick<Conversation, 'id' | 'name' | 'isSho
 function peerProfileState(conversation: Pick<Conversation, 'id' | 'name' | 'isShop'>) {
   return conversation.isShop ? undefined : { customerName: conversation.name, conversationId: conversation.id }
 }
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function resolveShopConversationId(
+  item: { id: string; customer: string; phone?: string; conversationId?: string; shopId?: string | null; customerId?: string | null },
+  fallbackShopId?: string,
+) {
+  const existing = item.conversationId?.trim()
+  if (existing) return existing
+  const shopId = item.shopId?.trim() || fallbackShopId?.trim()
+  const customerId = item.customerId?.trim()
+  if (shopId && customerId && uuidPattern.test(shopId) && uuidPattern.test(customerId)) {
+    return `shop:${shopId}:${customerId}`
+  }
+  return shopCustomerConversationId(item)
+}
 
 function mapRemoteChatMessage(m: RemoteChatMessage, account: string, sessionUserId?: string): Message {
   const isSystem = m.messageType === 'SYSTEM'
@@ -1765,8 +1780,8 @@ export default function Chat() {
     let cancelled = false
     const pullConversations = async () => {
       const list = await fetchRemoteConversations(account, {
-        scope: shopOwner ? 'SHOP' : 'PERSONAL',
-        shopId: shopOwner ? activeShopId : undefined,
+        scope: shopOwner ? 'ALL' : 'PERSONAL',
+        shopId: undefined,
       })
       if (!cancelled) {
         setRemoteConversations(list)
@@ -1789,8 +1804,8 @@ export default function Chat() {
     return key(b).localeCompare(key(a))
   }) : []
   const ownerConversations = new Map<string, Conversation>()
-  for (const item of ownerAppointments) {
-    const id = shopCustomerConversationId(item)
+for (const item of ownerAppointments) {
+  const id = resolveShopConversationId(item, activeShopId)
     if (!ownerConversations.has(id)) ownerConversations.set(id, {
       id, name: item.customer, initials: item.customer.trim().split(/\s+/).map(part => part[0]).slice(-2).join('').toUpperCase(),
       time: '', unread: 0, messages: [], showWhenActive: true,
@@ -1986,10 +2001,11 @@ export default function Chat() {
 
   const activeShopPeerId = shopOwner && activeId?.startsWith('shop:') ? activeId.split(':')[1] : undefined
   const activeCustomerPeerId = shopOwner && activeId?.startsWith('shop:') ? activeId.split(':')[2] : undefined
+  const effectiveOwnerShopId = activeShopPeerId || activeShopId
   const appointmentsLoadKey = !sessionUserId
     ? ''
     : shopOwner
-      ? activeShopPeerId ? `owner:${sessionUserId}:${activeShopPeerId}` : ''
+      ? effectiveOwnerShopId && activeCustomerPeerId ? `owner:${sessionUserId}:${effectiveOwnerShopId}:${activeCustomerPeerId}` : ''
       : `customer:${sessionUserId}`
 
   useEffect(() => {
@@ -2077,8 +2093,8 @@ export default function Chat() {
     price: item.servicePrice === undefined ? undefined : formatServicePrice(item.servicePrice),
   }))
 
-  const ownerBookings = ownerAppointments
-    .filter((item) => shopCustomerConversationId(item) === activeId)
+const ownerBookings = ownerAppointments
+  .filter((item) => resolveShopConversationId(item, activeShopId) === activeId)
     .map((item): ChatAppointmentInfo => ({
       ...item,
       reference: item.reference ?? shortAppointmentCode(item.id),
@@ -2138,7 +2154,8 @@ export default function Chat() {
   }
 
   async function send(text: string, attachments: LocalChatAttachment[]) {
-    if (!activeId || !peerId || !chatHistory || busy || readBlockedAccounts().includes(peerId)) return false
+  const canSendWithoutPeer = Boolean(activeId && (/^shop:/i.test(activeId) || uuidPattern.test(activeId)))
+  if (!activeId || (!peerId && !canSendWithoutPeer) || !chatHistory || busy || (peerId && readBlockedAccounts().includes(peerId))) return false
     const quote = activeQuotedAppointment
     const wireText = text && quote
       ? `[Lịch #${quote.reference ?? shortAppointmentCode(quote.id)} · ${quote.pet} · ${quote.date} · ${quote.service}]\n${text}`
