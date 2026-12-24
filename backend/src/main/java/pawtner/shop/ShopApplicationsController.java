@@ -35,6 +35,14 @@ class ShopApplicationsController {
         return applications.submit(user, details, ShopMedia.read(license, true), ShopMedia.photos(photos));
     }
 
+    @PutMapping(value = "/api/shop-applications/pending", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    ShopApplications.Application updatePending(HttpServletRequest request, @RequestPart @Valid ShopReviewData.Details details,
+            @RequestPart(required = false) MultipartFile license, @RequestPart(required = false) List<MultipartFile> photos) {
+        UUID user = viewer.required(request);
+        ShopMedia.Upload licenseUpload = license != null && !license.isEmpty() ? ShopMedia.read(license, true) : null;
+        return applications.updatePending(user, details, licenseUpload, ShopMedia.photos(photos));
+    }
+
     @GetMapping("/api/admin/shop-applications")
     List<ShopApplications.Application> list(HttpServletRequest request) {
         return applications.adminList(viewer.required(request));

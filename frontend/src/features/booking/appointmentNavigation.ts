@@ -1,30 +1,28 @@
 import { useEffect, useState } from 'react'
-import { useAuthSession } from '../auth/authSession'
-import { getMyAppointments, type ServerAppointment } from './appointmentApi'
 import { subscribeAppointmentRefresh } from './appointmentEvents'
+import { getMyAppointments } from './appointmentApi'
 import useOwnerServerAppointments from './useOwnerServerAppointments'
 
-const open = new Set(['PENDING', 'CONFIRMED', 'IN_PROGRESS'])
+const openStatuses = new Set(['PENDING', 'CONFIRMED', 'IN_PROGRESS'])
 
 export function useOpenAppointmentCount(shopOwner: boolean) {
-  const userId = useAuthSession()?.user.id
-  const owner = useOwnerServerAppointments(shopOwner)
-  const [data, setData] = useState<{ userId: string; records: ServerAppointment[] }>()
+  const owner = useOwnerServerAppointments()
+  const [customerCount, setCustomerCount] = useState(0)
+
   useEffect(() => {
-    if (shopOwner || !userId) return
+    if (shopOwner) return
     let request: AbortController | undefined
-    const pull = () => {
+    const refresh = () => {
       request?.abort()
-      const current = new AbortController()
-      request = current
-      getMyAppointments(current.signal).then(records => {
-        if (!current.signal.aborted) setData({ userId, records })
-      }).catch(() => { if (!current.signal.aborted) setData(undefined) })
+      request = new AbortController()
+      const signal = request.signal
+      getMyAppointments(signal).then((items) => {
+        if (!signal.aborted) setCustomerCount(items.filter(({ status }) => openStatuses.has(status)).length)
+      }).catch(() => {})
     }
-    pull()
-    const unsubscribe = subscribeAppointmentRefresh(pull)
-    return () => { unsubscribe(); request?.abort() }
-  }, [shopOwner, userId])
-  const records = shopOwner ? owner.records : data?.userId === userId ? data?.records : undefined
-  return (records ?? []).filter(record => open.has(record.status)).length
+    refresh()
+    return subscribeAppointmentRefresh(refresh)
+  }, [shopOwner])
+
+  return shopOwner ? (owner.records ?? []).filter(({ status }) => openStatuses.has(status)).length : customerCount
 }

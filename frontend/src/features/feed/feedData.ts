@@ -9,6 +9,7 @@ import { getDevSocialUser } from '../profile/socialApi'
 export interface DesktopFeedItem {
   id: string
   authorId?: string
+  shopId?: string | null
   authorUsername?: string
   author: string
   avatar: string
@@ -51,6 +52,7 @@ export interface FeedCommentItem {
 
 export interface CreatePostPayload {
   author?: string
+  shopId?: string | null
   caption: string
   hashtags?: string
   extraHashtags?: string | null
@@ -175,6 +177,7 @@ export function mapApiPost(raw: Record<string, unknown>, index: number): Desktop
   return {
     id: typeof raw.id === 'string' && raw.id ? raw.id : `post-${index}`,
     authorId: typeof raw.authorId === 'string' && raw.authorId ? raw.authorId : undefined,
+    shopId: typeof raw.shopId === 'string' && raw.shopId ? raw.shopId : null,
     authorUsername: typeof raw.authorUsername === 'string' && raw.authorUsername ? raw.authorUsername : undefined,
     author: typeof raw.author === 'string' && raw.author ? raw.author : 'Người dùng Pawtner',
     avatar: resolveAssetUrl(typeof raw.avatar === 'string' ? raw.avatar : undefined, petsIcon),
@@ -281,6 +284,15 @@ export async function fetchUserPostsApi(
   return fetchPostListApi(`/api/posts/user/${encodeURIComponent(userIdOrUsername.trim())}`, userEmail, signal)
 }
 
+export async function fetchShopPostsApi(
+  shopId: string,
+  userEmail?: string,
+  signal?: AbortSignal,
+): Promise<DesktopFeedItem[] | null> {
+  if (!shopId.trim()) return null
+  return fetchPostListApi(`/api/posts/shop/${encodeURIComponent(shopId.trim())}`, userEmail, signal)
+}
+
 export async function fetchUserLikedPostsApi(
   userIdOrUsername: string,
   userEmail?: string,
@@ -361,6 +373,7 @@ export async function createPostApi(
       hashtags,
       extraHashtags: payload.extraHashtags ?? null,
       visibility: mapVisibility(payload.visibility),
+      shopId: payload.shopId ?? null,
     }
     const res = await fetch(`${API_BASE_URL}/api/posts`, {
       method: 'POST',

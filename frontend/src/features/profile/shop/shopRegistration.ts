@@ -60,6 +60,7 @@ export type ShopUpdate = {
 export type OwnedShop = {
   shop: ImportantFields & {
     id: string
+    username: string
     phone: string | null
     description: string | null
     email: string | null
@@ -133,4 +134,8 @@ export function reviewShopRequest(type: 'REGISTRATION' | 'UPDATE', id: string, s
 
 export function submitShopRegistration(details: ShopRegistrationDetails, license: File, photos: File[]) {
   return shopRequest<ShopRegistration>('/shop-applications', { method: 'POST', body: attachmentBody('details', details, license, photos) })
+}
+
+export function updatePendingShopRegistration(details: ShopRegistrationDetails, license: File | undefined, photos: File[]) {
+  return shopRequest<ShopRegistration>('/shop-applications/pending', { method: 'PUT', body: attachmentBody('details', details, license, photos) })
 }

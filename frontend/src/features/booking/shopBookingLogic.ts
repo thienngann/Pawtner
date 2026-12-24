@@ -4,7 +4,7 @@ import { normalizeSearch } from '../../shared/utils/normalizeSearch'
 export const canEditShopRecord = (item: Pick<ShopAppointment, 'status'>) => item.status === 'Đang thực hiện'
 export const isHealthAppointment = (item: ShopAppointment) => item.medical ?? /kham|tiem|suc khoe/.test(normalizeSearch(item.service))
 
-export const shopStatuses: ShopAppointment['status'][] = ['Chờ xác nhận', 'Đã xác nhận', 'Đang thực hiện', 'Hoàn thành', 'Đã hủy']
+export const shopStatuses: ShopAppointment['status'][] = ['Chờ xác nhận', 'Đã xác nhận', 'Đang thực hiện', 'Hoàn thành', 'Đã hủy', 'Đã hết hạn', 'Vắng mặt']
 export type BookingAction = 'confirm' | 'start' | 'finish' | 'change' | 'cancel'
 type BookingActionOption = { type: BookingAction; label: string }
 export function getShopBookingActions(status: ShopAppointment['status']): { primary?: BookingActionOption; secondary: BookingActionOption[] } {
@@ -38,10 +38,10 @@ export function sortAppointments(items: ShopAppointment[]) {
     || `${isoDate(dateParts(a).date)} ${dateParts(a).time}`.localeCompare(`${isoDate(dateParts(b).date)} ${dateParts(b).time}`)
     || a.id.localeCompare(b.id))
 }
-export type ShopBookingFilter = 'Sắp tới' | 'Chờ xác nhận' | 'Đang thực hiện' | 'Tất cả' | 'Đã hoàn thành' | 'Đã hủy' | 'Lịch sử'
+export type ShopBookingFilter = 'Sắp tới' | 'Chờ xác nhận' | 'Đang thực hiện' | 'Tất cả' | 'Đã hoàn thành' | 'Đã hủy' | 'Đã hết hạn' | 'Vắng mặt' | 'Lịch sử'
 export function matchesShopBookingFilter(item: ShopAppointment, filter: ShopBookingFilter) {
   if (filter === 'Tất cả') return true
-  if (filter === 'Lịch sử') return item.status === 'Hoàn thành' || item.status === 'Đã hủy'
+  if (filter === 'Lịch sử') return item.status === 'Hoàn thành' || item.status === 'Đã hủy' || item.status === 'Đã hết hạn' || item.status === 'Vắng mặt'
   if (filter === 'Đã hoàn thành') return item.status === 'Hoàn thành'
   if (filter === 'Sắp tới') return item.status === 'Chờ xác nhận' || item.status === 'Đã xác nhận'
   return item.status === filter
@@ -67,11 +67,15 @@ export function vaccineMissingFields(fields: Record<string, string>) {
     .filter(([key]) => !fields[key]?.trim()).map(([, label]) => label)
 }
 // Availability is calculated from the local demo schedule, with one appointment per slot.
+const activeStatuses = new Set<ShopAppointment['status']>(['Chờ xác nhận', 'Đã xác nhận', 'Đang thực hiện'])
 export function availableSlots(day: string, duration: number, items: ShopAppointment[], excludedId: string, opensAt = '08:00', closesAt = '19:00') {
-  const busy = items.filter(item => item.id !== excludedId && item.status !== 'Đã hủy' && item.status !== 'Hoàn thành' && isoDate(dateParts(item).date) === day)
+  const busy = items.filter(item => item.id !== excludedId && activeStatuses.has(item.status) && isoDate(dateParts(item).date) === day)
   const slots: string[] = []
-  for (let start = timeMinutes(opensAt); start + duration <= timeMinutes(closesAt); start += 30) {
-    if (busy.every(item => start + duration <= timeMinutes(dateParts(item).time) || start >= timeMinutes(endTime(item)))) slots.push(minutesTime(start))
+  const now = Date.now()
+  for (let start = Math.ceil(timeMinutes(opensAt) / 30) * 30; start + duration <= timeMinutes(closesAt); start += 30) {
+    const time = minutesTime(start)
+    if (Date.parse(`${day}T${time}:00+07:00`) <= now) continue
+    if (busy.every(item => start + duration <= timeMinutes(dateParts(item).time) || start >= timeMinutes(endTime(item)))) slots.push(time)
   }
   return slots
 }

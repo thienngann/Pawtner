@@ -279,7 +279,7 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
   const userEmail = sessionUser?.email ?? resolveUserEmail()
   const shopOwner = readPreference('shop-owner', false)
   const devUser = sessionUser?.id ?? getDevSocialUser()
-  const ownedShop = useOwnedShop()?.profiles?.[0]
+  const ownedShop = useOwnedShop()?.activeProfile
   const [apiProfile, setApiProfile] = useState<ProfileDto | null>(null)
   const [visibility, setVisibility] = useState<PostVisibilityOption>(() =>
     labelToOption(readPreference<{ posts?: string } | null>('privacy', null)?.posts),
@@ -421,6 +421,7 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
                 const created = await createPostApi(
                   {
                     author: author.name,
+                    shopId: shopOwner && ownedShop ? ownedShop.shop.id : null,
                     caption: trimmedCaption,
                     hashtags: '',
                     placeName: location || null,

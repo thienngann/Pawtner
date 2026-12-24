@@ -56,7 +56,7 @@ export function slotAvailable(slot: Slot, duration: number, items: ShopAppointme
   const end = start + duration
   if (start < timeMinutes(hours.opensAt) || end > timeMinutes(hours.closesAt)) return false
   return !items.some((item) => {
-    if (item.id === ignoreId || item.status === 'Đã hủy' || item.status === 'Hoàn thành') return false
+    if (item.id === ignoreId || !['Chờ xác nhận', 'Đã xác nhận', 'Đang thực hiện'].includes(item.status)) return false
     const booked = appointmentSlot(item.date)
     if (booked?.day !== slot.day) return false
     const bookedStart = timeMinutes(booked.time)

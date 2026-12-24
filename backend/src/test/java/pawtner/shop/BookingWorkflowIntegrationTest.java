@@ -69,6 +69,44 @@ class BookingWorkflowIntegrationTest {
     }
 
     @Test
+    void exposesOnlyBusyIntervalsAndAllowsLongStayWithinOpeningHours() throws Exception {
+        UUID shopId = UUID.randomUUID();
+        UUID serviceId = UUID.randomUUID();
+        try {
+            jdbc.update("""
+                    INSERT INTO shops (id, owner_id, name, approved_at, activated_at, opening_hours)
+                    VALUES (?, ?, 'Khách sạn kiểm thử', now(), now(), '08:00 - 20:00')
+                    """, shopId, OWNER_ID);
+            jdbc.update("""
+                    INSERT INTO services (id, shop_id, name, price, duration_minutes, active, ignore_opening_hours)
+                    VALUES (?, ?, 'Lưu trú qua đêm', 350000, 1440, true, true)
+                    """, serviceId, shopId);
+            mvc.perform(jsonBody(post("/api/me/appointments").cookie(ownerCookie),
+                    bookingBody(shopId, CUSTOMER_PET_ID, serviceId, slot(2, "10:15"))))
+                    .andExpect(status().isBadRequest());
+            mvc.perform(jsonBody(post("/api/me/appointments").cookie(customerCookie),
+                    bookingBody(shopId, CUSTOMER_PET_ID, serviceId, slot(2, "10:15"))))
+                    .andExpect(status().isCreated());
+            mvc.perform(jsonBody(post("/api/me/appointments").cookie(otherCustomerCookie),
+                    bookingBody(shopId, OTHER_PET_ID, serviceId, slot(2, "11:00"))))
+                    .andExpect(status().isConflict());
+            mvc.perform(get("/api/shops/" + shopId + "/busy-slots").cookie(customerCookie)
+                    .param("from", slot(2, "10:15").substring(0, 10))
+                    .param("to", slot(2, "10:15").substring(0, 10)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.length()").value(1))
+                    .andExpect(jsonPath("$[0].start").exists())
+                    .andExpect(jsonPath("$[0].end").exists())
+                    .andExpect(jsonPath("$[0].customer").doesNotExist());
+            mvc.perform(jsonBody(post("/api/me/appointments").cookie(customerCookie),
+                    bookingBody(shopId, CUSTOMER_PET_ID, serviceId, slot(3, "10:16"))))
+                    .andExpect(status().isBadRequest());
+        } finally {
+            cleanupShop(shopId);
+        }
+    }
+
+    @Test
     void preventsConcurrentOverlapValidatesConstraintsReschedulesAndReleasesOnCancel() throws Exception {
         UUID shopId = UUID.randomUUID();
         UUID activeServiceId = UUID.randomUUID();
@@ -135,7 +173,10 @@ class BookingWorkflowIntegrationTest {
                     .andExpect(status().isBadRequest());
             mvc.perform(jsonBody(patch("/api/owner/shops/" + shopId + "/appointments/" + secondId).cookie(ownerCookie),
                     Map.of("action", "MOVE", "scheduledAt", slot(2, "15:00"), "reason", "Khách yêu cầu")))
-                    .andExpect(status().isOk());
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.rescheduleStatus").value("PROPOSED"));
+            mvc.perform(jsonBody(patch("/api/me/appointments/" + secondId).cookie(otherCustomerCookie),
+                    Map.of("action", "ACCEPT_MOVE"))).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.rescheduleStatus").value("ACCEPTED"));
 
             // Cancelling releases the original 13:00 slot and 15:00 slot.
             mvc.perform(jsonBody(patch("/api/me/appointments/" + secondId).cookie(otherCustomerCookie),
@@ -260,6 +301,9 @@ class BookingWorkflowIntegrationTest {
             mvc.perform(jsonBody(patch(ownerApptPath).cookie(ownerCookie), Map.of("action", "CONFIRM")))
                     .andExpect(status().isOk());
             mvc.perform(jsonBody(patch(ownerApptPath).cookie(ownerCookie), Map.of("action", "START")))
+                    .andExpect(status().isConflict());
+            jdbc.update("UPDATE appointments SET scheduled_at=now()+interval '15 minutes' WHERE id=?", appointmentId);
+            mvc.perform(jsonBody(patch(ownerApptPath).cookie(ownerCookie), Map.of("action", "START")))
                     .andExpect(status().isOk());
             // Old event snapshots must never override the current appointment status.
             mvc.perform(get("/api/me/appointments").cookie(customerCookie))
@@ -270,6 +314,10 @@ class BookingWorkflowIntegrationTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$[?(@.appointmentId == '%s')].metadata.status", appointmentId)
                             .value(org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.is("IN_PROGRESS"))));
+            mvc.perform(jsonBody(put("/api/shop/appointments/" + appointmentId + "/result").cookie(ownerCookie),
+                    Map.of("attachment", "data:image/png;base64,AAAA"))).andExpect(status().isBadRequest());
+            mvc.perform(get("/api/owner/shops/" + shopId + "/appointments").cookie(ownerCookie))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$[0].result").value(org.hamcrest.Matchers.nullValue()));
             mvc.perform(jsonBody(patch("/api/me/appointments/" + appointmentId).cookie(customerCookie),
                     Map.of("action", "CANCEL", "reason", "Thử hủy")))
                     .andExpect(status().isConflict());

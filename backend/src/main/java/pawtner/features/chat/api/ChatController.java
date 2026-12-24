@@ -31,8 +31,11 @@ public class ChatController {
     }
 
     @GetMapping("/conversations")
-    public List<ChatService.ConversationSummary> listConversations(HttpServletRequest request) {
-        return chat.listConversations(requireUser(request));
+    public List<ChatService.ConversationSummary> listConversations(
+            HttpServletRequest request,
+            @RequestParam(defaultValue = "ALL") String scope,
+            @RequestParam(required = false) UUID shopId) {
+        return chat.listConversations(requireUser(request), scope, shopId);
     }
 
     @GetMapping("/messages")
@@ -87,6 +90,12 @@ public class ChatController {
     public Map<String, Object> markRead(HttpServletRequest request, @RequestBody Map<String, Object> body) {
         String convId = String.valueOf(body.getOrDefault("conversationId", ""));
         return chat.markRead(requireUser(request), convId);
+    }
+
+    @PostMapping("/unread")
+    public Map<String, Object> markUnread(HttpServletRequest request, @RequestBody Map<String, Object> body) {
+        String convId = String.valueOf(body.getOrDefault("conversationId", ""));
+        return chat.markUnread(requireUser(request), convId);
     }
 
     @PostMapping("/settings")

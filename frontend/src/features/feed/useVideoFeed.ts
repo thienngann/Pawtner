@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { getAuthSession, refreshAuthSession, subscribeAuthSession, useAuthSession } from '../auth/authSession'
 import { mapApiPost, type DesktopFeedItem } from './feedData'
 
@@ -128,7 +128,7 @@ export function useVideoFeed(suspendPreload: boolean) {
     return !signal.aborted && cache === expected
   }
 
-  function handleError(error: unknown, current: NonNullable<typeof cache>, sessionId?: string) {
+  const handleError = useCallback((error: unknown, current: NonNullable<typeof cache>, sessionId?: string) => {
     if (error instanceof FeedError && error.code === 'VIDEO_FEED_DISABLED') {
       current.enabled = false
       current.page = null
@@ -156,7 +156,7 @@ export function useVideoFeed(suspendPreload: boolean) {
       return true
     }
     return false
-  }
+  }, [])
 
   useEffect(() => {
     if (!target || !mount || mount.signal.aborted || target.enabled !== undefined || loadError) return
@@ -170,7 +170,7 @@ export function useVideoFeed(suspendPreload: boolean) {
       if (valid(target, config.signal) && !handleError(error, target)) setLoadError('Không thể tải video.')
     })
     return () => config.abort()
-  }, [target, target?.enabled, mount, loadError])
+  }, [target, target?.enabled, mount, loadError, handleError])
 
   const page = target?.page
   const entries = target?.enabled ? target.entries : []
@@ -221,7 +221,7 @@ export function useVideoFeed(suspendPreload: boolean) {
     notify()
   }
 
-  function load(cursor: string | null, restart = false) {
+  const load = useCallback((cursor: string | null, restart = false) => {
     if (!target || !mount || mount.signal.aborted || target.enabled !== true || target.expired && !restart) return
     const key = cursor ?? 'open'
     if (pageRequests.has(target)) return
@@ -259,16 +259,35 @@ export function useVideoFeed(suspendPreload: boolean) {
       release()
       if (valid(target, signal)) setLoading(false)
     })
-  }
+  }, [target, mount, namespace, sessionId, handleError])
 
-  const loadAutomatically = useEffectEvent((cursor: string | null) => load(cursor))
+  useEffect(() => {
+    const onViewsUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<{ postId?: string; views?: number }>).detail
+      const postId = detail?.postId
+      const views = detail?.views
+      if (!postId || typeof views !== 'number' || !cache) return
+      let changed = false
+      cache.entries = cache.entries.map((entry) => {
+        if (entry.post.id !== postId) return entry
+        const nextViews = Math.max(entry.post.views ?? 0, views)
+        if (nextViews === entry.post.views) return entry
+        changed = true
+        return { ...entry, post: { ...entry.post, views: nextViews } }
+      })
+      if (changed) notify()
+    }
+    window.addEventListener('pawtner:post-views-updated', onViewsUpdated)
+    return () => window.removeEventListener('pawtner:post-views-updated', onViewsUpdated)
+  }, [])
+
   useEffect(() => {
     if (!target?.enabled || loadError || loading) return
-    const cursor = !page ? null : !target.expired && page.nextCursor && entries.length - index - 1 <= 3 ? page.nextCursor : undefined
-    if (cursor === undefined) return
-    const timer = window.setTimeout(() => loadAutomatically(cursor), 0)
-    return () => window.clearTimeout(timer)
-  }, [target, target?.enabled, target?.expired, page, loadError, loading, index, entries.length, mount])
+    queueMicrotask(() => {
+      if (!page) load(null)
+      else if (!target.expired && page.nextCursor && entries.length - index - 1 <= 3) load(page.nextCursor)
+    })
+  }, [target, target?.enabled, target?.expired, page, loadError, loading, index, entries.length, mount, load])
 
   const expiresAt = page?.expiresAt
   useEffect(() => {
@@ -303,7 +322,7 @@ export function useVideoFeed(suspendPreload: boolean) {
       } else setValidationFailure({ key: validationKey, epoch: validation.epoch })
     })
     return () => controller.abort()
-  }, [target, mount, namespace, activeOrdinal, activePostId, index, sessionId, validationKey, validation.epoch, visible, target?.expired])
+  }, [target, mount, namespace, activeOrdinal, activePostId, index, sessionId, validationKey, validation.epoch, visible, target?.expired, handleError])
 
   useEffect(() => {
     function invalidate() {
@@ -334,7 +353,7 @@ export function useVideoFeed(suspendPreload: boolean) {
     }
   }, [target])
 
-  function submitWatch(current: NonNullable<typeof cache>, id: string, ordinal: number, job: Attempt) {
+  const submitWatch = useCallback((current: NonNullable<typeof cache>, id: string, ordinal: number, job: Attempt) => {
     job.nextAt = Infinity
     const writes = watchWrites.get(current.account) ?? new Set<Promise<unknown>>()
     watchWrites.set(current.account, writes)
@@ -363,16 +382,15 @@ export function useVideoFeed(suspendPreload: boolean) {
       } else job.nextAt = Date.now() + 1000 * 2 ** job.attempts
       wakeWatch((value) => value + 1)
     })
-  }
+  }, [mount, handleError])
 
-  const retryWatch = useEffectEvent(submitWatch)
   useEffect(() => {
     if (!target || !sessionId || !mount || mount.signal.aborted || !target.pending.size || target.expired) return
     const [ordinal, job] = [...target.pending].sort(([, a], [, b]) => a.nextAt - b.nextAt)[0]
     if (!Number.isFinite(job.nextAt)) return
-    const timer = window.setTimeout(() => retryWatch(target, sessionId, ordinal, job), Math.max(0, job.nextAt - Date.now()))
+    const timer = window.setTimeout(() => submitWatch(target, sessionId, ordinal, job), Math.max(0, job.nextAt - Date.now()))
     return () => window.clearTimeout(timer)
-  }, [target, mount, sessionId, watchVersion, target?.expired])
+  }, [target, mount, sessionId, watchVersion, target?.expired, active, index, submitWatch])
 
   function record(sample: WatchSample) {
     if (!target || !sessionId || cache !== target || target.page?.sessionId !== sessionId || !active || !canPlay || target.expired

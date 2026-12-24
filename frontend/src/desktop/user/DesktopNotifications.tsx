@@ -73,7 +73,7 @@ export default function DesktopNotifications({ trigger, onClose }: {
         items={filters}
         selected={filter}
         onChange={setFilter}
-        counts={{ 'Tất cả': notifications.length, 'Chưa đọc': unreadCount }}
+        counts={{ 'Chưa đọc': unreadCount }}
         className="desktop-notifications-filters"
       />
       <div className="desktop-notifications-list">

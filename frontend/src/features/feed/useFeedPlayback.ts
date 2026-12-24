@@ -29,7 +29,7 @@ export function useFeedPlayback(videoKey: string | undefined, playing: boolean, 
   }, [])
   const recordedViewKeyRef = useRef<string | undefined>(undefined)
   const callback = useRef(onQualified)
-  useLayoutEffect(() => { callback.current = onQualified }, [onQualified])
+  useEffect(() => { callback.current = onQualified }, [onQualified])
   const measured = onQualified !== undefined
   const watch = useRef({ total: 0, submitted: false })
   const [clock, setClock] = useState({ videoKey, elapsed: 0, duration: 0 })
@@ -48,12 +48,10 @@ export function useFeedPlayback(videoKey: string | undefined, playing: boolean, 
     if (playing && !document.hidden) void video.play().catch(() => {})
   }, [playing])
 
-  const [previousVideoKey, setPreviousVideoKey] = useState(videoKey)
-  if (previousVideoKey !== videoKey) {
-    setPreviousVideoKey(videoKey)
-    setBuffering(false)
-    setNetworkError(false)
-  }
+  useEffect(() => {
+    const timer = window.setTimeout(() => { setBuffering(false); setNetworkError(false) }, 0)
+    return () => window.clearTimeout(timer)
+  }, [videoKey])
 
   useEffect(() => {
     const onOffline = () => {
@@ -95,13 +93,13 @@ export function useFeedPlayback(videoKey: string | undefined, playing: boolean, 
   }, [videoKey, playing])
 
   useEffect(() => {
-    if (measured || !playing || !videoKey || recordedViewKeyRef.current === videoKey) return
+    if (!playing || !videoKey || recordedViewKeyRef.current === videoKey) return
     const timer = window.setTimeout(() => {
       recordedViewKeyRef.current = videoKey
       void recordPostViewApi(videoKey)
     }, 400)
     return () => window.clearTimeout(timer)
-  }, [videoKey, playing, measured])
+  }, [videoKey, playing])
 
   useLayoutEffect(() => {
     watch.current = { total: 0, submitted: false }

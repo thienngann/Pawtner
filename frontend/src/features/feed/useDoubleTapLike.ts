@@ -1,12 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
-
-export type HeartBurst = {
-  id: number
-  x: number
-  y: number
-  tilt: number
-}
+import type { HeartBurst } from './DoubleTapHeartOverlay'
 
 const TILTS = [-16, -8, 0, 8, 16]
 

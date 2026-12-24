@@ -20,7 +20,7 @@ const settingsLinks = [
 
 export function DesktopShopAccountSettings() {
   const owner = useOwnedShop()
-  const shop = readPreference('shop-owner', false) ? owner?.profiles?.[0]?.shop : undefined
+  const shop = readPreference('shop-owner', false) ? owner?.activeProfile?.shop : undefined
 
   return (
     <SettingsLayout title="Tài khoản chủ cửa hàng">

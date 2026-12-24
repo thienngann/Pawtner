@@ -38,6 +38,33 @@ export const shopRating = { score: '4,9', reviews: 128, followers: 286 }
 
 type ShopHours = { opensAt: string; closesAt: string }
 export const shopWeekdays = ['Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy', 'Chủ nhật'] as const
+export type ShopClosure =
+  | { id: string; mode: 'days'; startDate: string; endDate: string; reason?: string }
+  | { id: string; mode: 'from-now'; startAt: string; endAt: string; reason?: string }
+
+function closuresStorageKey(shopId: string) {
+  return `shop-closures:${shopId}`
+}
+
+export function readShopClosures(shopId: string): ShopClosure[] {
+  try {
+    const raw = localStorage.getItem(closuresStorageKey(shopId))
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+export function saveShopClosures(shopId: string, closures: ShopClosure[]) {
+  try {
+    localStorage.setItem(closuresStorageKey(shopId), JSON.stringify(closures))
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 export const shopInformationDraftKey = 'shop-information-draft'
 export type ShopInformationDraft = typeof shopInformation & {
   email?: string

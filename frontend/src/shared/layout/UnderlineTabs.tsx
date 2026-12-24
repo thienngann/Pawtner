@@ -23,22 +23,21 @@ export default function UnderlineTabs<T extends string>({
         const Icon: LucideIcon | undefined = icons?.[item]
         const locked = lockedItems?.includes(item)
         const count = counts?.[item]
-        const text = count && count > 0 ? `${item} (${count})` : item
+        const hasCount = Boolean(count && count > 0)
         return (
           <button
             key={item}
             type="button"
             aria-pressed={item === selected}
             onClick={() => onChange(item)}
-            className={`flex flex-col items-center justify-end px-1 text-center font-medium leading-tight text-black aria-pressed:font-bold ${variant === 'profile' ? 'min-h-12 flex-1 gap-3.5 text-[13px] font-bold text-search-inactive aria-pressed:text-black' : variant === 'friends' ? 'min-h-10 gap-3 text-[15px] font-bold' : scrollable ? 'min-h-9 w-1/3 shrink-0 snap-start gap-2.5 whitespace-nowrap' : 'min-h-8 min-w-0 flex-1 gap-1.5'}`}
+            className={`flex flex-col items-center justify-end px-1 text-center font-medium leading-tight text-black/45 transition-colors aria-pressed:font-bold aria-pressed:text-black ${variant === 'profile' ? 'min-h-12 flex-1 gap-3.5 text-[13px] font-bold text-search-inactive aria-pressed:text-black' : variant === 'friends' ? 'min-h-10 gap-3 text-[15px] font-bold' : scrollable ? 'min-h-9 w-1/3 shrink-0 snap-start gap-2.5 whitespace-nowrap' : 'min-h-8 min-w-0 flex-1 gap-1.5'}`}
           >
-            {Icon || locked ? (
-              <span className="inline-flex items-center gap-2">
-                {Icon && <Icon size={18} aria-hidden="true" />}
-                {text}
-                {locked && <><Lock size={13} className="shrink-0" aria-hidden="true" /><span className="sr-only"> (Riêng tư)</span></>}
-              </span>
-            ) : text}
+            <span className="inline-flex items-center gap-1.5">
+              {Icon && <Icon size={18} aria-hidden="true" />}
+              <span>{item}</span>
+              {hasCount && <small className="rounded-full bg-amber px-1.5 text-xs font-semibold leading-4 text-white">{count}</small>}
+              {locked && <><Lock size={13} className="shrink-0" aria-hidden="true" /><span className="sr-only"> (Riêng tư)</span></>}
+            </span>
             <span aria-hidden="true" className={`max-w-full rounded-pill ${variant === 'profile' ? 'h-[3px] w-[54px]' : variant === 'friends' ? 'h-0.5 w-full' : 'h-0.5 w-[76px]'} ${item === selected ? 'bg-current' : ''}`} />
           </button>
         )

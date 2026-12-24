@@ -7,7 +7,7 @@ export type Appointment = {
   shop: string
   pet: string
   date: string
-  status: 'Chờ xác nhận' | 'Đã xác nhận' | 'Đang thực hiện' | 'Hoàn thành' | 'Đã hủy'
+  status: 'Chờ xác nhận' | 'Đã xác nhận' | 'Đang thực hiện' | 'Hoàn thành' | 'Đã hủy' | 'Không xác định' | 'Đã hết hạn' | 'Vắng mặt'
 }
 
 export type AppointmentChange = { label: string; before?: string; after?: string; at: string }

@@ -35,12 +35,13 @@ export function ProfileHeader({ backTo, switchRoleLabel, menuLabel, menuOpen, on
   )
 }
 
-export function ProfileIdentity({ profile, subtitle, bio, friendsPath, friendCount, views, likes, desktop = false }: {
+export function ProfileIdentity({ profile, subtitle, bio, friendsPath, friendCount, statsLabel = 'Bạn bè', views, likes, desktop = false }: {
   profile: { name: string; initials: string; image?: string; isShop?: boolean }
   subtitle: string
   bio?: string
   friendsPath?: string
   friendCount?: number | string
+  statsLabel?: string
   views?: string
   likes?: string
   desktop?: boolean
@@ -56,8 +57,8 @@ export function ProfileIdentity({ profile, subtitle, bio, friendsPath, friendCou
         {(friendsPath || friendCount !== undefined || views !== undefined || likes !== undefined) && <div data-profile-stats className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-center text-[11px] font-semibold text-muted lg:mt-4">
           {friendsPath ? <Link to={friendsPath} className="rounded-sm focus-visible:outline-amber">
             <strong className="block text-lg font-bold leading-6 max-lg:text-base text-ink">{friendCount}</strong>
-            Bạn bè
-          </Link> : <div><strong className="block text-lg font-bold leading-6 max-lg:text-base text-ink">{friendCount}</strong>Bạn bè</div>}
+            {statsLabel}
+          </Link> : <div><strong className="block text-lg font-bold leading-6 max-lg:text-base text-ink">{friendCount}</strong>{statsLabel}</div>}
           <div><strong className="block text-lg font-bold leading-6 max-lg:text-base text-ink">{views}</strong>Lượt xem</div>
           <div><strong className="block text-lg font-bold leading-6 max-lg:text-base text-ink">{likes}</strong>Lượt thích</div>
         </div>}

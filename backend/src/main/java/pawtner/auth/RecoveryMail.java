@@ -43,10 +43,14 @@ class RecoveryMail {
     }
 
     void send(String email, String code) {
+        send(email, code, "Mã khôi phục mật khẩu Pawtner");
+    }
+
+    void send(String email, String code, String subject) {
         var message = new SimpleMailMessage();
         message.setFrom(senderAddress);
         message.setTo(email);
-        message.setSubject("Mã khôi phục mật khẩu Pawtner");
+        message.setSubject(subject);
         message.setText("Mã OTP của bạn là " + code + ". Mã có hiệu lực trong 5 phút.");
         try {
             senders.getObject().send(message);

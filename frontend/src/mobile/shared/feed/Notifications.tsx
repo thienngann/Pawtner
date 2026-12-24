@@ -42,7 +42,7 @@ export default function Notifications({ open, onClose }: { open: boolean; onClos
             items={filters}
             selected={filter}
             onChange={setFilter}
-            counts={{ 'Tất cả': items.length, 'Chưa đọc': unreadCount }}
+            counts={{ 'Chưa đọc': unreadCount }}
             className="mx-4"
           />
         </header>

@@ -1,6 +1,6 @@
 import SavedPosts from '../../shared/profile/SavedPosts'
 import PostFeedViewer from '../../shared/feed/PostFeedViewer'
-import { Bookmark, Check, Flag, Grid2X2, Heart, MapPin, Menu, PawPrint, Settings, UserRoundMinus, UserRoundPlus, X } from 'lucide-react'
+import { Bookmark, Check, Grid2X2, Heart, MapPin, Menu, PawPrint, Settings, UserRoundMinus, UserRoundPlus, X } from 'lucide-react'
 import { useCallback, useEffect, useState, type MouseEvent, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { readBlockedAccounts, readPreference, setAccountBlocked, settingsPath, shopSettingsPath } from '../../../features/settings/accountPreferences'
@@ -330,7 +330,7 @@ function UserProfile({ showSettings, showFriends, desktop, devUser }: {
     : {
         ...ownProfile,
         name: savedProfile?.name ?? ownProfile.name,
-        image: savedProfile?.avatar ?? ownProfile.image,
+        image: savedProfile?.avatar || undefined,
       }
   if (!useOwnApi && !useOtherApi && !mockProfile) return <Navigate to="/profile" replace />
   if (useOtherApi && !loadingApi && !publicApiProfile && !apiProfileUnavailable && !apiError && !mockProfile && !isUuid(accountId ?? '')) {
@@ -338,7 +338,7 @@ function UserProfile({ showSettings, showFriends, desktop, devUser }: {
   }
 
   const profile = useOwnApi && ownApiProfile
-    ? { name: ownApiProfile.fullName, initials: initialsFromName(ownApiProfile.fullName), image: ownApiProfile.avatarUrl || ownProfile.image }
+    ? { name: ownApiProfile.fullName, initials: initialsFromName(ownApiProfile.fullName), image: ownApiProfile.avatarUrl || undefined }
     : useOtherApi && publicApiProfile
       ? { name: publicApiProfile.fullName, initials: initialsFromName(publicApiProfile.fullName), image: publicApiProfile.avatarUrl || undefined }
       : useOtherApi && loadingApi
@@ -658,7 +658,6 @@ function UserProfile({ showSettings, showFriends, desktop, devUser }: {
               <>
                 <ProfileShortcut icon={PawPrint} title="Hồ sơ thú cưng" to={petsPath} />
                 <ProfileShortcut icon={MapPin} title="Địa điểm đã lưu" to="/profile/saved-places" />
-                <ProfileShortcut icon={Flag} title="Lịch sử bị tố cáo" to={`${settingsPath}/report-history`} />
               </>
             )}
             <Button size="icon" variant="outline" aria-label={accountId ? 'Menu hồ sơ' : 'Cài đặt tài khoản'}

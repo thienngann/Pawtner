@@ -18,6 +18,7 @@ import pawtner.shop.AppointmentEventService;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.JsonNode;
 
+/** Handles the signed-in user's pets, medical history, and appointment completion. */
 @RestController
 @RequestMapping("/api")
 @Transactional
@@ -229,6 +230,16 @@ public class PetController {
         return view;
     }
 
+    private String validatedCareResult(JsonNode result) {
+        String value = json.writeValueAsString(result);
+        if (value.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 262144
+                || value.toLowerCase(java.util.Locale.ROOT).contains(";base64,")) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "BAD_REQUEST",
+                    "Kết quả chăm sóc tối đa 256 KB và không được chứa tệp base64.");
+        }
+        return value;
+    }
+
     @PutMapping("/shop/appointments/{id}/result")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void saveResult(HttpServletRequest request,@PathVariable UUID id,@RequestBody JsonNode result) {
@@ -236,7 +247,7 @@ public class PetController {
         if (!status.equals("IN_PROGRESS")) throw conflict("Chỉ nhập kết quả khi lịch đang thực hiện.");
         if (result == null || result.isNull() || result.isEmpty()) throw conflict("Kết quả chăm sóc không được để trống.");
         events.suppressDbTrigger();
-        db.sql("UPDATE appointments SET care_result=CAST(? AS jsonb) WHERE id=?").params(json.writeValueAsString(result),id).update();
+        db.sql("UPDATE appointments SET care_result=CAST(? AS jsonb) WHERE id=?").params(validatedCareResult(result),id).update();
     }
 
     @PostMapping("/shop/appointments/{id}/complete")
@@ -262,14 +273,14 @@ public class PetController {
                 throw conflict("Kết quả chăm sóc không được để trống.");
             }
             events.suppressDbTrigger();
-            db.sql("UPDATE appointments SET care_result=CAST(? AS jsonb), status='COMPLETED' WHERE id=?")
-                    .params(json.writeValueAsString(result), id).update();
+            db.sql("UPDATE appointments SET care_result=CAST(? AS jsonb), status='COMPLETED', completed_at=clock_timestamp() WHERE id=?")
+                    .params(validatedCareResult(result), id).update();
         } else {
             if (!Boolean.TRUE.equals(row.get("ready"))) {
                 throw conflict("Cần hoàn tất kết quả chăm sóc trước khi kết thúc lịch.");
             }
             events.suppressDbTrigger();
-            db.sql("UPDATE appointments SET status='COMPLETED' WHERE id=?").param(id).update();
+            db.sql("UPDATE appointments SET status='COMPLETED', completed_at=clock_timestamp() WHERE id=?").param(id).update();
         }
         String petName = (String) row.get("pet_name");
         String message = "Lịch #" + id + " cho " + petName + " đã hoàn tất (IN_PROGRESS → COMPLETED).";

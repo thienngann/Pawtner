@@ -44,14 +44,14 @@ export default function ShopServiceDialog({ service, categories, onClose, onSave
     const form = new FormData(event.currentTarget)
     const value = (name: string) => String(form.get(name) ?? '').trim()
     const name = value('name')
-    const price = Number(value('price'))
+    const price = value('price') ? Number(value('price')) : null
     const durationMinutes = Number(value('durationMinutes'))
     const serviceCategory = category === customCategory ? value('customCategory') : category
     const pets = [...new Map([...form.getAll('pets').map(String), ...splitPets(value('extraPets'))]
       .map((pet) => [pet.toLocaleLowerCase('vi-VN'), pet])).values()].join(', ')
     const validation: Record<string, string> = {}
     if (!name) validation.name = 'Nhập tên dịch vụ.'
-    if (!value('price') || !Number.isFinite(price) || price < 0) validation.price = 'Giá phải là số từ 0 trở lên.'
+    if (price !== null && (!Number.isSafeInteger(price) || price < 0)) validation.price = 'Giá phải là số nguyên từ 0 trở lên.'
     if (!Number.isInteger(durationMinutes) || durationMinutes <= 0 || durationMinutes > 2147483647) {
       validation.durationMinutes = 'Thời lượng phải là số nguyên dương.'
     }
@@ -62,7 +62,7 @@ export default function ShopServiceDialog({ service, categories, onClose, onSave
     if (Object.keys(validation).length) return
     setBusy(true)
     try {
-      await onSave({ name, price, durationMinutes, description: value('description'), category: serviceCategory, pets })
+      await onSave({ name, price, durationMinutes, ignoreOpeningHours: form.has('ignoreOpeningHours'), description: value('description'), category: serviceCategory, pets })
     } catch (issue) {
       if (issue instanceof ShopApiError) setErrors(issue.fieldErrors)
       setError(errorMessage(issue))
@@ -104,7 +104,8 @@ export default function ShopServiceDialog({ service, categories, onClose, onSave
         </fieldset>
         <FormField id="service-extra-pets" name="extraPets" label="Bổ sung thú cưng" placeholder="Ví dụ: Thỏ, Hamster"
           defaultValue={extraPets} maxLength={250} className={inputClass} error={errors.pets} hint="Phân cách các loại bằng dấu phẩy." />
-        <FormField id="service-price" name="price" label="Đơn giá (đ)" type="number" min={0} step="any" defaultValue={service?.price ?? undefined} className={inputClass} error={errors.price} required />
+        <FormField id="service-price" name="price" label="Đơn giá (đ)" type="number" min={0} step={1} defaultValue={service?.price ?? undefined} className={inputClass} error={errors.price} hint="Để trống nếu cần liên hệ báo giá." />
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="ignoreOpeningHours" defaultChecked={service?.ignoreOpeningHours} />Dịch vụ lưu trú, cho phép kết thúc ngoài giờ mở cửa</label>
         <label className="flex flex-col gap-field-gap text-sm font-bold">
           Mô tả chi tiết
           <textarea name="description" defaultValue={service?.description ?? undefined} maxLength={4000} rows={3} className={`${formControlClass} !border-auth-line !px-3 py-2.5`} />

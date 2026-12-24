@@ -1,6 +1,11 @@
 import type { CSSProperties } from 'react'
 import { Heart } from 'lucide-react'
-import type { HeartBurst } from './useDoubleTapLike'
+export type HeartBurst = {
+  id: number
+  x: number
+  y: number
+  tilt: number
+}
 
 export function DoubleTapHeartOverlay({ hearts }: { hearts: HeartBurst[] }) {
   if (hearts.length === 0) return null

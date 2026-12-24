@@ -6,10 +6,9 @@ import Button from '../../../shared/ui/Button'
 import DialogHeader from '../../../shared/ui/DialogHeader'
 import SearchBar from '../../../shared/ui/SearchBar'
 import { normalizeSearch } from '../../../shared/utils/normalizeSearch'
+import { renderHighlightedText } from './chatHighlight'
 
 export type ConversationAction = 'delete' | 'block' | 'unblock'
-
-import { renderHighlightedText } from './renderHighlightedText'
 
 const actions = {
   delete: { title: 'Xóa đoạn chat?', label: 'Xóa', error: 'Không thể xóa đoạn chat.' },

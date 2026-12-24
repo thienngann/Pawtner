@@ -10,6 +10,9 @@ import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
@@ -18,11 +21,35 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.WebApplicationContext;
 import pawtner.dev.DevDataSeeder;
+import pawtner.common.ApiException;
+import org.springframework.http.HttpStatus;
 import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest
 @ActiveProfiles("dev")
 class NotificationControllerTest {
+    @TestConfiguration
+    static class HeaderResolverConfiguration {
+        @Bean
+        @Primary
+        CurrentUserResolver notificationTestResolver() {
+            return new CurrentUserResolver() {
+                @Override
+                public UUID resolve(jakarta.servlet.http.HttpServletRequest request, boolean stream) {
+                    try {
+                        return UUID.fromString(request.getHeader(HEADER));
+                    } catch (RuntimeException ex) {
+                        throw new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Vui lòng đăng nhập.");
+                    }
+                }
+
+                @Override
+                public java.util.function.BooleanSupplier validity(jakarta.servlet.http.HttpServletRequest request) {
+                    return () -> true;
+                }
+            };
+        }
+    }
     private static final String USER = "00000000-0000-4000-8000-000000000101";
     private static final String OWNER = "00000000-0000-4000-8000-000000000102";
     private static final String HEADER = "X-Dev-User-Id";
