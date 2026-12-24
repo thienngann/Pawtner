@@ -29,7 +29,7 @@ export function useFeedPlayback(videoKey: string | undefined, playing: boolean, 
   }, [])
   const recordedViewKeyRef = useRef<string | undefined>(undefined)
   const callback = useRef(onQualified)
-  callback.current = onQualified
+  useLayoutEffect(() => { callback.current = onQualified }, [onQualified])
   const measured = onQualified !== undefined
   const watch = useRef({ total: 0, submitted: false })
   const [clock, setClock] = useState({ videoKey, elapsed: 0, duration: 0 })
@@ -48,10 +48,12 @@ export function useFeedPlayback(videoKey: string | undefined, playing: boolean, 
     if (playing && !document.hidden) void video.play().catch(() => {})
   }, [playing])
 
-  useEffect(() => {
+  const [previousVideoKey, setPreviousVideoKey] = useState(videoKey)
+  if (previousVideoKey !== videoKey) {
+    setPreviousVideoKey(videoKey)
     setBuffering(false)
     setNetworkError(false)
-  }, [videoKey])
+  }
 
   useEffect(() => {
     const onOffline = () => {

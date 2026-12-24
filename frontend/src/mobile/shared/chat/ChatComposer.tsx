@@ -37,9 +37,7 @@ export default function ChatComposer({ shopOwner, desktop, ready, busy, quotedAp
   const pickerRef = useRef<HTMLDivElement>(null)
   const cursorPos = useRef<{ start: number; end: number }>({ start: 0, end: 0 })
 
-  useEffect(() => {
-    if (busy) setPickerOpen(false)
-  }, [busy])
+  if (busy && pickerOpen) setPickerOpen(false)
 
   useEffect(() => {
     if (focusSeq) textInput.current?.focus()

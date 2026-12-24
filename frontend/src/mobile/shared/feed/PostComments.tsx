@@ -172,12 +172,17 @@ export default function PostComments({
   const [submitError, setSubmitError] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
-  useEffect(() => {
-    let cancelled = false
+  const [previousPostId, setPreviousPostId] = useState(targetPostId)
+  if (previousPostId !== targetPostId) {
+    setPreviousPostId(targetPostId)
     setApiComments(null)
     setReplying(undefined)
     setExpanded([])
     setOptionsState(undefined)
+  }
+
+  useEffect(() => {
+    let cancelled = false
 
     fetchPostCommentsApi(targetPostId, resolveUserEmail()).then((items) => {
       if (cancelled || !items) return

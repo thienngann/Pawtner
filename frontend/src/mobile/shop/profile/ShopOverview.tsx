@@ -10,7 +10,7 @@ import {
 import useOwnerServerAppointments from '../../../features/booking/useOwnerServerAppointments'
 import { appointmentSlot } from '../../../features/booking/shopBookingWorkflow'
 import { CalendarDays, ChevronDown, CircleCheck, Download, Percent, Receipt, Star, Wallet } from 'lucide-react'
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import CalendarMonth from '../../../shared/forms/CalendarMonth'
 import FieldPopover from '../../../shared/forms/FieldPopover'
@@ -439,9 +439,11 @@ function InvoiceAndTaxCard({
   const taxAmount = Math.round(subtotal * (taxRate / 100))
   const grandTotal = subtotal + taxAmount
 
-  useEffect(() => {
+  const [previousTaxRate, setPreviousTaxRate] = useState(taxRate)
+  if (previousTaxRate !== taxRate) {
+    setPreviousTaxRate(taxRate)
     setCustomDraft(String(taxRate))
-  }, [taxRate])
+  }
 
   return (
     <section className="owner-card owner-stack" aria-labelledby="shop-tax-card-title">
@@ -512,52 +514,44 @@ function InvoiceAndTaxCard({
 export default function ShopOverview({ desktop = false }: { desktop?: boolean }) {
   const [range, setRange] = useState<DateRange>(defaultWeekRange)
   const [activeTab, setActiveTab] = useState<InsightTab>('services')
-  const [analytics, setAnalytics] = useState<ShopAnalyticsResponse | null>(null)
-  const [analyticsStatus, setAnalyticsStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
+  const [analyticsResult, setAnalyticsResult] = useState<{ shopId: string; range: DateRange; data: ShopAnalyticsResponse | null; status: 'ready' | 'error' }>()
 
   const owned = useOwnedShop()
   const activeShopId = owned?.profiles?.[0]?.shop.id
+  const currentAnalytics = analyticsResult?.shopId === activeShopId && analyticsResult?.range === range ? analyticsResult : undefined
+  const analytics = currentAnalytics?.data ?? null
+  const analyticsStatus = !activeShopId ? 'idle' : currentAnalytics?.status ?? 'loading'
   const shouldLoadReviewFallback = Boolean(activeShopId) && analyticsStatus === 'error'
   const rating = useOwnerReviewSummary(shouldLoadReviewFallback ? activeShopId : undefined)
   const serverAppointments = useOwnerServerAppointments()
-  const [taxRate, setTaxRate] = useState<number>(() => readTaxRate(activeShopId))
-
-  useEffect(() => {
-    setTaxRate(readTaxRate(activeShopId))
-  }, [activeShopId])
+  const [taxDraft, setTaxDraft] = useState<{ shopId?: string; value: number }>()
+  const taxRate = taxDraft && taxDraft.shopId === activeShopId ? taxDraft.value : readTaxRate(activeShopId)
 
   function handleTaxRateChange(rate: number) {
-    setTaxRate(rate)
+    setTaxDraft({ shopId: activeShopId, value: rate })
     writeTaxRate(activeShopId, rate)
   }
 
   useEffect(() => {
-    if (!activeShopId) {
-      setAnalytics(null)
-      setAnalyticsStatus('idle')
-      return
-    }
+    if (!activeShopId) return
     let active = true
     const controller = new AbortController()
-    setAnalyticsStatus('loading')
 
     getShopAnalytics(activeShopId, range, controller.signal)
       .then((data) => {
         if (!active) return
-        setAnalytics(data)
-        setAnalyticsStatus('ready')
+        setAnalyticsResult({ shopId: activeShopId, range, data, status: 'ready' })
       })
       .catch((err: unknown) => {
         if (!active || (err instanceof DOMException && err.name === 'AbortError')) return
-        setAnalytics(null)
-        setAnalyticsStatus('error')
+        setAnalyticsResult({ shopId: activeShopId, range, data: null, status: 'error' })
       })
 
     return () => {
       active = false
       controller.abort()
     }
-  }, [activeShopId, range.from, range.to])
+  }, [activeShopId, range])
 
   if (!readPreference('shop-owner', false)) return <Navigate to="/map" replace />
 
@@ -611,8 +605,7 @@ export default function ShopOverview({ desktop = false }: { desktop?: boolean })
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
-  const stats = useMemo(
-    () => [
+  const stats = [
       {
         label: taxRate > 0 ? `Doanh thu (gồm ${number.format(taxRate)}% thuế)` : 'Doanh thu ước tính',
         value: `${number.format(totalWithTax)}đ`,
@@ -645,9 +638,7 @@ export default function ShopOverview({ desktop = false }: { desktop?: boolean })
             ? 'Không tải được đánh giá'
             : undefined,
       },
-    ],
-    [taxRate, totalWithTax, subtotal, appointmentCount, analytics?.overview, completedCount, avgRating, reviewTotal, shouldLoadReviewFallback, rating.status],
-  )
+  ]
 
   const dashboard = (
     <div className={desktop ? 'owner-overview space-y-4' : 'space-y-3 px-4 pb-4 pt-2 text-[#302b23]'}>

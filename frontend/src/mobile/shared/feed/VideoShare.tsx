@@ -47,21 +47,19 @@ export default function VideoShare({ postId, onClose, onShared, desktop = false 
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<string[]>([])
   const [feedback, setFeedback] = useState('')
-  const [recipients, setRecipients] = useState<ShareRecipient[]>([])
+  const [recipientState, setRecipientState] = useState<{ user: string; items: ShareRecipient[] }>()
   const devUser = getDevSocialUser()
 
   useEffect(() => {
-    if (!devUser) {
-      setRecipients([])
-      return
-    }
+    if (!devUser) return
     const controller = new AbortController()
     socialApi.listFriends(devUser, controller.signal)
-      .then((list) => setRecipients(list.map(toShareRecipient)))
-      .catch(() => setRecipients([]))
+      .then(list => { if (!controller.signal.aborted) setRecipientState({ user: devUser, items: list.map(toShareRecipient) }) })
+      .catch(() => { if (!controller.signal.aborted) setRecipientState({ user: devUser, items: [] }) })
     return () => controller.abort()
   }, [devUser])
 
+  const recipients = recipientState?.user === devUser ? recipientState?.items ?? [] : []
   const searchTerm = query.trim().toLocaleLowerCase('vi')
   const visibleRecipients = recipients.filter(({ name, handle }) =>
     name.toLocaleLowerCase('vi').includes(searchTerm) || handle.toLocaleLowerCase('vi').includes(searchTerm),
