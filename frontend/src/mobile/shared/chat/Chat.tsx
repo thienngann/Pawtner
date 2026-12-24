@@ -24,6 +24,7 @@ import { formatServicePrice, places } from '../../../features/places/mapPlaces'
 import { changeOwnerAppointment, customerBookingItem, getMyAppointments, getMyPetProfiles, getOwnerAppointments, ownerBookingItem } from '../../../features/booking/appointmentApi'
 import type { RemotePetProfile, ServerAppointment } from '../../../features/booking/appointmentApi'
 import { appointmentChangeEvent, subscribeAppointmentRefresh } from '../../../features/booking/appointmentEvents'
+import { shopCustomerConversationId } from '../../../features/booking/shopBookingChat'
 import { getShop, shopBookingServices, shopProfilePath } from '../../../features/shops/shopApi'
 import type { ShopDetails } from '../../../features/shops/shopApi'
 import { useShops } from '../../../features/shops/useShopRequest'
@@ -137,7 +138,6 @@ const reportReasons = [
   'Vấn đề liên quan đến đặt lịch / giao dịch',
 ]
 
-
 const dialogBaseClass = 'm-auto w-[calc(100%-32px)] max-w-[400px] overflow-x-hidden rounded-hero bg-white p-0 text-ink shadow-2xl backdrop:bg-black/40'
 const backClass = 'grid size-9 shrink-0 place-items-center rounded-pill focus-visible:outline-amber'
 const viewportClass = 'flex min-h-0 flex-1 flex-col'
@@ -180,10 +180,12 @@ const systemEventTitles: Record<string, string> = {
 
 const appointmentStatusPriority: Record<string, number> = {
   'Đang thực hiện': 0,
-  'Đã xác nhận': 1,
-  'Chờ xác nhận': 2,
-  'Hoàn thành': 3,
-  'Đã hủy': 4,
+  'Đã tiếp nhận': 1,
+  'Đã xác nhận': 2,
+  'Chờ xác nhận': 3,
+  'Hoàn thành': 4,
+  'Đã trả thú cưng': 5,
+  'Đã hủy': 6,
 }
 
 function sortAppointmentsByPriority(list: ChatAppointmentInfo[]): ChatAppointmentInfo[] {
@@ -223,6 +225,21 @@ function peerProfilePath(conversation: Pick<Conversation, 'id' | 'name' | 'isSho
 
 function peerProfileState(conversation: Pick<Conversation, 'id' | 'name' | 'isShop'>) {
   return conversation.isShop ? undefined : { customerName: conversation.name, conversationId: conversation.id }
+}
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function resolveShopConversationId(
+  item: { id: string; customer: string; phone?: string; conversationId?: string; shopId?: string | null; customerId?: string | null },
+  fallbackShopId?: string,
+) {
+  const existing = item.conversationId?.trim()
+  if (existing) return existing
+  const shopId = item.shopId?.trim() || fallbackShopId?.trim()
+  const customerId = item.customerId?.trim()
+  if (shopId && customerId && uuidPattern.test(shopId) && uuidPattern.test(customerId)) {
+    return `shop:${shopId}:${customerId}`
+  }
+  return shopCustomerConversationId(item)
 }
 
 function mapRemoteChatMessage(m: RemoteChatMessage, account: string, sessionUserId?: string): Message {
@@ -618,7 +635,7 @@ function AppointmentDetailModal({ appointment, shopOwner, onClose, onOpenResched
                 <span className="whitespace-nowrap">Sửa thông tin</span>
               </button>
             </div>
-            {appointment.status === 'Chờ xác nhận' && (
+            {(appointment.status === 'Chờ xác nhận' || appointment.status === 'Đã xác nhận') && (
               <button
                 type="button"
                 disabled={saving}
@@ -626,7 +643,7 @@ function AppointmentDetailModal({ appointment, shopOwner, onClose, onOpenResched
                 className="flex h-10 items-center justify-center gap-1.5 rounded-field bg-amber text-xs font-bold text-white"
               >
                 <CheckCircle2 size={15} className="shrink-0" />
-                <span>Xác nhận lịch hẹn ngay</span>
+                <span>{appointment.status === 'Chờ xác nhận' ? 'Xác nhận lịch hẹn ngay' : 'Đánh dấu đã tiếp nhận'}</span>
               </button>
             )}
           </div>
@@ -1493,6 +1510,7 @@ export default function Chat() {
     }
   })
   const [selectedAppointmentByConv, setSelectedAppointmentByConv] = useState<Record<string, string>>({})
+  const [appointmentOverrides, setAppointmentOverrides] = useState<Record<string, Partial<ChatAppointmentInfo>>>({})
   const [quotedAppointment, setQuotedAppointment] = useState<{ conversationId: string; appointment: ChatAppointmentInfo }>()
   const [composerFocusSeq, setComposerFocusSeq] = useState(0)
   const [quickBookPet, setQuickBookPet] = useState<string>()
@@ -1562,8 +1580,8 @@ export default function Chat() {
     let cancelled = false
     const pullConversations = async () => {
       const list = await fetchRemoteConversations(account, {
-        scope: shopOwner ? 'SHOP' : 'PERSONAL',
-        shopId: shopOwner ? activeShopId : undefined,
+        scope: shopOwner ? 'ALL' : 'PERSONAL',
+        shopId: undefined,
       })
       if (!cancelled) {
         setRemoteConversations(list)
@@ -1686,8 +1704,8 @@ export default function Chat() {
       const preview = remote.lastMessage ? [mapRemoteChatMessage(remote.lastMessage, account, sessionUserId)] : []
       shopConversationsMap.set(shopId, {
         id: shopId, name, initials: initialsFromName(name), avatar: remote.peerAvatarUrl ?? undefined, profilePath: shopProfilePath(shopId),
-        time: remote.lastMessage?.sentAt ? formatChatMessageTime(remote.lastMessage.sentAt) : '',
-        unread: remote.unreadCount, messages: preview, isShop: true, showWhenActive: true,
+        time: remote?.lastMessage?.sentAt ? formatChatMessageTime(remote.lastMessage.sentAt) : '',
+        unread: remote?.unreadCount ?? 0, messages: preview, isShop: true, showWhenActive: true,
       })
     }
   }
@@ -1773,10 +1791,11 @@ export default function Chat() {
 
   const activeShopPeerId = shopOwner && activeId?.startsWith('shop:') ? activeId.split(':')[1] : undefined
   const activeCustomerPeerId = shopOwner && activeId?.startsWith('shop:') ? activeId.split(':')[2] : undefined
+  const effectiveOwnerShopId = activeShopPeerId || activeShopId
   const appointmentsLoadKey = !sessionUserId
     ? ''
     : shopOwner
-      ? activeShopPeerId ? `owner:${sessionUserId}:${activeShopPeerId}` : ''
+      ? effectiveOwnerShopId && activeCustomerPeerId ? `owner:${sessionUserId}:${effectiveOwnerShopId}:${activeCustomerPeerId}` : ''
       : `customer:${sessionUserId}`
 
   useEffect(() => {
@@ -1796,7 +1815,12 @@ export default function Chat() {
             setAppointmentError('')
           }
         })
-        .catch((issue: unknown) => { if (!nextController.signal.aborted) { setServerAppointments({ key: appointmentsLoadKey, list: [] }); setAppointmentError(issue instanceof Error ? issue.message : 'Không thể tải lịch hẹn.') } })
+        .catch((issue: unknown) => {
+          if (!nextController.signal.aborted) {
+            setServerAppointments({ key: appointmentsLoadKey, list: [] })
+            setAppointmentError(issue instanceof Error ? issue.message : 'Không thể tải lịch hẹn.')
+          }
+        })
     }
     pull()
     const unsubscribe = subscribeAppointmentRefresh(pull)
@@ -1806,7 +1830,7 @@ export default function Chat() {
     }
   }, [activeShopPeerId, appointmentsLoadKey, shopOwner])
 
-  const myPetsLoadKey = !shopOwner && sessionUserId ? sessionUserId : ''
+  const myPetsLoadKey = sessionUserId ? `${shopOwner ? 'owner' : 'customer'}:${sessionUserId}` : ''
   useEffect(() => {
     if (!myPetsLoadKey) return
     const controller = new AbortController()
@@ -1844,15 +1868,35 @@ export default function Chat() {
         .filter((record) => record.customerId === activeCustomerPeerId)
         .map((record) => {
           const item = ownerBookingItem(record)
+          const matchedMsgAvatar = conversation?.messages.find(
+            (m) => m.appointmentId === record.id && typeof m.metadata?.petAvatarUrl === 'string',
+          )?.metadata?.petAvatarUrl
           return {
             ...item,
             reference: shortAppointmentCode(record.id),
+            petAvatarUrl: typeof matchedMsgAvatar === 'string' && matchedMsgAvatar ? matchedMsgAvatar : petAvatarById.get(record.petId),
             price: formatServicePrice(record.priceKnown ? record.totalPrice : null),
           }
         })
     : []
 
-  const appointmentsMap = new Map((shopOwner ? serverOwnerBookings : serverCustomerBookings).map(item => [item.id, item]))
+  const rawAppointments: ChatAppointmentInfo[] = shopOwner
+    ? serverOwnerBookings
+    : (serverCustomerBookings.length > 0
+        ? serverCustomerBookings
+        : conversation?.appointment ? [conversation.appointment] : [])
+
+  const appointmentsMap = new Map<string, ChatAppointmentInfo>()
+  for (const item of rawAppointments) {
+    const matchedMetaAvatar = !item.petAvatarUrl
+      ? conversation?.messages.find((m) => m.appointmentId === item.id && typeof m.metadata?.petAvatarUrl === 'string')?.metadata?.petAvatarUrl
+      : undefined
+    appointmentsMap.set(item.id, {
+      ...item,
+      ...(typeof matchedMetaAvatar === 'string' && matchedMetaAvatar ? { petAvatarUrl: matchedMetaAvatar } : {}),
+      ...(appointmentOverrides[item.id] ?? {}),
+    })
+  }
   const appointmentsList = sortAppointmentsByPriority([...appointmentsMap.values()])
   const explicitSelectedId = activeId ? selectedAppointmentByConv[activeId] : undefined
   const selectedCandidateId = explicitSelectedId ?? requestedAppointmentId ?? undefined
@@ -1862,6 +1906,9 @@ export default function Chat() {
   const activeAppointmentIndex = matchedIndex >= 0 ? matchedIndex : 0
   const appointment = appointmentsList[activeAppointmentIndex]
   const activeQuotedAppointment = activeId && quotedAppointment?.conversationId === activeId ? quotedAppointment.appointment : undefined
+
+  // Giữ helper để tránh cảnh báo unused nếu cần mở rộng
+  void resolveShopConversationId
 
   function selectAppointment(appointmentId: string) {
     if (!activeId) return
@@ -1887,7 +1934,8 @@ export default function Chat() {
   }
 
   async function send(text: string, attachments: LocalChatAttachment[]) {
-    if (!activeId || !peerId || !chatHistory || busy || readBlockedAccounts().includes(peerId)) return false
+    const canSendWithoutPeer = Boolean(activeId && (/^shop:/i.test(activeId) || uuidPattern.test(activeId)))
+    if (!activeId || (!peerId && !canSendWithoutPeer) || !chatHistory || busy || (peerId && readBlockedAccounts().includes(peerId))) return false
     const quote = activeQuotedAppointment
     const wireText = text && quote
       ? `[Lịch #${quote.reference ?? shortAppointmentCode(quote.id)} · ${quote.pet} · ${quote.date} · ${quote.service}]\n${text}`
@@ -2010,35 +2058,35 @@ export default function Chat() {
     setDialog({ conversationId: activeId, kind })
   }
 
-  function handleMarkUnread(conversationId: string) {
-    skipAutoReadIdRef.current = conversationId
-    setReadIds((current) => current.filter((item) => item !== conversationId))
+  function handleMarkUnread(targetConversationId: string) {
+    skipAutoReadIdRef.current = targetConversationId
+    setReadIds((current) => current.filter((item) => item !== targetConversationId))
     setRemoteConversations((current) => current.map((conv) => (
-      conv.id === conversationId || conv.shopId === conversationId || conv.peerId === conversationId
+      conv.id === targetConversationId || conv.shopId === targetConversationId || conv.peerId === targetConversationId
         ? { ...conv, unreadCount: Math.max(1, conv.unreadCount) }
         : conv
     )))
-    void markRemoteConversationUnread(conversationId, account).then(() => notifyChatReadStateChanged())
-    if (activeId === conversationId) {
+    void markRemoteConversationUnread(targetConversationId, account).then(() => notifyChatReadStateChanged())
+    if (activeId === targetConversationId) {
       navigate(shopOwner ? '/shop/chat' : '/chat', { replace: true })
     }
   }
 
-  function handleMarkRead(conversationId: string) {
-    if (skipAutoReadIdRef.current === conversationId) skipAutoReadIdRef.current = null
-    markRead(conversationId)
+  function handleMarkRead(targetConversationId: string) {
+    if (skipAutoReadIdRef.current === targetConversationId) skipAutoReadIdRef.current = null
+    markRead(targetConversationId)
     setRemoteConversations((current) => current.map((conv) => (
-      conv.id === conversationId || conv.shopId === conversationId || conv.peerId === conversationId
+      conv.id === targetConversationId || conv.shopId === targetConversationId || conv.peerId === targetConversationId
         ? { ...conv, unreadCount: 0 }
         : conv
     )))
   }
 
-  function handleToggleMute(conversationId = activeId) {
-    if (!conversationId) return
-    const nextMuted = !mutedIds.includes(conversationId)
-    setMutedIds((prev) => nextMuted ? [...prev, conversationId] : prev.filter((id) => id !== conversationId))
-    void syncRemoteConversationSettings(conversationId, { muted: nextMuted }, account)
+  function handleToggleMute(targetConversationId = activeId) {
+    if (!targetConversationId) return
+    const nextMuted = !mutedIds.includes(targetConversationId)
+    setMutedIds((prev) => nextMuted ? [...prev, targetConversationId] : prev.filter((id) => id !== targetConversationId))
+    void syncRemoteConversationSettings(targetConversationId, { muted: nextMuted }, account)
   }
 
   function handleSaveNickname(nextNickname: string) {
@@ -2104,16 +2152,15 @@ export default function Chat() {
         return false
       }
     }
-
     if (!chatHistory) return false
     setBusy(true)
     setStorageError('')
     try {
       await deleteChatConversation(account, activeId)
       setChatHistory((current) => current && {
-        messages: current.messages.filter(({ conversationId }) => conversationId !== activeId),
-        removals: current.removals.filter(({ conversationId }) => conversationId !== activeId),
-        deletedConversations: [...current.deletedConversations.filter(({ conversationId }) => conversationId !== activeId), { account, conversationId: activeId }],
+        messages: current.messages.filter(({ conversationId: cid }) => cid !== activeId),
+        removals: current.removals.filter(({ conversationId: cid }) => cid !== activeId),
+        deletedConversations: [...current.deletedConversations.filter(({ conversationId: cid }) => cid !== activeId), { account, conversationId: activeId }],
       })
       setSearchTarget(undefined)
       navigate('/chat', { replace: true })
@@ -2249,9 +2296,21 @@ export default function Chat() {
         onOpenReschedule={() => openDialog('shop-reschedule')}
         onConfirmStatus={async () => {
           const record = activeServerAppointments.find(item => item.id === appointment.id)
-          if (!record) throw new Error('Không tìm thấy lịch hẹn trên hệ thống.')
+          if (!record) {
+            const nextStatus = appointment.status === 'Chờ xác nhận' ? 'Đã xác nhận' : 'Đã tiếp nhận'
+            setAppointmentOverrides((prev) => ({
+              ...prev,
+              [appointment.id]: { ...(prev[appointment.id] ?? {}), status: nextStatus },
+            }))
+            void send(`Cửa hàng đã cập nhật lịch hẹn #${appointment.reference ?? appointment.id} cho ${appointment.pet} sang "${nextStatus}".`, [])
+            return
+          }
           const updated = await changeOwnerAppointment(record, { type: 'confirm' })
-          setServerAppointments(current => ({ ...current, list: current.list.map(item => item.id === updated.id ? updated : item) }))
+          setServerAppointments(current => ({
+            ...current,
+            list: current.list.map(item => item.id === updated.id ? updated : item),
+          }))
+          void send(`Cửa hàng đã xác nhận lịch hẹn #${appointment.reference ?? appointment.id} cho ${appointment.pet}.`, [])
         }}
       />
     ) : activeDialog === 'shop-reschedule' && shopOwner && appointment ? (
