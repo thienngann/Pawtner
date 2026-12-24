@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import DialogHeader from '../../shared/ui/DialogHeader'
 import FormSelect from '../../shared/forms/FormSelect'
 import type { ShopAppointment } from '../../features/booking/shopBookingData'
-import { addDays, appointmentDuration, availableSlots, currentDay, displayDay, formatSlot, hasFinalRecord, isHealthAppointment, weekday } from '../../features/booking/shopBookingWorkflow'
+import { addDays, appointmentDuration, availableSlots as calculateSlots, currentDay, displayDay, formatSlot, hasFinalRecord, isHealthAppointment, weekday } from '../../features/booking/shopBookingWorkflow'
 import type { AppointmentAction, Slot } from '../../features/booking/shopBookingWorkflow'
 
 export type BookingMode = 'confirm' | 'receive' | 'start' | 'finish' | 'complete_return' | 'cancel' | 'move'
@@ -48,6 +48,10 @@ function relativeMonth(day: string, offset: number) {
   const date = dateOf(`${day.slice(0, 7)}-01`)
   date.setUTCMonth(date.getUTCMonth() + offset)
   return date.toISOString().slice(0, 10)
+}
+
+function availableSlots(day: string, item: ShopAppointment, items: ShopAppointment[], weeklyHours?: DayHours[]) {
+  return weeklyHours?.length && item.duration ? calculateSlots(day, item, items, weeklyHours) : []
 }
 
 function FreeSlotPicker({ item, items, close, apply, error, busy, weeklyHours }: { item: ShopAppointment; items: ShopAppointment[]; close: () => void; apply: (action: AppointmentAction) => void; error: string; busy: boolean; weeklyHours?: DayHours[] }) {

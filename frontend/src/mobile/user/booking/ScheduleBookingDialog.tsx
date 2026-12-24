@@ -117,7 +117,7 @@ export default function ScheduleBookingDialog({ place, initialService, initialSe
   const totalPrice = bookedServices.some(({ price }) => price === null)
     ? null : bookedServices.reduce((total, { price }) => total + (price ?? 0), 0)
   const price = firstService && formatServicePrice(totalPrice)
-  const openingHours = openingWindows?.map(({ opensAt, closesAt }) => `${opensAt} – ${closesAt}`).join(', ') ?? place?.hours
+  const openingHours = place?.hours
   const servicePets = firstService && 'pets' in firstService && typeof firstService.pets === 'string' ? firstService.pets : undefined
   const serviceField = place && (
     <FormSelect

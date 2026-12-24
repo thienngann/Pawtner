@@ -349,6 +349,13 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
     if (dialog && !dialog.open) dialog.showModal()
   }, [])
 
+  function selectVideo(file?: File) {
+    setVideo(file)
+    setThumbnailUrl(undefined)
+    setVideoDuration(0)
+    setThumbnailTime(0)
+  }
+
   function closeComposer() {
     if (desktop && state?.composerBackground) navigate(-1)
     else navigate('/home', { replace: true })
@@ -475,7 +482,7 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
               onChange={(event) => {
                 const file = event.target.files?.[0]
                 if (file) {
-                  setVideo(file)
+                  selectVideo(file)
                   if (submitError) setSubmitError('')
                 }
                 event.target.value = ''
@@ -500,7 +507,7 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
               <div className="mt-2 grid gap-2 rounded-xl border border-auth-line bg-post-cream/40 p-2.5 text-xs text-cocoa">
                 <div className="flex items-center gap-2 text-sm">
                   <span className="min-w-0 flex-1 truncate font-medium">{video.name}</span>
-                  <button type="button" aria-label="Xóa video" className={actionClass} onClick={() => setVideo(undefined)}><X size={18} /></button>
+                  <button type="button" aria-label="Xóa video" className={actionClass} onClick={() => selectVideo()}><X size={18} /></button>
                 </div>
                 <div className="flex items-center gap-3">
                   {thumbnailUrl ? (

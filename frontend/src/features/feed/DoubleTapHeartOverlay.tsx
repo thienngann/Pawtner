@@ -1,6 +1,5 @@
 import type { CSSProperties } from 'react'
 import { Heart } from 'lucide-react'
-
 export type HeartBurst = {
   id: number
   x: number

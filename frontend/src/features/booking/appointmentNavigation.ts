@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { appointmentChangeEvent } from './appointmentEvents'
+import { subscribeAppointmentRefresh } from './appointmentEvents'
 import { getMyAppointments } from './appointmentApi'
 import useOwnerServerAppointments from './useOwnerServerAppointments'
 
@@ -21,8 +21,7 @@ export function useOpenAppointmentCount(shopOwner: boolean) {
       }).catch(() => {})
     }
     refresh()
-    window.addEventListener(appointmentChangeEvent, refresh)
-    return () => { request?.abort(); window.removeEventListener(appointmentChangeEvent, refresh) }
+    return subscribeAppointmentRefresh(refresh)
   }, [shopOwner])
 
   return shopOwner ? (owner.records ?? []).filter(({ status }) => openStatuses.has(status)).length : customerCount

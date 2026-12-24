@@ -179,8 +179,8 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
       else throw new Error('Không tìm thấy lịch hẹn trên máy chủ.')
       setNotice(message)
       return true
-    } catch {
-      setNotice('')
+    } catch (issue) {
+      setNotice(issue instanceof Error ? issue.message : 'Không thể lưu thay đổi.')
       return false
     }
   }
@@ -236,11 +236,11 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
             </tr></thead>
           <tbody>{pageItems.map((item) => {
             const [date, time] = item.date.split(' - ')
-            const record = recordById.get(item.id)
+            const record = recordById.get(item.id) as { shopId?: string | null; customerId?: string | null } | undefined
             const chatPath = shopBookingChatPath({
               ...item,
-              shopId: record?.shopId ?? item.shopId,
-              customerId: record?.customerId ?? item.customerId,
+              shopId: record?.shopId,
+              customerId: record?.customerId,
             })
             return <tr key={item.id} data-selected={appointment?.id === item.id || undefined}>
               <td><strong title={item.reference ?? item.id}>#{item.reference ?? (item.id.length > 16 ? item.id.slice(-6).toUpperCase() : item.id)}</strong></td><td>{date}<small>{time}</small></td>

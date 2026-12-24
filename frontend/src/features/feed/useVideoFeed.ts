@@ -41,9 +41,9 @@ async function request<T>(path: string, signal: AbortSignal | undefined, method 
   return response.json()
 }
 
-function createCache(account: string, visit: symbol) {
+function createCache(account: string, visit: symbol, scope: AbortController) {
   return {
-    account, visit, enabled: undefined as boolean | undefined, page: null as Page | null,
+    account, visit, scope, enabled: undefined as boolean | undefined, page: null as Page | null,
     entries: [] as Entry[], activeId: '', freshAvailable: false, expired: false,
     pending: new Map<number, Attempt>(), submitted: new Set<number>(),
   }
@@ -94,30 +94,32 @@ export function useVideoFeed(suspendPreload: boolean) {
   const account = useAuthSession()?.user.id
   const [visit] = useState(() => Symbol())
   useSyncExternalStore(subscribe, () => revision)
-  const [mount, setMount] = useState<AbortController | null>(null)
   const [loading, setLoading] = useState(false)
   const [loadError, setLoadError] = useState('')
   const [validation, setValidation] = useState({ epoch: 0, key: '' })
-  const [validationError, setValidationError] = useState(false)
+  const [validationFailure, setValidationFailure] = useState<{ key: string; epoch: number }>()
   const [visible, setVisible] = useState(() => !document.hidden)
   const [pendingPage, setPendingPage] = useState<string | null>(null)
   const [watchVersion, wakeWatch] = useState(0)
   const [warm, setWarm] = useState({ key: '', src: '' })
   const target = cache?.account === account && cache?.visit === visit ? cache : undefined
+  const mount = target?.scope
+  const [previousAccount, setPreviousAccount] = useState(account)
+  if (previousAccount !== account) {
+    setPreviousAccount(account)
+    setLoadError('')
+    setPendingPage(null)
+    setLoading(false)
+    setValidation(current => ({ epoch: current.epoch + 1, key: '' }))
+    setValidationFailure(undefined)
+  }
 
   useEffect(() => {
     clearVideoFeedCache(account)
     if (!account) return
     const scope = new AbortController()
-    if (cache?.visit !== visit) cache = createCache(account, visit)
-    queueMicrotask(() => {
-      if (scope.signal.aborted) return
-      setMount(scope)
-      setLoadError('')
-      setPendingPage(null)
-      setLoading(false)
-      setValidation(({ epoch }) => ({ epoch: epoch + 1, key: '' }))
-    })
+    if (cache?.visit !== visit || cache.account !== account) cache = createCache(account, visit, scope)
+    else cache.scope = scope
     notify()
     return () => scope.abort()
   }, [account, visit])
@@ -137,7 +139,7 @@ export function useVideoFeed(suspendPreload: boolean) {
       return true
     }
     if (error instanceof FeedError && error.status === 401) {
-      cache = createCache(current.account, current.visit)
+      cache = createCache(current.account, current.visit, current.scope)
       setLoading(false)
       setPendingPage(null)
       setLoadError('Phiên đăng nhập đã thay đổi. Hãy thử lại.')
@@ -177,27 +179,32 @@ export function useVideoFeed(suspendPreload: boolean) {
   const sessionId = page?.sessionId
   const namespace = sessionId ? '/sessions/' + sessionId + '/items' : ''
   const validationKey = active && sessionId ? sessionId + ':' + active.ordinal : ''
+  const activeOrdinal = active?.ordinal
+  const activePostId = active?.post.id
+  const validationError = validationFailure?.key === validationKey && validationFailure?.epoch === validation.epoch
   const next = entries[index + 1]
+  const nextOrdinal = next?.ordinal
+  const nextVideoSrc = next?.post.videoSrc
   const warmKey = next && sessionId ? sessionId + ':' + next.ordinal + ':' + validation.epoch : ''
   const canPlay = visible && !target?.expired && Boolean(validationKey) && validation.key === validationKey
 
   useEffect(() => {
-    if (!target || !next || !canPlay || suspendPreload || target.expired || !navigator.onLine) return
+    if (!target || nextOrdinal === undefined || !nextVideoSrc || !canPlay || suspendPreload || target.expired || !navigator.onLine) return
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection
     if (connection?.saveData || /2g|3g/.test(connection?.effectiveType ?? '')
         || window.matchMedia('(prefers-reduced-data: reduce)').matches) return
     let source: URL
     try {
-      source = new URL(next.post.videoSrc, window.location.href)
+      source = new URL(nextVideoSrc, window.location.href)
     } catch {
       return
     }
     if (source.origin !== location.origin || !/^\/(src\/)?assets\/.+\.(webm|mp4)$/.test(source.pathname)) return
     const scope = new AbortController()
     const timer = window.setTimeout(() => {
-      void request<Item>(namespace + '/' + next.ordinal, scope.signal).then((item) => {
-        if (valid(target, scope.signal) && mapApiPost(item.post, 0).videoSrc === next.post.videoSrc) {
-          setWarm({ key: warmKey, src: next.post.videoSrc })
+      void request<Item>(namespace + '/' + nextOrdinal, scope.signal).then((item) => {
+        if (valid(target, scope.signal) && mapApiPost(item.post, 0).videoSrc === nextVideoSrc) {
+          setWarm({ key: warmKey, src: nextVideoSrc })
         }
       }).catch(() => {})
     }, 600)
@@ -205,7 +212,7 @@ export function useVideoFeed(suspendPreload: boolean) {
       scope.abort()
       window.clearTimeout(timer)
     }
-  }, [target, namespace, canPlay, suspendPreload, target?.expired, warmKey, next])
+  }, [target, namespace, canPlay, suspendPreload, target?.expired, warmKey, nextOrdinal, nextVideoSrc])
 
   function select(postId: string) {
     if (!target || target.activeId === postId || !target.entries.some(({ post }) => post.id === postId)) return
@@ -282,38 +289,40 @@ export function useVideoFeed(suspendPreload: boolean) {
     })
   }, [target, target?.enabled, target?.expired, page, loadError, loading, index, entries.length, mount, load])
 
+  const expiresAt = page?.expiresAt
   useEffect(() => {
-    if (!sessionId || !page || !target) return
+    if (!sessionId || !expiresAt || !target) return
     const timer = window.setTimeout(() => {
       target.expired = true
       target.pending.clear()
       notify()
-    }, Math.max(0, Date.parse(page.expiresAt) - Date.now()))
+    }, Math.max(0, Date.parse(expiresAt) - Date.now()))
     return () => window.clearTimeout(timer)
-  }, [sessionId, page, target])
+  }, [sessionId, expiresAt, target])
 
   useEffect(() => {
-    if (!target || !mount || mount.signal.aborted || !active || !namespace || !visible || target.expired) return
+    if (!target || !mount || mount.signal.aborted || activeOrdinal === undefined || !namespace || !visible || target.expired) return
     const controller = new AbortController()
-    void request<Item>(namespace + '/' + active.ordinal, controller.signal).then((result) => {
+    void request<Item>(namespace + '/' + activeOrdinal, controller.signal).then((result) => {
       if (!valid(target, controller.signal)) return
       const post = mapApiPost(result.post, index)
-      target.entries = target.entries.map((entry) => entry.ordinal === active.ordinal ? { ...entry, post } : entry)
+      target.entries = target.entries.map((entry) => entry.ordinal === activeOrdinal ? { ...entry, post } : entry)
+      setValidationFailure(undefined)
       setValidation({ epoch: validation.epoch, key: validationKey })
       notify()
     }).catch((error: unknown) => {
       if (!valid(target, controller.signal) || handleError(error, target, sessionId)) return
       if (error instanceof FeedError && error.status === 404) {
-        target.entries = target.entries.filter((entry) => entry.ordinal !== active.ordinal)
-        if (target.activeId === active.post.id) {
+        target.entries = target.entries.filter((entry) => entry.ordinal !== activeOrdinal)
+        if (target.activeId === activePostId) {
           target.activeId = target.entries[Math.min(index, target.entries.length - 1)]?.post.id ?? ''
         }
-        target.pending.delete(active.ordinal)
+        target.pending.delete(activeOrdinal)
         notify()
-      } else setValidationError(true)
+      } else setValidationFailure({ key: validationKey, epoch: validation.epoch })
     })
     return () => controller.abort()
-  }, [target, mount, namespace, active, index, sessionId, validationKey, validation.epoch, visible, target?.expired, handleError])
+  }, [target, mount, namespace, activeOrdinal, activePostId, index, sessionId, validationKey, validation.epoch, visible, target?.expired, handleError])
 
   useEffect(() => {
     function invalidate() {
@@ -387,7 +396,7 @@ export function useVideoFeed(suspendPreload: boolean) {
     if (!target || !sessionId || cache !== target || target.page?.sessionId !== sessionId || !active || !canPlay || target.expired
         || target.pending.has(active.ordinal) || target.submitted.has(active.ordinal)) return
     if (target.pending.size >= 20) return
-    const job = { sample, attempts: 0, nextAt: Date.now() }
+    const job = { sample, attempts: 0, nextAt: Infinity }
     target.pending.set(active.ordinal, job)
     submitWatch(target, sessionId, active.ordinal, job)
   }

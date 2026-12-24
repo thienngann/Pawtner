@@ -8,3 +8,17 @@ export function notifyAppointmentsChanged() {
 export function notifyBookingNotification(detail: { title: string; body: string; appointmentId?: string }) {
   window.dispatchEvent(new CustomEvent(bookingNotificationEvent, { detail }))
 }
+
+export function subscribeAppointmentRefresh(refresh: () => void) {
+  const whenVisible = () => { if (document.visibilityState === 'visible') refresh() }
+  window.addEventListener(appointmentChangeEvent, refresh)
+  window.addEventListener('focus', whenVisible)
+  document.addEventListener('visibilitychange', whenVisible)
+  const timer = window.setInterval(whenVisible, 15000)
+  return () => {
+    window.removeEventListener(appointmentChangeEvent, refresh)
+    window.removeEventListener('focus', whenVisible)
+    document.removeEventListener('visibilitychange', whenVisible)
+    window.clearInterval(timer)
+  }
+}

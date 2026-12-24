@@ -137,31 +137,28 @@ export default function ShopBooking({ requestedId }: { requestedId: string | nul
     try {
       setUpdateError('')
       let record = server.records?.find((item) => item.id === id)
-      if (record) {
-        if (patch.status === 'Hoàn thành') {
-          record = await changeOwnerAppointment(record, {
-            type: 'finish',
-            patch: patch.care || patch.health ? patch : undefined,
-          })
-        } else {
-          if (patch.care || patch.health) record = await saveAppointmentResult(record, patch)
-          if (patch.status === 'Đã xác nhận') record = await changeOwnerAppointment(record, { type: 'confirm' })
-          if (patch.status === 'Đã tiếp nhận') record = await changeOwnerAppointment(record, { type: 'receive' })
-          if (patch.status === 'Đang thực hiện') record = await changeOwnerAppointment(record, { type: 'start' })
-          if (patch.status === 'Đã trả thú cưng') record = await changeOwnerAppointment(record, { type: 'complete_return' })
-          if (patch.status === 'Đã hủy') record = await changeOwnerAppointment(record, {
-            type: 'cancel', details: { reason: patch.cancellationReason ?? '' },
-          })
-          if (patch.date) {
-            const slot = appointmentSlot(patch.date)
-            if (!slot) throw new Error('Giờ hẹn không hợp lệ.')
-            record = await changeOwnerAppointment(record, { type: 'move', slot, reason: patch.rescheduleReason })
-          }
-        }
-        server.update(record)
+      if (!record) throw new Error('Không tìm thấy lịch hẹn trên máy chủ.')
+      if (patch.status === 'Hoàn thành') {
+        record = await changeOwnerAppointment(record, {
+          type: 'finish',
+          patch: patch.care || patch.health ? patch : undefined,
+        })
       } else {
-        throw new Error('Không tìm thấy lịch hẹn trên máy chủ.')
+        if (patch.care || patch.health) record = await saveAppointmentResult(record, patch)
+        if (patch.status === 'Đã xác nhận') record = await changeOwnerAppointment(record, { type: 'confirm' })
+        if (patch.status === 'Đã tiếp nhận') record = await changeOwnerAppointment(record, { type: 'receive' })
+        if (patch.status === 'Đang thực hiện') record = await changeOwnerAppointment(record, { type: 'start' })
+        if (patch.status === 'Đã trả thú cưng') record = await changeOwnerAppointment(record, { type: 'complete_return' })
+        if (patch.status === 'Đã hủy') record = await changeOwnerAppointment(record, {
+          type: 'cancel', details: { reason: patch.cancellationReason ?? '' },
+        })
+        if (patch.date) {
+          const slot = appointmentSlot(patch.date)
+          if (!slot) throw new Error('Giờ hẹn không hợp lệ.')
+          record = await changeOwnerAppointment(record, { type: 'move', slot, reason: patch.rescheduleReason })
+        }
       }
+      server.update(record)
       setNotice(message)
       if (patch.date) changeDate(isoDate(dateParts({ date: patch.date }).date))
       return true
@@ -225,7 +222,7 @@ export default function ShopBooking({ requestedId }: { requestedId: string | nul
           </div>
         </div>
       </BottomSheet>}
-      {actionItem && action && (action.type === 'change' ? <ShopBookingReschedule item={actionItem} appointments={appointments} onClose={() => setAction(undefined)} real={server.records?.some(({ id }) => id === actionItem.id)} weeklyHours={server.hours} onSave={async (patch) => {
+      {actionItem && action && (action.type === 'change' ? <ShopBookingReschedule item={actionItem} appointments={appointments} onClose={() => setAction(undefined)} weeklyHours={server.hours} onSave={async (patch) => {
         if (!await updateAppointment(actionItem.id, patch, `Đã cập nhật lịch hẹn: ${patch.date}. Lý do: ${patch.rescheduleReason}`)) return false
         setAction(undefined)
         return true

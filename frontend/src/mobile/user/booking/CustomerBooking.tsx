@@ -2,7 +2,7 @@ import { cancelMyAppointment, respondToMove, customerBookingItem, getAppointment
 import { readPets } from '../../../features/pets/petProfileStore'
 import { initialsFromName } from '../../../features/profile/socialApi'
 import InitialAvatar from '../../../shared/ui/InitialAvatar'
-import { appointmentChangeEvent, bookingNotificationEvent } from '../../../features/booking/appointmentEvents'
+import { subscribeAppointmentRefresh, bookingNotificationEvent } from '../../../features/booking/appointmentEvents'
 import type { ServerAppointment } from '../../../features/booking/appointmentApi'
 import { errorMessage } from '../../../features/shops/shopManagementApi'
 import { getShop, shopBookingServices } from '../../../features/shops/shopApi'
@@ -252,18 +252,23 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
       const detail = (event as CustomEvent<{ body?: string }>).detail
       if (detail?.body) setNotice(detail.body)
     }
-    window.addEventListener(appointmentChangeEvent, refresh)
+    const unsubscribe = subscribeAppointmentRefresh(refresh)
     window.addEventListener(bookingNotificationEvent, onBookingNotice)
     return () => {
-      window.removeEventListener(appointmentChangeEvent, refresh)
+      unsubscribe()
       window.removeEventListener(bookingNotificationEvent, onBookingNotice)
     }
   }, [])
 
   useEffect(() => {
     const request = new AbortController()
-    getMyAppointments(request.signal).then(setRecords).catch((issue: unknown) => {
-      if (!request.signal.aborted) setError(errorMessage(issue))
+    getMyAppointments(request.signal).then((items) => {
+      if (!request.signal.aborted) {
+        setRecords(items)
+        setError('')
+      }
+    }).catch((issue: unknown) => {
+      if (!request.signal.aborted) { setRecords(undefined); setError(errorMessage(issue)) }
     })
     return () => request.abort()
   }, [attempt])

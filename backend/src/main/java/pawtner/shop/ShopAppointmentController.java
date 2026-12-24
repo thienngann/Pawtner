@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.time.*;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -11,6 +12,7 @@ import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -121,6 +123,59 @@ public class ShopAppointmentController {
         catalog.owned(request, shopId, false);
         return db.sql(APPOINTMENT + " WHERE s.id=:shop ORDER BY a.scheduled_at DESC,a.id")
                 .param("shop", shopId).query(String.class).list().stream().map(json::readTree).toList();
+    }
+
+    @GetMapping("/appointments/{appointmentId}")
+    @Transactional(readOnly = true)
+    public JsonNode detail(HttpServletRequest request, @PathVariable UUID appointmentId) {
+        UUID user = viewer.required(request);
+        JsonNode record = db.sql(APPOINTMENT + " WHERE a.id=:id AND (a.user_id=:user OR s.owner_id=:user)")
+                .param("id", appointmentId).param("user", user).query(String.class).optional()
+                .map(json::readTree).orElseThrow(ShopAppointmentController::missing);
+        if (!user.toString().equals(record.path("customerId").asString())) {
+            catalog.owned(request, UUID.fromString(record.path("shopId").asString()), false);
+        }
+        return record;
+    }
+
+    @GetMapping("/shops/{shopId}/appointment-slots")
+    @Transactional(readOnly = true)
+    public List<String> availableSlots(HttpServletRequest request, @PathVariable UUID shopId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate day, @RequestParam List<UUID> serviceIds) {
+        viewer.required(request);
+        if (serviceIds.isEmpty() || serviceIds.size() > 30 || serviceIds.stream().distinct().count() != serviceIds.size()) {
+            throw invalid("Vui lòng chọn dịch vụ hợp lệ.");
+        }
+        var shop = db.sql("""
+                SELECT id,name,(approved_at IS NOT NULL AND activated_at IS NOT NULL AND activated_at<=now()
+                    AND deactivated_at IS NULL AND NOT bookings_paused AND %s) AS can_book
+                FROM shops s WHERE s.id=:id
+                """.formatted(ModerationVisibility.SHOP_NOT_HIDDEN_SQL)).param("id", shopId).query(ShopStatus.class).optional()
+                .orElseThrow(ShopAppointmentController::missing);
+        if (!shop.canBook()) throw conflict("Cửa hàng hiện không nhận lịch hẹn.");
+        var services = db.sql("SELECT id,name,price,duration_minutes,active,ignore_opening_hours FROM services WHERE shop_id=:shop AND id IN (:ids)")
+                .param("shop", shopId).param("ids", serviceIds).query(SlotService.class).list();
+        if (services.size() != serviceIds.size() || services.stream().anyMatch(s -> !s.active() || s.durationMinutes() == null)) {
+            throw conflict("Một hoặc nhiều dịch vụ hiện không nhận lịch hẹn.");
+        }
+        if (OwnedShopService.weeklyHours(db, shopId).isEmpty()) {
+            String opening = db.sql("SELECT opening_hours FROM shops WHERE id=:shop")
+                    .param("shop", shopId).query(String.class).optional().orElse("");
+            if (!OPENING_HOURS.matcher(opening.strip()).matches()) throw invalid("Cửa hàng chưa cấu hình giờ hoạt động.");
+        }
+        long minutes = services.stream().mapToLong(SlotService::durationMinutes).sum();
+        long openingMinutes = services.stream().filter(s -> !s.ignoreOpeningHours()).mapToLong(SlotService::durationMinutes).sum();
+        List<String> slots = new ArrayList<>();
+        for (int minute = 0; minute < 1440; minute += 30) {
+            LocalTime slot = LocalTime.ofSecondOfDay(minute * 60L);
+            try {
+                checkSlot(shopId, day.atTime(slot).atZone(SHOP_ZONE).toOffsetDateTime(), minutes, openingMinutes, null);
+                slots.add(slot.toString());
+            } catch (ApiException ex) {
+                if (ex.status() != HttpStatus.BAD_REQUEST && ex.status() != HttpStatus.CONFLICT) throw ex;
+            }
+        }
+        return slots;
     }
 
     @PostMapping("/me/appointments")
