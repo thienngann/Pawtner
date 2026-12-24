@@ -152,8 +152,8 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
       else throw new Error('Không tìm thấy lịch hẹn trên máy chủ.')
       setNotice(message)
       return true
-    } catch {
-      setNotice('')
+    } catch (issue) {
+      setNotice(issue instanceof Error ? issue.message : 'Không thể lưu thay đổi.')
       return false
     }
   }
@@ -223,6 +223,5 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
     </section>
     {appointment && <OwnerPetRecord item={appointment} onClose={() => showRecord()} onSave={(patch, message) => saveRecord(appointment.id, patch, message)} notice={notice} />}
     {dialog && dialogItem && <AppointmentDialog key={`${dialog.id}-${dialog.mode}`} mode={dialog.mode} item={dialogItem} items={items} error={error} busy={busy} weeklyHours={server.records?.some(({ id }) => id === dialogItem.id) ? server.hours : undefined} close={() => { setDialog(undefined); setError('') }} apply={(action) => { save(dialog.id, action) }} editRecord={() => { showRecord(dialog.id); setDialog(undefined) }} />}
-
   </main>
 }

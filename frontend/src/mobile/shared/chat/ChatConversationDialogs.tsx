@@ -10,7 +10,6 @@ import { renderHighlightedText } from './chatHighlight'
 
 export type ConversationAction = 'delete' | 'block' | 'unblock'
 
-
 const actions = {
   delete: { title: 'Xóa đoạn chat?', label: 'Xóa', error: 'Không thể xóa đoạn chat.' },
   block: { title: 'Chặn tài khoản?', label: 'Chặn', error: 'Không thể chặn tài khoản.' },
