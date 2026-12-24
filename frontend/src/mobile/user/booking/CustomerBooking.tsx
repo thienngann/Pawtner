@@ -1,5 +1,5 @@
 import { cancelMyAppointment, customerBookingItem, getAppointmentReview, getMyAppointments, saveAppointmentReview } from '../../../features/booking/appointmentApi'
-import { appointmentChangeEvent, bookingNotificationEvent } from '../../../features/booking/appointmentEvents'
+import { subscribeAppointmentRefresh, bookingNotificationEvent } from '../../../features/booking/appointmentEvents'
 import type { ServerAppointment } from '../../../features/booking/appointmentApi'
 import { errorMessage } from '../../../features/shops/shopManagementApi'
 import { getShop, shopBookingServices } from '../../../features/shops/shopApi'
@@ -13,14 +13,10 @@ import type { Appointment } from '../../../features/booking/bookingTypes'
 import Button from '../../../shared/ui/Button'
 import HomeNavigation from '../../shared/layout/HomeNavigation'
 import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
-import { cancelCustomerAppointment, readCustomerAppointments } from '../../../features/booking/scheduledAppointments'
 import type { BookingItem } from '../../../features/booking/scheduledAppointments'
 import DesktopSidebar from '../../../desktop/user/DesktopSidebar'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
-import { places } from '../../../features/places/mapPlaces'
 import ScheduleBookingDialog from './ScheduleBookingDialog'
-import { readPublishedShop, readShopServices, shopPlace } from '../../../features/profile/shop/shopProfileData'
-import type { MapPlace } from '../../../features/places/mapPlaces'
 import clock from '../../../assets/booking/clock.svg'
 import clockAlt from '../../../assets/booking/clock-alt.svg'
 import location from '../../../assets/booking/location.svg'
@@ -68,7 +64,8 @@ function BookingCard({ appointment, review, canReview, onAction, onMessage, onRe
           <p className="col-span-2 mt-1.5 text-[10px] text-cocoa lg:text-xs">Mã đơn: {id}</p>
         </header>
         <div className="grid flex-1 grid-cols-[2fr_3fr] items-center gap-2.5 border-y border-auth-line px-3.5 py-3.5 lg:grid-cols-[minmax(0,min(38%,184px))_minmax(0,1fr)] lg:items-start lg:gap-5 lg:px-6 lg:py-5">
-          <img src={photo} alt="" className="aspect-[155/168] w-full rounded-field object-cover" />
+          {photo ? <img src={photo} alt="" className="aspect-[155/168] w-full rounded-field object-cover" />
+            : <div aria-label="Cửa hàng chưa có ảnh" className="grid aspect-[155/168] w-full place-items-center rounded-field bg-auth-cream"><Store aria-hidden="true" /></div>}
           <div className="flex min-w-0 flex-col items-start gap-3.5 text-[11px] font-bold leading-tight text-neutral-800 lg:gap-6 lg:text-sm">
             <p className="inline-flex items-center gap-2 rounded-pill bg-post-cream px-2.5 py-1.5 text-[10px] text-caramel lg:px-3 lg:text-xs">
               <PawPrint aria-hidden="true" size={13} className="shrink-0 lg:hidden" />
@@ -160,27 +157,16 @@ function ExploreShopsCallout({ emptyTitle, compact = false }: {
   )
 }
 
-function currentShopBookingPlace(): MapPlace | undefined {
-  const [first, ...rest] = readShopServices().filter(({ active }) => active).map((service) => ({
-    ...service,
-    description: service.description || shopPlace.services.find(({ name }) => name === service.name)?.description || '',
-  }))
-  if (!first) return
-  const shop = readPublishedShop()
-  return { ...shopPlace, name: shop.name, address: shop.address, services: [first, ...rest] }
-}
-
 export default function CustomerBooking({ requestedId }: { requestedId: string | null }) {
   const navigate = useNavigate()
   const desktop = useDesktopViewport()
   const [selectedTab, setSelectedTab] = useState<(typeof tabs)[number]>('Tất cả')
-  const [localAppointments, setLocalAppointments] = useState(() => readCustomerAppointments(false))
   const [records, setRecords] = useState<ServerAppointment[]>()
   const [attempt, retry] = useState(0)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [shop, setShop] = useState<ShopDetails>()
-  const appointments = [...(records ?? []).map(customerBookingItem), ...localAppointments]
+  const appointments = (records ?? []).map(customerBookingItem)
   const [active, setActive] = useState<{ id: string; mode: 'cancel' | 'review' | 'rebook' }>()
   const tabCounts = {
     'Chờ xác nhận': appointments.filter(({ status }) => status === 'Chờ xác nhận').length,
@@ -193,13 +179,9 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
     : appointments.filter(({ status }) => selectedTab === 'Tất cả' || selectedTab === status)
   const activeAppointment = appointments.find(({ id }) => id === active?.id)
   const record = records?.find(({ id }) => id === active?.id)
-  const realShopId = activeAppointment?.shopId && /^[0-9a-f-]{36}$/i.test(activeAppointment.shopId) ? activeAppointment.shopId : undefined
-  const rebookShopId = active?.mode === 'rebook' ? (record?.shopId ?? realShopId) : undefined
+  const rebookShopId = active?.mode === 'rebook' ? record?.shopId : undefined
   const rebookServices = shop?.id === rebookShopId ? shopBookingServices(shop).filter(({ duration }) => duration) : []
   const rebookIds = record?.services.flatMap(({ id }) => rebookServices.some((service) => service.id === id) ? [id] : [])
-  const rebookPlace = !rebookShopId && active?.mode === 'rebook' && (activeAppointment?.shopId === shopPlace.id
-    ? currentShopBookingPlace()
-    : places.find(({ id }) => id === activeAppointment?.shopId))
 
   useEffect(() => {
     const refresh = () => retry((current) => current + 1)
@@ -207,18 +189,23 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
       const detail = (event as CustomEvent<{ body?: string }>).detail
       if (detail?.body) setNotice(detail.body)
     }
-    window.addEventListener(appointmentChangeEvent, refresh)
+    const unsubscribe = subscribeAppointmentRefresh(refresh)
     window.addEventListener(bookingNotificationEvent, onBookingNotice)
     return () => {
-      window.removeEventListener(appointmentChangeEvent, refresh)
+      unsubscribe()
       window.removeEventListener(bookingNotificationEvent, onBookingNotice)
     }
   }, [])
 
   useEffect(() => {
     const request = new AbortController()
-    getMyAppointments(request.signal).then(setRecords).catch((issue: unknown) => {
-      if (!request.signal.aborted) setError(errorMessage(issue))
+    getMyAppointments(request.signal).then((items) => {
+      if (!request.signal.aborted) {
+        setRecords(items)
+        setError('')
+      }
+    }).catch((issue: unknown) => {
+      if (!request.signal.aborted) { setRecords(undefined); setError(errorMessage(issue)) }
     })
     return () => request.abort()
   }, [attempt])
@@ -238,7 +225,6 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
   }
 
   function refreshAppointments() {
-    setLocalAppointments(readCustomerAppointments(false))
     retry((current) => current + 1)
     setSelectedTab('Tất cả')
     closeDialog()
@@ -308,15 +294,9 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
           <main className="min-w-0">{content}</main>
         </div>
       ) : <AuthLayout lockViewport>{content}</AuthLayout>}
-      {active?.mode === 'cancel' && activeAppointment && (
+      {active?.mode === 'cancel' && activeAppointment && record && (
         <CancelBookingDialog appointment={activeAppointment} onClose={closeDialog} onConfirm={async () => {
-          if (record) {
-            updateRecord(await cancelMyAppointment(record.id, 'Khách hàng yêu cầu hủy lịch'))
-          } else {
-            cancelCustomerAppointment(active.id)
-            setLocalAppointments(readCustomerAppointments(false))
-            closeDialog()
-          }
+          updateRecord(await cancelMyAppointment(record.id, 'Khách hàng yêu cầu hủy lịch'))
           setNotice('Đã hủy lịch hẹn.')
         }} />
       )}
@@ -340,15 +320,6 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
             : <p role="status">Cửa hàng hiện chưa có dịch vụ nhận đặt lịch.</p>
           : !error && <p role="status">Đang tải dịch vụ…</p>}
       </div>}
-      {rebookPlace ? (
-        <ScheduleBookingDialog
-          place={rebookPlace}
-          initialServiceNames={activeAppointment?.services?.map(({ name }) => name).filter((name) => rebookPlace.services.some((service) => service.name === name))}
-          initialService={rebookPlace.services.find(({ name }) => name === activeAppointment?.service)}
-          onClose={closeDialog}
-          onBooked={refreshAppointments}
-        />
-      ) : !rebookShopId && active?.mode === 'rebook' && <ScheduleBookingDialog bookingPlaces={places.filter(({ id }) => id !== shopPlace.id)} onClose={closeDialog} onBooked={refreshAppointments} />}
     </>
   )
 }

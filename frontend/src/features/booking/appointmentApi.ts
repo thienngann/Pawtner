@@ -4,7 +4,6 @@ import type { Appointment, AppointmentDetails } from './bookingTypes'
 import type { BookingItem } from './scheduledAppointments'
 import type { HealthDraft, ShopAppointment } from './shopBookingData'
 import type { AppointmentAction } from './shopBookingWorkflow'
-import groomingPhoto from '../../assets/booking/grooming.png'
 
 type CareResult = { performed: string; findings?: string; notes?: string; medication?: string; instructions?: string; weight?: string; health?: HealthDraft }
 export type AppointmentReview = { id: string; rating: number; comment: string }
@@ -37,6 +36,14 @@ const date = new Intl.DateTimeFormat('en-GB', { timeZone: zone })
 const hour = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 const statuses: Partial<Record<string, Appointment['status']>> = {
   PENDING: 'Chờ xác nhận', CONFIRMED: 'Đã xác nhận', IN_PROGRESS: 'Đang thực hiện', COMPLETED: 'Hoàn thành',
+  CANCELLED: 'Đã hủy', CANCELLED_BY_SHOP: 'Đã hủy', CANCELLED_BY_CUSTOMER: 'Đã hủy',
+  REJECTED_BY_SHOP: 'Đã hủy', NO_SHOW: 'Đã hủy', EXPIRED: 'Đã hủy',
+}
+
+function appointmentStatus(status: string): Appointment['status'] {
+  const value = statuses[status]
+  if (!value) throw new Error(`Trạng thái lịch hẹn không được hỗ trợ: ${status}`)
+  return value
 }
 
 export type RemotePetProfile = {
@@ -54,9 +61,15 @@ export type RemotePetProfile = {
 }
 
 export const serverTime = (day: string, time: string) => `${day}T${time}:00+07:00`
-export const getMyAppointments = (signal?: AbortSignal) => shopJson<ServerAppointment[]>(mine, { signal })
+export const getMyAppointments = (signal?: AbortSignal) => shopJson<ServerAppointment[]>(mine, { signal, cache: 'no-store' })
 export const getOwnerAppointments = (shopId: string, signal?: AbortSignal) =>
-  shopJson<ServerAppointment[]>(`${ownerShopPath(shopId)}/appointments`, { signal })
+  shopJson<ServerAppointment[]>(`${ownerShopPath(shopId)}/appointments`, { signal, cache: 'no-store' })
+export const getAppointment = (id: string, signal?: AbortSignal) =>
+  shopJson<ServerAppointment>(`/appointments/${encodeURIComponent(id)}`, { signal, cache: 'no-store' })
+export const getAppointmentSlots = (shopId: string, day: string, serviceIds: string[], signal?: AbortSignal) => {
+  const query = new URLSearchParams({ day, serviceIds: serviceIds.join(',') })
+  return shopJson<string[]>(`/shops/${encodeURIComponent(shopId)}/appointment-slots?${query}`, { signal, cache: 'no-store' })
+}
 export const getBookingPets = (signal: AbortSignal) => shopJson<{ id: string; name: string }[]>('/me/pets', { signal })
 export const getMyPetProfiles = (signal?: AbortSignal) => shopJson<RemotePetProfile[]>('/me/pets', { signal })
 export const bookAppointment = async (input: {
@@ -88,9 +101,9 @@ export function customerBookingItem(record: ServerAppointment): BookingItem {
   const time = new Date(record.scheduledAt)
   return {
     id: record.id, shopId: record.shopId, shop: record.shop, pet: record.pet, address: record.address ?? undefined,
-    photo: record.photo ?? groomingPhoto, date: `${hour.format(time)} • ${date.format(time)}`,
+    photo: record.photo ?? '', date: `${hour.format(time)} • ${date.format(time)}`,
     service: details.service, services: details.services, servicePrice: details.price,
-    status: statuses[record.status] ?? 'Đã hủy', ownerDetails: { cancellation: record.cancellation ?? undefined },
+    status: appointmentStatus(record.status), ownerDetails: { cancellation: record.cancellation ?? undefined },
   }
 }
 
@@ -102,7 +115,7 @@ export function ownerBookingItem(record: ServerAppointment): ShopAppointment {
     id: record.id, customer: record.customer, pet: record.pet, phone: record.phone ?? undefined, notes: record.notes ?? undefined,
     conversationId: `shop:${record.shopId}:${record.customerId}`, date: `${date.format(time)} - ${hour.format(time)}`, service: details.service,
     services: details.services, price: details.price ?? undefined, duration: details.duration,
-    status: statuses[record.status] ?? 'Đã hủy', details: { cancellation: record.cancellation ?? undefined },
+    status: appointmentStatus(record.status), details: { cancellation: record.cancellation ?? undefined },
     cancellationReason: record.cancellation?.reason, rescheduleReason: record.rescheduleReason ?? undefined,
     weight: result?.weight, health: result?.health ?? undefined,
     care: result ? { weight: result.weight ?? '', condition: result.findings ?? '', performed: result.performed, notes: result.notes ?? '' } : undefined,
@@ -126,7 +139,7 @@ export async function changeOwnerAppointment(record: ServerAppointment, action: 
       result ? jsonRequest('POST', result) : { method: 'POST' },
     )
     notifyAppointmentsChanged()
-    return { ...record, status: 'COMPLETED', ...(result ? { result } : {}) }
+    return getAppointment(record.id)
   }
   const data = action.type === 'move' ? { action: 'MOVE', scheduledAt: serverTime(action.slot.day, action.slot.time), reason: action.reason }
     : action.type === 'cancel' ? { ...action.details, action: 'CANCEL' } : { action: action.type.toUpperCase() }
@@ -139,5 +152,5 @@ export async function saveAppointmentResult(record: ServerAppointment, patch: Pa
   const result = buildCareResult(patch)
   await shopJson<void>(`/shop/appointments/${record.id}/result`, jsonRequest('PUT', result))
   notifyAppointmentsChanged()
-  return { ...record, result }
+  return getAppointment(record.id)
 }

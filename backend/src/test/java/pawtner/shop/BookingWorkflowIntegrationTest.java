@@ -114,6 +114,12 @@ class BookingWorkflowIntegrationTest {
                     WHERE s.shop_id = ?
                     """, UUID.class, shopId);
             assertThat(appointmentId).isNotNull();
+            String bookedSlot = jdbc.queryForObject("SELECT to_char(scheduled_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'HH24:MI') FROM appointments WHERE id=?", String.class, appointmentId);
+            mvc.perform(get("/api/shops/" + shopId + "/appointment-slots").cookie(customerCookie)
+                            .param("day", slot(2, "10:00").substring(0, 10)).param("serviceIds", activeServiceId.toString()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$", org.hamcrest.Matchers.hasItem("08:00")))
+                    .andExpect(jsonPath("$", org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem(bookedSlot))));
 
             // Reschedule reuses overlap & opening-hours checks.
             MvcResult secondBook = mvc.perform(jsonBody(post("/api/me/appointments").cookie(otherCustomerCookie),
@@ -154,6 +160,7 @@ class BookingWorkflowIntegrationTest {
                     VALUES (?, ?, 'Shop Kiểm Thử Ảnh Chat', now(), now(), '08:00 - 20:00')
                     """, shopId, OWNER_ID);
             String convId = "shop:" + shopId + ":" + CUSTOMER_ID;
+
             byte[] image = Base64.getDecoder().decode(
                     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9LsAAAAASUVORK5CYII=");
             var upload = new MockMultipartFile("attachments", "pet.png", "image/png", image);
@@ -213,6 +220,13 @@ class BookingWorkflowIntegrationTest {
             UUID appointmentId = UUID.fromString(readJson(booked).get("id").asString());
             String convId = "shop:" + shopId + ":" + CUSTOMER_ID;
 
+            mvc.perform(get("/api/appointments/" + appointmentId).cookie(customerCookie))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PENDING"));
+            mvc.perform(get("/api/appointments/" + appointmentId).cookie(ownerCookie))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(appointmentId.toString()));
+            mvc.perform(get("/api/appointments/" + appointmentId).cookie(otherCustomerCookie))
+                    .andExpect(status().isNotFound());
+
             // View permissions: customer & owner can view; unrelated customer & admin cannot.
             mvc.perform(get("/api/me/appointments").cookie(otherCustomerCookie))
                     .andExpect(status().isOk())
@@ -247,6 +261,15 @@ class BookingWorkflowIntegrationTest {
                     .andExpect(status().isOk());
             mvc.perform(jsonBody(patch(ownerApptPath).cookie(ownerCookie), Map.of("action", "START")))
                     .andExpect(status().isOk());
+            // Old event snapshots must never override the current appointment status.
+            mvc.perform(get("/api/me/appointments").cookie(customerCookie))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[?(@.id == '%s')].status", appointmentId)
+                            .value(org.hamcrest.Matchers.contains("IN_PROGRESS")));
+            mvc.perform(get("/api/chat/messages").param("conversationId", convId).cookie(ownerCookie))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[?(@.appointmentId == '%s')].metadata.status", appointmentId)
+                            .value(org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.is("IN_PROGRESS"))));
             mvc.perform(jsonBody(patch("/api/me/appointments/" + appointmentId).cookie(customerCookie),
                     Map.of("action", "CANCEL", "reason", "Thử hủy")))
                     .andExpect(status().isConflict());
@@ -255,6 +278,8 @@ class BookingWorkflowIntegrationTest {
             Map<String, Object> resultBody = Map.of("performed", "Khám tai và cắt móng", "findings", "Ổn định");
             mvc.perform(jsonBody(post("/api/shop/appointments/" + appointmentId + "/complete").cookie(ownerCookie), resultBody))
                     .andExpect(status().isNoContent());
+            mvc.perform(get("/api/appointments/" + appointmentId).cookie(customerCookie))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("COMPLETED"));
             mvc.perform(jsonBody(post("/api/shop/appointments/" + appointmentId + "/complete").cookie(ownerCookie), resultBody))
                     .andExpect(status().isNoContent());
 

@@ -1,27 +1,30 @@
 import { useEffect, useState } from 'react'
-import { appointmentChangeEvent } from './appointmentEvents'
-import { readCustomerAppointments } from './scheduledAppointments'
-import { readShopAppointments } from './shopBookingStore'
+import { useAuthSession } from '../auth/authSession'
+import { getMyAppointments, type ServerAppointment } from './appointmentApi'
+import { subscribeAppointmentRefresh } from './appointmentEvents'
+import useOwnerServerAppointments from './useOwnerServerAppointments'
 
-const finishedStatuses = new Set(['Hoàn thành', 'Đã trả thú cưng', 'Đã hủy'])
-
-export function readOpenAppointmentCount(shopOwner: boolean) {
-  const appointments = shopOwner ? readShopAppointments() : readCustomerAppointments()
-  return appointments.filter(({ status }) => !finishedStatuses.has(status)).length
-}
+const open = new Set(['PENDING', 'CONFIRMED', 'IN_PROGRESS'])
 
 export function useOpenAppointmentCount(shopOwner: boolean) {
-  const [count, setCount] = useState(() => readOpenAppointmentCount(shopOwner))
-
+  const userId = useAuthSession()?.user.id
+  const owner = useOwnerServerAppointments(shopOwner)
+  const [data, setData] = useState<{ userId: string; records: ServerAppointment[] }>()
   useEffect(() => {
-    const refresh = () => setCount(readOpenAppointmentCount(shopOwner))
-    window.addEventListener(appointmentChangeEvent, refresh)
-    window.addEventListener('storage', refresh)
-    return () => {
-      window.removeEventListener(appointmentChangeEvent, refresh)
-      window.removeEventListener('storage', refresh)
+    if (shopOwner || !userId) return
+    let request: AbortController | undefined
+    const pull = () => {
+      request?.abort()
+      const current = new AbortController()
+      request = current
+      getMyAppointments(current.signal).then(records => {
+        if (!current.signal.aborted) setData({ userId, records })
+      }).catch(() => { if (!current.signal.aborted) setData(undefined) })
     }
-  }, [shopOwner])
-
-  return count
+    pull()
+    const unsubscribe = subscribeAppointmentRefresh(pull)
+    return () => { unsubscribe(); request?.abort() }
+  }, [shopOwner, userId])
+  const records = shopOwner ? owner.records : data?.userId === userId ? data?.records : undefined
+  return (records ?? []).filter(record => open.has(record.status)).length
 }

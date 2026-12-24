@@ -201,24 +201,25 @@ public class ChatService {
                        m.appointment_id,
                        CASE WHEN m.appointment_id IS NULL THEN m.metadata::text
                             ELSE (
-                                COALESCE((
-                                    SELECT jsonb_strip_nulls(jsonb_build_object(
+                                (COALESCE(m.metadata, '{}'::jsonb) - 'scheduledLabel' - 'scheduledAt' - 'status' - 'petId' - 'petName' - 'petAvatarUrl' - 'serviceSummary') || COALESCE((
+                                    SELECT jsonb_build_object(
                                         'appointmentId', a.id::text,
                                         'petId', p.id::text,
                                         'petName', p.name,
                                         'petAvatarUrl', p.profile->>'avatarUrl',
                                         'scheduledAt', a.scheduled_at,
                                         'status', a.status,
-                                        'serviceSummary', (
+                                        'serviceSummary', COALESCE((
                                             SELECT string_agg(aps.name, ' · ' ORDER BY aps.position)
                                             FROM appointment_services aps
                                             WHERE aps.appointment_id = a.id
-                                        )
-                                    ))
+                                        ), v.name)
+                                    )
                                     FROM appointments a
                                     JOIN pets p ON p.id = a.pet_id
+                                    JOIN services v ON v.id = a.service_id
                                     WHERE a.id = m.appointment_id
-                                ), '{}'::jsonb) || COALESCE(m.metadata, '{}'::jsonb)
+                                ), '{}'::jsonb)
                             )::text
                        END AS metadata,
                        m.text, m.sent_at, m.removed_for_everyone

@@ -21,11 +21,11 @@ export type ScheduledAppointment = BookingItem & {
 
 const storageKey = 'pawtner-scheduled-appointments'
 
-export function readCustomerAppointments(_includeSamples = false): BookingItem[] {
-  return readScheduledAppointments(false)
+export function readCustomerAppointments(): BookingItem[] {
+  return readScheduledAppointments()
 }
 
-export function readScheduledAppointments(_includeSamples = false): ScheduledAppointment[] {
+export function readScheduledAppointments(): ScheduledAppointment[] {
   try {
     const items: unknown = JSON.parse(localStorage.getItem(storageKey) ?? '[]')
     return Array.isArray(items) ? items.filter((item) => !String(item?.id ?? '').startsWith('PWT-MAU-')) : []
