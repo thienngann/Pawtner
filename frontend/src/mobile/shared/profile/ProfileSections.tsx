@@ -14,7 +14,7 @@ export function ProfileHeader({ backTo, switchRoleLabel, menuLabel, menuOpen, on
   onSwitchRole?: () => void
 }) {
   return (
-    <header className="flex min-h-12 items-center justify-between gap-3 px-5">
+    <header className="flex min-h-12 items-center justify-between gap-3 px-5 pt-4 lg:pt-0">
       {backTo && <Link to={backTo} aria-label="Quay lại" className="grid size-9 shrink-0 place-items-center rounded-pill focus-visible:outline-amber">
         <ArrowLeft size={22} aria-hidden="true" />
       </Link>}

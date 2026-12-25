@@ -172,7 +172,7 @@ function LegacyShopReviews({ visitor = false, embedded = false }: { visitor?: bo
 
   const content = (
     <>
-      {!(desktop && !visitor && embedded) && <header className={desktop ? 'owner-heading' : 'flex min-h-12 items-center gap-3 px-4 lg:min-h-14'}>
+      {!(desktop && !visitor && embedded) && <header className={desktop ? 'owner-heading' : 'flex min-h-12 items-center gap-3 px-4 pb-3 pt-4 lg:min-h-14 lg:py-0'}>
         {!desktop && !embedded && <Link to={state?.fromInformation ? informationPath : profilePath} aria-label="Quay lại" className="grid size-6 shrink-0 place-items-center rounded-pill focus-visible:outline-amber">
           <ChevronLeft size={24} aria-hidden="true" />
         </Link>}

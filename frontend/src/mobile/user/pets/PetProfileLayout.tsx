@@ -32,8 +32,8 @@ export function PetProfileLayout({ title, backTo, addTo, children }: {
     )
   }
   return (
-    <AuthLayout lockViewport gestureClassName="bg-post-cream">
-      <header className="flex min-h-11 shrink-0 items-center gap-3 px-4 pb-1">
+    <AuthLayout lockViewport>
+      <header className="flex min-h-11 shrink-0 items-center gap-3 px-4 pb-1 pt-4">
         <Link to={backTo} aria-label="Quay lại" className={iconClass}>
           <ChevronLeft size={24} />
         </Link>

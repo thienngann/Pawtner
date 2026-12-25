@@ -14,7 +14,6 @@ import DialogHeader from '../../../shared/ui/DialogHeader'
 import OptionsDialog, { optionRowClass } from '../../../shared/ui/OptionsDialog'
 import SendButton from '../../../shared/ui/SendButton'
 import { formControlClass } from '../../../shared/forms/formControlClass'
-import GestureBar from '../layout/GestureBar'
 import reportIcon from '../../../assets/desktop-home/report.svg'
 import blockIcon from '../../../assets/desktop-home/block.svg'
 import closeIcon from '../../../assets/desktop-home/report-close.svg'
@@ -260,7 +259,6 @@ export default function VideoOptions({
           </AuthButton>
         </div>
       )}
-      {!desktop && <GestureBar />}
     </dialog>
   )
 }

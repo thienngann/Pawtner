@@ -295,7 +295,7 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
 
   const content = (
     <div className="flex min-h-0 flex-1 flex-col lg:h-dvh lg:px-5 lg:pt-4">
-      <header className="shrink-0 px-4 pt-3 lg:px-0 lg:pt-0">
+      <header className="shrink-0 px-4 pt-4 lg:px-0 lg:pt-0">
         <div className="flex items-center justify-between gap-2">
           <h1 className="text-lg font-bold text-black max-lg:leading-tight lg:text-[25px]">Lịch hẹn của tôi</h1>
         </div>

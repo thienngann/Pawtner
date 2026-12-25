@@ -1,13 +1,11 @@
 import type { ReactNode } from 'react'
-import GestureBar from './GestureBar'
 import { DesktopAuthAside, type AuthScreen } from '../../../desktop/shared/auth/DesktopAuthAside'
 import '../../../desktop/shared/auth/desktopAuth.css'
 
-export function AuthLayout({ children, screen, lockViewport = false, gestureClassName }: {
+export function AuthLayout({ children, screen, lockViewport = false }: {
   children: ReactNode
   screen?: AuthScreen
   lockViewport?: boolean
-  gestureClassName?: string
 }) {
   const height = lockViewport ? 'h-dvh' : 'min-h-dvh'
 
@@ -24,7 +22,6 @@ export function AuthLayout({ children, screen, lockViewport = false, gestureClas
           </div>
         </>
       ) : children}
-      <div className="auth-mobile-gesture"><GestureBar className={gestureClassName} /></div>
     </main>
   )
 }

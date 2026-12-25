@@ -255,7 +255,7 @@ export default function SearchContent({ desktop, autoFocus = false, panel = fals
     </button>
   )
   const mobileHeader = !desktop && (
-    <header className="flex items-center gap-1.5 px-2.5 pt-1.5 text-black">
+    <header className="flex items-center gap-1.5 px-2.5 pt-4 text-black">
         {query ? (
           <button type="button" aria-label="Quay lại" className="grid h-[30px] w-[22px] shrink-0 place-items-center" onClick={clearSearch}><ChevronLeft size={24} /></button>
         ) : (

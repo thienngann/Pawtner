@@ -23,7 +23,7 @@ const actionClass = 'grid size-9 shrink-0 place-items-center rounded-pill focus-
 
 function PostHeader({ title, onBack }: { title: string; onBack: () => void }) {
   return (
-    <header className="grid h-[34px] shrink-0 grid-cols-[44px_minmax(0,1fr)_44px] items-center bg-white">
+    <header className="grid h-[50px] shrink-0 grid-cols-[44px_minmax(0,1fr)_44px] items-center bg-white pt-4 lg:h-[34px] lg:pt-0">
       <button type="button" aria-label="Quay lại" onClick={onBack} className="grid h-full place-items-center focus-visible:outline-amber">
         <ChevronLeft size={22} strokeWidth={2.5} />
       </button>

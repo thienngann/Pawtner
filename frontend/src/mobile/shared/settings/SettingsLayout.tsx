@@ -43,7 +43,7 @@ export function SettingsLayout({ title, description, children, backTo = settings
 
   return (
     <AuthLayout>
-      <header className="flex min-h-11 shrink-0 items-center gap-3 px-4 pb-1">
+      <header className="flex min-h-11 shrink-0 items-center gap-3 px-4 pb-1 pt-4 lg:pt-0">
         <Link to={backTo} replace aria-label="Quay lại" className="grid size-8 shrink-0 place-items-center rounded-pill focus-visible:outline-amber">
           <ChevronLeft size={24} />
         </Link>
