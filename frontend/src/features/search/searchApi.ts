@@ -1,7 +1,7 @@
 import petsIcon from '../../assets/desktop-home/pets.png'
 import shorthairImg from '../../assets/search/shorthair.jpg'
 import { resolveAssetUrl, type DesktopFeedItem } from '../feed/feedData'
-import { getDevSocialUser } from '../profile/socialApi'
+import { getDevSocialUser, type Visibility } from '../profile/socialApi'
 import type { MapPlace } from '../places/mapPlaces'
 
 export type UserSearchItem = {
@@ -49,7 +49,7 @@ export type PostSearchItem = {
   videoSrc: string | null
   liked: boolean
   saved: boolean
-  visibility: string
+  visibility: Visibility
   createdAt: string
 }
 
@@ -124,6 +124,7 @@ export function toFeedItem(item: PostSearchItem): DesktopFeedItem {
     caption: item.caption,
     hashtags: item.hashtags,
     extraHashtags: item.extraHashtags ?? undefined,
+    visibility: item.visibility,
     likes: item.likes,
     comments: item.comments,
     shares: item.shares,

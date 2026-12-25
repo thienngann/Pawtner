@@ -1,14 +1,16 @@
 import { usePostSaves } from '../../../features/feed/usePostSaves'
 import { useFeedPlayback } from '../../../features/feed/useFeedPlayback'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { VideoLoadingOverlay } from '../../../features/feed/VideoLoadingOverlay'
 import { DoubleTapHeartOverlay } from '../../../features/feed/DoubleTapHeartOverlay'
 import { useDoubleTapLike } from '../../../features/feed/useDoubleTapLike'
 import type { ReactNode, WheelEvent } from 'react'
 import { Bookmark, Check, ChevronLeft, Heart, MapPin, MessageSquare, Play, Plus, Send, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import FormSelect from '../../../shared/forms/FormSelect'
 import { accountProfile } from '../../../features/profile/user/profileData'
 import { useAuthorFriendState } from '../../../features/profile/useAuthorFriendState'
+import { visibilityLabels, type Visibility } from '../../../features/profile/socialApi'
 import { petCarePawPawId } from '../../../features/places/mapPlaces'
 import { readPreference } from '../../../features/settings/accountPreferences'
 import { signedInEmail } from '../../../features/moderation/session'
@@ -36,6 +38,8 @@ import pauseIcon from '../../../assets/desktop-home/pause.svg'
 import '../../../desktop/user/desktopHome.css'
 
 const actionClass = 'flex min-h-10 min-w-10 flex-col items-center justify-center gap-0.5 text-xs font-semibold'
+const visibilityOptions = Object.entries(visibilityLabels).map(([value, label]) => ({ value, label }))
+const keepVisibilityOption = { value: '', label: 'Giữ quyền riêng tư hiện tại' }
 
 const initialViewerComments: Comment[] = [
   { id: 'original', author: 'Vitamin Mèo', text: 'ông nội Sú gơ và lục đại yang hồ', likes: 36 },
@@ -99,10 +103,11 @@ export default function PostFeedViewer({
 
   const postSaves = usePostSaves()
   const [paused, setPaused] = useState(false)
+  const editVisibilityId = useId()
   const [editingPost, setEditingPost] = useState<DesktopFeedItem | null>(null)
   const [editCaption, setEditCaption] = useState('')
   const [editHashtags, setEditHashtags] = useState('')
-  const [editVisibility, setEditVisibility] = useState<'PUBLIC' | 'FRIENDS_ONLY' | 'PRIVATE'>('PUBLIC')
+  const [editVisibility, setEditVisibility] = useState<Visibility>()
   const [editBusy, setEditBusy] = useState(false)
   const [editError, setEditError] = useState('')
   const [deletingPost, setDeletingPost] = useState<DesktopFeedItem | null>(null)
@@ -113,7 +118,7 @@ export default function PostFeedViewer({
     setEditingPost(post)
     setEditCaption(post.caption ?? '')
     setEditHashtags(post.hashtags ?? '')
-    setEditVisibility('PUBLIC')
+    setEditVisibility(post.visibility)
     setEditError('')
   }
 
@@ -185,18 +190,16 @@ export default function PostFeedViewer({
                   placeholder="#Meo #Cho"
                 />
               </label>
-              <label className="grid gap-1 font-semibold">
-                Quyền riêng tư
-                <select
-                  value={editVisibility}
-                  onChange={(e) => setEditVisibility(e.target.value as 'PUBLIC' | 'FRIENDS_ONLY' | 'PRIVATE')}
-                  className="rounded-lg border border-auth-line bg-white px-3 py-2 font-normal focus:outline-amber"
-                >
-                  <option value="PUBLIC">Mọi người</option>
-                  <option value="FRIENDS_ONLY">Bạn bè</option>
-                  <option value="PRIVATE">Chỉ mình tôi</option>
-                </select>
-              </label>
+              <FormSelect
+                id={editVisibilityId}
+                label="Quyền riêng tư"
+                name="visibility"
+                required={false}
+                disabled={editBusy}
+                value={editVisibility ?? ''}
+                onChange={(value) => setEditVisibility(value ? value as Visibility : undefined)}
+                options={editingPost.visibility ? visibilityOptions : [keepVisibilityOption, ...visibilityOptions]}
+              />
             </div>
             {editError && <p role="alert" className="mt-3 text-xs text-booking-danger">{editError}</p>}
             <div className="mt-5 flex justify-end gap-2">

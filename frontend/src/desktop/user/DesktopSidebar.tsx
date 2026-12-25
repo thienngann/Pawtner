@@ -31,6 +31,15 @@ const ownerNavigation = navigation.map((item) => {
   return item
 })
 
+// Only the signed-in account's own pages highlight "Trang cá nhân"; /profile/:accountId is someone else's profile.
+const ownProfileSubpages = new Set(['friends', 'saved-places'])
+
+function isOwnProfilePath(pathname: string) {
+  if (pathname === '/profile') return true
+  const [, root, section] = pathname.split('/')
+  return root === 'profile' && ownProfileSubpages.has(section ?? '')
+}
+
 export default function DesktopSidebar({ compact = false }: {
   compact?: boolean
 }) {
@@ -67,7 +76,8 @@ export default function DesktopSidebar({ compact = false }: {
         {(shopOwner ? ownerNavigation : navigation).map(({ label, icon: Icon, to, activeIconClass }) => {
           const uploads = to === '/posts/new'
           const ownerSettings = to === ownShopProfilePath && (location.pathname === shopSettingsPath || location.pathname.startsWith(`${shopSettingsPath}/`))
-          const active = composerOpen ? uploads : !notificationsOpen && !searchOpen && Boolean(to && (location.pathname === to || location.pathname.startsWith(`${to}/`) || ownerSettings))
+          const ownProfile = to === '/profile' ? isOwnProfilePath(location.pathname) : location.pathname === to || location.pathname.startsWith(`${to}/`) || ownerSettings
+          const active = composerOpen ? uploads : !notificationsOpen && !searchOpen && Boolean(to && ownProfile)
           const selected = active || (!to && notificationsOpen)
           const badgeCount = to === '/booking' ? appointmentCount : to === '/chat' ? unreadChatCount : 0
           const badgeLabel = to === '/booking' ? `${badgeCount} lịch đang hoạt động` : `${badgeCount} tin nhắn chưa đọc`

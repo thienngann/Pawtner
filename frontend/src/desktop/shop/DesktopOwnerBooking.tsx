@@ -250,7 +250,7 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
                 <Link
                   to={chatPath}
                   className="owner-profile-button"
-                  style={{ display: 'inline-flex', width: 'fit-content', alignItems: 'center', gap: 6, whiteSpace: 'nowrap', marginTop: 6 }}
+                  style={{ display: 'flex', width: 'fit-content', alignItems: 'center', gap: 6, whiteSpace: 'nowrap', marginTop: 6 }}
                   aria-label={`Nhắn khách ${item.customer}`}
                 >
                   <MessageCircle size={14} className="shrink-0" aria-hidden="true" />

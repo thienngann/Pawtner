@@ -408,7 +408,6 @@ function UserProfile({ showSettings, showFriends, desktop, devUser }: {
       const created = await socialApi.sendFriendRequest(devUser, targetUuid, note)
       setApiOutgoing(created)
       setFriendDialog(undefined)
-      setNotice({ message: `Đã gửi lời mời kết bạn cho ${profile.name}.` })
     } catch (cause) {
       setApiError(cause instanceof Error ? cause.message : 'Không thể gửi lời mời kết bạn.')
     } finally {
@@ -423,7 +422,6 @@ function UserProfile({ showSettings, showFriends, desktop, devUser }: {
     try {
       await socialApi.cancelFriendRequest(devUser, apiOutgoing.id)
       setApiOutgoing(null)
-      setNotice({ message: `Đã hủy lời mời gửi tới ${profile.name}.` })
     } catch (cause) {
       setApiError(cause instanceof Error ? cause.message : 'Không thể hủy lời mời kết bạn.')
     } finally {
@@ -441,9 +439,6 @@ function UserProfile({ showSettings, showFriends, desktop, devUser }: {
       if (accept) {
         setApiConnected(true)
         setPublicApiFriendCount((current) => current === null ? null : current + 1)
-        setNotice({ message: `Kết bạn thành công với ${profile.name}.` })
-      } else {
-        setNotice({ message: `Đã từ chối lời mời kết bạn của ${profile.name}.` })
       }
     } catch (cause) {
       setApiError(cause instanceof Error ? cause.message : 'Không thể xử lý lời mời kết bạn.')
@@ -461,7 +456,6 @@ function UserProfile({ showSettings, showFriends, desktop, devUser }: {
       setApiConnected(false)
       setPublicApiFriendCount((current) => current === null ? null : Math.max(0, current - 1))
       setFriendDialog(undefined)
-      setNotice({ message: `Đã hủy kết bạn với ${profile.name}.` })
     } catch (cause) {
       setApiError(cause instanceof Error ? cause.message : 'Không thể hủy kết bạn.')
     } finally {
@@ -503,7 +497,6 @@ function UserProfile({ showSettings, showFriends, desktop, devUser }: {
         void cancelApiInvite()
       } else if (accountId) {
         updateFriendship(withoutFriendInvite(friendship, accountId))
-        setNotice({ message: `Đã hủy lời mời gửi tới ${profile.name}.` })
       }
       return
     }
@@ -729,7 +722,6 @@ function UserProfile({ showSettings, showFriends, desktop, devUser }: {
             void sendApiInvite(note)
           } else {
             updateFriendship(withFriendInvite(friendship, accountId, note))
-            setNotice({ message: `Đã gửi lời mời kết bạn cho ${profile.name}.` })
           }
         }} />
       )}

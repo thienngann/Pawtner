@@ -4,7 +4,7 @@ import corgiImg from '../../assets/pets/corgi.jpg'
 import pugImg from '../../assets/pets/pug.jpg'
 import shorthairImg from '../../assets/search/shorthair.jpg'
 import type { MapPlace } from '../places/mapPlaces'
-import { getDevSocialUser } from '../profile/socialApi'
+import { getDevSocialUser, type Visibility } from '../profile/socialApi'
 
 export interface DesktopFeedItem {
   id: string
@@ -21,6 +21,7 @@ export interface DesktopFeedItem {
   caption: string
   hashtags: string
   extraHashtags?: string
+  visibility?: Visibility
   likes: number
   comments: number
   shares: number
@@ -174,6 +175,7 @@ export function formatCreatedAt(isoOrMs?: string | number | null, nowMs = Date.n
 }
 
 export function mapApiPost(raw: Record<string, unknown>, index: number): DesktopFeedItem {
+  const { visibility } = raw
   return {
     id: typeof raw.id === 'string' && raw.id ? raw.id : `post-${index}`,
     authorId: typeof raw.authorId === 'string' && raw.authorId ? raw.authorId : undefined,
@@ -189,6 +191,8 @@ export function mapApiPost(raw: Record<string, unknown>, index: number): Desktop
     hashtags: typeof raw.hashtags === 'string' ? raw.hashtags : '',
     extraHashtags:
       typeof raw.extraHashtags === 'string' && raw.extraHashtags ? raw.extraHashtags : undefined,
+    visibility: visibility === 'PUBLIC' || visibility === 'FRIENDS_ONLY' || visibility === 'PRIVATE'
+      ? visibility : undefined,
     likes: typeof raw.likes === 'number' ? raw.likes : 0,
     comments: typeof raw.comments === 'number' ? raw.comments : 0,
     shares: typeof raw.shares === 'number' ? raw.shares : 0,
@@ -396,7 +400,7 @@ export async function createPostApi(
 
 export async function updatePostApi(
   postId: string,
-  payload: { caption?: string; hashtags?: string; visibility?: 'PUBLIC' | 'FRIENDS_ONLY' | 'PRIVATE' },
+  payload: { caption?: string; hashtags?: string; visibility?: Visibility },
   userEmail?: string,
 ): Promise<DesktopFeedItem | null> {
   try {

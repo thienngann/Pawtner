@@ -1,5 +1,5 @@
-import { Send } from 'lucide-react'
-import { useId, useState } from 'react'
+import { Plus, Send, Trash2 } from 'lucide-react'
+import { useEffect, useId, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { FormField } from '../../../shared/forms/FormField'
 import FormSelect from '../../../shared/forms/FormSelect'
@@ -12,6 +12,8 @@ import { readShopClosures, saveShopClosures, shopInformation, shopWeekdays, type
 import { findPendingShopUpdate, saveOwnedShop } from '../../../features/profile/shop/ownedShop'
 import ShopLocationPicker from '../../../features/places/ShopLocationPicker'
 import type { Coordinates, OwnedShop, ShopHours, ShopRegistration, ShopRegistrationDetails } from '../../../features/profile/shop/shopRegistration'
+import { readAccountEmail } from '../../../features/profile/accountEmail'
+import { getDevSocialUser, socialApi } from '../../../features/profile/socialApi'
 
 const inputClass = '!h-11 !border-auth-line !px-3'
 const timePickerClass = `${formControlClass} ${inputClass} flex items-center justify-between gap-2 tabular-nums`
@@ -33,12 +35,23 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
   const [draft] = useState(() => ({
     name: '', username: '', phone: '', address: '', category: shopInformation.category, opensAt: shopInformation.opensAt,
     closesAt: shopInformation.closesAt, lat: null as number | null, lng: null as number | null,
-    description: '', email: '', ...profile?.shop, ...profile?.hours, ...pending?.proposed, ...previousRegistration?.details,
+    description: '', email: readAccountEmail(), ...profile?.shop, ...profile?.hours, ...pending?.proposed, ...previousRegistration?.details,
   }))
   const [location, setLocation] = useState<Coordinates | undefined>(() => draft.lat == null || draft.lng == null ? undefined : { lat: draft.lat, lng: draft.lng })
   const [name, setName] = useState(draft.name)
   const [username, setUsername] = useState(draft.username ?? '')
   const [phone, setPhone] = useState(draft.phone ?? '')
+  useEffect(() => {
+    const devUser = getDevSocialUser()
+    if (phone.trim() || !devUser) return
+    // Not aborted on cleanup: React StrictMode mounts twice in dev, and an aborted first request
+    // left the field empty. The functional update below is safe even if the form has closed.
+    socialApi.getOwnProfile(devUser).then((account) => {
+      if (account.phone) setPhone((current) => current.trim() ? current : account.phone ?? '')
+    }).catch(() => {})
+    // Prefill once from the signed-in account's phone; later edits are the user's own.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const [category, setCategory] = useState(draft.category)
   const [address, setAddress] = useState(draft.address)
   const [hasLicense, setHasLicense] = useState(false)
@@ -84,6 +97,8 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
+    setStatus('')
+    setError('')
     const form = new FormData(event.currentTarget)
     const licenseInput = document.querySelector<HTMLInputElement>(`input[form="${formId}"][name="business-license"]`)
     const displayedHours = daily ? dailyHours : [hours]
@@ -146,7 +161,6 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
         setHasLicense(false)
         setStatus(findPendingShopUpdate(saved) ? 'Đã lưu. Yêu cầu thay đổi đang chờ duyệt.' : 'Đã lưu thông tin cửa hàng.')
       }
-      setError('')
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Không thể lưu hồ sơ. Vui lòng thử lại.')
     } finally {
@@ -154,6 +168,17 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
     }
   }
 
+  // Desktop owner screens sit inside .owner-shell, where .owner-button gets its pill style; the mode tabs stay light on both layouts.
+  const closureUi = {
+    card: desktop ? 'owner-card owner-stack' : 'space-y-4 rounded-hero border border-auth-line bg-white p-4',
+    modes: 'flex flex-wrap gap-1',
+    mode: (active: boolean) => `rounded-pill px-4 py-2 text-xs font-bold transition-colors focus-visible:outline-amber ${active ? 'bg-amber/15 text-cocoa' : 'text-settings-copy hover:text-cocoa'}`,
+    field: desktop ? 'owner-field' : 'grid gap-1.5 text-xs font-bold',
+    actions: desktop ? 'owner-actions justify-end' : 'flex justify-end',
+    primary: desktop
+      ? 'owner-button owner-button-primary'
+      : 'inline-flex h-10 items-center gap-2 rounded-pill bg-amber px-5 text-xs font-bold text-white transition-opacity hover:opacity-90',
+  }
   const currentLicense = previousRegistration?.license ?? profile?.license
   const licenseField = (onRegister || profile) && (
     <section className={desktopRegistration ? 'space-y-2 rounded-hero border border-auth-line bg-white p-4' : 'space-y-2 border-t border-auth-line pt-4'}>
@@ -169,6 +194,10 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
     </section>
   )
 
+  const saveStatus = status && <p role="status" className={desktop
+    ? 'rounded-xl border border-auth-line bg-white px-4 py-3 text-sm font-semibold text-cocoa'
+    : 'text-center text-xs text-settings-copy'}>{status}</p>
+
   return (
     <>
       {desktop && renderDesktopHeader?.(
@@ -176,6 +205,8 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
           <Send size={17} aria-hidden="true" />{busy ? 'Đang lưu hồ sơ…' : 'Lưu thay đổi'}
         </button>
       )}
+      {desktop && saveStatus}
+      {desktop && error && <p role="alert" className="rounded-xl border border-auth-line bg-white px-4 py-3 text-sm font-semibold text-booking-danger">{error}</p>}
       <div className={desktop ? 'owner-management-grid' : onRegister ? 'owner-registration-fields contents' : 'contents'}>
       <form id={formId} onSubmit={submit} onChange={() => { setStatus(''); setError('') }} className="space-y-4 rounded-hero border border-auth-line bg-white p-4 text-[#302b23]">
         <div className="space-y-2">
@@ -253,130 +284,145 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
         <ShopLocationPicker address={address} location={location} onChange={(value, point) => { setAddress(value); setLocation(point) }} />
 
         {profile && !onRegister && (
-        <fieldset className="space-y-3 rounded-field border border-auth-line bg-post-cream/30 p-3.5">
-          <legend className="px-1 text-xs font-bold">Lịch nghỉ cửa hàng</legend>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => { setClosureMode('days'); setClosureError('') }}
-              className={`rounded-pill px-3 py-1.5 text-xs font-bold ${closureMode === 'days' ? 'bg-amber text-white' : 'bg-white text-cocoa border border-auth-line'}`}
-            >
-              Nghỉ theo ngày (1 hoặc nhiều ngày)
-            </button>
-            <button
-              type="button"
-              onClick={() => { setClosureMode('from-now'); setClosureError('') }}
-              className={`rounded-pill px-3 py-1.5 text-xs font-bold ${closureMode === 'from-now' ? 'bg-amber text-white' : 'bg-white text-cocoa border border-auth-line'}`}
-            >
-              Nghỉ từ bây giờ đến tương lai
-            </button>
+        <section className={closureUi.card}>
+          <div className="space-y-1">
+            <h3 className="text-sm font-bold">Lịch nghỉ cửa hàng</h3>
+            <p className="text-xs leading-[17px] text-settings-copy">Thêm khoảng thời gian cửa hàng tạm nghỉ.</p>
+          </div>
+
+          <div role="group" aria-label="Kiểu nghỉ" className={closureUi.modes}>
+            {([
+              ['days', 'Nghỉ theo ngày (1 hoặc nhiều ngày)'],
+              ['from-now', 'Nghỉ từ bây giờ đến tương lai'],
+            ] as const).map(([mode, label]) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={closureMode === mode}
+                onClick={() => { setClosureMode(mode); setClosureError('') }}
+                className={closureUi.mode(closureMode === mode)}
+              >
+                {label}
+              </button>
+            ))}
           </div>
 
           {closureMode === 'days' ? (
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <label className="grid gap-1 text-xs font-bold">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className={closureUi.field}>
                 Từ ngày
                 <input
                   type="date"
                   min={new Date().toISOString().slice(0, 10)}
                   value={closureStartDate}
                   onChange={(e) => { setClosureStartDate(e.target.value); setClosureError('') }}
-                  className={formControlClass}
+                  className={`${formControlClass} ${inputClass}`}
                 />
               </label>
-              <label className="grid gap-1 text-xs font-bold">
+              <label className={closureUi.field}>
                 Đến ngày (bằng Từ ngày nếu nghỉ 1 ngày)
                 <input
                   type="date"
                   min={closureStartDate || new Date().toISOString().slice(0, 10)}
                   value={closureEndDate}
                   onChange={(e) => { setClosureEndDate(e.target.value); setClosureError('') }}
-                  className={formControlClass}
+                  className={`${formControlClass} ${inputClass}`}
                 />
               </label>
             </div>
           ) : (
-            <label className="grid gap-1 text-xs font-bold">
+            <label className={closureUi.field}>
               Nghỉ từ bây giờ đến thời điểm
               <input
                 type="datetime-local"
                 min={new Date().toISOString().slice(0, 16)}
                 value={closureEndAt}
                 onChange={(e) => { setClosureEndAt(e.target.value); setClosureError('') }}
-                className={formControlClass}
+                className={`${formControlClass} ${inputClass}`}
               />
             </label>
           )}
 
-          <label className="grid gap-1 text-xs font-bold">
+          <label className={closureUi.field}>
             Lý do nghỉ (không bắt buộc)
             <input
               type="text"
               value={closureReason}
               onChange={(e) => setClosureReason(e.target.value)}
               placeholder="Ví dụ: Nghỉ lễ, bảo trì cửa hàng..."
-              className={formControlClass}
+              className={`${formControlClass} ${inputClass}`}
             />
           </label>
 
           {closureError && <p role="alert" className="text-xs font-semibold text-booking-danger">{closureError}</p>}
 
-          <button
-            type="button"
-            onClick={() => {
-              const today = new Date().toISOString().slice(0, 10)
-              let nextItem: ShopClosure | undefined
-              if (closureMode === 'days') {
-                if (!closureStartDate) { setClosureError('Chọn ngày bắt đầu nghỉ.'); return }
-                const end = closureEndDate || closureStartDate
-                if (closureStartDate < today) { setClosureError('Ngày nghỉ phải từ hôm nay trở đi.'); return }
-                if (end < closureStartDate) { setClosureError('Ngày kết thúc phải từ ngày bắt đầu trở đi.'); return }
-                nextItem = { id: `${Date.now()}`, mode: 'days', startDate: closureStartDate, endDate: end, reason: closureReason.trim() || undefined }
-              } else {
-                if (!closureEndAt) { setClosureError('Chọn thời điểm kết thúc nghỉ.'); return }
-                if (new Date(closureEndAt).getTime() <= Date.now()) { setClosureError('Thời điểm kết thúc phải ở tương lai.'); return }
-                nextItem = { id: `${Date.now()}`, mode: 'from-now', startAt: new Date().toISOString(), endAt: closureEndAt, reason: closureReason.trim() || undefined }
-              }
-              const updated = [...closures, nextItem]
-              setClosures(updated)
-              saveShopClosures(closureScopeId, updated)
-              setClosureStartDate('')
-              setClosureEndDate('')
-              setClosureEndAt('')
-              setClosureReason('')
-              setClosureError('')
-            }}
-            className="inline-flex items-center rounded-pill bg-amber px-3.5 py-1.5 text-xs font-bold text-white"
-          >
-            Thêm lịch nghỉ
-          </button>
+          <div className={closureUi.actions}>
+            <button
+              type="button"
+              onClick={() => {
+                const today = new Date().toISOString().slice(0, 10)
+                let nextItem: ShopClosure | undefined
+                if (closureMode === 'days') {
+                  if (!closureStartDate) { setClosureError('Chọn ngày bắt đầu nghỉ.'); return }
+                  const end = closureEndDate || closureStartDate
+                  if (closureStartDate < today) { setClosureError('Ngày nghỉ phải từ hôm nay trở đi.'); return }
+                  if (end < closureStartDate) { setClosureError('Ngày kết thúc phải từ ngày bắt đầu trở đi.'); return }
+                  nextItem = { id: `${Date.now()}`, mode: 'days', startDate: closureStartDate, endDate: end, reason: closureReason.trim() || undefined }
+                } else {
+                  if (!closureEndAt) { setClosureError('Chọn thời điểm kết thúc nghỉ.'); return }
+                  if (new Date(closureEndAt).getTime() <= Date.now()) { setClosureError('Thời điểm kết thúc phải ở tương lai.'); return }
+                  nextItem = { id: `${Date.now()}`, mode: 'from-now', startAt: new Date().toISOString(), endAt: closureEndAt, reason: closureReason.trim() || undefined }
+                }
+                const updated = [...closures, nextItem]
+                setClosures(updated)
+                saveShopClosures(closureScopeId, updated)
+                setClosureStartDate('')
+                setClosureEndDate('')
+                setClosureEndAt('')
+                setClosureReason('')
+                setClosureError('')
+              }}
+              className={closureUi.primary}
+            >
+              <Plus size={15} aria-hidden="true" />
+              Thêm lịch nghỉ
+            </button>
+          </div>
 
-          {closures.length > 0 && (
-            <ul className="space-y-1.5 pt-1 text-xs">
-              {closures.map((item) => (
-                <li key={item.id} className="flex items-center justify-between gap-2 rounded-field border border-auth-line bg-white px-3 py-2">
-                  <span>
-                    {item.mode === 'days'
-                      ? (item.startDate === item.endDate ? `Nghỉ ngày ${item.startDate}` : `Nghỉ từ ${item.startDate} đến ${item.endDate}`)
-                      : `Nghỉ từ bây giờ đến ${item.endAt.replace('T', ' ')}`}
-                    {item.reason ? ` · ${item.reason}` : ''}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const updated = closures.filter((c) => c.id !== item.id)
-                      setClosures(updated)
-                      saveShopClosures(closureScopeId, updated)
-                    }}
-                    className="shrink-0 font-bold text-booking-danger"
-                  >
-                    Xóa
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </fieldset>
+          <div className="space-y-2 border-t border-auth-line pt-4">
+            <h4 className="text-xs font-bold">Lịch nghỉ đã thêm</h4>
+            {closures.length === 0 ? (
+              <p className="text-xs text-settings-copy">Chưa có lịch nghỉ nào.</p>
+            ) : (
+              <ul className="space-y-2 text-xs">
+                {closures.map((item) => (
+                  <li key={item.id} className="flex items-center justify-between gap-3 rounded-field border border-auth-line bg-post-cream/30 px-3 py-2.5">
+                    <div className="min-w-0">
+                      <p className="font-bold">
+                        {item.mode === 'days'
+                          ? (item.startDate === item.endDate ? `Nghỉ ngày ${item.startDate}` : `Nghỉ từ ${item.startDate} đến ${item.endDate}`)
+                          : `Nghỉ từ bây giờ đến ${item.endAt.replace('T', ' ')}`}
+                      </p>
+                      {item.reason && <p className="mt-0.5 truncate text-settings-copy">{item.reason}</p>}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const updated = closures.filter((c) => c.id !== item.id)
+                        setClosures(updated)
+                        saveShopClosures(closureScopeId, updated)
+                      }}
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-pill border border-auth-line bg-white px-3 py-1.5 font-bold text-booking-danger transition-colors hover:border-booking-danger"
+                    >
+                      <Trash2 size={14} aria-hidden="true" />
+                      Xóa
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
         )}
 
         {!desktopRegistration && licenseField}
@@ -392,7 +438,7 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
             </li>)}
           </ul>
         </details>}
-        {error && <p role="alert" className="text-xs text-booking-danger">{error}</p>}
+        {!desktop && error && <p role="alert" className="text-xs text-booking-danger">{error}</p>}
       </form>
       <div className={desktop ? 'owner-stack' : onRegister ? 'owner-registration-photos contents' : 'contents'}>
         {children}
@@ -406,7 +452,7 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
           <Send size={17} aria-hidden="true" />{busy ? 'Đang lưu hồ sơ…' : onRegister ? 'Gửi hồ sơ đăng ký' : 'Lưu thay đổi'}
         </Button>
         )}
-        {status && <p role="status" className="text-center text-xs text-settings-copy">{status}</p>}
+        {!desktop && saveStatus}
       </div>
 
     </>
