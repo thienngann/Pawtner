@@ -1,6 +1,8 @@
 import { Link as LinkIcon, Search } from 'lucide-react'
 import SearchBar from '../../../shared/ui/SearchBar'
 import { useEffect, useRef, useState } from 'react'
+import { useAuthSession } from '../../../features/auth/authSession'
+import { sendRemoteMessage } from '../../../features/chat/chatMessages'
 import { AuthButton } from '../auth/AuthControls'
 import DialogHeader from '../../../shared/ui/DialogHeader'
 import GestureBar from '../layout/GestureBar'
@@ -46,9 +48,11 @@ export default function VideoShare({ postId, onClose, onShared, desktop = false 
   const [searching, setSearching] = useState(false)
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<string[]>([])
+  const [sending, setSending] = useState(false)
   const [feedback, setFeedback] = useState('')
   const [recipientState, setRecipientState] = useState<{ user: string; items: ShareRecipient[] }>()
-  const devUser = getDevSocialUser()
+  const session = useAuthSession()
+  const devUser = session?.user.id ?? getDevSocialUser()
 
   useEffect(() => {
     if (!devUser) return
@@ -75,6 +79,43 @@ export default function VideoShare({ postId, onClose, onShared, desktop = false 
     setSelected((current) => current.includes(email)
       ? current.filter((item) => item !== email)
       : [...current, email])
+  }
+
+  async function sendToSelected() {
+    if (sending || !selected.length) return
+    if (!devUser) {
+      setFeedback('Vui lòng đăng nhập để chia sẻ qua tin nhắn.')
+      return
+    }
+    setSending(true)
+    setFeedback('')
+    const postUrl = new URL(`/posts/${encodeURIComponent(postId)}`, window.location.origin).href
+    const messageText = `Đã chia sẻ một video với bạn:\n${postUrl}`
+    const directConversationId = (peerId: string) =>
+      devUser.localeCompare(peerId) <= 0 ? `dm:${devUser}:${peerId}` : `dm:${peerId}:${devUser}`
+    try {
+      const results = await Promise.allSettled(
+        selected.map((recipientId) => sendRemoteMessage(directConversationId(recipientId), messageText, [], session?.user.email)),
+      )
+      const deliveredIds: string[] = []
+      results.forEach((result, index) => {
+        if (result.status === 'fulfilled' && result.value) deliveredIds.push(selected[index])
+      })
+      if (deliveredIds.length > 0) {
+        onShared()
+      }
+      if (deliveredIds.length === selected.length) {
+        setFeedback(`Đã gửi cho ${deliveredIds.length} người qua tin nhắn.`)
+        setSelected([])
+      } else if (deliveredIds.length > 0) {
+        setFeedback(`Đã gửi cho ${deliveredIds.length}/${selected.length} người. Một số tin nhắn chưa gửi được.`)
+        setSelected((current) => current.filter((id) => !deliveredIds.includes(id)))
+      } else {
+        setFeedback('Không thể gửi tin nhắn chia sẻ. Vui lòng thử lại.')
+      }
+    } finally {
+      setSending(false)
+    }
   }
 
   async function copyLink() {
@@ -162,11 +203,8 @@ export default function VideoShare({ postId, onClose, onShared, desktop = false 
         </div>
       )}
       {selected.length > 0 && (
-        <AuthButton type="button" className="mt-2 w-full" onClick={() => {
-          setFeedback(`Đã gửi cho ${selected.length} người (mô phỏng).`)
-          setSelected([])
-        }}>
-          Gửi ({selected.length})
+        <AuthButton type="button" className="mt-2 w-full" disabled={sending} onClick={() => void sendToSelected()}>
+          {sending ? 'Đang gửi…' : `Gửi (${selected.length})`}
         </AuthButton>
       )}
       <p role="status" className={feedback ? 'mt-2 text-center text-xs text-muted' : 'sr-only'}>{feedback}</p>

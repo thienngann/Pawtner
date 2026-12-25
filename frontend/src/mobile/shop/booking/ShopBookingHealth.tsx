@@ -65,7 +65,7 @@ export default function ShopBookingHealth({ item, onClose, onSave, actions, noti
     {notice && <p role="status" className={styles.green}>{notice}</p>}
     <div className={styles.healthTabs} role="tablist" aria-label="Các mục hồ sơ sức khỏe">{tabs.map((label, index) => <button type="button" key={label} id={`${tabId}-tab-${index}`} aria-controls={`${tabId}-panel`} role="tab" aria-selected={tab === index} onClick={() => setTab(index)}>{label}</button>)}</div>
     {error && <p role="alert" className={styles.error}>{error}</p>}
-    {!editable && <Notice tone="neutral" title="Hồ sơ chỉ xem">{item.status === 'Đã hủy' ? `Lượt khám đã hủy. ${item.cancellationReason ?? ''}` : item.status === 'Hoàn thành' ? 'Lượt khám đã hoàn tất. Kết quả đã được lưu.' : 'Hồ sơ có thể cập nhật khi lượt khám đang thực hiện.'}</Notice>}
+    {!editable && <Notice tone="neutral" title="Hồ sơ chỉ xem">{item.status === 'Đã hủy' ? `Lượt khám đã hủy. ${item.cancellationReason ?? ''}` : item.status === 'Hoàn thành' || item.status === 'Đã trả thú cưng' ? 'Lượt khám đã hoàn tất. Kết quả đã được lưu.' : 'Hồ sơ có thể cập nhật khi lượt khám đang thực hiện.'}</Notice>}
     <div role="tabpanel" id={`${tabId}-panel`} aria-labelledby={`${tabId}-tab-${tab}`} className={styles.healthContent}>
       {tab === 0 && <>
         <Notice title="Tiền sử từ chủ nuôi">{item.notes || 'Chủ nuôi chưa cung cấp.'}</Notice><h3>Chỉ số ghi nhận</h3>

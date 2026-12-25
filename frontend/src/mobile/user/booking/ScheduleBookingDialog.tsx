@@ -1,6 +1,6 @@
 import { bookAppointment, getBookingPets, getBusySlots, serverTime } from '../../../features/booking/appointmentApi'
 import type { BusySlot } from '../../../features/booking/appointmentApi'
-import { shopSlots, overlapsBusySlot } from '../../../features/booking/bookingSlots'
+import { shopSlots, overlapsBusySlot, overlapsShopClosure } from '../../../features/booking/bookingSlots'
 import { errorMessage } from '../../../features/shops/shopManagementApi'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -17,7 +17,7 @@ import { formControlClass } from '../../../shared/forms/formControlClass'
 import GestureBar from '../../shared/layout/GestureBar'
 import { formatServicePrice } from '../../../features/places/mapPlaces'
 import type { MapPlace, PlaceService } from '../../../features/places/mapPlaces'
-import type { DayHours } from '../../../features/profile/shop/shopRegistration'
+import type { DayHours, ShopClosureItem } from '../../../features/profile/shop/shopRegistration'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import scheduleClose from '../../../assets/booking/schedule-close.svg'
 import scheduleChevron from '../../../assets/booking/schedule-chevron.svg'
@@ -29,6 +29,7 @@ type BookingPlace = Pick<MapPlace, 'name' | 'photos' | 'address' | 'hours'> & {
   id: string
   services: BookingService[]
   weeklyHours?: DayHours[]
+  closures?: ShopClosureItem[]
   serverBooking?: boolean
 }
 const shopToday = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())
@@ -101,7 +102,8 @@ export default function ScheduleBookingDialog({ place, initialService, initialSe
     title,
     slots: slots.filter((time) => real && Boolean(busySlots
       && Date.parse(`${bookingDate}T${time}:00+07:00`) > Date.now()
-      && !overlapsBusySlot(`${bookingDate}T${time}:00+07:00`, duration, busySlots))),
+      && !overlapsBusySlot(`${bookingDate}T${time}:00+07:00`, duration, busySlots)
+      && !overlapsShopClosure(`${bookingDate}T${time}:00+07:00`, openingDuration, place.closures))),
   })).filter(({ slots }) => slots.length) : []
   const enabledHours = availableHours.flatMap(({ slots }) => slots)
   const effectiveHour = enabledHours.includes(selectedHour) ? selectedHour : enabledHours[0] ?? ''

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import avatar from '../../../assets/search/pets.jpg'
 import { useNavigate } from 'react-router-dom'
+import { useAuthSession } from '../../../features/auth/authSession'
+import { setShopOwner } from '../../../features/profile/shop/shopProfileData'
 import { useNotifications } from '../../../features/notifications/notificationContext'
 import DialogHeader from '../../../shared/ui/DialogHeader'
 import GestureBar from '../layout/GestureBar'
@@ -11,6 +13,7 @@ const filters = ['Tất cả', 'Chưa đọc'] as const
 export default function Notifications({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { items, unreadCount, loading, error, inboxUnavailable, retry, hasMore, loadMore, markRead, markAllRead } = useNotifications()
   const navigate = useNavigate()
+  const session = useAuthSession()
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [filter, setFilter] = useState<(typeof filters)[number]>(filters[0])
   const visibleNotifications = filter === filters[0]
@@ -57,6 +60,9 @@ export default function Notifications({ open, onClose }: { open: boolean; onClos
                     onClick={() => {
                       if (unread) markRead(id)
                       if (to) {
+                        if (session?.user.role === 'SHOP_OWNER' && to.startsWith('/shop/') && to !== '/shop/register') {
+                          setShopOwner(true)
+                        }
                         onClose()
                         navigate(to)
                       }

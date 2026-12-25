@@ -284,7 +284,7 @@ public class PetController {
             db.sql("UPDATE appointments SET status='COMPLETED', completed_at=clock_timestamp() WHERE id=?").param(id).update();
         }
         String petName = (String) row.get("pet_name");
-        String message = "Lịch #" + id + " cho " + petName + " đã hoàn tất (IN_PROGRESS → COMPLETED).";
+        String message = "Lịch " + AppointmentEventService.shortCode(id) + " cho " + petName + " đã hoàn tất (IN_PROGRESS → COMPLETED).";
         events.recordAndDeliver(
                 id,
                 eventKey,

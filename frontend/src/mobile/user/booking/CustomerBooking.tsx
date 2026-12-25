@@ -1,4 +1,6 @@
 import { cancelMyAppointment, respondToMove, customerBookingItem, getAppointmentReview, getMyAppointments, saveAppointmentReview } from '../../../features/booking/appointmentApi'
+import { useAuthSession } from '../../../features/auth/authSession'
+import { setShopOwner } from '../../../features/profile/shop/shopProfileData'
 import { readPets } from '../../../features/pets/petProfileStore'
 import { initialsFromName } from '../../../features/profile/socialApi'
 import InitialAvatar from '../../../shared/ui/InitialAvatar'
@@ -20,7 +22,6 @@ import type { BookingItem } from '../../../features/booking/scheduledAppointment
 import DesktopSidebar from '../../../desktop/user/DesktopSidebar'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import ScheduleBookingDialog from './ScheduleBookingDialog'
-import ChooseBookingShop from './ChooseBookingShop'
 import clock from '../../../assets/booking/clock.svg'
 import clockAlt from '../../../assets/booking/clock-alt.svg'
 import location from '../../../assets/booking/location.svg'
@@ -213,8 +214,8 @@ function ExploreShopsCallout({ emptyTitle, compact = false }: {
 export default function CustomerBooking({ requestedId }: { requestedId: string | null }) {
   const navigate = useNavigate()
   const desktop = useDesktopViewport()
+  const session = useAuthSession()
   const [selectedTab, setSelectedTab] = useState<(typeof tabs)[number]>('Tất cả')
-  const [choosingShop, setChoosingShop] = useState(false)
   const [records, setRecords] = useState<ServerAppointment[]>()
   const [attempt, retry] = useState(0)
   const [error, setError] = useState('')
@@ -324,7 +325,17 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
         {!records && !error && <p role="status" className="p-3">Đang tải lịch hẹn…</p>}
         {visible.length === 0 && records ? (
           requestedId
-            ? <p role="status" className="py-4 text-center text-sm text-muted">Không tìm thấy lịch hẹn.</p>
+            ? <div role="status" className="space-y-3 py-4 text-center text-sm text-muted">
+              <p>Không tìm thấy lịch hẹn trong tài khoản cá nhân.</p>
+              {session?.user.role === 'SHOP_OWNER' && (
+                <Button size="compact" variant="outline" className="mx-auto w-auto px-4" onClick={() => {
+                  setShopOwner(true)
+                  navigate(`/booking?appointment=${encodeURIComponent(requestedId)}`, { replace: true })
+                }}>
+                  Chuyển sang tài khoản cửa hàng để xem
+                </Button>
+              )}
+            </div>
             : <ExploreShopsCallout emptyTitle={appointments.length === 0 ? 'Bạn chưa có lịch hẹn nào' : `Chưa có lịch hẹn ở mục "${selectedTab}"`} />
         ) : (
           <>
@@ -382,18 +393,30 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
             setNotice('Đã lưu đánh giá.')
           }} />
       )}
-      {rebookShopId && <div className="p-4" role="region" aria-label="Đặt lại dịch vụ">
-        <button type="button" onClick={closeDialog}>Đóng</button>
-        {shop && shop.id === rebookShopId
-          ? shop.acceptingBookings && rebookServices.length
-            ? <ScheduleBookingDialog place={{
-              id: shop.id, name: shop.name, address: shop.address ?? undefined, hours: shop.openingHours ?? undefined,
-              photos: shop.photos, services: rebookServices, weeklyHours: shop.weeklyHours, serverBooking: true,
-            }} initialServiceNames={rebookIds?.length ? rebookIds : undefined} onClose={closeDialog} onBooked={refreshAppointments} />
-            : <p role="status">Cửa hàng hiện chưa có dịch vụ nhận đặt lịch.</p>
-          : !error && <p role="status">Đang tải dịch vụ…</p>}
-      </div>}
-      {choosingShop && <ChooseBookingShop onClose={() => setChoosingShop(false)} onBooked={() => { setChoosingShop(false); refreshAppointments() }} />}
+      {rebookShopId && (
+        shop && shop.id === rebookShopId && shop.acceptingBookings && rebookServices.length ? (
+          <ScheduleBookingDialog place={{
+            id: shop.id, name: shop.name, address: shop.address ?? undefined, hours: shop.openingHours ?? undefined,
+            photos: shop.photos, services: rebookServices, weeklyHours: shop.weeklyHours, closures: shop.closures, serverBooking: true,
+          }} initialServiceNames={rebookIds?.length ? rebookIds : undefined} onClose={closeDialog} onBooked={refreshAppointments} />
+        ) : (
+          <div role="dialog" aria-modal="true" aria-label="Đặt lại dịch vụ" className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={closeDialog}>
+            <div className="w-full max-w-sm rounded-hero bg-white p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-center justify-between gap-2 border-b border-auth-line pb-3">
+                <h2 className="text-base font-bold text-neutral-800">Đặt lại dịch vụ</h2>
+                <button type="button" onClick={closeDialog} className="text-xs font-bold text-cocoa">Đóng</button>
+              </div>
+              <div className="mt-3 text-sm text-neutral-700">
+                {shop && shop.id === rebookShopId
+                  ? <p role="status">Cửa hàng hiện chưa có dịch vụ nhận đặt lịch.</p>
+                  : error
+                    ? <p role="alert" className="text-booking-danger">{error}</p>
+                    : <p role="status">Đang tải dịch vụ…</p>}
+              </div>
+            </div>
+          </div>
+        )
+      )}
       {detailAppointment && (
         <div role="dialog" aria-modal="true" aria-label="Chi tiết lịch hẹn" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setDetailAppointment(undefined)}>
           <div className="w-full max-w-md rounded-hero bg-white p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>

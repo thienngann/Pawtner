@@ -50,8 +50,7 @@ export default function ShopProfile({ visitor = false, showSettings = false, pla
   const shopId = placeId ?? shopPlace.id
   const data = useShopProfileData(visitor ? apiShop?.id : owner?.shop.id)
   const videoTab = `Video: ${data.posts.length}` as const
-  const tabs = visitor ? [videoTab] : [videoTab, 'Đã lưu', 'Đã thích'] as const
-  const [tab, setTab] = useState<'posts' | 'Đã lưu' | 'Đã thích'>('posts')
+  const tabs = [videoTab] as const
   const [viewerIndex, setViewerIndex] = useState<number | null>(null)
   const [menuAnchor, setMenuAnchor] = useState<DOMRect>()
   const [followState, setFollowState] = useState<{ shopId: string; following: boolean; count: number }>()
@@ -72,7 +71,7 @@ export default function ShopProfile({ visitor = false, showSettings = false, pla
     : place ? { ...bookingShops[place.id], image: place.photos[0], isShop: true }
       : owner ? ownerIdentity(owner) : { ...shopProfile, name: published.name }
   const profileId = placeId ? accountId(profile.name) : shopAccountId
-  const posts = tab === 'Đã lưu' ? data.saved : tab === 'Đã thích' ? data.liked : data.posts
+  const posts = data.posts
   const email = visitor ? published.email || shopProfile.email : owner?.shop.email || readAccountEmail()
   const handle = apiShop ? `@${apiShop.username}` : owner ? `@${owner.shop.username}` : place?.description ?? email
 
@@ -124,13 +123,11 @@ export default function ShopProfile({ visitor = false, showSettings = false, pla
           <ProfileShortcut icon={Star} title="Đánh giá" to={placeId ? `/shops/${encodeURIComponent(placeId)}/reviews` : visitor ? publicShopReviewsPath : ownShopReviewsPath} state={visitor ? { fromProfile: true } : undefined} filled />
         </ProfileShortcuts>
 
-        <UnderlineTabs label="Nội dung hồ sơ" items={tabs} selected={tab === 'posts' ? videoTab : tab} onChange={(next) => setTab(next === 'Đã lưu' || next === 'Đã thích' ? next : 'posts')}
+        <UnderlineTabs label="Nội dung hồ sơ" items={tabs} selected={videoTab} onChange={() => {}}
           variant="profile" className="mt-2.5 border-b border-auth-line" />
         {data.error && <p role="alert" className="px-4 pt-4 text-sm text-muted">{data.error}</p>}
         {data.loading ? <p role="status" className="px-4 py-6 text-sm text-muted">Đang tải video…</p> : posts.length ? <VideoGrid videos={shopVideoGridItems(posts)} onSelectVideo={setViewerIndex} /> : !data.error && (
-          <p role="status" className="px-4 py-6 text-sm text-muted">
-            {tab === 'Đã lưu' ? 'Chưa có video đã lưu.' : tab === 'Đã thích' ? 'Chưa có video đã thích.' : 'Cửa hàng chưa có video nào.'}
-          </p>
+          <p role="status" className="px-4 py-6 text-sm text-muted">Cửa hàng chưa có video nào.</p>
         )}
       </div>
       <HomeNavigation onProfile />

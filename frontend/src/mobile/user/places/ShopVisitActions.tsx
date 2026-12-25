@@ -91,7 +91,7 @@ export default function ShopVisitActions({ shop, details: loadedDetails, desktop
           place={{
             id: details.id, name: details.name, address: details.address ?? undefined, hours: details.openingHours ?? undefined,
             photos: details.photos.length ? details.photos : details.imageUrl ? [details.imageUrl] : [],
-            services, weeklyHours: details.weeklyHours, serverBooking: true,
+            services, weeklyHours: details.weeklyHours, closures: details.closures, serverBooking: true,
           }}
           initialService={initialService}
           onClose={closeBooking}

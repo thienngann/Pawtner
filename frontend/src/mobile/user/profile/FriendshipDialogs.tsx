@@ -1,5 +1,5 @@
 import { Check, Lock, X } from 'lucide-react'
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import { useAuthSession } from '../../../features/auth/authSession'
 import { ownProfile } from '../../../features/profile/user/profileData'
 import { readPreference } from '../../../features/settings/accountPreferences'
@@ -37,24 +37,63 @@ export function FriendInviteDialog({ busy = false, error, onClose, onSend }: {
   )
 }
 
-export function RemoveFriendDialog({ name, onClose, onConfirm }: {
-  name: string
+function FriendshipConfirmDialog({ label, message, confirmLabel, busy = false, onClose, onConfirm }: {
+  label: string
+  message: ReactNode
+  confirmLabel: string
+  busy?: boolean
   onClose: () => void
   onConfirm: () => void
 }) {
   return (
-    <ProfileDialog label={`Xác nhận hủy kết bạn với ${name}`} onClose={onClose}>
+    <ProfileDialog label={label} onClose={() => { if (!busy) onClose() }}>
       <div className="flex justify-end border-b border-auth-line px-2">
-        <button type="button" aria-label="Đóng" onClick={onClose} className="grid size-9 place-items-center rounded-pill text-black focus-visible:outline-amber">
+        <button type="button" aria-label="Đóng" disabled={busy} onClick={onClose} className="grid size-9 place-items-center rounded-pill text-black focus-visible:outline-amber disabled:opacity-60">
           <X size={21} aria-hidden="true" />
         </button>
       </div>
-      <p className="px-3 pt-3 text-sm font-medium text-muted">Bạn có chắc chắn muốn xóa <strong className="text-ink">{name}</strong> khỏi danh sách bạn bè?</p>
+      <p className="px-3 pt-3 text-sm font-medium text-muted">{message}</p>
       <div className="flex justify-end gap-2.5 px-3 pb-3 pt-5">
-        <Button size="social" variant="cancel" autoFocus className="min-w-16 !text-[13px]" onClick={onClose}>Hủy</Button>
-        <Button size="social" className="min-w-16 !text-[13px]" onClick={onConfirm}>Xóa</Button>
+        <Button size="social" variant="cancel" autoFocus disabled={busy} className="min-w-16 !text-[13px]" onClick={onClose}>Hủy</Button>
+        <Button size="social" disabled={busy} className="min-w-16 !text-[13px]" onClick={onConfirm}>{confirmLabel}</Button>
       </div>
     </ProfileDialog>
+  )
+}
+
+export function RemoveFriendDialog({ name, busy = false, onClose, onConfirm }: {
+  name: string
+  busy?: boolean
+  onClose: () => void
+  onConfirm: () => void
+}) {
+  return (
+    <FriendshipConfirmDialog
+      label={`Xác nhận hủy kết bạn với ${name}`}
+      message={<>Bạn có chắc chắn muốn xóa <strong className="text-ink">{name}</strong> khỏi danh sách bạn bè?</>}
+      confirmLabel="Xóa"
+      busy={busy}
+      onClose={onClose}
+      onConfirm={onConfirm}
+    />
+  )
+}
+
+export function DeclineFriendDialog({ name, busy = false, onClose, onConfirm }: {
+  name: string
+  busy?: boolean
+  onClose: () => void
+  onConfirm: () => void
+}) {
+  return (
+    <FriendshipConfirmDialog
+      label={`Xác nhận từ chối lời mời kết bạn của ${name}`}
+      message={<>Bạn có chắc chắn muốn từ chối lời mời kết bạn của <strong className="text-ink">{name}</strong>?</>}
+      confirmLabel="Từ chối"
+      busy={busy}
+      onClose={onClose}
+      onConfirm={onConfirm}
+    />
   )
 }
 

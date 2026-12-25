@@ -1,7 +1,7 @@
 import { useSavedPlaces } from '../../../features/places/savedPlaces'
 import ShopFinder from '../../shared/search/ShopFinder'
-import { ChevronDown, ChevronUp, Funnel, Heart, Menu, Star } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { ChevronDown, ChevronUp, Funnel, Heart, LocateFixed, Menu, Star } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PointerEvent, ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import DesktopSidebar from '../../../desktop/user/DesktopSidebar'
@@ -23,22 +23,25 @@ import { normalizeSearch } from '../../../shared/utils/normalizeSearch'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import PlaceDetails from './PlaceDetails'
 
-const distances = ['0 km', '5 km', '10 km', '20 km', 'Không giới hạn'] as const
+const distances = ['1 km', '5 km', '10 km', '20 km', 'Không giới hạn'] as const
 type Filters = { types: ShopMapType[]; distance: number; rating: number }
 type Panel = 'filter' | 'saved'
 
 const initialFilters: Filters = { types: [], distance: 4, rating: 0 }
 const resetFilters = initialFilters
-const distanceLimits = [0, 5, 10, 20, Infinity]
+const distanceLimits = [1, 5, 10, 20, Infinity]
 
 const mapSheetClass = '[scrollbar-width:thin] max-lg:[&_h2]:text-lg'
 const desktopMapPanelClass = 'max-h-[calc(100dvh-80px)] rounded-hero border border-auth-line px-1 pb-1 shadow-lg'
 
-function MapFilters({ filters, query, desktop, savedPlaces, onApply, onClose }: {
+function MapFilters({ filters, query, desktop, savedPlaces, usingUserLocation, locationStatus, onLocate, onApply, onClose }: {
   filters: Filters
   query: string
   desktop: boolean
   savedPlaces: ReactNode
+  usingUserLocation: boolean
+  locationStatus: string
+  onLocate: () => void
   onApply: (next: Filters, query: string) => void
   onClose: () => void
 }) {
@@ -85,7 +88,15 @@ function MapFilters({ filters, query, desktop, savedPlaces, onApply, onClose }: 
         </div>
       </fieldset>
       <fieldset className="min-w-0 px-2">
-        <legend className="mb-2 px-2 text-sm font-bold">Khoảng cách</legend>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-2">
+          <legend className="text-sm font-bold">Khoảng cách {usingUserLocation ? '(từ vị trí của bạn)' : '(từ trung tâm TP.HCM)'}</legend>
+          {!usingUserLocation && navigator.geolocation && (
+            <button type="button" onClick={onLocate} className="inline-flex items-center gap-1 text-xs font-bold text-cocoa hover:underline">
+              <LocateFixed size={13} aria-hidden="true" /> Vị trí của tôi
+            </button>
+          )}
+        </div>
+        {locationStatus && <p role="status" className="mb-2 px-2 text-xs text-muted">{locationStatus}</p>}
         <div className="grid grid-cols-5 gap-1">
           {distances.map((distance, index) => (
             <label key={distance} className="flex min-w-0 cursor-pointer flex-col justify-end gap-1.5">
@@ -121,12 +132,12 @@ function coordinates(shop: ShopSummary) {
   return shop.latitude !== null && shop.longitude !== null ? { lat: shop.latitude, lng: shop.longitude } : undefined
 }
 
-function distanceFromCenter(shop: ShopSummary) {
+function distanceFromOrigin(shop: ShopSummary, origin: { lat: number; lng: number }) {
   const point = coordinates(shop)
   if (!point) return Infinity
   const rad = Math.PI / 180
-  const a = Math.sin((point.lat - defaultMapCenter.lat) * rad / 2) ** 2
-    + Math.cos(point.lat * rad) * Math.cos(defaultMapCenter.lat * rad) * Math.sin((point.lng - defaultMapCenter.lng) * rad / 2) ** 2
+  const a = Math.sin((point.lat - origin.lat) * rad / 2) ** 2
+    + Math.cos(point.lat * rad) * Math.cos(origin.lat * rad) * Math.sin((point.lng - origin.lng) * rad / 2) ** 2
   return 12742 * Math.asin(Math.sqrt(Math.min(a, 1)))
 }
 
@@ -171,6 +182,31 @@ function ShopMap({ user }: { user?: string }) {
   const [menu, setMenu] = useState(false)
   const [panel, setPanel] = useState<Panel | null>(null)
   const [filters, setFilters] = useState(initialFilters)
+  const [userCoords, setUserCoords] = useState<{ lat: number; lng: number }>()
+  const [locationStatus, setLocationStatus] = useState('')
+  const mountedRef = useRef(true)
+  const locatingRef = useRef(false)
+  const locateUser = useCallback(() => {
+    if (locatingRef.current || !navigator.geolocation) return
+    locatingRef.current = true
+    setLocationStatus('Đang lấy vị trí…')
+    navigator.geolocation.getCurrentPosition(({ coords }) => {
+      locatingRef.current = false
+      if (!mountedRef.current) return
+      setUserCoords({ lat: coords.latitude, lng: coords.longitude })
+      setLocationStatus('')
+    }, () => {
+      locatingRef.current = false
+      if (mountedRef.current) setLocationStatus('Không thể lấy vị trí. Đang đo từ trung tâm TP.HCM.')
+    }, { maximumAge: 60_000, timeout: 10_000 })
+  }, [])
+  useEffect(() => {
+    mountedRef.current = true
+    navigator.permissions?.query({ name: 'geolocation' }).then((perm) => {
+      if (mountedRef.current && perm.state === 'granted') locateUser()
+    }).catch(() => {})
+    return () => { mountedRef.current = false }
+  }, [locateUser])
   const saved = useSavedPlaces()
   const [saveError, setSaveError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -183,11 +219,12 @@ function ShopMap({ user }: { user?: string }) {
   const hasActiveFilters = filters.types.length > 0 || filters.distance !== 4 || filters.rating > 0
   const selected = shops.find(({ id }) => id === params.get('place'))
   const keyword = normalizeSearch(query.trim())
+  const distanceOrigin = userCoords ?? defaultMapCenter
   const visible = shops.filter((shop) =>
     normalizeSearch(`${shop.name} ${shop.address ?? ''} ${shop.category ?? ''} ${shop.description ?? ''}`).includes(keyword)
     && (!filters.types.length || filters.types.includes(getShopMapType(shop.category)))
     && (filters.rating === 0 || (shop.averageRating ?? 0) >= filters.rating)
-    && (filters.distance === 4 || distanceFromCenter(shop) <= distanceLimits[filters.distance]),
+    && (filters.distance === 4 || distanceFromOrigin(shop, distanceOrigin) <= distanceLimits[filters.distance]),
   )
   const isSaved = (shop: ShopSummary) => saved.items ? saved.items.some(item => item.shopId === shop.id) : shop.isSaved
   const points = visible.flatMap((shop) => {
@@ -241,6 +278,7 @@ function ShopMap({ user }: { user?: string }) {
     </Button>
   </>
   const panelContent = panel === 'filter' ? <MapFilters filters={filters} query={query} desktop={desktop} savedPlaces={savedPlaces}
+    usingUserLocation={Boolean(userCoords)} locationStatus={locationStatus} onLocate={locateUser}
     onApply={(next, nextQuery) => { setFilters(next); search(nextQuery); setPanel(null); setFocusRequest((current) => current + 1) }}
     onClose={() => setPanel(null)} /> : panel === 'saved' ? <BottomSheet title="Địa điểm đã lưu" desktop={desktop} nonModal={desktop}
     className={desktop ? 'rounded-hero' : undefined} onClose={() => setPanel(null)}>

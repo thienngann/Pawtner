@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.*;
 import pawtner.common.ApiException;
+import pawtner.common.TextSearch;
 import pawtner.social.SocialService;
 
 @RestController
@@ -109,7 +110,7 @@ public class PlaceDiscoveryController {
         String sort=order(f.sort());
         var args=new HashMap<String,Object>();
         args.put("viewer",user);
-        args.put("q",f.q()==null ? "" : f.q().strip().toLowerCase(Locale.ROOT));
+        args.put("q",TextSearch.normalize(f.q()));
         args.put("limit",size+1);
         args.put("offset",(long)page*size);
         var services=new StringBuilder(" WHERE v.shop_id=s.id AND v.active");
@@ -120,8 +121,8 @@ public class PlaceDiscoveryController {
 
         var where=new StringBuilder(" WHERE true");
         if (f.name()!=null && !f.name().isBlank()) {
-            where.append(" AND strpos(lower(s.name),lower(:shopName))>0");
-            args.put("shopName",f.name().strip());
+            where.append(" AND strpos(" + TextSearch.sqlNormalized("s.name") + ",:shopName)>0");
+            args.put("shopName",TextSearch.normalize(f.name()));
         }
         if (f.shopType()!=null && !f.shopType().isBlank()) {
             where.append(" AND lower(s.category)=lower(:shopType)");
@@ -152,14 +153,20 @@ public class PlaceDiscoveryController {
         }
         String sql="""
                 SELECT * FROM (SELECT s.*, %s AS distance_km, matches.min_price,matches.featured,
-                    CASE WHEN :q='' THEN 0 WHEN strpos(lower(s.name),:q)>0 THEN 3
-                    WHEN matches.service_hit THEN 2 WHEN strpos(lower(concat_ws(' ',s.address,s.area)),:q)>0 THEN 1 ELSE 0 END AS relevance,
+                    CASE WHEN :q='' THEN 0 WHEN strpos(%s,:q)>0 THEN 3
+                    WHEN matches.service_hit THEN 2 WHEN strpos(%s,:q)>0 THEN 1 ELSE 0 END AS relevance,
                     EXISTS(SELECT FROM saved_places sp WHERE sp.shop_id=s.id AND sp.user_id=CAST(:viewer AS uuid)) AS is_saved
                 FROM public_shops s CROSS JOIN LATERAL (
                     SELECT count(*) amount,min(v.price) min_price,(array_agg(v.name ORDER BY v.name,v.id))[1\\:3] featured,
-                    bool_or(strpos(lower(v.name),:q)>0) service_hit FROM services v %s
+                    bool_or(strpos(%s,:q)>0) service_hit FROM services v %s
                 ) matches %s) places WHERE (:q='' OR relevance>0)
-                """.formatted(distance,services,where)
+                """.formatted(
+                        distance,
+                        TextSearch.sqlNormalized("s.name"),
+                        TextSearch.sqlNormalized("concat_ws(' ',s.address,s.area)"),
+                        TextSearch.sqlNormalized("v.name"),
+                        services,
+                        where)
                 + (f.radiusKm()!=null ? " AND distance_km<=:radius" : "")
                 + " ORDER BY "+sort+", id LIMIT :limit OFFSET :offset";
         var rows=jdbc.sql(sql).params(args).query((rs,n) -> {

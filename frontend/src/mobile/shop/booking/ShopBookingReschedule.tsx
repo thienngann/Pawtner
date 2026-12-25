@@ -22,9 +22,27 @@ export default function ShopBookingReschedule({ item, appointments, weeklyHours,
   const service = { name: item.service, price: item.price }
   const duration = item.duration ?? 0
   function hours(day: string) {
+    if (!weeklyHours?.length) return { isoDay: ((fromDate(day).getDay() + 6) % 7) + 1, opensAt: '08:00', closesAt: '20:00' }
     const index = (fromDate(day).getDay() + 6) % 7
-    return weeklyHours?.find(({ isoDay }) => isoDay === index + 1)
+    return weeklyHours.find(({ isoDay }) => isoDay === index + 1)
   }
+  const cursorDate = fromDate(cursor)
+  const weekStart = addDays(cursor, -cursorDate.getDay())
+  const weekDays = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index))
+  const firstOfMonth = `${cursor.slice(0, 7)}-01`
+  const monthStart = addDays(firstOfMonth, -fromDate(firstOfMonth).getDay())
+  const monthDays = Array.from({ length: 42 }, (_, index) => addDays(monthStart, index))
+  const weekWindows = weekDays.map(hours).filter((window): window is NonNullable<typeof window> => Boolean(window))
+  const startHour = weekWindows.length ? Math.min(8, ...weekWindows.map(({ opensAt }) => Math.floor(timeMinutes(opensAt) / 60))) : 8
+  const maxCloseHour = weekWindows.length
+    ? Math.max(19, ...weekWindows.map(({ opensAt, closesAt }) => {
+        const openMin = timeMinutes(opensAt)
+        const closeMin = timeMinutes(closesAt)
+        return closeMin <= openMin ? 24 : Math.ceil(closeMin / 60)
+      }))
+    : 19
+  const endHour = Math.min(24, Math.max(startHour + 1, maxCloseHour))
+  const hourLabels = Array.from({ length: endHour - startHour + 1 }, (_, i) => `${String(startHour + i).padStart(2, '0')}:00`)
   function slots(day: string, items = appointments) {
     const window = hours(day)
     if (!window || !duration) return []
@@ -37,12 +55,6 @@ export default function ShopBookingReschedule({ item, appointments, weeklyHours,
     if (times.length) nearest = { day, time: times[0] }
   }
   const choice = mode === 'nearest' ? nearest : selected
-  const cursorDate = fromDate(cursor)
-  const weekStart = addDays(cursor, -cursorDate.getDay())
-  const weekDays = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index))
-  const firstOfMonth = `${cursor.slice(0, 7)}-01`
-  const monthStart = addDays(firstOfMonth, -fromDate(firstOfMonth).getDay())
-  const monthDays = Array.from({ length: 42 }, (_, index) => addDays(monthStart, index))
   const chosenEnd = choice ? minutesTime(timeMinutes(choice.time) + duration) : ''
   const selectedTimes = slots(selectedDay)
   function selectDay(day: string) {
@@ -88,8 +100,8 @@ export default function ShopBookingReschedule({ item, appointments, weeklyHours,
         <div className={styles.calendarToolbar}><button type="button" aria-label={view === 'week' ? 'Tuần trước' : 'Tháng trước'} onClick={() => move(-1)}>‹</button><button type="button" aria-label={view === 'week' ? 'Tuần sau' : 'Tháng sau'} onClick={() => move(1)}>›</button><h3>{view === 'week' ? `${displayDate(weekDays[0])} – ${displayDate(weekDays[6])}` : cursorDate.toLocaleDateString('vi-VN', { month: 'long', year: 'numeric' })}</h3><div><BookingButton variant={view === 'week' ? 'primary' : 'outline'} onClick={() => setView('week')}>Tuần</BookingButton><BookingButton variant={view === 'month' ? 'primary' : 'outline'} onClick={() => setView('month')}>Tháng</BookingButton></div></div>
         <div className={styles.calendarLayout}>
           <div className={styles.calendarScroll}>{view === 'week' ? <div className={styles.weekCalendar}>
-            <div className={styles.timeColumn}><span>GIỜ</span>{Array.from({ length: 12 }, (_, i) => <span key={i}>{String(i + 8).padStart(2, '0')}:00</span>)}</div>
-            {weekDays.map(day => <div key={day} className={styles.weekColumn}><button type="button" className={styles.dayHeading} data-selected={selected?.day === day || undefined} onClick={() => selectDay(day)}>{fromDate(day).toLocaleDateString('vi-VN', { weekday: 'short' })} {day.slice(8)}/{day.slice(5, 7)}</button><div className={styles.daySlots}>{Array.from({ length: 11 }, (_, i) => <div key={i} className={styles.hourLine} />)}{suggestions(day).map(time => <button type="button" key={time} className={styles.freeSlot} data-selected={selected?.day === day && selected.time === time || undefined} style={{ top: `${(timeMinutes(time) - 480) / 60 * 40}px`, height: `${duration / 60 * 40}px` }} onClick={() => { setSelectedDay(day); setSelected({ day, time }); setError('') }}><strong>{time}–{minutesTime(timeMinutes(time) + duration)}</strong><small>{selected?.day === day && selected.time === time ? 'Đang chọn' : 'Còn trống'}</small></button>)}</div></div>)}
+            <div className={styles.timeColumn} style={{ gridTemplateRows: `48px repeat(${hourLabels.length}, 40px)` }}><span>GIỜ</span>{hourLabels.map((label) => <span key={label}>{label}</span>)}</div>
+            {weekDays.map(day => <div key={day} className={styles.weekColumn}><button type="button" className={styles.dayHeading} data-selected={selected?.day === day || undefined} onClick={() => selectDay(day)}>{fromDate(day).toLocaleDateString('vi-VN', { weekday: 'short' })} {day.slice(8)}/{day.slice(5, 7)}</button><div className={styles.daySlots} style={{ height: `${Math.max(1, hourLabels.length - 1) * 40}px` }}>{Array.from({ length: Math.max(1, hourLabels.length - 1) }, (_, i) => <div key={i} className={styles.hourLine} />)}{suggestions(day).map(time => <button type="button" key={time} className={styles.freeSlot} data-selected={selected?.day === day && selected.time === time || undefined} style={{ top: `${Math.max(0, (timeMinutes(time) - startHour * 60) / 60 * 40)}px`, height: `${duration / 60 * 40}px` }} onClick={() => { setSelectedDay(day); setSelected({ day, time }); setError('') }}><strong>{time}–{minutesTime(timeMinutes(time) + duration)}</strong><small>{selected?.day === day && selected.time === time ? 'Đang chọn' : 'Còn trống'}</small></button>)}</div></div>)}
           </div> : <div className={styles.monthCalendar}>{['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'].map(day => <strong key={day}>{day}</strong>)}{monthDays.map(day => { const times = slots(day); const inMonth = day.slice(0, 7) === cursor.slice(0, 7); return <button type="button" key={day} disabled={!inMonth || !times.length} data-selected={selectedDay === day || undefined} onClick={() => selectDay(day)}><strong>{Number(day.slice(8))}</strong>{inMonth && <><small>{times.length ? times.slice(0, 2).join(' · ') : 'Hết chỗ'}</small><span>{times.length ? `${times.length} khung trống` : '—'}</span></>}</button> })}</div>}</div>
           <aside className={styles.slotDetails}><small>KHUNG GIỜ ĐÃ CHỌN</small><h3>{displayDate(selectedDay)}</h3>{selected?.day === selectedDay && <h2>{selected.time} – {minutesTime(timeMinutes(selected.time) + duration)}</h2>}<p>Thời lượng: {duration} phút</p><div className={styles.timeOptions}>{selectedTimes.map(time => <button type="button" key={time} aria-pressed={selected?.day === selectedDay && selected.time === time} onClick={() => setSelected({ day: selectedDay, time })}>{time}</button>)}</div>{!selectedTimes.length && <p>Không có khung trống trong ngày này.</p>}<hr /><strong>{serviceName}</strong><p>{formatMoney(service.price)} · {duration} phút</p><p>Giờ mở cửa: {hours(selectedDay)?.opensAt ?? '—'} – {hours(selectedDay)?.closesAt ?? '—'}</p><p>Nhấn vào khung giờ màu xanh để chọn.</p></aside>
         </div><div className={styles.legend}><span>Xanh: còn trống</span><span>Vàng: đang chọn</span><small>Chỉ hiển thị khung trống đủ {duration} phút.</small></div>
