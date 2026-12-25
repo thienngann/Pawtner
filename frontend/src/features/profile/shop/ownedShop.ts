@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { getAuthSession, useAuthSession } from '../../auth/authSession'
-import { attachmentBody, shopRequest, type ImportantFields, type OwnedShop, type ShopHours } from './shopRegistration'
+import { attachmentBody, shopRequest, type ImportantFields, type OwnedShop, type ShopClosureItem, type ShopHours } from './shopRegistration'
 import type { ShopPhoto } from './shopPhotos'
 import { selectOwnedShopId } from './ownedShopSelection'
 
@@ -90,4 +90,48 @@ export async function saveOwnedShop(id: string, edit: ShopEdit, license?: File, 
     publish({ user, profiles: (state.profiles ?? []).map((profile) => profile.shop.id === id ? saved : profile) })
   }
   return saved
+}
+
+export async function addOwnedShopClosure(
+  shopId: string,
+  body: { mode: 'days' | 'from-now'; startDate?: string; endDate?: string; endAt?: string; reason?: string },
+) {
+  const user = getAuthSession()?.user.id
+  const created = await shopRequest<ShopClosureItem>(`/owner/shops/${encodeURIComponent(shopId)}/closures`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (user && getAuthSession()?.user.id === user && state?.user === user) {
+    publish({
+      user,
+      profiles: (state.profiles ?? []).map((profile) =>
+        profile.shop.id === shopId
+          ? { ...profile, closures: [...(profile.closures ?? []), created].sort((a, b) => a.startAt.localeCompare(b.startAt)) }
+          : profile,
+      ),
+    })
+  }
+  return created
+}
+
+export async function deleteOwnedShopClosure(shopId: string, closureId: string) {
+  const user = getAuthSession()?.user.id
+  const response = await fetch(`/api/owner/shops/${encodeURIComponent(shopId)}/closures/${encodeURIComponent(closureId)}`, {
+    method: 'DELETE',
+  })
+  if (!response.ok) {
+    const details = await response.json().catch(() => null)
+    throw new Error(details?.message ?? 'Không thể xóa lịch nghỉ. Vui lòng thử lại.')
+  }
+  if (user && getAuthSession()?.user.id === user && state?.user === user) {
+    publish({
+      user,
+      profiles: (state.profiles ?? []).map((profile) =>
+        profile.shop.id === shopId
+          ? { ...profile, closures: (profile.closures ?? []).filter((item) => item.id !== closureId) }
+          : profile,
+      ),
+    })
+  }
 }

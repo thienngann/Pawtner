@@ -1,5 +1,5 @@
 import { OwnerServicePreview } from '../../mobile/shop/profile/OwnerServices'
-import { MapPin, ArrowLeft, Bookmark, Flag, Grid2X2, Heart, Menu, MessageCircle, Pencil, Settings, Star, Store, UserRoundCheck, UserRoundPlus } from 'lucide-react'
+import { MapPin, ArrowLeft, Flag, Grid2X2, Menu, MessageCircle, Pencil, Settings, Star, Store, UserRoundCheck, UserRoundPlus } from 'lucide-react'
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { getShopHours, ownShopInformationPath, ownShopManagementPath, ownShopProfilePath, ownShopReviewsPath, publicShopInformationPath, publicShopLocationPath, publicShopProfilePath, publicShopReviewsPath, publicShopServicesPath, readPublishedShop, readShopServices, shopPlace, shopWeekdays } from '../../features/profile/shop/shopProfileData'
@@ -33,8 +33,8 @@ import '../user/desktopProfile.css'
 export const ownShopPhotosPath = `${ownShopProfilePath}/photos`
 export const publicShopPhotosPath = `${publicShopProfilePath}/photos`
 type ProfileTab = 'videos' | 'about' | 'photos' | 'services' | 'reviews'
-const profileTabs = ['Bài đăng', 'Đã lưu', 'Đã thích'] as const
-const profileTabIcons = { 'Bài đăng': Grid2X2, 'Đã lưu': Bookmark, 'Đã thích': Heart }
+const profileTabs = ['Bài đăng'] as const
+const profileTabIcons = { 'Bài đăng': Grid2X2 }
 
 function ShopAbout({ visitor, profile }: { visitor: boolean; profile?: OwnedShop }) {
   const demo = readPublishedShop()
@@ -81,18 +81,15 @@ function ShopAbout({ visitor, profile }: { visitor: boolean; profile?: OwnedShop
 }
 
 function ShopProfilePosts({ data }: { data: ReturnType<typeof useShopProfileData> }) {
-  const [tab, setTab] = useState<(typeof profileTabs)[number]>('Bài đăng')
   const [viewerIndex, setViewerIndex] = useState<number | null>(null)
-  const posts = tab === 'Đã lưu' ? data.saved : tab === 'Đã thích' ? data.liked : data.posts
+  const posts = data.posts
   return (
     <div>
-      <UnderlineTabs label="Nội dung hồ sơ" items={profileTabs} selected={tab} onChange={setTab}
+      <UnderlineTabs label="Nội dung hồ sơ" items={profileTabs} selected={profileTabs[0]} onChange={() => {}}
         icons={profileTabIcons} variant="profile" className="desktop-profile-tabs" />
       {data.error && <p role="alert" className="px-4 pt-4 text-sm text-muted">{data.error}</p>}
       {data.loading ? <p role="status" className="px-4 py-6 text-sm text-muted">Đang tải video…</p> : posts.length === 0 ? !data.error && (
-        <p role="status" className="px-4 py-6 text-sm text-muted">
-          {tab === 'Đã lưu' ? 'Chưa có video đã lưu.' : tab === 'Đã thích' ? 'Chưa có video đã thích.' : 'Cửa hàng chưa có video nào.'}
-        </p>
+        <p role="status" className="px-4 py-6 text-sm text-muted">Cửa hàng chưa có video nào.</p>
       ) : <VideoGrid desktop videos={shopVideoGridItems(posts)} onSelectVideo={setViewerIndex} />}
       {viewerIndex !== null && posts.length > 0 && <PostFeedViewer desktop initialIndex={viewerIndex} posts={posts}
         onClose={() => setViewerIndex(null)} />}

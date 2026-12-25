@@ -172,10 +172,14 @@ function compactAppointmentText(text: string): string {
 const systemEventTitles: Record<string, string> = {
   BOOKED: 'Đặt lịch thành công',
   CONFIRMED: 'Đã xác nhận lịch hẹn',
+  RECEIVED: 'Đã tiếp nhận thú cưng',
   STARTED: 'Đang thực hiện dịch vụ',
   MOVED: 'Đã đổi giờ hẹn',
+  ACCEPTED: 'Khách đã đồng ý đổi giờ',
+  DECLINED: 'Khách đã từ chối đổi giờ',
   CANCELLED: 'Lịch hẹn đã hủy',
   COMPLETED: 'Đã hoàn tất dịch vụ',
+  RETURNED: 'Đã trả thú cưng',
 }
 
 const appointmentStatusPriority: Record<string, number> = {
@@ -619,20 +623,12 @@ function AppointmentDetailModal({ appointment, shopOwner, onClose, onOpenResched
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                disabled={!['Chờ xác nhận', 'Đã xác nhận'].includes(appointment.status) || saving}
+                disabled={!['Chờ xác nhận', 'Đã xác nhận', 'Đã tiếp nhận'].includes(appointment.status) || saving}
                 onClick={() => { onClose(); onOpenReschedule() }}
-                className="flex h-10 items-center justify-center gap-1.5 rounded-field border border-auth-line bg-white text-xs font-bold text-cocoa hover:bg-auth-cream"
+                className="col-span-2 flex h-10 items-center justify-center gap-1.5 rounded-field border border-auth-line bg-white text-xs font-bold text-cocoa hover:bg-auth-cream disabled:opacity-50"
               >
                 <CalendarClock size={15} className="shrink-0" />
                 <span className="whitespace-nowrap">Đổi giờ hẹn</span>
-              </button>
-              <button
-                type="button"
-                disabled title="Chưa hỗ trợ sửa thú cưng hoặc dịch vụ của lịch hẹn"
-                className="flex h-10 items-center justify-center gap-1.5 rounded-field border border-auth-line bg-white text-xs font-bold text-cocoa hover:bg-auth-cream"
-              >
-                <Edit3 size={15} className="shrink-0" />
-                <span className="whitespace-nowrap">Sửa thông tin</span>
               </button>
             </div>
             {(appointment.status === 'Chờ xác nhận' || appointment.status === 'Đã xác nhận') && (
@@ -2045,11 +2041,15 @@ export default function Chat() {
   function openDialog(kind: ChatDialog) {
     if (!activeId) return
     if (kind === 'shop-reschedule') {
-      if (shopOwner && appointment && ['Chờ xác nhận', 'Đã xác nhận'].includes(appointment.status)) setDialog({ conversationId: activeId, kind })
+      if (shopOwner && appointment && ['Chờ xác nhận', 'Đã xác nhận', 'Đã tiếp nhận'].includes(appointment.status)) setDialog({ conversationId: activeId, kind })
       else setStorageError('Không có lịch hẹn phù hợp để đổi giờ.')
       return
     }
-    if (kind === 'shop-edit-booking') { setStorageError('Chưa hỗ trợ sửa thú cưng hoặc dịch vụ của lịch hẹn.'); return }
+    if (kind === 'shop-edit-booking') {
+      if (appointment) navigate(`/booking?appointment=${encodeURIComponent(appointment.id)}`)
+      else setStorageError('Chưa có lịch hẹn để cập nhật.')
+      return
+    }
     if (kind === 'search') setSearchTarget(undefined)
     if (kind === 'quick-booking') {
       void startShopBooking(activeId, undefined)
@@ -2068,7 +2068,7 @@ export default function Chat() {
     )))
     void markRemoteConversationUnread(targetConversationId, account).then(() => notifyChatReadStateChanged())
     if (activeId === targetConversationId) {
-      navigate(shopOwner ? '/shop/chat' : '/chat', { replace: true })
+      navigate('/chat', { replace: true })
     }
   }
 
@@ -2279,6 +2279,7 @@ export default function Chat() {
           photos: bookingShopDetails.photos.length ? bookingShopDetails.photos : bookingShopDetails.imageUrl ? [bookingShopDetails.imageUrl] : [],
           services: shopBookingServices(bookingShopDetails).filter(({ duration }) => duration),
           weeklyHours: bookingShopDetails.weeklyHours,
+          closures: bookingShopDetails.closures,
           serverBooking: true,
         }}
         initialPet={quickBookPet}

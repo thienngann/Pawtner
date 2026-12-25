@@ -9,6 +9,7 @@ import { useAuthSession } from '../../../features/auth/authSession'
 import { setShopSaved, shopDetailsPath, type SavedShop } from '../../../features/shops/shopApi'
 import { useSavedPlaces } from '../../../features/places/savedPlaces'
 import { ownShopProfilePath } from '../../../features/profile/shop/shopProfileData'
+import { readPreference } from '../../../features/settings/accountPreferences'
 import ShopVisitActions from './ShopVisitActions'
 import '../../../desktop/user/desktopProfile.css'
 
@@ -119,11 +120,11 @@ function SavedPlacesPage({ accountId }: { accountId?: string }) {
   const desktop = useDesktopViewport()
   const [removing, setRemoving] = useState<string>()
   const [error, setError] = useState('')
-  const session = useAuthSession()
   const saved = useSavedPlaces(accountId)
   const items = saved.items ?? []
   const count = items.length
-  const backTo = accountId ? `/profile/${accountId}` : session?.user.role === 'SHOP_OWNER' ? ownShopProfilePath : '/profile'
+  const shopOwnerMode = readPreference('shop-owner', false)
+  const backTo = accountId ? `/profile/${accountId}` : shopOwnerMode ? ownShopProfilePath : '/profile'
 
   async function removeShop(id: string) {
     if (removing || accountId) return

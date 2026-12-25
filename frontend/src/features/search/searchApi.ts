@@ -33,6 +33,8 @@ export type ShopSearchItem = {
 export type PostSearchItem = {
   id: string
   authorId: string
+  shopId?: string | null
+  authorUsername?: string
   author: string
   avatar: string | null
   media: string
@@ -121,6 +123,8 @@ export function toFeedItem(item: PostSearchItem): DesktopFeedItem {
   return {
     id: item.id,
     authorId: item.authorId,
+    shopId: item.shopId ?? null,
+    authorUsername: item.authorUsername,
     liked: item.liked,
     saved: item.saved,
     author: item.author,

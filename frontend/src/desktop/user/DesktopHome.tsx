@@ -8,12 +8,12 @@ import { RelativeTime } from '../../features/feed/RelativeTime'
 import type { ReactNode, WheelEvent } from 'react'
 import { Check, Play, Plus } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { accountProfile } from '../../features/profile/user/profileData'
 import { useAuthorFriendState } from '../../features/profile/useAuthorFriendState'
 import { petCarePawPawId } from '../../features/places/mapPlaces'
 import { demoPost } from '../../features/moderation/moderation'
 import {
   formatTime,
+  postAuthorProfilePath,
   resolveUserEmail,
   togglePostLikeApi,
 } from '../../features/feed/feedData'
@@ -304,7 +304,7 @@ export default function DesktopHome({
               <div className="desktop-home-author">
                 <div className="desktop-home-author-avatar">
                   <Link
-                    to={accountProfile(currentPost.author, currentPost.authorUsername || currentPost.authorId)}
+                    to={postAuthorProfilePath(currentPost)}
                     aria-label={`Trang cá nhân của ${currentPost.author}`}
                   >
                     <img src={currentPost.avatar} alt="" />
@@ -321,7 +321,7 @@ export default function DesktopHome({
                     </button>
                   )}
                 </div>
-                <Link to={accountProfile(currentPost.author, currentPost.authorUsername || currentPost.authorId)}>
+                <Link to={postAuthorProfilePath(currentPost)}>
                   {currentPost.author}
                 </Link>
                 {currentPost.createdAt && (

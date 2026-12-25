@@ -76,7 +76,7 @@ public class ShopController {
                 shop.openNow(), shop.acceptingBookings(), shop.isSaved(), shop.followerCount(), shop.isFollowing(),
                 shop.latitude(), shop.longitude(), shop.contactEmail(),
                 media.shop(shopId).stream().map(ShopMedia.Reference::url).toList(), OwnedShopService.weeklyHours(jdbc, shopId),
-                services, reviews.subList(0, Math.min(size, reviews.size())), page, reviews.size() > size, ownerId);
+                OwnedShopService.publicClosures(jdbc, shopId), services, reviews.subList(0, Math.min(size, reviews.size())), page, reviews.size() > size, ownerId);
     }
 
     @GetMapping("/{id}/stats")
@@ -158,7 +158,7 @@ public class ShopController {
     public record ShopDetails(UUID id, String username, String name, String address, String phone, String openingHours,
             String imageUrl, String category, String description, BigDecimal averageRating, long reviewCount,
             boolean openNow, boolean acceptingBookings, boolean isSaved, long followerCount, boolean isFollowing, Double latitude, Double longitude, String contactEmail,
-            List<String> photos, List<OwnedShopService.DayHours> weeklyHours, List<ShopService> services,
+            List<String> photos, List<OwnedShopService.DayHours> weeklyHours, List<OwnedShopService.Closure> closures, List<ShopService> services,
             List<CustomerReviewController.DisplayReview> reviews, int reviewPage, boolean hasMoreReviews, UUID ownerId) {}
 
     public record ShopService(UUID id, String name, BigDecimal price, String description, Integer durationMinutes, boolean ignoreOpeningHours) {}

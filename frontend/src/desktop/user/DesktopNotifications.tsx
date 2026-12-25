@@ -3,6 +3,8 @@ import type { RefObject } from 'react'
 import { X } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import avatar from '../../assets/search/pets.jpg'
+import { useAuthSession } from '../../features/auth/authSession'
+import { setShopOwner } from '../../features/profile/shop/shopProfileData'
 import { useNotifications } from '../../features/notifications/notificationContext'
 import UnderlineTabs from '../../shared/layout/UnderlineTabs'
 
@@ -28,6 +30,7 @@ export default function DesktopNotifications({ trigger, onClose }: {
 }) {
   const panel = useRef<HTMLElement>(null)
   const navigate = useNavigate()
+  const session = useAuthSession()
   const { items: notifications, unreadCount, loading, error, inboxUnavailable, retry, hasMore, loadMore, markRead, markAllRead } = useNotifications()
   const [filter, setFilter] = useState<(typeof filters)[number]>('Tất cả')
   const unreadItems = notifications.filter((item) => item.unread)
@@ -85,7 +88,13 @@ export default function DesktopNotifications({ trigger, onClose }: {
                 <li key={id}>
                   <button type="button" data-unread={unread || undefined} aria-disabled={!to && !unread} onClick={() => {
                     if (unread) markRead(id)
-                    if (to) { onClose(); navigate(to) }
+                    if (to) {
+                      if (session?.user.role === 'SHOP_OWNER' && to.startsWith('/shop/') && to !== '/shop/register') {
+                        setShopOwner(true)
+                      }
+                      onClose()
+                      navigate(to)
+                    }
                   }}>
                     <img src={avatar} alt="" />
                     <span>{formatNotificationText(message)}{body && <span className="block text-sm font-normal">{formatNotificationText(body)}</span>}<small>{time}</small></span>

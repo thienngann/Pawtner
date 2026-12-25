@@ -63,13 +63,15 @@ export function matchesShopBookingFilter(item: ShopAppointment, filter: ShopBook
   return item.status === filter
 }
 const searchableText = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().replace(/\s+/g, ' ').trim()
-export function filterShopBookings(items: ShopAppointment[], day: string, filter: ShopBookingFilter, query = '') {
+export function filterShopBookings(items: ShopAppointment[], day: string | undefined, filter: ShopBookingFilter, query = '') {
   const terms = searchableText(query).split(' ').filter(Boolean)
   return items.filter(item => {
-    if (isoDate(dateParts(item).date) !== day || !matchesShopBookingFilter(item, filter)) return false
+    if ((day && isoDate(dateParts(item).date) !== day) || !matchesShopBookingFilter(item, filter)) return false
     const text = searchableText([item.id, item.reference, item.customer, item.pet, item.service, item.phone, item.phone?.replace(/\s+/g, '')].filter(Boolean).join(' '))
     return terms.every(term => text.includes(term))
-  }).sort((a, b) => timeMinutes(dateParts(a).time) - timeMinutes(dateParts(b).time) || a.id.localeCompare(b.id))
+  }).sort((a, b) => (day ? 0 : isoDate(dateParts(a).date).localeCompare(isoDate(dateParts(b).date)))
+    || timeMinutes(dateParts(a).time) - timeMinutes(dateParts(b).time)
+    || a.id.localeCompare(b.id))
 }
 export function canTransition(current: ShopAppointment['status'], next: ShopAppointment['status']) {
   return (current === 'Chờ xác nhận' && next === 'Đã xác nhận')
@@ -90,7 +92,11 @@ export function availableSlots(day: string, duration: number, items: ShopAppoint
   const busy = items.filter(item => item.id !== excludedId && activeStatuses.has(item.status) && isoDate(dateParts(item).date) === day)
   const slots: string[] = []
   const now = Date.now()
-  for (let start = Math.ceil(timeMinutes(opensAt) / 30) * 30; start + duration <= timeMinutes(closesAt); start += 30) {
+  const openMin = timeMinutes(opensAt)
+  let closeMin = timeMinutes(closesAt)
+  if (closeMin <= openMin) closeMin += 24 * 60
+  for (let start = Math.ceil(openMin / 30) * 30; start + duration <= closeMin; start += 30) {
+    if (start >= 24 * 60) break
     const time = minutesTime(start)
     if (Date.parse(`${day}T${time}:00+07:00`) <= now) continue
     if (busy.every(item => start + duration <= timeMinutes(dateParts(item).time) || start >= timeMinutes(endTime(item)))) slots.push(time)
