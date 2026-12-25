@@ -784,7 +784,7 @@ export default function PostFeedViewer({
           commentsPanel
         ) : (
           <div className="grid min-h-0 flex-1 overflow-hidden">
-            <header className="pointer-events-none z-20 col-start-1 row-start-1 flex items-center justify-between self-start px-2.5 pt-3">
+            <header className="pointer-events-none z-20 col-start-1 row-start-1 flex items-center justify-between self-start px-2.5 pt-4">
               <button
                 type="button"
                 aria-label="Quay lại"

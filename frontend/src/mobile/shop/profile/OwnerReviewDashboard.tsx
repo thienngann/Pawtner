@@ -267,7 +267,7 @@ export default function OwnerReviewDashboard({ shopId, shopName }: { shopId: str
   const nearbyPages = [0, page - 1, page, page + 1, pageCount - 1]
     .filter((item, index, all) => item >= 0 && item < pageCount && all.indexOf(item) === index)
 
-  return <div className="space-y-5 bg-[#f4f6f8] px-4 py-5 text-[#302b23] lg:p-6">
+  return <div className="space-y-5 bg-[#f4f6f8] px-4 pb-5 pt-4 text-[#302b23] lg:p-6">
     <header className="flex items-center gap-2">
       <Link to={ownShopProfilePath} aria-label="Quay lại hồ sơ" className="grid size-8 shrink-0 place-items-center rounded-lg hover:bg-slate-200 focus-visible:outline-amber">
         <ChevronLeft size={20} aria-hidden="true" />

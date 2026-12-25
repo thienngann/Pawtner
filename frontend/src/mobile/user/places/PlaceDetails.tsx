@@ -8,7 +8,6 @@ import type { PlaceService } from '../../../features/places/mapPlaces'
 import { getShop, shopBookingServices, shopProfilePath, type ShopSummary } from '../../../features/shops/shopApi'
 import { useShopRequest } from '../../../features/shops/useShopRequest'
 import Button from '../../../shared/ui/Button'
-import GestureBar from '../../shared/layout/GestureBar'
 import ShopVisitActions from './ShopVisitActions'
 
 const peekHeight = 'min(500px, 74dvh)'
@@ -179,7 +178,6 @@ export default function PlaceDetails({ shop, desktop, saved, saving, saveError, 
         <footer className="shrink-0 border-t border-auth-line bg-white px-3 py-2">
           <ShopVisitActions shop={place} details={details} desktop={desktop} initialService={bookingService} onClearService={() => setBookingService(undefined)} />
         </footer>
-        {!desktop && <GestureBar />}
       </div>
     </dialog>
   )

@@ -247,7 +247,7 @@ export default function Friends({ currentAccountId = ownAccountId, ownFriendsPat
           </button>
         </header>
       ) : (
-        <header className={`flex shrink-0 items-center gap-3 bg-white px-5 pb-4 ${owner ? 'pt-1' : 'pt-2'}`}>
+        <header className="flex shrink-0 items-center gap-3 bg-white px-5 py-4">
           <Link to={profilePath} aria-label="Quay lại hồ sơ" className="grid size-7 shrink-0 place-items-center rounded-full focus-visible:outline-amber">
             <ChevronLeft size={24} />
           </Link>

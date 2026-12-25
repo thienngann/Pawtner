@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef } from 'react'
 import type { ReactNode } from 'react'
 import DialogHeader from '../../../shared/ui/DialogHeader'
-import GestureBar from '../layout/GestureBar'
 
 export default function BottomSheet({ title, onClose, children, className = '', desktop = false, nonModal = false }: {
   title: string
@@ -32,10 +31,9 @@ export default function BottomSheet({ title, onClose, children, className = '', 
         ? 'static m-0'
         : 'fixed inset-x-0 bottom-0 top-auto mx-auto mb-0 max-h-[85dvh] max-w-full min-[600px]:max-w-[402px] rounded-t-[26px] backdrop:bg-black/55'} ${className}`}
     >
-      <div className="flex flex-col">
+      <div className={`flex flex-col ${desktop ? '' : 'pb-3'}`}>
         <DialogHeader title={title} titleId={titleId} onClose={onClose} autoFocus />
         {children}
-        {!desktop && <GestureBar />}
       </div>
     </dialog>
   )

@@ -71,7 +71,7 @@
 @media (max-width: 850px) {
   .owner-registration .owner-registration-fields { grid-template-columns: minmax(0, 1fr); }
 }
-.owner-content .auth-mobile-gesture, .owner-content .mobile-home-navigation, .owner-public .auth-mobile-gesture, .owner-public .mobile-home-navigation { display: none; }
+.owner-content .mobile-home-navigation, .owner-public .mobile-home-navigation { display: none; }
 .owner-shell:is([data-home], [data-chat]) > .owner-content,
 .owner-content:has(> .desktop-profile-main) { padding: 0; }
 .owner-content > :is(.desktop-home-main, .desktop-owner-chat, .desktop-profile-main) { max-width: none; }

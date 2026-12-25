@@ -292,7 +292,7 @@ export default function PostComments({
             <Link to="/home" aria-label="Đóng bình luận"><img src={closeIcon} alt="" /></Link>
           )}
         </header>
-      ) : <div className="-mx-2.5 shrink-0">
+      ) : <div className="-mx-2.5 shrink-0 pt-2">
         <DialogHeader title="Bình luận" titleId="post-comments-title" onClose={onClose ?? (() => navigate('/home'))} />
       </div>}
 

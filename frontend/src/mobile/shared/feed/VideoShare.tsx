@@ -5,7 +5,6 @@ import { useAuthSession } from '../../../features/auth/authSession'
 import { sendRemoteMessage } from '../../../features/chat/chatMessages'
 import { AuthButton } from '../auth/AuthControls'
 import DialogHeader from '../../../shared/ui/DialogHeader'
-import GestureBar from '../layout/GestureBar'
 import { getDevSocialUser, initialsFromName, socialApi, type SocialAccountDto } from '../../../features/profile/socialApi'
 import searchIcon from '../../../assets/desktop-home/search.svg'
 import closeIcon from '../../../assets/desktop-home/share-close.svg'
@@ -208,7 +207,6 @@ export default function VideoShare({ postId, onClose, onShared, desktop = false 
         </AuthButton>
       )}
       <p role="status" className={feedback ? 'mt-2 text-center text-xs text-muted' : 'sr-only'}>{feedback}</p>
-      {!desktop && <GestureBar />}
     </dialog>
   )
 }

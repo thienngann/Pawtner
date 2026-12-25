@@ -143,7 +143,7 @@ function SavedPlacesPage({ accountId, backTo }: { accountId?: string; backTo: st
 
   const content = (
     <>
-      <header className="flex shrink-0 items-center gap-3 px-5 pb-4 pt-1 lg:gap-2 lg:px-0 lg:pb-0 lg:pt-0">
+      <header className="flex shrink-0 items-center gap-3 px-5 pb-4 pt-4 lg:gap-2 lg:px-0 lg:pb-0 lg:pt-0">
         <Link to={backTo} aria-label="Quay lại hồ sơ" className="grid size-7 shrink-0 place-items-center rounded-full focus-visible:outline-amber lg:size-8">
           <ChevronLeft size={24} />
         </Link>

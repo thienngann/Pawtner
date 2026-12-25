@@ -14,7 +14,6 @@ import FilterChip from '../../../shared/ui/FilterChip'
 import FormSelect from '../../../shared/forms/FormSelect'
 import { FormField } from '../../../shared/forms/FormField'
 import { formControlClass } from '../../../shared/forms/formControlClass'
-import GestureBar from '../../shared/layout/GestureBar'
 import { formatServicePrice } from '../../../features/places/mapPlaces'
 import type { MapPlace, PlaceService } from '../../../features/places/mapPlaces'
 import type { DayHours, ShopClosureItem } from '../../../features/profile/shop/shopRegistration'
@@ -248,7 +247,7 @@ export default function ScheduleBookingDialog({ place, initialService, initialSe
               <img src={scheduleClose} alt="" width={16} height={16} />
             </button>
           </header>
-        ) : <header className="shrink-0 border-b border-auth-line pb-3">
+        ) : <header className="shrink-0 border-b border-auth-line pb-3 pt-2">
           <DialogHeader title="Đặt lịch chăm sóc" titleId={titleId} centered autoFocus onClose={() => { if (!busy) onClose() }} />
           <p className="px-5 text-center text-xs text-muted">Chọn thời gian phù hợp cho bé yêu của bạn.</p>
         </header>}
@@ -358,7 +357,7 @@ export default function ScheduleBookingDialog({ place, initialService, initialSe
             </aside>
           ) : <p className="rounded-hero bg-booking-surface p-[18px] text-sm text-muted">Chọn cửa hàng để xem dịch vụ và giá.</p>)}
         </section>
-        <footer className={`shrink-0 space-y-2 border-t border-auth-line ${desktop ? 'px-7 py-[18px]' : 'px-5 pt-3'}`}>
+        <footer className={`shrink-0 space-y-2 border-t border-auth-line ${desktop ? 'px-7 py-[18px]' : 'px-5 py-3'}`}>
           {error && <p role="alert" className="text-xs font-semibold text-booking-danger">{error}</p>}
           {desktop ? (
             <div className="flex items-center gap-4">
@@ -377,7 +376,6 @@ export default function ScheduleBookingDialog({ place, initialService, initialSe
             <p className="text-xs text-muted">Thanh toán tại cửa hàng • Chờ cửa hàng xác nhận</p>
           </>}
         </footer>
-        {!desktop && <GestureBar />}
       </form>
     </dialog>
   )

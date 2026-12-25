@@ -5,7 +5,6 @@ import { useAuthSession } from '../../../features/auth/authSession'
 import { setShopOwner } from '../../../features/profile/shop/shopProfileData'
 import { useNotifications } from '../../../features/notifications/notificationContext'
 import DialogHeader from '../../../shared/ui/DialogHeader'
-import GestureBar from '../layout/GestureBar'
 import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
 
 const filters = ['Tất cả', 'Chưa đọc'] as const
@@ -38,7 +37,7 @@ export default function Notifications({ open, onClose }: { open: boolean; onClos
       className="fixed inset-y-0 inset-x-0 m-0 mx-auto h-dvh max-h-none w-full max-w-full min-[600px]:max-w-[402px] overflow-hidden bg-white text-black backdrop:bg-black/55"
     >
       <div className="flex h-full flex-col">
-        <header className="shrink-0 pb-2.5">
+        <header className="shrink-0 pb-2.5 pt-2">
           <DialogHeader title="Thông báo" titleId="notifications-title" centered onClose={() => dialogRef.current?.close()} />
           <UnderlineTabs
             label="Lọc thông báo"
@@ -100,7 +99,6 @@ export default function Notifications({ open, onClose }: { open: boolean; onClos
         >
           Đánh dấu tất cả đã đọc
         </button>
-        <GestureBar />
       </div>
     </dialog>
   )

@@ -916,7 +916,7 @@ function ChatList({ items, shopOwner, desktop = false, active, historyStatus, ni
         </header>
       ) : (
         <>
-          <header className="mx-5 flex shrink-0 flex-col gap-3 pt-3">
+          <header className="mx-5 flex shrink-0 flex-col gap-3 pt-4">
             <h1 className="text-lg font-bold leading-tight">{title}</h1>
             {searchBar}
           </header>
@@ -1103,7 +1103,7 @@ function ChatThread({
 
   return (
     <div className={`${viewportClass} min-w-0 ${desktop ? 'rounded-[25px] bg-white px-2.5' : ''}`}>
-      <header className={`flex shrink-0 items-center border-auth-line py-2.5 ${desktop ? 'gap-4 rounded-t-[25px] border px-5' : 'gap-1.5 border-b px-2.5'}`}>
+      <header className={`flex shrink-0 items-center border-auth-line pb-2.5 ${desktop ? 'gap-4 rounded-t-[25px] border px-5 pt-2.5' : 'gap-1.5 border-b px-2.5 pt-4'}`}>
         {!desktop && <ChatBack to="/chat" />}
         <ChatProfileLink conversation={conversation} size={desktop ? 'default' : 'small'} />
         <div className="min-w-0 flex-1">
@@ -1658,7 +1658,7 @@ function ChatOptions({ conversation, shopOwner, desktop = false, blocked, muted,
   }
 
   return (
-    <section className="px-3.5 pb-8 pt-2.5">
+    <section className="px-3.5 pb-8 pt-4">
       <ChatBack to={`/chat/${id}${search}`} />
       <header className="mt-3 flex flex-col items-center gap-3.5">
         <ChatProfileLink conversation={conversation} size="large" />
