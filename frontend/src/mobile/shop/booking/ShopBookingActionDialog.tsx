@@ -16,29 +16,55 @@ export default function ShopBookingActionDialog({ item, action, onClose, onSave,
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const medical = action === 'finish' && isHealthAppointment(item)
-  const title = action === 'confirm' ? 'Xác nhận lịch hẹn?' : action === 'start' ? `Bắt đầu dịch vụ cho ${item.pet}?` : action === 'cancel' ? `Hủy lịch hẹn của ${item.pet}?` : medical ? `Hoàn tất lượt khám của ${item.pet}?` : `Hoàn tất dịch vụ cho ${item.pet}?`
-  const subtitle = action === 'confirm' ? 'Lịch hẹn sẽ chuyển từ Chờ xác nhận sang Đã xác nhận.' : action === 'start' ? 'Chỉ bắt đầu khi cửa hàng đã tiếp nhận thú cưng.' : action === 'cancel' ? 'Vui lòng chọn lý do trước khi xác nhận hủy.' : medical ? 'Kiểm tra nội dung khám và tình trạng thực hiện tiêm chủng.' : 'Kiểm tra hồ sơ lần chăm sóc trước khi chuyển sang Đã hoàn thành.'
+  const title = action === 'confirm' ? 'Xác nhận lịch hẹn?'
+    : action === 'receive' ? `Tiếp nhận ${item.pet}?`
+      : action === 'start' ? `Bắt đầu dịch vụ cho ${item.pet}?`
+        : action === 'complete_return' ? `Xác nhận đã trả ${item.pet}?`
+          : action === 'cancel' ? `Hủy lịch hẹn của ${item.pet}?`
+            : medical ? `Hoàn tất lượt khám của ${item.pet}?` : `Hoàn tất dịch vụ cho ${item.pet}?`
+  const subtitle = action === 'confirm' ? 'Lịch hẹn sẽ chuyển từ Chờ xác nhận sang Đã xác nhận.'
+    : action === 'receive' ? 'Chuyển lịch sang Đã tiếp nhận sau khi nhận bé tại quầy.'
+      : action === 'start' ? 'Chuyển lịch sang Đang thực hiện để bắt đầu chăm sóc.'
+        : action === 'complete_return' ? 'Chuyển lịch sang Đã trả thú cưng sau khi bàn giao cho khách.'
+          : action === 'cancel' ? 'Vui lòng chọn lý do trước khi xác nhận hủy.'
+            : medical ? 'Kiểm tra nội dung khám và tình trạng thực hiện tiêm chủng.'
+              : 'Kiểm tra hồ sơ lần chăm sóc trước khi chuyển sang Đã hoàn thành.'
   const vaccineMissing = vaccineMissingFields(item.health?.fields ?? {})
-  const disabled = action === 'cancel' ? !reason || (reason === 'Lý do khác' && !note.trim()) : action === 'finish' ? medical ? vaccineMissing.length > 0 : !checked || !performed.trim() : false
+  const disabled = action === 'cancel'
+    ? !reason || (reason === 'Lý do khác' && !note.trim())
+    : action === 'finish'
+      ? medical ? vaccineMissing.length > 0 : !checked || !performed.trim()
+      : false
   async function submit() {
     if (disabled || busy) return
-    const status: ShopAppointment['status'] = action === 'confirm' ? 'Đã xác nhận' : action === 'start' ? 'Đang thực hiện' : action === 'finish' ? 'Hoàn thành' : 'Đã hủy'
+    const status: ShopAppointment['status'] = action === 'confirm' ? 'Đã xác nhận'
+      : action === 'receive' ? 'Đã tiếp nhận'
+        : action === 'start' ? 'Đang thực hiện'
+          : action === 'complete_return' ? 'Đã trả thú cưng'
+            : action === 'finish' ? 'Hoàn thành' : 'Đã hủy'
     const patch: Partial<ShopAppointment> = { status }
     if (action === 'cancel') patch.cancellationReason = [reason, note.trim()].filter(Boolean).join(' · ')
     if (action === 'finish' && !medical) patch.care = { weight: item.weight ?? '', condition: item.care?.condition ?? '', performed: performed.trim(), notes: careNote.trim() }
-    const message = action === 'cancel' ? `Đã hủy lịch của ${item.pet}. Lý do: ${patch.cancellationReason}` : action === 'confirm' ? `Đã xác nhận lịch của ${item.pet}.` : action === 'start' ? `Đã bắt đầu dịch vụ cho ${item.pet}.` : `Đã hoàn thành dịch vụ cho ${item.pet}.`
+    const message = action === 'cancel' ? `Đã hủy lịch của ${item.pet}. Lý do: ${patch.cancellationReason}`
+      : action === 'confirm' ? `Đã xác nhận lịch của ${item.pet}.`
+        : action === 'receive' ? `Đã tiếp nhận thú cưng ${item.pet}.`
+          : action === 'start' ? `Đã bắt đầu dịch vụ cho ${item.pet}.`
+            : action === 'complete_return' ? `Đã trả thú cưng ${item.pet} cho khách.`
+              : `Đã hoàn thành dịch vụ cho ${item.pet}.`
     setBusy(true)
     const saved = await onSave(patch, message)
     setBusy(false)
     if (!saved) setError('Chưa lưu được thay đổi. Vui lòng thử lại.')
   }
-  return <BookingModal title={title} subtitle={subtitle} onClose={onClose} footer={<div className={styles.dialogActions}><BookingButton variant="outline" onClick={onClose}>Quay lại</BookingButton><BookingButton variant={action === 'cancel' ? 'danger' : 'primary'} disabled={busy || disabled} onClick={() => void submit()}>{action === 'confirm' ? 'Xác nhận lịch hẹn' : action === 'start' ? 'Bắt đầu dịch vụ' : action === 'cancel' ? 'Xác nhận hủy lịch' : medical ? 'Lưu & hoàn tất lượt khám' : 'Lưu & hoàn thành'}</BookingButton></div>}>
+  return <BookingModal title={title} subtitle={subtitle} onClose={onClose} footer={<div className={styles.dialogActions}><BookingButton variant="outline" onClick={onClose}>Quay lại</BookingButton><BookingButton variant={action === 'cancel' ? 'danger' : 'primary'} disabled={busy || disabled} onClick={() => void submit()}>{action === 'confirm' ? 'Xác nhận lịch hẹn' : action === 'receive' ? 'Xác nhận tiếp nhận' : action === 'start' ? 'Bắt đầu dịch vụ' : action === 'complete_return' ? 'Xác nhận đã trả' : action === 'cancel' ? 'Xác nhận hủy lịch' : medical ? 'Lưu & hoàn tất lượt khám' : 'Lưu & hoàn thành'}</BookingButton></div>}>
     <AppointmentSummary item={item} />
     {error && <p role="alert" className={styles.error}>{error}</p>}
     {action === 'confirm' && <Notice title="Cửa hàng sẵn sàng tiếp nhận lịch">Kiểm tra ngày, giờ và dịch vụ trước khi xác nhận. Bạn có thể đổi lịch nếu khung giờ chưa phù hợp.</Notice>}
-    {action === 'start' && <Notice title="Đã tiếp nhận thú cưng">Sau khi bắt đầu, lịch chuyển sang Đang thực hiện. Cửa hàng có thể cập nhật hồ sơ và kết quả chăm sóc trong lần này.</Notice>}
+    {action === 'receive' && <Notice title="Tiếp nhận thú cưng tại quầy">Xác nhận bé đã có mặt tại cửa hàng để chuyển sang trạng thái Đã tiếp nhận.</Notice>}
+    {action === 'start' && <Notice title="Bắt đầu thực hiện dịch vụ">Sau khi bắt đầu, lịch chuyển sang Đang thực hiện. Cửa hàng có thể cập nhật hồ sơ và kết quả chăm sóc trong lần này.</Notice>}
+    {action === 'complete_return' && <Notice title="Bàn giao thú cưng">Xác nhận đã trả thú cưng an toàn cho chủ nuôi sau khi hoàn tất dịch vụ.</Notice>}
     {action === 'cancel' && <>
-      <fieldset className={styles.reasonList}><legend>Lý do hủy *</legend>{['Cửa hàng không thể phục vụ', 'Theo yêu cầu của khách', 'Lý do khác'].map(value => <label key={value}><input type="radio" name="cancellation-reason" value={value} checked={reason === value} onChange={() => setReason(value)} />{value}</label>)}</fieldset>
+      <fieldset className={styles.reasonList}><legend>Lý do hủy *</legend>{['Khách hàng không tới', 'Cửa hàng không thể phục vụ', 'Theo yêu cầu của khách', 'Lý do khác'].map(value => <label key={value}><input type="radio" name="cancellation-reason" value={value} checked={reason === value} onChange={() => setReason(value)} />{value}</label>)}</fieldset>
       <label className={styles.field}>Ghi chú bổ sung{reason === 'Lý do khác' && ' *'}<textarea value={note} onChange={e => setNote(e.target.value)} placeholder="Nhập thông tin để chủ nuôi biết lý do hủy." /></label>
       <Notice tone="danger" title="Sau khi hủy lịch">Lịch chuyển sang Đã hủy và nằm cuối danh sách. Lý do hủy được lưu trong lịch sử và hiển thị trong chi tiết lịch.</Notice>
     </>}

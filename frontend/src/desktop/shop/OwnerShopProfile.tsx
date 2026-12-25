@@ -1,19 +1,19 @@
 import { OwnerServicePreview } from '../../mobile/shop/profile/OwnerServices'
-import { ArrowLeft, Bookmark, Grid2X2, Heart, Menu, MessageCircle, Pencil, Settings, Star, Store, UserRoundCheck, UserRoundPlus } from 'lucide-react'
+import { MapPin, ArrowLeft, Bookmark, Grid2X2, Heart, Menu, MessageCircle, Pencil, Settings, Star, Store, UserRoundCheck, UserRoundPlus } from 'lucide-react'
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { getShopHours, ownShopInformationPath, ownShopManagementPath, ownShopProfilePath, ownShopReviewsPath, publicShopInformationPath, publicShopLocationPath, publicShopProfilePath, publicShopReviewsPath, publicShopServicesPath, readPublishedShop, readShopServices, shopPlace, shopWeekdays } from '../../features/profile/shop/shopProfileData'
-import { likedShopVideos, savedShopVideos, shopAccountId, shopProfile } from '../../features/profile/shop/shopProfileData'
-import { readAccountEmail } from '../../features/profile/accountEmail'
+import { shopAccountId, shopProfile } from '../../features/profile/shop/shopProfileData'
 import { ownerIdentity, saveOwnedShopPhotos, shopPhotosFor, useOwnedShop } from '../../features/profile/shop/ownedShop'
+import { shopProfilePostErrors, shopProfileTabs, shopVideoGridItems, useShopProfileData, type ShopProfileTab } from '../../features/profile/shop/useShopProfileData'
 import type { OwnedShop } from '../../features/profile/shop/shopRegistration'
 import { shopSettingsPath } from '../../features/settings/accountPreferences'
 import type { MapPlace } from '../../features/places/mapPlaces'
 import { bookingShops } from '../../features/booking/bookingShops'
-import { accountId, otherAccountFriends } from '../../features/profile/user/profileData'
+import { accountId } from '../../features/profile/user/profileData'
 import { initialsFromName } from '../../features/profile/socialApi'
 import type { ShopDetails } from '../../features/shops/shopApi'
-import { shopDetailsPath, shopProfilePath } from '../../features/shops/shopApi'
+import { followShop, shopDetailsPath, shopProfilePath } from '../../features/shops/shopApi'
 import { isFollowingShop, toggleShopFollowing } from '../../features/shops/shopFollowing'
 import UnderlineTabs from '../../shared/layout/UnderlineTabs'
 import Button from '../../shared/ui/Button'
@@ -26,7 +26,6 @@ import { ShopLocationCard, WeeklyShopHours } from '../../mobile/shop/profile/Sho
 import ShopServicesPage from '../../mobile/shop/profile/ShopServicesPage'
 import ShopServiceList from '../../mobile/shop/profile/ShopServiceList'
 import ShopReviews from '../../mobile/shop/profile/ShopReviews'
-import { OwnerProfileVideos } from './OwnerCommunity'
 import Friends from '../../mobile/user/profile/Friends'
 import DesktopSidebar from '../user/DesktopSidebar'
 import '../user/desktopProfile.css'
@@ -34,7 +33,6 @@ import '../user/desktopProfile.css'
 export const ownShopPhotosPath = `${ownShopProfilePath}/photos`
 export const publicShopPhotosPath = `${publicShopProfilePath}/photos`
 type ProfileTab = 'videos' | 'about' | 'photos' | 'services' | 'reviews'
-const profileTabs = ['Bài đăng', 'Đã lưu', 'Đã thích'] as const
 const profileTabIcons = { 'Bài đăng': Grid2X2, 'Đã lưu': Bookmark, 'Đã thích': Heart }
 
 function ShopAbout({ visitor, profile }: { visitor: boolean; profile?: OwnedShop }) {
@@ -81,35 +79,37 @@ function ShopAbout({ visitor, profile }: { visitor: boolean; profile?: OwnedShop
   </div>
 }
 
-function ShopProfilePosts({ empty = false }: { empty?: boolean }) {
-  const [tab, setTab] = useState<(typeof profileTabs)[number]>('Bài đăng')
+function ShopProfilePosts({ data }: { data: ReturnType<typeof useShopProfileData> }) {
+  const [tab, setTab] = useState<ShopProfileTab>('Bài đăng')
   const [viewerIndex, setViewerIndex] = useState<number | null>(null)
-  const videos = tab === 'Đã lưu' ? savedShopVideos : likedShopVideos
+  const posts = data.lists[tab] ?? []
+  const postsError = data.lists[tab] === null ? shopProfilePostErrors[tab] : undefined
   return (
     <div>
-      <UnderlineTabs label="Nội dung hồ sơ" items={profileTabs} selected={tab} onChange={setTab}
+      <UnderlineTabs label="Nội dung hồ sơ" items={shopProfileTabs} selected={tab} onChange={setTab} counts={data.counts} showZeroCounts plainCounts
         icons={profileTabIcons} variant="profile" className="desktop-profile-tabs" />
-      {empty ? (
-        <p role="status" className="px-4 py-6 text-sm text-muted">
-          {tab === 'Đã lưu' ? 'Chưa có video đã lưu.' : tab === 'Đã thích' ? 'Chưa có video đã thích.' : 'Cửa hàng chưa có video nào.'}
+      {data.loading ? <p role="status" className="px-4 py-6 text-sm text-muted">Đang tải video…</p> : posts.length === 0 ? (
+        <p role={postsError ? 'alert' : 'status'} className="px-4 py-6 text-sm text-muted">
+          {postsError ?? (tab === 'Đã lưu' ? 'Chưa có video đã lưu.' : tab === 'Đã thích' ? 'Chưa có video đã thích.' : 'Hiện chưa có bài đăng')}
         </p>
-      ) : tab === 'Bài đăng' ? <OwnerProfileVideos /> : <VideoGrid desktop videos={videos} onSelectVideo={setViewerIndex} />}
-      {viewerIndex !== null && <PostFeedViewer desktop initialIndex={viewerIndex} posts={videos.map(({ post }) => post)}
+      ) : <VideoGrid desktop videos={shopVideoGridItems(posts)} onSelectVideo={setViewerIndex} />}
+      {viewerIndex !== null && posts.length > 0 && <PostFeedViewer desktop initialIndex={viewerIndex} posts={posts}
         onClose={() => setViewerIndex(null)} />}
     </div>
   )
 }
 
-function OwnProfile({ showFriends, owned }: { showFriends: boolean; owned: OwnedShop }) {
+function OwnProfile({ owned }: { owned: OwnedShop }) {
   const navigate = useNavigate()
   const profile = ownerIdentity(owned)
-  const email = owned.shop.email || readAccountEmail()
+  const data = useShopProfileData(owned.shop.id, true)
   return (
     <main className="desktop-profile-main" aria-label="Hồ sơ cửa hàng">
       <div className="desktop-profile-summary">
-        <ProfileIdentity desktop profile={profile} subtitle={email}
-          friendsPath={`${ownShopProfilePath}/friends`} friendCount={56} views="1,2M" likes="8,6K" />
+        <ProfileIdentity desktop profile={profile} subtitle={`@${owned.shop.username}`}
+          friendCount={data.followerCount} statsLabel="Người theo dõi" views={data.views} likes={data.likes} />
         <div className="desktop-profile-actions">
+          <ProfileShortcut icon={MapPin} title="Địa điểm đã lưu" to="/profile/saved-places" state={{ fromShopProfile: true }} />
           <ProfileShortcut icon={Store} title="Thông tin cửa hàng" to={ownShopInformationPath} />
           <ProfileShortcut icon={Star} title="Đánh giá" to={ownShopReviewsPath} filled />
           <Button size="icon" variant="outline" aria-label="Cài đặt tài khoản" onClick={() => navigate(shopSettingsPath)}>
@@ -117,9 +117,7 @@ function OwnProfile({ showFriends, owned }: { showFriends: boolean; owned: Owned
           </Button>
         </div>
       </div>
-      <ShopProfilePosts />
-      {showFriends && <Friends currentAccountId={shopAccountId} ownFriendsPath={`${ownShopProfilePath}/friends`}
-        desktopAccount={{ name: profile.name, email }} backTo={ownShopProfilePath} />}
+      <ShopProfilePosts data={data} />
     </main>
   )
 }
@@ -153,9 +151,9 @@ export default function OwnerShopProfile({ visitor = false, tab = 'videos', show
 }) {
   const state = useOwnedShop()
   if (visitor) return <PublicShopProfile key={apiShop?.id ?? place?.id} tab={tab} showFriends={showFriends} place={place} apiShop={apiShop} />
-  const profile = state?.profiles?.[0]
+  const profile = state?.activeProfile
   if (!profile) return <p role={state?.error ? 'alert' : 'status'} className="p-4">{state?.error ?? (state?.profiles ? 'Chưa có cửa hàng.' : 'Đang tải cửa hàng…')}</p>
-  if (tab === 'videos') return <OwnProfile showFriends={showFriends} owned={profile} />
+  if (tab === 'videos') return <OwnProfile owned={profile} />
   if (tab === 'photos' || tab === 'services') return <Navigate to={ownShopInformationPath} replace />
   return <OwnProfilePage tab={tab} profile={profile} />
 }
@@ -168,20 +166,31 @@ function PublicShopProfile({ tab, showFriends, place, apiShop }: {
   const profile = apiShop
     ? { name: apiShop.name, initials: initialsFromName(apiShop.name), image: apiShop.imageUrl || apiShop.photos[0], isShop: true }
     : place ? { ...bookingShops[place.id], image: place.photos[0], isShop: true } : { ...shopProfile, name: shop.name }
-  const subtitle = apiShop ? apiShop.address ?? apiShop.category ?? '' : place?.description ?? (shop.email || shopProfile.email)
+  const subtitle = apiShop ? `@${apiShop.username}` : place?.description ?? (shop.email || shopProfile.email)
   const profileId = apiShop || place ? accountId(profile.name) : shopAccountId
   const placeId = apiShop?.id ?? place?.id
   const shopId = placeId ?? shopPlace.id
-  const friendsPath = `/profile/${profileId}/friends`
+  const data = useShopProfileData(apiShop?.id)
   const profilePath = placeId ? shopProfilePath(placeId) : publicShopProfilePath
-  const [following, setFollowing] = useState(() => isFollowingShop(shopId))
+  const [followState, setFollowState] = useState<{ shopId: string; following: boolean; count: number }>()
+  const following = apiShop
+    ? (followState?.shopId === apiShop.id ? followState.following : apiShop.isFollowing)
+    : isFollowingShop(shopId)
+  const followerCount = apiShop
+    ? (followState?.shopId === apiShop.id ? followState.count : Math.max(apiShop.followerCount, data.followerCount))
+    : data.followerCount
   const [accountActionsAnchor, setAccountActionsAnchor] = useState<DOMRect>()
   const [notice, setNotice] = useState('')
   const FollowIcon = following ? UserRoundCheck : UserRoundPlus
 
-  function toggleFollow() {
+  async function toggleFollow() {
     try {
-      setFollowing(toggleShopFollowing(shopId))
+      if (apiShop) {
+        const res = await followShop(apiShop.id, !following)
+        setFollowState({ shopId: apiShop.id, following: res.following, count: res.followerCount })
+      } else {
+        toggleShopFollowing(shopId)
+      }
       setNotice('')
     } catch {
       setNotice('Không thể lưu trạng thái theo dõi.')
@@ -199,10 +208,9 @@ function PublicShopProfile({ tab, showFriends, place, apiShop }: {
             <>
               <div className="desktop-profile-summary">
                 <ProfileIdentity desktop profile={profile} subtitle={subtitle} bio={apiShop?.description ?? undefined}
-                  friendsPath={apiShop ? undefined : friendsPath} friendCount={place ? otherAccountFriends(profileId, true).length : 56}
-                  views={place ? '0' : '1,2M'} likes={place ? '0' : '8,6K'} />
+                  friendCount={followerCount} statsLabel="Người theo dõi" views={data.views} likes={data.likes} />
                 <div className="owner-actions shop-profile-visitor-actions">
-                  <button className="owner-button" type="button" aria-pressed={following} onClick={toggleFollow}>
+                  <button className="owner-button" type="button" aria-pressed={following} onClick={() => void toggleFollow()}>
                     <FollowIcon size={17} aria-hidden="true" />{following ? 'Đang theo dõi' : 'Theo dõi'}
                   </button>
                   <Link className="owner-button" to={`/chat/${encodeURIComponent(shopId)}`}><MessageCircle size={17} aria-hidden="true" />Nhắn tin</Link>
@@ -216,7 +224,7 @@ function PublicShopProfile({ tab, showFriends, place, apiShop }: {
                 </div>
                 {notice && <p role="status" className="mt-3">{notice}</p>}
               </div>
-              <ShopProfilePosts empty={Boolean(placeId)} />
+              <ShopProfilePosts data={data} />
               {showFriends && <Friends desktopAccount={{ name: profile.name, email: subtitle }} backTo={profilePath} />}
               {accountActionsAnchor && <ProfileAccountActions anchor={accountActionsAnchor} accountId={apiShop?.id ?? profileId} localOnly={Boolean(apiShop)} {...profile}
                 email={apiShop?.contactEmail ?? (placeId ? '' : subtitle)} onClose={() => setAccountActionsAnchor(undefined)} />}

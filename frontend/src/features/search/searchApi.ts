@@ -1,7 +1,7 @@
 import petsIcon from '../../assets/desktop-home/pets.png'
 import shorthairImg from '../../assets/search/shorthair.jpg'
-import type { DesktopFeedItem } from '../feed/feedData'
-import { getDevSocialUser } from '../profile/socialApi'
+import { resolveAssetUrl, type DesktopFeedItem } from '../feed/feedData'
+import { getDevSocialUser, type Visibility } from '../profile/socialApi'
 import type { MapPlace } from '../places/mapPlaces'
 
 export type UserSearchItem = {
@@ -17,6 +17,7 @@ export type UserSearchItem = {
 }
 
 export type ShopSearchItem = {
+  distanceKm: number | null
   id: string
   name: string
   imageUrl: string | null
@@ -32,6 +33,8 @@ export type ShopSearchItem = {
 export type PostSearchItem = {
   id: string
   authorId: string
+  shopId?: string | null
+  authorUsername?: string
   author: string
   avatar: string | null
   media: string
@@ -46,7 +49,9 @@ export type PostSearchItem = {
   shares: number
   saves: number
   videoSrc: string | null
-  visibility: string
+  liked: boolean
+  saved: boolean
+  visibility: Visibility
   createdAt: string
 }
 
@@ -96,6 +101,14 @@ export async function searchShopsApi(q: string, signal?: AbortSignal) {
   return page.items
 }
 
+export function getShopSearchOptions(signal: AbortSignal) {
+  return fetchJson<{ shopTypes: string[]; species: string[] }>('/api/shops/search/options', signal)
+}
+
+export function findShops(params: URLSearchParams, signal: AbortSignal) {
+  return fetchJson<{ items: ShopSearchItem[]; hasMore: boolean }>(`/api/shops/search?${params}`, signal)
+}
+
 export function searchPostsApi(q: string, filters: Record<string, string>, signal?: AbortSignal) {
   const params = new URLSearchParams({
     q,
@@ -106,23 +119,17 @@ export function searchPostsApi(q: string, filters: Record<string, string>, signa
   return fetchJson<PostSearchItem[]>(`/api/posts/search?${params}`, signal)
 }
 
-export async function sendFriendRequestApi(recipientId: string) {
-  const devUserId = getDevSocialUser()
-  if (!devUserId) return false
-  const response = await fetch('/api/friend-requests', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Dev-User-Id': devUserId },
-    body: JSON.stringify({ recipientId, note: null }),
-  })
-  return response.ok || response.status === 409
-}
-
 export function toFeedItem(item: PostSearchItem): DesktopFeedItem {
   return {
     id: item.id,
+    authorId: item.authorId,
+    shopId: item.shopId ?? null,
+    authorUsername: item.authorUsername,
+    liked: item.liked,
+    saved: item.saved,
     author: item.author,
-    avatar: item.avatar || petsIcon,
-    media: item.media || shorthairImg,
+    avatar: resolveAssetUrl(item.avatar, petsIcon),
+    media: resolveAssetUrl(item.media, shorthairImg),
     mediaAlt: item.mediaAlt || item.caption || item.author,
     placeId: item.placeId ? (item.placeId as MapPlace['id']) : undefined,
     placeName: item.placeName ?? undefined,
@@ -133,7 +140,8 @@ export function toFeedItem(item: PostSearchItem): DesktopFeedItem {
     comments: item.comments,
     shares: item.shares,
     saves: item.saves,
-    videoSrc: item.videoSrc || '',
+    visibility: item.visibility,
+    videoSrc: resolveAssetUrl(item.videoSrc, ''),
     createdAt: item.createdAt,
   }
 }

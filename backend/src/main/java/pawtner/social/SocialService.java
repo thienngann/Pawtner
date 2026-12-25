@@ -1,6 +1,5 @@
 package pawtner.social;
 
-import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -15,6 +14,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pawtner.common.ApiException;
+import pawtner.common.TextSearch;
+import pawtner.moderation.ModerationVisibility;
 import pawtner.notification.NotificationService;
 import pawtner.notification.NotificationType;
 
@@ -25,16 +26,19 @@ public class SocialService {
 
     private final JdbcClient jdbc;
     private final NotificationService notifications;
+    private final ModerationVisibility moderation;
 
-    public SocialService(JdbcClient jdbc, NotificationService notifications) {
+    public SocialService(JdbcClient jdbc, NotificationService notifications, ModerationVisibility moderation) {
         this.jdbc = jdbc;
         this.notifications = notifications;
+        this.moderation = moderation;
     }
 
     public record Profile(UUID id, String username, String fullName, String avatarUrl, LocalDate birthday, String gender,
             String bio, String phone, String email) {}
     public record PublicProfile(UUID id, String username, String fullName, String avatarUrl, String bio,
             boolean canViewPets, boolean canViewSavedVideos, boolean canViewLikedVideos, boolean canViewSavedPlaces) {}
+    public record ProfileStats(long friendCount, long views, long likes) {}
     public record UserSearchResult(UUID id, String username, String fullName, String avatarUrl, String bio,
             boolean isFriend, boolean requestSent, long followerCount, long likesCount) {}
     public record Privacy(String profile, String posts, String messages, String pets,
@@ -91,8 +95,25 @@ public class SocialService {
         return publicProfile(viewerId, resolveUserId(idOrUsername));
     }
 
+    public ProfileStats profileStats(UUID viewerId, UUID targetId) {
+        publicProfile(viewerId, targetId);
+        boolean own = viewerId.equals(targetId);
+        boolean friend = !own && isFriend(viewerId, targetId);
+        int friendCount = visibleFriends(viewerId, targetId).size();
+        return jdbc.sql("""
+                SELECT COALESCE(SUM(p.views), 0) AS views, COALESCE(SUM(p.likes), 0) AS likes
+                FROM posts p WHERE p.user_id = :targetId AND p.shop_id IS NULL
+                  AND (:own OR p.visibility = 'PUBLIC' OR (:friend AND p.visibility = 'FRIENDS_ONLY'))
+                  AND
+                """ + ModerationVisibility.POST_NOT_HIDDEN_SQL)
+                .param("targetId", targetId).param("own", own).param("friend", friend)
+                .query((row, n) -> new ProfileStats(friendCount, row.getLong("views"), row.getLong("likes")))
+                .single();
+    }
+
     public PublicProfile publicProfile(UUID viewerId, UUID targetId) {
         ensureAccount(targetId);
+        if (moderation.isAccountHidden(targetId) && !moderation.isAdmin(viewerId)) throw notFound();
         Privacy targetPrivacy = privacy(targetId);
         if (!canView(viewerId, targetId, targetPrivacy.profile())) throw notFound();
         boolean canViewPets = canView(viewerId, targetId, targetPrivacy.pets())
@@ -127,27 +148,30 @@ public class SocialService {
                 .param("username", normalized).query(UUID.class).optional().orElseThrow(SocialService::notFound);
     }
 
-    private static final String VI_ACCENTS = "áàảãạăắằẳẵặâấầẩẫậéèẻẽẹêếềểễệíìỉĩịóòỏõọôốồổỗộơớờởỡợúùủũụưứừửữựýỳỷỹỵđ";
-    private static final String VI_PLAIN   = "aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd";
-
     public List<UserSearchResult> searchUsers(UUID viewerId, String query) {
-        String q = normalizeSearch(query);
+        String q = TextSearch.normalize(query);
         if (q.isEmpty()) return List.of();
         record Candidate(UUID id, String username, String fullName, String avatarUrl, String bio, String profileVisibility,
                 long followerCount, long likesCount) {}
         var candidates = jdbc.sql("""
                 SELECT u.id, u.username, u.full_name, u.avatar_url, u.bio, u.profile_visibility,
                        (SELECT count(*) FROM friendships f WHERE f.user_low_id = u.id OR f.user_high_id = u.id) AS follower_count,
-                       (SELECT COALESCE(SUM(p.likes), 0) FROM posts p WHERE p.user_id = u.id) AS likes_count
+                       (SELECT COALESCE(SUM(p.likes), 0) FROM posts p WHERE p.user_id = u.id AND %3$s) AS likes_count
                 FROM users u
                 WHERE u.role <> 'ADMIN'
+                  AND %4$s
                   AND (CAST(:viewer AS uuid) IS NULL OR u.id <> CAST(:viewer AS uuid))
-                  AND (strpos(translate(lower(u.full_name), '%1$s', '%2$s'), :q) > 0
+                  AND (strpos(%1$s, :q) > 0
                     OR strpos(lower(u.username), :q) > 0
-                    OR strpos(translate(lower(u.bio), '%1$s', '%2$s'), :q) > 0)
-                ORDER BY strpos(translate(lower(u.full_name), '%1$s', '%2$s'), :q) > 0 DESC, u.full_name, u.id
+                    OR strpos(%2$s, :q) > 0)
+                ORDER BY strpos(%1$s, :q) > 0 DESC, u.full_name, u.id
                 LIMIT 50
-                """.formatted(VI_ACCENTS, VI_PLAIN)).param("viewer", viewerId).param("q", q)
+                """.formatted(
+                        TextSearch.sqlNormalized("u.full_name"),
+                        TextSearch.sqlNormalized("u.bio"),
+                        ModerationVisibility.POST_NOT_HIDDEN_SQL,
+                        ModerationVisibility.ACCOUNT_NOT_HIDDEN_SQL))
+                .param("viewer", viewerId).param("q", q)
                 .query((row, n) -> new Candidate(row.getObject("id", UUID.class), row.getString("username"),
                         row.getString("full_name"), row.getString("avatar_url"), row.getString("bio"),
                         row.getString("profile_visibility"), row.getLong("follower_count"), row.getLong("likes_count")))
@@ -284,14 +308,26 @@ public class SocialService {
     }
 
     public List<Account> friends(UUID userId) {
+        return visibleFriends(userId, userId);
+    }
+
+    public List<Account> publicFriends(UUID viewerId, String idOrUsername) {
+        UUID ownerId = resolveUserId(idOrUsername);
+        publicProfile(viewerId, ownerId);
+        return visibleFriends(viewerId, ownerId);
+    }
+
+    private List<Account> visibleFriends(UUID viewerId, UUID userId) {
         return jdbc.sql("""
                 SELECT u.id, u.username, u.full_name, u.avatar_url FROM friendships f
                 JOIN users u ON u.id = CASE WHEN f.user_low_id = :id THEN f.user_high_id ELSE f.user_low_id END
                 WHERE (f.user_low_id = :id OR f.user_high_id = :id)
                   AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE
                     (b.blocker_id = :id AND b.blocked_id = u.id) OR (b.blocker_id = u.id AND b.blocked_id = :id))
-                ORDER BY u.full_name, u.id
-                """).param("id", userId).query((row, n) -> new Account(row.getObject("id", UUID.class),
+                  AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE
+                    (b.blocker_id = :viewer AND b.blocked_id = u.id) OR (b.blocker_id = u.id AND b.blocked_id = :viewer))
+                ORDER BY f.created_at DESC, u.full_name, u.id
+                """).param("id", userId).param("viewer", viewerId).query((row, n) -> new Account(row.getObject("id", UUID.class),
                 row.getString("username"), row.getString("full_name"), row.getString("avatar_url"))).list();
     }
 
@@ -407,12 +443,6 @@ public class SocialService {
         if (value == null) return null;
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
-    }
-
-    private static String normalizeSearch(String value) {
-        if (value == null) return "";
-        String lower = value.trim().toLowerCase(Locale.ROOT).replace('đ', 'd');
-        return Normalizer.normalize(lower, Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
     }
 
     private static void validateVisibility(String value) {

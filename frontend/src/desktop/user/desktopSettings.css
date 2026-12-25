@@ -2,6 +2,7 @@
   grid-template-columns: 83px 236px minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   height: 100dvh;
+  overflow: hidden;
   background: #f4f6f8;
 }
 

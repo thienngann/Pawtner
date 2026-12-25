@@ -1,16 +1,17 @@
 import { Check, ChevronLeft, UserRoundPlus, X } from 'lucide-react'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useAuthSession } from '../../../features/auth/authSession'
 import { Link, Navigate, useMatch, useNavigate, useParams } from 'react-router-dom'
 import { AuthLayout } from '../../shared/layout/AuthLayout'
 import Button from '../../../shared/ui/Button'
-import { FriendInviteDialog, FriendshipNotice, RemoveFriendDialog } from './FriendshipDialogs'
+import { DeclineFriendDialog, FriendInviteDialog, FriendshipNotice, RemoveFriendDialog } from './FriendshipDialogs'
 import InitialAvatar from '../../../shared/ui/InitialAvatar'
 import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
 import modalCloseIcon from '../../../assets/friends/modal-close.svg'
 import acceptRequestIcon from '../../../assets/friends/accept-request.svg'
 import declineRequestIcon from '../../../assets/friends/decline-request.svg'
 import { readBlockedAccounts } from '../../../features/settings/accountPreferences'
-import { getDevSocialUser, initialsFromName, isUuid, socialApi, type FriendRequestDto, type SocialAccountDto } from '../../../features/profile/socialApi'
+import { getDevSocialUser, initialsFromName, isUuid, resolveBackendUserId, socialApi, type FriendRequestDto, type SocialAccountDto } from '../../../features/profile/socialApi'
 import { accountId, accountProfile, findProfile, friends, incomingFriendRequests, isFriend, otherAccountFriends, ownAccountId, readFriendshipChanges, saveFriendshipChanges, withFriendInvite, withoutFriend, withoutFriendInvite } from '../../../features/profile/user/profileData'
 
 const tabs = ['Bạn bè', 'Lời mời kết bạn'] as const
@@ -32,7 +33,7 @@ function RequestActions({ name, onResolve, desktop, disabled = false }: { name: 
       <Button size="icon" variant="soft" disabled={disabled} aria-label={`Chấp nhận lời mời của ${name}`} onClick={() => onResolve(true)}>
         {desktop ? <img src={acceptRequestIcon} alt="" width={16} height={16} /> : <Check size={17} />}
       </Button>
-      <Button size="icon" variant="socialOutline" disabled={disabled} className={desktop ? 'desktop-friend-decline' : ''} aria-label={`Từ chối lời mời của ${name}`} onClick={() => onResolve(false)}>
+      <Button size="icon" variant="socialOutline" disabled={disabled} className={desktop ? 'desktop-friend-decline' : ''} aria-label={`Từ chối lời mời của ${name}`} aria-haspopup="dialog" onClick={() => onResolve(false)}>
         {desktop ? <img src={declineRequestIcon} alt="" width={16} height={16} /> : <X size={13} />}
       </Button>
     </div>
@@ -48,8 +49,9 @@ export default function Friends({ currentAccountId = ownAccountId, ownFriendsPat
   onApiFriendsChange?: (count: number) => void
 }) {
   const { accountId: owner } = useParams()
-  const devUser = getDevSocialUser()
-  const useApi = Boolean(devUser && !owner && currentAccountId === ownAccountId)
+  const sessionUser = useAuthSession()?.user
+  const devUser = sessionUser?.id ?? getDevSocialUser()
+  const useApi = Boolean(devUser && (owner || currentAccountId === ownAccountId))
   const desktop = Boolean(desktopAccount)
   const requestsPath = `${ownFriendsPath}/requests`
   const requests = Boolean(useMatch(requestsPath))
@@ -59,11 +61,15 @@ export default function Friends({ currentAccountId = ownAccountId, ownFriendsPat
   const [changes, setChanges] = useState(() => readFriendshipChanges(currentAccountId))
   const [blockedIds] = useState(readBlockedAccounts)
   const [notice, setNotice] = useState<{ message: string }>()
-  const [dialog, setDialog] = useState<{ action: 'invite' | 'remove'; friend: Friend }>()
+  const [dialog, setDialog] = useState<{ action: 'invite' | 'remove' | 'decline'; friend: Friend }>()
   const [apiFriends, setApiFriends] = useState<SocialAccountDto[]>([])
+  const [viewerFriends, setViewerFriends] = useState<SocialAccountDto[]>([])
   const [apiIncoming, setApiIncoming] = useState<FriendRequestDto[]>([])
   const [apiOutgoing, setApiOutgoing] = useState<FriendRequestDto[]>([])
   const [apiRemoveTarget, setApiRemoveTarget] = useState<SocialAccountDto>()
+  const [apiDeclineTarget, setApiDeclineTarget] = useState<FriendRequestDto>()
+  const [apiInviteTarget, setApiInviteTarget] = useState<SocialAccountDto>()
+  const [apiInviteError, setApiInviteError] = useState('')
   const [loadingApi, setLoadingApi] = useState(useApi)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [apiError, setApiError] = useState('')
@@ -73,22 +79,25 @@ export default function Friends({ currentAccountId = ownAccountId, ownFriendsPat
     setLoadingApi(true)
     setApiError('')
     try {
-      const [friendsList, incomingList, outgoingList] = await Promise.all([
+      const [friendsList, incomingList, outgoingList, publicFriendsList] = await Promise.all([
         socialApi.listFriends(devUser, signal),
         socialApi.listFriendRequests(devUser, 'incoming', signal),
         socialApi.listFriendRequests(devUser, 'outgoing', signal),
+        owner ? socialApi.listProfileFriends(devUser, resolveBackendUserId(owner) ?? owner, signal) : Promise.resolve(null),
       ])
       if (signal?.aborted) return
-      setApiFriends(friendsList)
+      const displayed = publicFriendsList ?? friendsList
+      setApiFriends(displayed)
+      setViewerFriends(friendsList)
       setApiIncoming(incomingList)
       setApiOutgoing(outgoingList)
-      onApiFriendsChange?.(friendsList.length)
+      onApiFriendsChange?.(displayed.length)
     } catch (cause) {
       if (!signal?.aborted) setApiError(cause instanceof Error ? cause.message : 'Không thể tải danh sách bạn bè.')
     } finally {
       if (!signal?.aborted) setLoadingApi(false)
     }
-  }, [useApi, devUser, onApiFriendsChange])
+  }, [useApi, devUser, owner, onApiFriendsChange])
 
   useEffect(() => {
     if (!useApi) return
@@ -105,7 +114,7 @@ export default function Friends({ currentAccountId = ownAccountId, ownFriendsPat
     return () => modal?.close()
   }, [desktop])
 
-  if (owner === ownAccountId || (devUser && owner === devUser)) return <Navigate to={ownFriendsPath} replace />
+  if (owner === ownAccountId || (owner && devUser && (owner === devUser || resolveBackendUserId(owner) === devUser || owner.replace(/^@/, '').toLowerCase() === sessionUser?.username?.toLowerCase()))) return <Navigate to={ownFriendsPath} replace />
   if (owner && !devUser && !isUuid(owner) && !findProfile(owner)) return <Navigate to="/profile" replace />
 
   const acceptedMockFriends = incomingFriendRequests.filter(({ name }) => (changes.accepted ?? []).includes(accountId(name)))
@@ -140,6 +149,18 @@ export default function Friends({ currentAccountId = ownAccountId, ownFriendsPat
     onFriendshipChange?.(next)
   }
 
+  function resolveMockRequest(friend: Friend, accept: boolean) {
+    const id = accountId(friend.name)
+    update({
+      ...changes,
+      removed: accept ? changes.removed.filter((item) => item !== id) : changes.removed,
+      accepted: accept ? [...new Set([...(changes.accepted ?? []), id])] : (changes.accepted ?? []),
+      resolved: [...new Set([...changes.resolved, id])],
+      sent: accept ? changes.sent.filter((item) => item !== id) : changes.sent,
+    })
+    setNotice({ message: accept ? `Kết bạn thành công với ${friend.name}.` : `Đã từ chối lời mời kết bạn của ${friend.name}.` })
+  }
+
   async function resolveApiRequest(item: FriendRequestDto, accept: boolean) {
     if (!devUser || busyId) return
     setBusyId(item.id)
@@ -148,15 +169,35 @@ export default function Friends({ currentAccountId = ownAccountId, ownFriendsPat
       await socialApi.resolveFriendRequest(devUser, item.id, accept ? 'ACCEPTED' : 'DECLINED')
       setApiIncoming((current) => current.filter((entry) => entry.id !== item.id))
       if (accept) {
-        setApiFriends((current) => {
+        setViewerFriends((current) => current.some((entry) => entry.id === item.requester.id) ? current : [...current, item.requester])
+        if (!owner) setApiFriends((current) => {
           const next = current.some((entry) => entry.id === item.requester.id) ? current : [...current, item.requester]
           onApiFriendsChange?.(next.length)
           return next
         })
         setNotice({ message: `Kết bạn thành công với ${item.requester.fullName}.` })
+      } else {
+        setApiDeclineTarget(undefined)
+        setNotice({ message: `Đã từ chối lời mời kết bạn của ${item.requester.fullName}.` })
       }
     } catch (cause) {
+      if (!accept) setApiDeclineTarget(undefined)
       setApiError(cause instanceof Error ? cause.message : 'Không thể xử lý lời mời kết bạn.')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  async function sendApiInvite(note: string) {
+    if (!devUser || !apiInviteTarget || busyId) return
+    setBusyId(apiInviteTarget.id)
+    setApiInviteError('')
+    try {
+      const created = await socialApi.sendFriendRequest(devUser, apiInviteTarget.id, note)
+      setApiOutgoing((current) => [...current, created])
+      setApiInviteTarget(undefined)
+    } catch (cause) {
+      setApiInviteError(cause instanceof Error ? cause.message : 'Không thể gửi lời mời kết bạn.')
     } finally {
       setBusyId(null)
     }
@@ -169,7 +210,6 @@ export default function Friends({ currentAccountId = ownAccountId, ownFriendsPat
     try {
       await socialApi.cancelFriendRequest(devUser, item.id)
       setApiOutgoing((current) => current.filter((entry) => entry.id !== item.id))
-      setNotice({ message: `Đã hủy lời mời gửi tới ${item.recipient.fullName}.` })
     } catch (cause) {
       setApiError(cause instanceof Error ? cause.message : 'Không thể hủy lời mời kết bạn.')
     } finally {
@@ -189,7 +229,6 @@ export default function Friends({ currentAccountId = ownAccountId, ownFriendsPat
         return next
       })
       setApiRemoveTarget(undefined)
-      setNotice({ message: `Đã hủy kết bạn với ${friend.fullName}.` })
     } catch (cause) {
       setApiError(cause instanceof Error ? cause.message : 'Không thể hủy kết bạn.')
     } finally {
@@ -228,7 +267,6 @@ export default function Friends({ currentAccountId = ownAccountId, ownFriendsPat
         />
       )}
 
-      <FriendshipNotice notice={notice} onDismiss={() => setNotice(undefined)} />
       {apiError && (
         <p role="alert" className="px-4 py-2 text-sm font-semibold text-booking-danger">
           {apiError}{' '}
@@ -239,21 +277,37 @@ export default function Friends({ currentAccountId = ownAccountId, ownFriendsPat
       {useApi ? (
         <ul key={String(requests)} aria-label={requests ? tabs[1] : 'Danh sách bạn bè'} className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto ${listSpacing}`}>
           {loadingApi && <li className="px-3 py-4 text-sm text-muted">Đang tải…</li>}
-          {!loadingApi && !requests && apiFriends.length === 0 && (
+          {!loadingApi && !apiError && !requests && apiFriends.length === 0 && (
             <li className="px-3 py-4 text-sm text-muted">Chưa có bạn bè.</li>
           )}
-          {!loadingApi && !requests && apiFriends.map((friend) => (
+          {!loadingApi && !requests && apiFriends.map((friend) => {
+            const connected = !owner || viewerFriends.some((account) => account.id === friend.id)
+            const outgoing = apiOutgoing.find((entry) => entry.recipient.id === friend.id)
+            const incoming = apiIncoming.find((entry) => entry.requester.id === friend.id)
+            return (
             <li key={friend.id} className="flex min-h-10 min-w-0 shrink-0 items-center gap-2.5 min-[390px]:gap-3.5">
               <FriendAvatar friend={{ name: friend.fullName, initials: initialsFromName(friend.fullName), image: friend.avatarUrl ?? undefined }} to={`/profile/${friend.username || friend.id}`} />
               <div className="min-w-0 flex-1">
                 <Link to={`/profile/${friend.username || friend.id}`} className="break-words text-base font-semibold leading-5 max-lg:text-sm">{friend.fullName}</Link>
               </div>
-              <Button variant="neutral" size="social" className={desktop ? 'desktop-friends-action' : 'w-24'} onClick={() => navigate(`/chat/${friend.id}`)}>Nhắn tin</Button>
-              <button type="button" disabled={busyId === friend.id} aria-label={`Hủy kết bạn với ${friend.fullName}`} aria-haspopup="dialog" className="grid size-6 shrink-0 place-items-center rounded-full focus-visible:outline-amber" onClick={() => setApiRemoveTarget(friend)}>
+              {friend.id !== devUser && (connected ? (
+                <Button variant="neutral" size="social" className={desktop ? 'desktop-friends-action' : 'w-24'} onClick={() => navigate(`/chat/${friend.id}`)}>Nhắn tin</Button>
+              ) : incoming ? (
+                <RequestActions name={friend.fullName} desktop={desktop} disabled={Boolean(busyId)} onResolve={(accept) => {
+                  if (accept) void resolveApiRequest(incoming, true)
+                  else setApiDeclineTarget(incoming)
+                }} />
+              ) : outgoing ? (
+                <Button variant="socialOutline" size="social" className="min-w-24 !text-xs" disabled={Boolean(busyId)} onClick={() => void cancelApiOutgoing(outgoing)}>Hủy lời mời</Button>
+              ) : (
+                <Button variant="primary" size="social" aria-haspopup="dialog" className={desktop ? 'desktop-friends-action' : 'w-24'} disabled={Boolean(busyId)} onClick={() => { setApiInviteError(''); setApiInviteTarget(friend) }}>Kết bạn</Button>
+              ))}
+              {!owner && <button type="button" disabled={busyId === friend.id} aria-label={`Hủy kết bạn với ${friend.fullName}`} aria-haspopup="dialog" className="grid size-6 shrink-0 place-items-center rounded-full focus-visible:outline-amber" onClick={() => setApiRemoveTarget(friend)}>
                 {desktop ? <img src={modalCloseIcon} alt="" width={22} height={22} /> : <X size={21} />}
-              </button>
+              </button>}
             </li>
-          ))}
+            )
+          })}
           {!loadingApi && requests && apiIncoming.length === 0 && apiOutgoing.length === 0 && (
             <li className="px-3 py-4 text-sm text-muted">Không có lời mời kết bạn.</li>
           )}
@@ -264,7 +318,10 @@ export default function Friends({ currentAccountId = ownAccountId, ownFriendsPat
                 <Link to={`/profile/${item.requester.username || item.requester.id}`} className="break-words text-base font-semibold leading-5 max-lg:text-sm">{item.requester.fullName}</Link>
                 {item.note && <p className="mt-0.5 break-words text-xs font-semibold leading-4 text-search-query min-[390px]:text-[13px] min-[390px]:leading-[18px]">{item.note}</p>}
               </div>
-              <RequestActions name={item.requester.fullName} desktop={desktop} disabled={busyId === item.id} onResolve={(accept) => void resolveApiRequest(item, accept)} />
+              <RequestActions name={item.requester.fullName} desktop={desktop} disabled={busyId === item.id} onResolve={(accept) => {
+                if (accept) void resolveApiRequest(item, true)
+                else setApiDeclineTarget(item)
+              }} />
             </li>
           ))}
           {!loadingApi && requests && apiOutgoing.length > 0 && (
@@ -301,14 +358,8 @@ export default function Friends({ currentAccountId = ownAccountId, ownFriendsPat
                 </div>
                 {requests ? (
                   <RequestActions name={name} desktop={desktop} onResolve={(accept) => {
-                    update({
-                      ...changes,
-                      removed: accept ? changes.removed.filter((item) => item !== id) : changes.removed,
-                      accepted: accept ? [...new Set([...(changes.accepted ?? []), id])] : (changes.accepted ?? []),
-                      resolved: [...new Set([...changes.resolved, id])],
-                      sent: accept ? changes.sent.filter((item) => item !== id) : changes.sent,
-                    })
-                    if (accept) setNotice({ message: `Kết bạn thành công với ${name}.` })
+                    if (accept) resolveMockRequest(friend, true)
+                    else setDialog({ action: 'decline', friend })
                   }} />
                 ) : (
                   <>
@@ -316,7 +367,6 @@ export default function Friends({ currentAccountId = ownAccountId, ownFriendsPat
                       <Button variant={desktop ? 'primary' : 'socialOutline'} size="social" aria-haspopup={sent ? undefined : 'dialog'} className={desktop ? 'desktop-friends-action' : 'min-h-10 w-[104px] gap-2 !px-1 !text-xs'} onClick={() => {
                         if (sent) {
                           update(withoutFriendInvite(changes, id))
-                          setNotice({ message: `Đã hủy lời mời gửi tới ${name}.` })
                         } else {
                           setDialog({ action: 'invite', friend })
                         }
@@ -347,16 +397,32 @@ export default function Friends({ currentAccountId = ownAccountId, ownFriendsPat
       {apiRemoveTarget && (
         <RemoveFriendDialog name={apiRemoveTarget.fullName} onClose={() => setApiRemoveTarget(undefined)} onConfirm={() => void confirmApiUnfriend(apiRemoveTarget)} />
       )}
+      {apiDeclineTarget && (
+        <DeclineFriendDialog
+          name={apiDeclineTarget.requester.fullName}
+          busy={busyId === apiDeclineTarget.id}
+          onClose={() => { if (!busyId) setApiDeclineTarget(undefined) }}
+          onConfirm={() => void resolveApiRequest(apiDeclineTarget, false)}
+        />
+      )}
+      <FriendshipNotice notice={notice} onDismiss={() => setNotice(undefined)} />
+      {apiInviteTarget && <FriendInviteDialog busy={Boolean(busyId)} error={apiInviteError}
+        onClose={() => { if (!busyId) setApiInviteTarget(undefined) }} onSend={sendApiInvite} />}
       {dialog?.action === 'invite' && (
         <FriendInviteDialog onClose={() => setDialog(undefined)} onSend={(note) => {
           update(withFriendInvite(changes, accountId(dialog.friend.name), note))
-          setNotice({ message: `Đã gửi lời mời kết bạn cho ${dialog.friend.name}.` })
           setDialog(undefined)
         }} />
       )}
       {dialog?.action === 'remove' && (
         <RemoveFriendDialog name={dialog.friend.name} onClose={() => setDialog(undefined)} onConfirm={() => {
           update(withoutFriend(changes, accountId(dialog.friend.name)))
+          setDialog(undefined)
+        }} />
+      )}
+      {dialog?.action === 'decline' && (
+        <DeclineFriendDialog name={dialog.friend.name} onClose={() => setDialog(undefined)} onConfirm={() => {
+          resolveMockRequest(dialog.friend, false)
           setDialog(undefined)
         }} />
       )}

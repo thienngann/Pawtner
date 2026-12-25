@@ -15,7 +15,7 @@ export type OwnerVideo = {
   postedAt?: number
 }
 
-export type VideoReaction = { liked?: boolean; saved?: boolean; comments?: string[] }
+export type VideoReaction = { liked?: boolean; comments?: string[] }
 export type VideoReactions = Record<string, VideoReaction>
 
 export const ownerVideoSamples: OwnerVideo[] = [

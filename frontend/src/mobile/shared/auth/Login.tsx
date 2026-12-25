@@ -1,16 +1,17 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import loginPets from '../../../assets/login-pets.png'
 import { AuthBrand, AuthButton } from './AuthControls'
 import { AuthLayout } from '../layout/AuthLayout'
 import { FormField } from '../../../shared/forms/FormField'
 import { PasswordField } from './PasswordFields'
-import { ownShopOverviewPath, setShopOwner } from '../../../features/profile/shop/shopProfileData'
+import { setShopOwner } from '../../../features/profile/shop/shopProfileData'
 import { authApi, authMessage } from '../../../features/auth/authApi'
 import { setAuthSession } from '../../../features/auth/authSession'
 
 export default function Login() {
   const navigate = useNavigate()
+  const { state } = useLocation()
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
 
@@ -41,10 +42,13 @@ export default function Login() {
           setPending(true)
           try {
             const session = await authApi.login(String(fields.get('email')), String(fields.get('password')))
-            const role = session.user.role
             setAuthSession(session)
-            setShopOwner(role === 'SHOP_OWNER')
-            navigate(role === 'ADMIN' ? '/admin' : role === 'SHOP_OWNER' ? ownShopOverviewPath : '/home', { replace: true })
+            const requestedFrom = typeof state?.from === 'string' && state.from.startsWith('/') && !state.from.startsWith('//') && state.from !== '/login'
+              ? state.from
+              : undefined
+            const openShopRoute = Boolean(requestedFrom && session.user.role === 'SHOP_OWNER' && requestedFrom.startsWith('/shop/') && requestedFrom !== '/shop/register')
+            setShopOwner(openShopRoute)
+            navigate(session.user.role === 'ADMIN' ? '/admin' : requestedFrom ?? '/home', { replace: true })
           } catch (cause) {
             setError(authMessage(cause))
           } finally {

@@ -1,17 +1,14 @@
 import type { DayHours } from '../../features/profile/shop/shopRegistration'
 import { ChevronLeft, ChevronRight, PawPrint } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
-import type { FormEvent, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import DialogHeader from '../../shared/ui/DialogHeader'
 import FormSelect from '../../shared/forms/FormSelect'
-import ShopBookingDayPicker from '../../mobile/shop/booking/ShopBookingDayPicker'
-import ShopBookingTimePicker from '../../mobile/shop/booking/ShopBookingTimePicker'
-import { readShopServices } from '../../features/profile/shop/shopProfileData'
 import type { ShopAppointment } from '../../features/booking/shopBookingData'
-import { addDays, appointmentDuration, availableSlots, createOwnerAppointment, currentDay, displayDay, formatSlot, hasFinalRecord, isHealthAppointment, money, weekday } from '../../features/booking/shopBookingWorkflow'
+import { addDays, appointmentDuration, availableSlots as calculateSlots, currentDay, displayDay, formatSlot, hasFinalRecord, isHealthAppointment, weekday } from '../../features/booking/shopBookingWorkflow'
 import type { AppointmentAction, Slot } from '../../features/booking/shopBookingWorkflow'
 
-export type BookingMode = 'confirm' | 'start' | 'finish' | 'cancel' | 'move'
+export type BookingMode = 'confirm' | 'receive' | 'start' | 'finish' | 'complete_return' | 'cancel' | 'move'
 
 export function BookingDialog({ title, children, close, variant }: { title: string; children: ReactNode; close: () => void; variant?: 'wide' | 'drawer' }) {
   const panel = useRef<HTMLDialogElement>(null)
@@ -31,8 +28,13 @@ export function BookingDialog({ title, children, close, variant }: { title: stri
 }
 
 const labels = {
-  confirm: 'Xác nhận lịch hẹn', start: 'Bắt đầu dịch vụ', finish: 'Hoàn tất dịch vụ',
-  cancel: 'Hủy lịch hẹn', move: 'Chọn lịch trống',
+  confirm: 'Xác nhận lịch hẹn',
+  receive: 'Tiếp nhận thú cưng',
+  start: 'Bắt đầu dịch vụ',
+  finish: 'Hoàn tất dịch vụ',
+  complete_return: 'Đã trả thú cưng',
+  cancel: 'Hủy lịch hẹn',
+  move: 'Chọn lịch trống',
 }
 
 export function AppointmentSummary({ item }: { item: ShopAppointment }) {
@@ -48,12 +50,17 @@ function relativeMonth(day: string, offset: number) {
   return date.toISOString().slice(0, 10)
 }
 
+function availableSlots(day: string, item: ShopAppointment, items: ShopAppointment[], weeklyHours?: DayHours[]) {
+  return weeklyHours?.length && item.duration ? calculateSlots(day, item, items, weeklyHours) : []
+}
+
 function FreeSlotPicker({ item, items, close, apply, error, busy, weeklyHours }: { item: ShopAppointment; items: ShopAppointment[]; close: () => void; apply: (action: AppointmentAction) => void; error: string; busy: boolean; weeklyHours?: DayHours[] }) {
   const [mode, setMode] = useState<'near' | 'calendar'>('near')
   const [view, setView] = useState<'week' | 'month'>('week')
   const [anchor, setAnchor] = useState(currentDay)
   const [selectedDay, setSelectedDay] = useState(currentDay)
   const [slot, setSlot] = useState<Slot>()
+  const [reason, setReason] = useState('')
   const [review, setReview] = useState(false)
   const weekStart = addDays(anchor, -weekday(anchor))
   const monthStart = relativeMonth(anchor, 0)
@@ -77,8 +84,8 @@ function FreeSlotPicker({ item, items, close, apply, error, busy, weeklyHours }:
   return <BookingDialog title={review ? 'Kiểm tra thay đổi lịch hẹn' : labels.move} close={close} variant="wide">
     <AppointmentSummary item={item} />
     {review && slot ? <>
-      <div className="owner-card owner-stack"><h2>Thời gian hẹn</h2><p>Khung hiện tại <strong>{item.date}</strong></p><p>Khung mới <strong>{formatSlot(slot)}</strong></p></div>
-      <div className="owner-actions justify-end"><button className="owner-button" type="button" onClick={() => setReview(false)}>Quay lại</button><button className="owner-button owner-button-primary" type="button" disabled={busy} onClick={() => apply({ type: 'move', slot })}>Xác nhận đổi lịch</button></div>
+      <div className="owner-card owner-stack"><h2>Thời gian hẹn</h2><p>Khung hiện tại <strong>{item.date}</strong></p><p>Khung mới <strong>{formatSlot(slot)}</strong></p><p>Lý do <strong>{reason.trim()}</strong></p></div>
+      <div className="owner-actions justify-end"><button className="owner-button" type="button" onClick={() => setReview(false)}>Quay lại</button><button className="owner-button owner-button-primary" type="button" disabled={busy} onClick={() => apply({ type: 'move', slot, reason: reason.trim() })}>Xác nhận đổi lịch</button></div>
     </> : <>
       <div className="owner-actions"><button className="owner-button" type="button" aria-pressed={mode === 'near'} onClick={() => { setMode('near'); setSlot(undefined) }}>Khung trống gần nhất</button><button className="owner-button" type="button" aria-pressed={mode === 'calendar'} onClick={() => { setMode('calendar'); setSlot(undefined) }}>Tự chọn trên lịch</button></div>
       {mode === 'near' ? <div className="owner-actions">
@@ -108,18 +115,20 @@ function FreeSlotPicker({ item, items, close, apply, error, busy, weeklyHours }:
         {availableSlots(activeDay, item, items, weeklyHours).map((option) => <button type="button" className="owner-button" key={option.time} aria-pressed={slot?.day === option.day && slot.time === option.time} onClick={() => setSlot(option)}>{option.time}</button>)}
         {!availableSlots(activeDay, item, items, weeklyHours).length && <p role="status">Ngày này không còn khung giờ phù hợp.</p>}
       </div></section>}
-      <div className="owner-actions justify-between"><p>{slot ? `Đã chọn ${formatSlot(slot)}` : 'Chọn ngày và giờ để tiếp tục.'}</p><button type="button" className="owner-button owner-button-primary" disabled={!slot} onClick={() => setReview(true)}>Kiểm tra thay đổi</button></div>
+      <label className="owner-field">Lý do đổi giờ *<textarea maxLength={200} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Nhập lý do đề xuất đổi lịch hẹn…" required /></label>
+      <div className="owner-actions justify-between"><p>{slot ? `Đã chọn ${formatSlot(slot)}` : 'Chọn ngày và giờ để tiếp tục.'}</p><button type="button" className="owner-button owner-button-primary" disabled={!slot || !reason.trim()} onClick={() => setReview(true)}>Kiểm tra thay đổi</button></div>
     </>}
     {error && <p role="alert" className="owner-error">{error}</p>}
   </BookingDialog>
 }
 
-const cancelReasons = ['Ca bị trùng / kín lịch', 'Đột xuất đóng cửa / nhân sự bận', 'Khách yêu cầu hủy', 'Lý do khác']
+const cancelReasons = ['Khách hàng không tới', 'Ca bị trùng / kín lịch', 'Đột xuất đóng cửa / nhân sự bận', 'Khách yêu cầu hủy', 'Lý do khác']
 
 export function AppointmentDialog({ mode, item, items, close, apply, error, editRecord, busy, weeklyHours }: {
   mode: BookingMode; item: ShopAppointment; items: ShopAppointment[]; close: () => void
   apply: (action: AppointmentAction) => void; error: string; editRecord: () => void; busy: boolean; weeklyHours?: DayHours[]
 }) {
+  const [selectedReason, setSelectedReason] = useState('')
   if (mode === 'move') return <FreeSlotPicker item={item} items={items} close={close} apply={apply} error={error} busy={busy} weeklyHours={weeklyHours} />
   const canFinish = hasFinalRecord(item)
   const rejecting = mode === 'cancel' && item.status === 'Chờ xác nhận'
@@ -137,61 +146,16 @@ export function AppointmentDialog({ mode, item, items, close, apply, error, edit
       } })
     }}>
       {mode === 'cancel' ? <>
-        <fieldset className="owner-stack"><legend className="mb-2 font-bold">Lý do {rejecting ? 'từ chối' : 'hủy'}</legend>{cancelReasons.map((reason) => <label className="owner-person" key={reason}><input className="accent-amber" type="radio" name="reason" value={reason} required />{reason}</label>)}</fieldset>
-        <label className="owner-field">Thông tin gửi đến khách hàng<textarea name="message" maxLength={600} /></label>
+        <fieldset className="owner-stack"><legend className="mb-2 font-bold">Lý do {rejecting ? 'từ chối' : 'hủy'}</legend>{cancelReasons.map((reason) => <label className="owner-person" key={reason}><input className="accent-amber" type="radio" name="reason" value={reason} checked={selectedReason === reason} onChange={() => setSelectedReason(reason)} required />{reason}</label>)}</fieldset>
+        <label className="owner-field">Thông tin gửi đến khách hàng{selectedReason === 'Lý do khác' && ' *'}<textarea name="message" maxLength={600} required={selectedReason === 'Lý do khác'} placeholder={selectedReason === 'Lý do khác' ? 'Nhập lý do cụ thể…' : 'Ghi chú thêm cho khách hàng (không bắt buộc)'} /></label>
         {(rejecting || item.status === 'Đã xác nhận') && <FormSelect id="owner-booking-suggestion" name="suggestion" label="Khung giờ đề xuất" className="owner-booking-field" required={false} options={[{ value: '', label: 'Chọn khung giờ nếu cần' }, ...suggested.map((slot) => {
           const label = formatSlot(slot)
           return { value: label, label }
         })]} />}
       </> : mode === 'finish' ? <section className="owner-card owner-stack"><h2>Kiểm tra hồ sơ trước khi hoàn tất</h2><p>{canFinish ? 'Hồ sơ đã có kết quả và sẵn sàng hoàn tất.' : 'Cần lưu kết quả chăm sóc hoặc khám trước khi hoàn tất.'}</p>{!canFinish && <button type="button" className="owner-button" onClick={editRecord}>Cập nhật hồ sơ</button>}</section> :
-        <p>{mode === 'confirm' ? 'Xác nhận yêu cầu và đưa lịch hẹn vào danh sách đã xác nhận.' : 'Chuyển lịch hẹn sang đang thực hiện để có thể cập nhật hồ sơ.'}</p>}
+        <p>{mode === 'confirm' ? 'Xác nhận yêu cầu và đưa lịch hẹn vào danh sách đã xác nhận.' : mode === 'receive' ? 'Ghi nhận cửa hàng đã tiếp nhận thú cưng trước khi bắt đầu dịch vụ.' : mode === 'complete_return' ? 'Xác nhận đã bàn giao thú cưng lại cho khách hàng sau khi hoàn tất.' : 'Chuyển lịch hẹn sang đang thực hiện để có thể cập nhật hồ sơ.'}</p>}
       {error && <p role="alert" className="owner-error">{error}</p>}
       <div className="owner-actions justify-end"><button type="button" className="owner-button" onClick={close}>Quay lại</button><button type="submit" className={mode === 'cancel' ? 'owner-button owner-button-danger' : 'owner-button owner-button-primary'} disabled={busy || (mode === 'finish' && !canFinish)}>{mode === 'cancel' ? `Xác nhận ${rejecting ? 'từ chối' : 'hủy'}` : title}</button></div>
-    </form>
-  </BookingDialog>
-}
-
-export function CreateOwnerAppointmentDialog({ close, onCreated }: { close: () => void; onCreated: (id: string) => void }) {
-  const services = readShopServices().filter(({ active }) => active)
-  const [error, setError] = useState('')
-  const [serviceId, setServiceId] = useState(services[0]?.id ?? '')
-  const [day, setDay] = useState(currentDay)
-  const [time, setTime] = useState('')
-  const service = services.find(({ id }) => id === serviceId)
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!service) { setError('Hãy bật ít nhất một dịch vụ trước khi tạo lịch.'); return }
-    const fields = new FormData(event.currentTarget)
-    const field = (name: string) => String(fields.get(name) ?? '').trim()
-    if (!field('customer') || !field('pet')) { setError('Nhập tên khách hàng và thú cưng.'); return }
-    if (!time) { setError('Chọn giờ hẹn.'); return }
-    try {
-      const id = createOwnerAppointment({
-        customer: field('customer'), pet: field('pet'), phone: field('phone'), notes: field('notes'),
-        service: service.name, price: service.price ?? undefined,
-      }, { day, time })
-      onCreated(id)
-    } catch (issue) {
-      setError(issue instanceof Error ? issue.message : 'Không thể tạo lịch hẹn.')
-    }
-  }
-
-  return <BookingDialog title="Tạo lịch hẹn" close={close}>
-    <form className="owner-stack" onSubmit={submit}>
-      <div className="owner-form-grid"><label className="owner-field">Khách hàng<input name="customer" required maxLength={100} /></label><label className="owner-field">Số điện thoại<input type="tel" name="phone" maxLength={24} /></label></div>
-      <label className="owner-field">Thú cưng<input name="pet" required maxLength={100} /></label>
-      {services.length ? <FormSelect id="owner-booking-service" name="service" label="Dịch vụ" value={serviceId} onChange={setServiceId} className="owner-booking-field" options={services.map((item) => ({
-        value: item.id,
-        label: `${item.name} · ${item.duration}${item.price != null ? ` · ${money.format(item.price)}đ` : ''}`,
-      }))} /> : <p className="owner-muted">Hãy bật ít nhất một dịch vụ trước khi tạo lịch.</p>}
-      <div className="owner-form-grid">
-        <div className="owner-field"><span>Ngày hẹn</span><ShopBookingDayPicker value={day} today={currentDay()} minimum={currentDay()} onChange={setDay} fieldClassName="owner-booking-field" /></div>
-        <ShopBookingTimePicker value={time} onChange={setTime} className="owner-booking-field" />
-      </div>
-      <label className="owner-field">Ghi chú của khách<textarea name="notes" maxLength={600} /></label>
-      {error && <p className="owner-error" role="alert">{error}</p>}
-      <div className="owner-actions justify-end"><button type="button" className="owner-button" onClick={close}>Bỏ qua</button><button className="owner-button owner-button-primary" type="submit" disabled={!service}>Lưu lịch hẹn</button></div>
     </form>
   </BookingDialog>
 }

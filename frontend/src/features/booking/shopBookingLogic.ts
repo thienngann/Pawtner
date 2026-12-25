@@ -4,16 +4,26 @@ import { normalizeSearch } from '../../shared/utils/normalizeSearch'
 export const canEditShopRecord = (item: Pick<ShopAppointment, 'status'>) => item.status === 'Đang thực hiện'
 export const isHealthAppointment = (item: ShopAppointment) => item.medical ?? /kham|tiem|suc khoe/.test(normalizeSearch(item.service))
 
-export const shopStatuses: ShopAppointment['status'][] = ['Chờ xác nhận', 'Đã xác nhận', 'Đang thực hiện', 'Hoàn thành', 'Đã hủy']
-export type BookingAction = 'confirm' | 'start' | 'finish' | 'change' | 'cancel'
+export const shopStatuses: ShopAppointment['status'][] = [
+  'Chờ xác nhận', 'Đã xác nhận', 'Đã tiếp nhận', 'Đang thực hiện',
+  'Hoàn thành', 'Đã trả thú cưng', 'Đã hủy', 'Đã hết hạn', 'Vắng mặt',
+]
+export type BookingAction = 'confirm' | 'receive' | 'start' | 'finish' | 'complete_return' | 'change' | 'cancel'
 type BookingActionOption = { type: BookingAction; label: string }
 export function getShopBookingActions(status: ShopAppointment['status']): { primary?: BookingActionOption; secondary: BookingActionOption[] } {
   const cancel: BookingActionOption = { type: 'cancel', label: 'Hủy lịch' }
   const change: BookingActionOption = { type: 'change', label: 'Đổi lịch' }
   if (status === 'Chờ xác nhận') return { primary: { type: 'confirm', label: 'Xác nhận' }, secondary: [change, cancel] }
-  if (status === 'Đã xác nhận') return { primary: { type: 'start', label: 'Bắt đầu' }, secondary: [change, cancel] }
+  if (status === 'Đã xác nhận') return { primary: { type: 'receive', label: 'Tiếp nhận' }, secondary: [change, cancel] }
+  if (status === 'Đã tiếp nhận') return { primary: { type: 'start', label: 'Bắt đầu' }, secondary: [change, cancel] }
   if (status === 'Đang thực hiện') return { primary: { type: 'finish', label: 'Hoàn tất' }, secondary: [cancel] }
+  if (status === 'Hoàn thành') return { primary: { type: 'complete_return', label: 'Đã trả thú cưng' }, secondary: [] }
   return { secondary: [] }
+}
+// Mirrors the server rule: a service can only start within 30 minutes before the appointment time (Vietnam time).
+export const canStartAppointment = (item: Pick<ShopAppointment, 'date'>, now = Date.now()) => {
+  const { date, time } = dateParts(item)
+  return now >= Date.parse(`${isoDate(date)}T${time}:00+07:00`) - 30 * 60 * 1000
 }
 export const statusLabel = (status: ShopAppointment['status']) => status === 'Hoàn thành' ? 'Đã hoàn thành' : status
 export const formatMoney = (price?: number) => price === undefined ? 'Theo chỉ định' : `${new Intl.NumberFormat('vi-VN').format(price)}đ`
@@ -38,28 +48,43 @@ export function sortAppointments(items: ShopAppointment[]) {
     || `${isoDate(dateParts(a).date)} ${dateParts(a).time}`.localeCompare(`${isoDate(dateParts(b).date)} ${dateParts(b).time}`)
     || a.id.localeCompare(b.id))
 }
-export type ShopBookingFilter = 'Sắp tới' | 'Chờ xác nhận' | 'Đang thực hiện' | 'Tất cả' | 'Đã hoàn thành' | 'Đã hủy' | 'Lịch sử'
+export type ShopBookingFilter =
+  | 'Sắp tới'
+  | 'Chờ xác nhận'
+  | 'Đã tiếp nhận'
+  | 'Đang thực hiện'
+  | 'Tất cả'
+  | 'Đã hoàn thành'
+  | 'Đã trả thú cưng'
+  | 'Đã hủy'
+  | 'Đã hết hạn'
+  | 'Vắng mặt'
+  | 'Lịch sử'
 export function matchesShopBookingFilter(item: ShopAppointment, filter: ShopBookingFilter) {
   if (filter === 'Tất cả') return true
-  if (filter === 'Lịch sử') return item.status === 'Hoàn thành' || item.status === 'Đã hủy'
-  if (filter === 'Đã hoàn thành') return item.status === 'Hoàn thành'
-  if (filter === 'Sắp tới') return item.status === 'Chờ xác nhận' || item.status === 'Đã xác nhận'
+  if (filter === 'Lịch sử') return ['Hoàn thành', 'Đã trả thú cưng', 'Đã hủy', 'Đã hết hạn', 'Vắng mặt'].includes(item.status)
+  if (filter === 'Đã hoàn thành') return item.status === 'Hoàn thành' || item.status === 'Đã trả thú cưng'
+  if (filter === 'Sắp tới') return ['Chờ xác nhận', 'Đã xác nhận', 'Đã tiếp nhận'].includes(item.status)
   return item.status === filter
 }
 const searchableText = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().replace(/\s+/g, ' ').trim()
-export function filterShopBookings(items: ShopAppointment[], day: string, filter: ShopBookingFilter, query = '') {
+export function filterShopBookings(items: ShopAppointment[], day: string | undefined, filter: ShopBookingFilter, query = '') {
   const terms = searchableText(query).split(' ').filter(Boolean)
   return items.filter(item => {
-    if (isoDate(dateParts(item).date) !== day || !matchesShopBookingFilter(item, filter)) return false
+    if ((day && isoDate(dateParts(item).date) !== day) || !matchesShopBookingFilter(item, filter)) return false
     const text = searchableText([item.id, item.reference, item.customer, item.pet, item.service, item.phone, item.phone?.replace(/\s+/g, '')].filter(Boolean).join(' '))
     return terms.every(term => text.includes(term))
-  }).sort((a, b) => timeMinutes(dateParts(a).time) - timeMinutes(dateParts(b).time) || a.id.localeCompare(b.id))
+  }).sort((a, b) => (day ? 0 : isoDate(dateParts(a).date).localeCompare(isoDate(dateParts(b).date)))
+    || timeMinutes(dateParts(a).time) - timeMinutes(dateParts(b).time)
+    || a.id.localeCompare(b.id))
 }
 export function canTransition(current: ShopAppointment['status'], next: ShopAppointment['status']) {
   return (current === 'Chờ xác nhận' && next === 'Đã xác nhận')
-    || (current === 'Đã xác nhận' && next === 'Đang thực hiện')
+    || (current === 'Đã xác nhận' && next === 'Đã tiếp nhận')
+    || (current === 'Đã tiếp nhận' && next === 'Đang thực hiện')
     || (current === 'Đang thực hiện' && next === 'Hoàn thành')
-    || (next === 'Đã hủy' && !['Hoàn thành', 'Đã hủy'].includes(current))
+    || (current === 'Hoàn thành' && next === 'Đã trả thú cưng')
+    || (next === 'Đã hủy' && !['Hoàn thành', 'Đã trả thú cưng', 'Đã hủy'].includes(current))
 }
 export function vaccineMissingFields(fields: Record<string, string>) {
   if (fields.vaccineStatus !== 'Đã tiêm') return []
@@ -67,11 +92,19 @@ export function vaccineMissingFields(fields: Record<string, string>) {
     .filter(([key]) => !fields[key]?.trim()).map(([, label]) => label)
 }
 // Availability is calculated from the local demo schedule, with one appointment per slot.
+const activeStatuses = new Set<ShopAppointment['status']>(['Chờ xác nhận', 'Đã xác nhận', 'Đã tiếp nhận', 'Đang thực hiện'])
 export function availableSlots(day: string, duration: number, items: ShopAppointment[], excludedId: string, opensAt = '08:00', closesAt = '19:00') {
-  const busy = items.filter(item => item.id !== excludedId && item.status !== 'Đã hủy' && isoDate(dateParts(item).date) === day)
+  const busy = items.filter(item => item.id !== excludedId && activeStatuses.has(item.status) && isoDate(dateParts(item).date) === day)
   const slots: string[] = []
-  for (let start = timeMinutes(opensAt); start + duration <= timeMinutes(closesAt); start += 30) {
-    if (busy.every(item => start + duration <= timeMinutes(dateParts(item).time) || start >= timeMinutes(endTime(item)))) slots.push(minutesTime(start))
+  const now = Date.now()
+  const openMin = timeMinutes(opensAt)
+  let closeMin = timeMinutes(closesAt)
+  if (closeMin <= openMin) closeMin += 24 * 60
+  for (let start = Math.ceil(openMin / 30) * 30; start + duration <= closeMin; start += 30) {
+    if (start >= 24 * 60) break
+    const time = minutesTime(start)
+    if (Date.parse(`${day}T${time}:00+07:00`) <= now) continue
+    if (busy.every(item => start + duration <= timeMinutes(dateParts(item).time) || start >= timeMinutes(endTime(item)))) slots.push(time)
   }
   return slots
 }

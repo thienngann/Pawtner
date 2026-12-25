@@ -57,3 +57,22 @@ export function notificationPath(url: string | null) {
     return null
   }
 }
+
+export function bookingAppointmentId(data: unknown): string | undefined {
+  if (!data || typeof data !== 'object') return undefined
+  const id = (data as { appointmentId?: unknown }).appointmentId
+  return typeof id === 'string' && id ? id : undefined
+}
+
+export function bookingEventType(data: unknown): string | undefined {
+  if (!data || typeof data !== 'object') return undefined
+  const eventType = (data as { eventType?: unknown }).eventType
+  return typeof eventType === 'string' ? eventType : undefined
+}
+
+export function notificationTargetPath(item: Pick<NotificationItem, 'url' | 'data'>): string | null {
+  const direct = notificationPath(item.url)
+  if (direct) return direct
+  const appointmentId = bookingAppointmentId(item.data)
+  return appointmentId ? `/booking?appointment=${encodeURIComponent(appointmentId)}` : null
+}

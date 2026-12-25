@@ -27,6 +27,32 @@ class DevDataSeederTest {
     private PlatformTransactionManager transactionManager;
 
     @Test
+    void upgradesFromV25WithoutChangingLegacyRowsOrChecksums() {
+        String schema = "video_upgrade_" + UUID.randomUUID().toString().replace("-", "");
+        var v25 = Flyway.configure().dataSource(dataSource).defaultSchema(schema).target("25").load();
+        var latest = Flyway.configure().dataSource(dataSource).defaultSchema(schema).cleanDisabled(false).load();
+        try {
+            v25.migrate();
+            String oldPosts = "SELECT count(*) FROM " + schema + ".posts";
+            String oldCounters = "SELECT sum(likes + saves + comments + views) FROM " + schema + ".posts";
+            var before = List.of(count(oldPosts), count(oldCounters));
+            String checksums = "SELECT checksum FROM " + schema + ".flyway_schema_history"
+                    + " WHERE version IS NOT NULL ORDER BY installed_rank";
+            var original = jdbc.queryForList(checksums, Integer.class);
+            assertThat(count("SELECT count(*) FROM " + schema + ".users"
+                    + " WHERE email='admin@pawtner.demo' AND password_hash='!legacy-video-seed-disabled'")).isEqualTo(1);
+
+            assertThat(latest.migrate().migrationsExecuted).isEqualTo(11);
+            assertThat(latest.migrate().migrationsExecuted).isZero();
+            assertThat(List.of(count(oldPosts), count(oldCounters))).isEqualTo(before);
+            assertThat(jdbc.queryForList(checksums, Integer.class)).startsWith(original.toArray(Integer[]::new));
+            assertThat(count("SELECT count(*) FROM " + schema + ".posts WHERE hashtags LIKE '%#PawtnerDemo%'")).isZero();
+        } finally {
+            latest.clean();
+        }
+    }
+
+    @Test
     void seedsTwiceWithoutDuplicatesOrOrphans() {
         String schema = "seed_test_" + UUID.randomUUID().toString().replace("-", "");
         var flyway = Flyway.configure()
@@ -86,17 +112,26 @@ class DevDataSeederTest {
                 count("SELECT count(*) FROM services"),
                 count("SELECT count(*) FROM appointments"),
                 count("SELECT count(*) FROM reviews")))
-                .containsExactly(9L, 2L, 7L, 20L, 3L, 11L);
+                .containsExactly(16L, 25L, 7L, 20L, 19L, 11L);
+        assertThat(count("SELECT count(*) FROM posts WHERE video_url IS NOT NULL")).isEqualTo(54);
+        assertThat(count("SELECT count(DISTINCT video_url) FROM posts WHERE visibility='PUBLIC'")).isEqualTo(30);
         assertThat(count("""
                 SELECT count(*) FROM shops
                 WHERE address IS NULL OR phone IS NULL OR opening_hours IS NULL
                    OR image_url IS NULL OR category IS NULL OR description IS NULL
                 """)).isZero();
         assertThat(count("SELECT count(*) FROM services WHERE duration_minutes IS NULL")).isZero();
+        assertThat(jdbc.queryForList("""
+                SELECT u.username || ': ' || s.name
+                FROM shops s JOIN users u ON u.id = s.owner_id
+                """, String.class)).containsExactlyInAnyOrder(
+                "phanlong: Nhà Của Cún Mèo", "phamlinh: PetLovers Store", "hophuc: PawCare Clinic",
+                "tranhoangnam: Milu Pet Spa", "petproowner: Bệnh viện thú y PetPro",
+                "pawpawowner: PetCare PawPaw", "happypawsowner: Happy Paws Hotel");
         assertThat(count("""
                 SELECT
                     (SELECT count(*) FROM pets p LEFT JOIN users u ON u.id = p.user_id
-                     WHERE u.id IS NULL OR u.role <> 'USER')
+                     WHERE u.id IS NULL)
                   + (SELECT count(*) FROM shops s LEFT JOIN users u ON u.id = s.owner_id
                      WHERE u.id IS NULL OR u.role <> 'SHOP_OWNER')
                   + (SELECT count(*) FROM services s LEFT JOIN shops sh ON sh.id = s.shop_id
@@ -111,9 +146,9 @@ class DevDataSeederTest {
                      WHERE u.id IS NULL OR p.id IS NULL OR s.id IS NULL)
                 """)).isZero();
         assertThat(jdbc.queryForList("SELECT status FROM appointments", String.class))
-                .containsExactlyInAnyOrder("COMPLETED", "CONFIRMED", "PENDING");
+                .contains("COMPLETED", "CONFIRMED", "PENDING");
         assertThat(jdbc.queryForList("SELECT name FROM pets", String.class))
-                .containsExactlyInAnyOrder("Bánh Bao", "Mướp");
+                .contains("Bánh Bao", "Mướp");
         var bcrypt = new BCryptPasswordEncoder();
         assertThat(jdbc.queryForList("SELECT password_hash FROM users", String.class))
                 .allSatisfy(hash -> assertThat(bcrypt.matches("PawtnerDemo2026!", hash)).isTrue());

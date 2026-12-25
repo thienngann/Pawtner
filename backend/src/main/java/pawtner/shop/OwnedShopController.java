@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -28,6 +29,19 @@ class OwnedShopController {
             @RequestPart @Valid OwnedShopService.Edit edit, @RequestPart(required = false) MultipartFile license,
             @RequestPart(required = false) List<MultipartFile> photos) {
         return shops.save(viewer.required(request), id, edit, license == null ? null : ShopMedia.read(license, true), ShopMedia.photos(photos));
+    }
+
+    @PostMapping("/api/owner/shops/{id}/closures")
+    @ResponseStatus(HttpStatus.CREATED)
+    OwnedShopService.Closure addClosure(HttpServletRequest request, @PathVariable UUID id,
+            @RequestBody @Valid OwnedShopService.ClosureRequest body) {
+        return shops.addClosure(viewer.required(request), id, body);
+    }
+
+    @DeleteMapping("/api/owner/shops/{id}/closures/{closureId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void deleteClosure(HttpServletRequest request, @PathVariable UUID id, @PathVariable UUID closureId) {
+        shops.deleteClosure(viewer.required(request), id, closureId);
     }
 
     @GetMapping("/api/admin/shop-update-requests")

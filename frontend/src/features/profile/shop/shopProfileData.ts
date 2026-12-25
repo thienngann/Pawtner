@@ -21,7 +21,6 @@ export const shopAccountId = accountId(bookingShops.petlovers.name)
 export const shopProfile = { name: 'PetLover Shop', initials: 'PL', image: shopPhoto, isShop: true, email: 'petlovershop123@gmail.com' }
 export const shopPlace = places.find(({ id }) => id === 'petlovers')!
 export const shopVideos = profileVideos
-export const savedShopVideos = publicProfileVideos.slice(0, 6)
 export const likedShopVideos = publicProfileVideos.slice(3)
 
 export const shopInformation = {

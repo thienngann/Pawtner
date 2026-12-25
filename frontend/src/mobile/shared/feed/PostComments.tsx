@@ -11,10 +11,10 @@ import VideoOptions from './VideoOptions'
 import {
   addPostCommentApi,
   fetchPostCommentsApi,
-  formatCreatedAt,
   resolveUserEmail,
   toggleCommentLikeApi,
 } from '../../../features/feed/feedData'
+import { RelativeTime } from '../../../features/feed/RelativeTime'
 import { initialsFromName } from '../../../features/profile/socialApi'
 import closeIcon from '../../../assets/desktop-home/comments-close.svg'
 import optionsIcon from '../../../assets/desktop-home/comments-options.svg'
@@ -39,14 +39,22 @@ export type Comment = {
   createdAt?: string
 }
 
-function CommentRow({ comment, desktop, onLike, onReply, onOptions }: {
+function CommentRow({ comment, desktop, highlighted = false, onLike, onReply, onOptions }: {
   comment: Comment
   desktop: boolean
+  highlighted?: boolean
   onLike: () => void
   onReply: () => void
   onOptions: (anchor?: DOMRect) => void
 }) {
   const hold = useRef<{ timer: number; x: number; y: number } | null>(null)
+  const rowRef = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    if (highlighted && rowRef.current) {
+      rowRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
+  }, [highlighted])
 
   function cancelHold() {
     if (hold.current) window.clearTimeout(hold.current.timer)
@@ -63,7 +71,11 @@ function CommentRow({ comment, desktop, onLike, onReply, onOptions }: {
     : undefined
 
   return (
-    <article className="relative flex items-start gap-3">
+    <article
+      ref={rowRef}
+      data-comment-id={comment.id}
+      className={`relative flex items-start gap-3 ${highlighted ? 'rounded-xl bg-auth-cream/70 p-2 -mx-2 ring-2 ring-amber' : ''}`}
+    >
       <Link to={authorPath} aria-label={`Xem hồ sơ ${comment.author}`} className="shrink-0 rounded-full focus-visible:outline-amber">
         {comment.avatar
           ? <img src={comment.avatar} alt="" className="size-[35px] rounded-full object-cover" />
@@ -78,7 +90,7 @@ function CommentRow({ comment, desktop, onLike, onReply, onOptions }: {
               <Link to={parentPath} className="hover:underline focus-visible:outline-amber">{comment.parentAuthor}</Link>
             </>
           )}
-          <span className="text-xs font-normal text-neutral-500">· {formatCreatedAt(comment.createdAt)}</span>
+          <span className="text-xs font-normal text-neutral-500">· <RelativeTime value={comment.createdAt} /></span>
         </div>
         <button
           type="button"
@@ -129,17 +141,21 @@ function CommentRow({ comment, desktop, onLike, onReply, onOptions }: {
 export default function PostComments({
   postId,
   comments,
+  highlightCommentId,
   onAdd,
   onLike,
   onHide,
   desktop = false,
   onClose,
   embedded = false,
+  requireSavedComment = false,
 }: {
   postId?: string
   comments: Comment[]
+  highlightCommentId?: string
   desktop?: boolean
   embedded?: boolean
+  requireSavedComment?: boolean
   onClose?: () => void
   onAdd: (text: string, parent?: Comment) => void
   onLike: (id: string) => void
@@ -152,16 +168,20 @@ export default function PostComments({
   const [expanded, setExpanded] = useState<string[]>([])
   const [optionsState, setOptionsState] = useState<{ id: string; anchor?: DOMRect }>()
   const [apiComments, setApiComments] = useState<Comment[] | null>(null)
-  const [submitting, setSubmitting] = useState(false)
-  const inputRef = useRef<HTMLInputElement>(null)
-
-  useEffect(() => {
-    let cancelled = false
+  const [previousPostId, setPreviousPostId] = useState(targetPostId)
+  if (previousPostId !== targetPostId) {
+    setPreviousPostId(targetPostId)
     setApiComments(null)
     setReplying(undefined)
     setExpanded([])
     setOptionsState(undefined)
+  }
+  const [submitting, setSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState(false)
+  const inputRef = useRef<HTMLInputElement>(null)
 
+  useEffect(() => {
+    let cancelled = false
     fetchPostCommentsApi(targetPostId, resolveUserEmail()).then((items) => {
       if (cancelled || !items) return
       setApiComments(
@@ -193,6 +213,10 @@ export default function PostComments({
   const visibleCount = String(visible.length).padStart(2, '0')
   const visibleIds = new Set(visible.map(({ id }) => id))
   const threads = visible.filter(({ threadId }) => !threadId || !visibleIds.has(threadId))
+  const highlightedTarget = highlightCommentId
+    ? visible.find((comment) => comment.id === highlightCommentId)
+    : undefined
+  const autoExpandedThreadId = highlightedTarget?.threadId
 
   function handleLocalLike(id: string) {
     setApiComments((prev) =>
@@ -233,6 +257,7 @@ export default function PostComments({
       <CommentRow
         comment={comment}
         desktop={desktop}
+        highlighted={Boolean(highlightCommentId && comment.id === highlightCommentId)}
         onLike={() => handleLocalLike(comment.id)}
         onOptions={(anchor) => setOptionsState({ id: comment.id, anchor })}
         onReply={() => {
@@ -277,7 +302,7 @@ export default function PostComments({
         )}
         {threads.map((comment) => {
           const replies = visible.filter(({ threadId }) => threadId === comment.id)
-          const open = expanded.includes(comment.id)
+          const open = expanded.includes(comment.id) || autoExpandedThreadId === comment.id
           return (
             <div key={comment.id}>
               {renderRow(comment)}
@@ -303,6 +328,7 @@ export default function PostComments({
         event.preventDefault()
         const message = draft.trim()
         if (!message || submitting) return
+        setSubmitError(false)
         setSubmitting(true)
         const currentParent = replying
         const nextThreadId = currentParent
@@ -321,6 +347,10 @@ export default function PostComments({
             },
             resolveUserEmail(),
           )
+          if (!created && requireSavedComment) {
+            setSubmitError(true)
+            return
+          }
           if (created) {
             setApiComments((prev) => {
               const base = prev ?? []
@@ -358,6 +388,7 @@ export default function PostComments({
           setSubmitting(false)
         }
       }} className="shrink-0 border-t border-auth-line py-2">
+        {submitError && <p role="alert" className="mb-1 text-xs">Không gửi được bình luận. Vui lòng thử lại.</p>}
         {replying && (
           <div className="mb-1 flex items-center justify-between gap-2 text-xs">
             <span>Đang trả lời {replying.author}</span>
@@ -379,7 +410,14 @@ export default function PostComments({
 
       {optionsState && selectedComment && (
         <VideoOptions
-          target={{ ...selectedComment, id: `home-comment:${selectedComment.id}`, kind: 'comment' }}
+          target={{
+            ...selectedComment,
+            id: `home-comment:${selectedComment.id}`,
+            commentId: selectedComment.id,
+            postId: targetPostId,
+            avatar: selectedComment.avatar ?? undefined,
+            kind: 'comment',
+          }}
           desktop={desktop}
           anchor={optionsState.anchor}
           onClose={() => setOptionsState(undefined)}

@@ -25,6 +25,15 @@ export type ImportantFields = {
 }
 export type ShopHours = { opensAt: string; closesAt: string }
 export type DayHours = ShopHours & { isoDay: number }
+export type ShopClosureItem = {
+  id: string
+  mode: 'days' | 'from-now'
+  startDate: string | null
+  endDate: string | null
+  startAt: string
+  endAt: string
+  reason: string | null
+}
 export type ShopRegistrationDetails = ImportantFields & Coordinates & ShopHours & {
   phone: string
   description?: string
@@ -60,6 +69,7 @@ export type ShopUpdate = {
 export type OwnedShop = {
   shop: ImportantFields & {
     id: string
+    username: string
     phone: string | null
     description: string | null
     email: string | null
@@ -72,6 +82,7 @@ export type OwnedShop = {
   photos: ShopAttachment[]
   license: ShopAttachment | null
   history: ShopUpdate[]
+  closures?: ShopClosureItem[]
 }
 
 export async function shopRequest<T>(path: string, init?: RequestInit): Promise<T> {
@@ -133,4 +144,8 @@ export function reviewShopRequest(type: 'REGISTRATION' | 'UPDATE', id: string, s
 
 export function submitShopRegistration(details: ShopRegistrationDetails, license: File, photos: File[]) {
   return shopRequest<ShopRegistration>('/shop-applications', { method: 'POST', body: attachmentBody('details', details, license, photos) })
+}
+
+export function updatePendingShopRegistration(details: ShopRegistrationDetails, license: File | undefined, photos: File[]) {
+  return shopRequest<ShopRegistration>('/shop-applications/pending', { method: 'PUT', body: attachmentBody('details', details, license, photos) })
 }

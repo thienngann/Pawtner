@@ -1,22 +1,29 @@
+import { usePostSaves } from '../../../features/feed/usePostSaves'
 import { useFeedPlayback } from '../../../features/feed/useFeedPlayback'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { VideoLoadingOverlay } from '../../../features/feed/VideoLoadingOverlay'
+import { DoubleTapHeartOverlay } from '../../../features/feed/DoubleTapHeartOverlay'
+import { useDoubleTapLike } from '../../../features/feed/useDoubleTapLike'
 import type { ReactNode, WheelEvent } from 'react'
 import { Bookmark, Check, ChevronLeft, Heart, MapPin, MessageSquare, Play, Plus, Send, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { accountProfile } from '../../../features/profile/user/profileData'
+import FormSelect from '../../../shared/forms/FormSelect'
 import { useAuthorFriendState } from '../../../features/profile/useAuthorFriendState'
+import { visibilityLabels, type Visibility } from '../../../features/profile/socialApi'
 import { petCarePawPawId } from '../../../features/places/mapPlaces'
 import { readPreference } from '../../../features/settings/accountPreferences'
 import { signedInEmail } from '../../../features/moderation/session'
 import { contentHidden, demoPost } from '../../../features/moderation/moderation'
 import {
-  formatCreatedAt,
+  deletePostApi,
   formatTime,
+  postAuthorProfilePath,
   resolveUserEmail,
   sharePostApi,
   togglePostLikeApi,
-  togglePostSaveApi,
+  updatePostApi,
 } from '../../../features/feed/feedData'
+import { RelativeTime } from '../../../features/feed/RelativeTime'
 import type { DesktopFeedItem } from '../../../features/feed/feedData'
 import PostComments from './PostComments'
 import type { Comment } from './PostComments'
@@ -31,6 +38,8 @@ import pauseIcon from '../../../assets/desktop-home/pause.svg'
 import '../../../desktop/user/desktopHome.css'
 
 const actionClass = 'flex min-h-10 min-w-10 flex-col items-center justify-center gap-0.5 text-xs font-semibold'
+const visibilityOptions = Object.entries(visibilityLabels).map(([value, label]) => ({ value, label }))
+const keepVisibilityOption = { value: '', label: 'Giữ quyền riêng tư hiện tại' }
 
 const initialViewerComments: Comment[] = [
   { id: 'original', author: 'Vitamin Mèo', text: 'ông nội Sú gơ và lục đại yang hồ', likes: 36 },
@@ -56,17 +65,23 @@ export default function PostFeedViewer({
   posts: initialPosts,
   initialIndex = 0,
   desktop = false,
+  highlightCommentId,
+  initialCommentsOpen = false,
   onClose,
 }: {
   posts: DesktopFeedItem[]
   initialIndex?: number
   desktop?: boolean
+  highlightCommentId?: string
+  initialCommentsOpen?: boolean
   onClose: () => void
 }) {
   const [posts, setPosts] = useState<DesktopFeedItem[]>(initialPosts)
-  useEffect(() => {
+  const [previousPosts, setPreviousPosts] = useState(initialPosts)
+  if (previousPosts !== initialPosts) {
+    setPreviousPosts(initialPosts)
     setPosts(initialPosts)
-  }, [initialPosts])
+  }
 
   const safeInitial = Math.min(Math.max(0, initialIndex), Math.max(0, posts.length - 1))
   const [activeIndex, setActiveIndex] = useState(safeInitial)
@@ -79,12 +94,144 @@ export default function PostFeedViewer({
   >({})
   const { isOwnAuthor, isAuthorFriendOrSent, toggleAuthorFriend } = useAuthorFriendState()
   const [commentsByPost, setCommentsByPost] = useState<Record<string, Comment[]>>({})
-  const [commentsOpen, setCommentsOpen] = useState(false)
-  const [shareOpen, setShareOpen] = useState(false)
-  const [optionsAnchor, setOptionsAnchor] = useState<DOMRect | null>(null)
+  const [commentsOpen, setCommentsOpen] = useState(initialCommentsOpen)
+  const [sharePostId, setSharePostId] = useState<string | null>(null)
+  const shareOpen = sharePostId !== null
+  const [options, setOptions] = useState<{ postId: string; anchor?: DOMRect } | null>(null)
+  const optionsPost = options && posts.find((post) => post.id === options.postId)
   const [blockedAuthors, setBlockedAuthors] = useState<string[]>([])
 
+  const postSaves = usePostSaves()
   const [paused, setPaused] = useState(false)
+  const editVisibilityId = useId()
+  const [editingPost, setEditingPost] = useState<DesktopFeedItem | null>(null)
+  const [editCaption, setEditCaption] = useState('')
+  const [editHashtags, setEditHashtags] = useState('')
+  const [editVisibility, setEditVisibility] = useState<Visibility>()
+  const [editBusy, setEditBusy] = useState(false)
+  const [editError, setEditError] = useState('')
+  const [deletingPost, setDeletingPost] = useState<DesktopFeedItem | null>(null)
+  const [deleteBusy, setDeleteBusy] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
+
+  function openEditModal(post: DesktopFeedItem) {
+    setEditingPost(post)
+    setEditCaption(post.caption ?? '')
+    setEditHashtags(post.hashtags ?? '')
+    setEditVisibility(post.visibility)
+    setEditError('')
+  }
+
+  async function handleSaveEdit(event: React.FormEvent) {
+    event.preventDefault()
+    if (!editingPost || editBusy) return
+    setEditBusy(true)
+    setEditError('')
+    const updated = await updatePostApi(
+      editingPost.id,
+      { caption: editCaption.trim(), hashtags: editHashtags.trim(), visibility: editVisibility },
+      email,
+    )
+    setEditBusy(false)
+    if (!updated) {
+      setEditError('Không thể cập nhật bài đăng. Vui lòng thử lại.')
+      return
+    }
+    setPosts((prev) => prev.map((item) => (item.id === updated.id ? { ...item, ...updated } : item)))
+    setEditingPost(null)
+  }
+
+  async function handleConfirmDelete() {
+    if (!deletingPost || deleteBusy) return
+    setDeleteBusy(true)
+    setDeleteError('')
+    const ok = await deletePostApi(deletingPost.id, email)
+    setDeleteBusy(false)
+    if (!ok) {
+      setDeleteError('Không thể xóa bài đăng. Vui lòng thử lại.')
+      return
+    }
+    const remaining = posts.filter((item) => item.id !== deletingPost.id)
+    setDeletingPost(null)
+    if (remaining.length === 0) {
+      onClose()
+      return
+    }
+    setPosts(remaining)
+    setActiveIndex((idx) => Math.min(idx, remaining.length - 1))
+  }
+
+  const ownerModals = (
+    <>
+      {editingPost && (
+        <div role="dialog" aria-modal="true" aria-label="Chỉnh sửa bài đăng" className="fixed inset-0 z-[100] grid place-items-center bg-black/50 p-4">
+          <form onSubmit={(e) => void handleSaveEdit(e)} className="w-full max-w-md rounded-2xl bg-white p-5 text-ink shadow-xl">
+            <h2 className="text-base font-bold">Chỉnh sửa bài đăng</h2>
+            <div className="mt-4 grid gap-3 text-sm">
+              <label className="grid gap-1 font-semibold">
+                Nội dung
+                <textarea
+                  rows={3}
+                  value={editCaption}
+                  onChange={(e) => setEditCaption(e.target.value)}
+                  maxLength={5000}
+                  className="rounded-lg border border-auth-line px-3 py-2 font-normal focus:outline-amber"
+                  placeholder="Nhập nội dung bài đăng..."
+                />
+              </label>
+              <label className="grid gap-1 font-semibold">
+                Hashtag
+                <input
+                  type="text"
+                  value={editHashtags}
+                  onChange={(e) => setEditHashtags(e.target.value)}
+                  maxLength={500}
+                  className="rounded-lg border border-auth-line px-3 py-2 font-normal focus:outline-amber"
+                  placeholder="#Meo #Cho"
+                />
+              </label>
+              <FormSelect
+                id={editVisibilityId}
+                label="Quyền riêng tư"
+                name="visibility"
+                required={false}
+                disabled={editBusy}
+                value={editVisibility ?? ''}
+                onChange={(value) => setEditVisibility(value ? value as Visibility : undefined)}
+                options={editingPost.visibility ? visibilityOptions : [keepVisibilityOption, ...visibilityOptions]}
+              />
+            </div>
+            {editError && <p role="alert" className="mt-3 text-xs text-booking-danger">{editError}</p>}
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" onClick={() => setEditingPost(null)} className="rounded-full border border-auth-line px-4 py-2 text-xs font-bold">
+                Hủy
+              </button>
+              <button type="submit" disabled={editBusy} className="rounded-full bg-amber px-4 py-2 text-xs font-bold text-white disabled:opacity-50">
+                {editBusy ? 'Đang lưu...' : 'Lưu thay đổi'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+      {deletingPost && (
+        <div role="dialog" aria-modal="true" aria-label="Xác nhận xóa bài đăng" className="fixed inset-0 z-[100] grid place-items-center bg-black/50 p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-5 text-ink shadow-xl">
+            <h2 className="text-base font-bold">Xóa bài đăng?</h2>
+            <p className="mt-2 text-sm text-muted">Bài đăng sẽ bị xóa vĩnh viễn và không thể khôi phục.</p>
+            {deleteError && <p role="alert" className="mt-3 text-xs text-booking-danger">{deleteError}</p>}
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" onClick={() => setDeletingPost(null)} className="rounded-full border border-auth-line px-4 py-2 text-xs font-bold">
+                Quay lại
+              </button>
+              <button type="button" disabled={deleteBusy} onClick={() => void handleConfirmDelete()} className="rounded-full bg-red-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">
+                {deleteBusy ? 'Đang xóa...' : 'Xóa bài đăng'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  )
 
   const streamRef = useRef<HTMLDivElement>(null)
   const slideRefs = useRef<(HTMLElement | null)[]>([])
@@ -102,25 +249,28 @@ export default function PostFeedViewer({
     }
   }, [desktop, safeInitial])
 
-  useEffect(() => {
+  const [previousPlaybackKey, setPreviousPlaybackKey] = useState(activeIndex)
+  if (previousPlaybackKey !== activeIndex) {
+    setPreviousPlaybackKey(activeIndex)
     setPaused(false)
-  }, [activeIndex])
+  }
 
-  const { elapsed, duration, progress: videoProgress, seek, videoProps } = useFeedPlayback(
+  const { elapsed, duration, progress: videoProgress, buffering, networkError, offline, retry, seek, videoProps } = useFeedPlayback(
     activePost?.id,
-    Boolean(activePost && !paused && (desktop || !commentsOpen) && !shareOpen && !optionsAnchor
+    Boolean(activePost?.videoSrc && !paused && (desktop || !commentsOpen) && !shareOpen && !optionsPost
+      && !editingPost && !deletingPost
       && !blockedAuthors.includes(activePost.author)),
   )
 
   useEffect(() => {
-    if (!desktop || commentsOpen) return
+    if (desktop || commentsOpen) return
     const container = streamRef.current
     if (!container) return
 
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (entry.isIntersecting) {
+          if (entry.intersectionRatio >= 0.6) {
             const idx = Number((entry.target as HTMLElement).dataset.index)
             if (!Number.isNaN(idx)) setActiveIndex(idx)
           }
@@ -162,6 +312,14 @@ export default function PostFeedViewer({
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
+      if (optionsPost) return
+      if (editingPost || deletingPost) {
+        if (event.key === 'Escape' && !editBusy && !deleteBusy) {
+          setEditingPost(null)
+          setDeletingPost(null)
+        }
+        return
+      }
       const tag = (event.target as HTMLElement)?.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA') return
       if (event.key === 'Escape') {
@@ -180,21 +338,36 @@ export default function PostFeedViewer({
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [desktop, commentsOpen, goNext, goPrev, onClose])
+  }, [desktop, commentsOpen, goNext, goPrev, onClose, optionsPost, editingPost, deletingPost, editBusy, deleteBusy])
+
+  const { hearts, handleVideoTap } = useDoubleTapLike({
+    onSingleTap: () => setPaused((p) => !p),
+    onDoubleTapLike: () => {
+      if (!activePost) return
+      if (!getPostState(activePost.id).liked) {
+        toggleField(activePost.id, 'liked')
+      }
+    },
+  })
 
   if (!activePost) return null
 
   function getPostState(postId: string) {
     const foundPost = posts.find((p) => p.id === postId)
-    return states[postId] ?? {
-      liked: Boolean(foundPost?.liked),
-      saved: Boolean(foundPost?.saved),
-      following: false,
-      expanded: false,
+    return {
+      ...(states[postId] ?? { liked: Boolean(foundPost?.liked), following: false, expanded: false }),
+      saved: foundPost ? postSaves.isSaved(foundPost) : false,
     }
   }
 
   function toggleField(postId: string, field: 'liked' | 'saved' | 'following' | 'expanded') {
+    if (field === 'saved') {
+      void postSaves.toggle(postId).then(result => {
+        if (result) setPosts(posts => posts.map(post => post.id === postId
+          ? { ...post, saves: result.saves, saved: result.saved } : post))
+      })
+      return
+    }
     const current = getPostState(postId)
     const nextValue = !current[field]
     setStates((prev) => ({
@@ -218,36 +391,15 @@ export default function PostFeedViewer({
           setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, likes: res.likes, liked: syncedLiked } : p)))
         }
       })
-    } else if (field === 'saved') {
-      setPosts((prev) =>
-        prev.map((p) =>
-          p.id === postId ? { ...p, saves: Math.max(0, p.saves + (nextValue ? 1 : -1)), saved: nextValue } : p,
-        ),
-      )
-      void togglePostSaveApi(postId, userEmail).then((res) => {
-        if (res && typeof res.saves === 'number') {
-          const syncedSaved = Boolean(res.saved)
-          setStates((prev) => ({
-            ...prev,
-            [postId]: { ...(prev[postId] ?? current), saved: syncedSaved },
-          }))
-          setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, saves: res.saves, saved: syncedSaved } : p)))
-        }
-      })
     }
   }
 
-  function triggerShare() {
-    const targetId = activePost.id
-    setPosts((prev) =>
-      prev.map((p) => (p.id === targetId ? { ...p, shares: p.shares + 1 } : p)),
-    )
+  function recordShare(targetId: string) {
     void sharePostApi(targetId, email || resolveUserEmail()).then((res) => {
       if (res && typeof res.shares === 'number') {
-        setPosts((prev) => prev.map((p) => (p.id === targetId ? { ...p, shares: res.shares } : p)))
+        setPosts((prev) => prev.map((p) => (p.id === targetId ? { ...p, shares: Math.max(p.shares, res.shares) } : p)))
       }
     })
-    setShareOpen(true)
   }
 
   function getComments(postId: string) {
@@ -291,6 +443,41 @@ export default function PostFeedViewer({
   const activeCommentsList = getComments(activePost.id).filter(({ id }) => !contentHidden(`home-comment:${id}`))
   const activeState = getPostState(activePost.id)
   const progressPercent = videoProgress
+  const videoOptions = optionsPost && (
+    <VideoOptions
+      desktop={desktop}
+      anchor={options?.anchor}
+      target={{
+        id: optionsPost.id,
+        kind: 'post',
+        author: optionsPost.author,
+        avatar: optionsPost.avatar,
+        authorId: optionsPost.authorId,
+        authorUsername: optionsPost.authorUsername,
+        email: optionsPost.id === demoPost.id ? demoPost.email : undefined,
+        text: optionsPost.caption,
+        media: optionsPost.media,
+        videoSrc: optionsPost.videoSrc,
+        createdAt: optionsPost.createdAt,
+      }}
+      onClose={() => setOptions(null)}
+      onBlock={() => {
+        setBlockedAuthors((prev) => [...prev, optionsPost.author])
+        setOptions(null)
+      }}
+      ownerActions={isOwnAuthor(optionsPost.authorId) ? {
+        onEdit: () => {
+          setOptions(null)
+          openEditModal(optionsPost)
+        },
+        onDelete: () => {
+          setOptions(null)
+          setDeleteError('')
+          setDeletingPost(optionsPost)
+        },
+      } : undefined}
+    />
+  )
 
   if (desktop) {
     return (
@@ -314,7 +501,7 @@ export default function PostFeedViewer({
             type="button"
             aria-label="Tùy chọn bài đăng"
             aria-haspopup="dialog"
-            onClick={(event) => setOptionsAnchor(event.currentTarget.getBoundingClientRect())}
+            onClick={(event) => setOptions({ postId: activePost.id, anchor: event.currentTarget.getBoundingClientRect() })}
             className="desktop-viewer-circle-btn desktop-viewer-more"
           >
             <img src={moreIcon} alt="" className="w-6" />
@@ -347,11 +534,13 @@ export default function PostFeedViewer({
             <video
               {...videoProps}
               className="desktop-home-media cursor-pointer"
-              src={activePost.videoSrc}
+              src={activePost.videoSrc || undefined}
               poster={activePost.media}
               aria-label={activePost.mediaAlt}
-              onClick={() => setPaused((p) => !p)}
+              onClick={handleVideoTap}
             />
+            <VideoLoadingOverlay buffering={buffering} networkError={networkError} offline={offline} onRetry={retry} />
+            <DoubleTapHeartOverlay hearts={hearts} />
           </div>
 
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/45 to-transparent" />
@@ -400,7 +589,7 @@ export default function PostFeedViewer({
               <div className="flex items-center gap-3">
                 <div className="relative mb-2 shrink-0">
                   <Link
-                    to={accountProfile(activePost.author, activePost.authorUsername || activePost.authorId)}
+                    to={postAuthorProfilePath(activePost)}
                     onClick={onClose}
                     aria-label={`Trang cá nhân của ${activePost.author}`}
                     className="block rounded-full focus-visible:outline-amber"
@@ -422,12 +611,17 @@ export default function PostFeedViewer({
                   )}
                 </div>
                 <Link
-                  to={accountProfile(activePost.author, activePost.authorUsername || activePost.authorId)}
+                  to={postAuthorProfilePath(activePost)}
                   onClick={onClose}
                   className="truncate text-[18px] font-bold text-black hover:text-[#703800]"
                 >
                   {activePost.author}
                 </Link>
+                {activePost.createdAt && (
+                  <span className="shrink-0 text-xs font-medium text-neutral-500">
+                    · <RelativeTime value={activePost.createdAt} />
+                  </span>
+                )}
               </div>
 
               <div className="mt-3 text-[15px] font-medium text-black">
@@ -483,7 +677,7 @@ export default function PostFeedViewer({
                   type="button"
                   aria-label="Chia sẻ"
                   aria-haspopup="dialog"
-                  onClick={triggerShare}
+                  onClick={() => setSharePostId(activePost.id)}
                   className="inline-flex items-center gap-1.5"
                 >
                   <img src={sendIcon} alt="" className="size-5 brightness-0" />
@@ -493,6 +687,7 @@ export default function PostFeedViewer({
                   type="button"
                   aria-label="Lưu bài đăng"
                   aria-pressed={activeState.saved}
+                  disabled={!postSaves.canSave(activePost.id)}
                   onClick={() => toggleField(activePost.id, 'saved')}
                   className="inline-flex items-center gap-1.5"
                 >
@@ -504,10 +699,12 @@ export default function PostFeedViewer({
                 </button>
               </div>
 
+              {postSaves.error && <p role="alert" className="text-sm">{postSaves.error}</p>}
               <PostComments
                 postId={activePost.id}
                 desktop
                 embedded
+                highlightCommentId={highlightCommentId}
                 comments={activeCommentsList}
                 onAdd={addComment}
                 onLike={(id) =>
@@ -537,25 +734,9 @@ export default function PostFeedViewer({
           )}
         </aside>
 
-        {shareOpen && <VideoShare desktop onClose={() => setShareOpen(false)} />}
-        {optionsAnchor && (
-          <VideoOptions
-            desktop
-            anchor={optionsAnchor}
-            target={{
-              ...demoPost,
-              id: activePost.id,
-              author: activePost.author,
-              authorId: activePost.authorId,
-              text: activePost.caption,
-            }}
-            onClose={() => setOptionsAnchor(null)}
-            onBlock={() => {
-              setBlockedAuthors((prev) => [...prev, activePost.author])
-              setOptionsAnchor(null)
-            }}
-          />
-        )}
+        {sharePostId && <VideoShare postId={sharePostId} desktop onClose={() => setSharePostId(null)} onShared={() => recordShare(sharePostId)} />}
+        {videoOptions}
+        {ownerModals}
       </div>
     )
   }
@@ -564,6 +745,7 @@ export default function PostFeedViewer({
     <PostComments
       postId={activePost.id}
       desktop={false}
+      highlightCommentId={highlightCommentId}
       onClose={() => setCommentsOpen(false)}
       comments={activeCommentsList}
       onAdd={addComment}
@@ -596,6 +778,7 @@ export default function PostFeedViewer({
 
   return (
     <div role="dialog" aria-modal="true" aria-label={`Bài đăng của ${activePost.author}`} className="fixed inset-0 z-40 bg-white">
+      {postSaves.error && <p role="alert" className="absolute inset-x-4 top-14 z-30 rounded-field bg-white p-3 text-sm text-cocoa">{postSaves.error}</p>}
       <main className="flex h-dvh w-full flex-col">
         {commentsOpen ? (
           commentsPanel
@@ -612,6 +795,17 @@ export default function PostFeedViewer({
               >
                 <ChevronLeft size={26} />
               </button>
+              {!isBlocked && isOwnAuthor(activePost.authorId) && (
+                <button
+                  type="button"
+                  aria-label="Tùy chọn bài đăng"
+                  aria-haspopup="dialog"
+                  onClick={() => setOptions({ postId: activePost.id })}
+                  className="pointer-events-auto grid size-9 place-items-center rounded-full bg-black/25 text-white"
+                >
+                  <img src={moreIcon} alt="" className="w-6" />
+                </button>
+              )}
             </header>
 
             <div
@@ -659,7 +853,17 @@ export default function PostFeedViewer({
                     className="grid h-full w-full snap-start snap-always overflow-hidden bg-black text-white"
                   >
                     {isCurrent ? (
-                      <video {...videoProps} src={post.videoSrc} poster={post.media} aria-label={post.mediaAlt} className="col-start-1 row-start-1 h-0 min-h-full w-full bg-black object-contain" />
+                      <>
+                        <video {...videoProps} src={post.videoSrc || undefined} poster={post.media} aria-label={post.mediaAlt} className="col-start-1 row-start-1 h-0 min-h-full w-full bg-black object-contain" />
+                        <VideoLoadingOverlay
+                          buffering={buffering}
+                          networkError={networkError}
+                          offline={offline}
+                          onRetry={retry}
+                          className="pointer-events-none col-start-1 row-start-1 z-20 grid place-items-center"
+                        />
+                        <DoubleTapHeartOverlay hearts={hearts} />
+                      </>
                     ) : (
                       <img src={post.media} alt={post.mediaAlt} className="col-start-1 row-start-1 h-0 min-h-full w-full bg-black object-contain" />
                     )}
@@ -680,7 +884,7 @@ export default function PostFeedViewer({
                             hold.current = null
                             didLongPress.current = true
                             setActiveIndex(index)
-                            setOptionsAnchor(new DOMRect())
+                            setOptions({ postId: post.id })
                           }, 500),
                         }
                       }}
@@ -699,10 +903,10 @@ export default function PostFeedViewer({
                         }
                         if (event.detail === 0) {
                           setActiveIndex(index)
-                          setOptionsAnchor(new DOMRect())
+                          setOptions({ postId: post.id })
                           return
                         }
-                        setPaused((p) => !p)
+                        handleVideoTap(event)
                       }}
                       className="col-start-1 row-start-1 grid touch-pan-y select-none place-items-center focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-amber"
                     >
@@ -726,9 +930,13 @@ export default function PostFeedViewer({
                           </Link>
                         )}
                         <div className="mt-1 flex flex-wrap items-baseline gap-x-1">
-                          <h1 className="text-base font-bold">{post.author}</h1>
+                          <h1 className="text-base font-bold">
+                            <Link to={postAuthorProfilePath(post)} onClick={onClose} className="hover:underline">
+                              {post.author}
+                            </Link>
+                          </h1>
                           <span className="text-xs font-semibold text-white/80">
-                            · <time dateTime={post.createdAt ?? '2026-11-28'}>{formatCreatedAt(post.createdAt)}</time>
+                            · <RelativeTime value={post.createdAt} fallbackDateTime="2026-11-28" />
                           </span>
                         </div>
                         {post.caption && <p className="mt-1 text-[13px] font-medium">{post.caption}</p>}
@@ -756,7 +964,7 @@ export default function PostFeedViewer({
                       <aside aria-label="Tương tác với bài đăng" className="mr-0.5 flex shrink-0 flex-col items-center gap-2.5 pb-1.5">
                         <div className="grid justify-items-center">
                           <Link
-                            to={accountProfile(post.author, post.authorUsername || post.authorId)}
+                            to={postAuthorProfilePath(post)}
                             onClick={onClose}
                             aria-label={`Xem hồ sơ ${post.author}`}
                             className="rounded-full focus-visible:outline-amber"
@@ -802,7 +1010,7 @@ export default function PostFeedViewer({
                           count={post.shares}
                           onClick={() => {
                             setActiveIndex(index)
-                            triggerShare()
+                            setSharePostId(post.id)
                           }}
                         >
                           <Send size={24} fill="currentColor" />
@@ -811,7 +1019,7 @@ export default function PostFeedViewer({
                           label="Lưu bài đăng"
                           count={post.saves}
                           pressed={state.saved}
-                          onClick={() => toggleField(post.id, 'saved')}
+                          onClick={postSaves.canSave(post.id) ? () => toggleField(post.id, 'saved') : undefined}
                         >
                           <Bookmark size={26} className={state.saved ? 'fill-amber text-amber' : 'fill-current'} />
                         </PostAction>
@@ -837,24 +1045,9 @@ export default function PostFeedViewer({
         )}
       </main>
 
-      {shareOpen && <VideoShare desktop={false} onClose={() => setShareOpen(false)} />}
-      {optionsAnchor && (
-        <VideoOptions
-          desktop={false}
-          target={{
-            ...demoPost,
-            id: activePost.id,
-            author: activePost.author,
-            authorId: activePost.authorId,
-            text: activePost.caption,
-          }}
-          onClose={() => setOptionsAnchor(null)}
-          onBlock={() => {
-            setBlockedAuthors((prev) => [...prev, activePost.author])
-            setOptionsAnchor(null)
-          }}
-        />
-      )}
+      {sharePostId && <VideoShare postId={sharePostId} onClose={() => setSharePostId(null)} onShared={() => recordShare(sharePostId)} />}
+      {videoOptions}
+      {ownerModals}
     </div>
   )
 }

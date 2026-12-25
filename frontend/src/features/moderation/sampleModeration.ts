@@ -89,3 +89,82 @@ export const sampleHighVolumeReports: Report[] = Array.from({ length: 20 }, (_, 
   ][index % 4],
   created: new Date(Date.UTC(2026, 10, 27, 8, index * 5)).toISOString(),
 }))
+
+export const sampleEntityAndFeedReports: Report[] = [
+  {
+    id: 'sample-report-shop-petlovers',
+    target: {
+      id: 'shop:petlovers',
+      author: 'PetLover Shop',
+      authorId: '00000000-0000-4000-8000-000000000102',
+      authorUsername: 'tranhoangnam',
+      shopId: 'petlovers',
+      email: 'owner@pawtner.demo',
+      kind: 'shop',
+      text: 'Phản ánh chênh lệch bảng giá dịch vụ tắm sấy so với niêm yết tại cửa hàng.',
+    },
+    reporter: 'user@pawtner.demo',
+    reason: 'Thông tin cửa hàng chưa chính xác',
+    details: 'Khách hàng phản ánh phụ thu lông rối chưa được ghi rõ trong mô tả dịch vụ.',
+    created: '2026-12-06T10:15:00+07:00',
+  },
+  {
+    id: 'sample-report-feed-post-0728',
+    target: {
+      id: '00000000-0000-4000-8000-000000000728',
+      author: 'Trần Hoàng Nam',
+      authorId: '00000000-0000-4000-8000-000000000102',
+      authorUsername: 'tranhoangnam',
+      shopId: 'petlovers',
+      email: 'owner@pawtner.demo',
+      kind: 'post',
+      text: 'Góc vui chơi sau khi tắm sấy thơm tho tại PetLovers.',
+    },
+    reporter: 'minh-khang@pawtner.demo',
+    reason: 'Spam, quảng cáo sai chủ đề thú cưng',
+    details: 'Video có gắn địa điểm quảng bá dịch vụ lặp lại nhiều lần.',
+    created: '2026-12-05T15:20:00+07:00',
+  },
+  {
+    id: 'sample-report-feed-comment-0802',
+    target: {
+      id: 'home-comment:00000000-0000-4000-8000-000000000802',
+      commentId: '00000000-0000-4000-8000-000000000802',
+      postId: '00000000-0000-4000-8000-000000000721',
+      author: 'Trần Hoàng Nam',
+      authorId: '00000000-0000-4000-8000-000000000102',
+      authorUsername: 'tranhoangnam',
+      email: 'owner@pawtner.demo',
+      kind: 'comment',
+      text: 'Chân ngắn mà chạy nhanh dữ vậy trời.',
+    },
+    reporter: 'bao-tram@pawtner.demo',
+    reason: 'Ngôn từ thù ghét, công kích hoặc quấy rối',
+    details: 'Kiểm tra lại ngữ cảnh bình luận dưới bài đăng của bé Corgi.',
+    created: '2026-12-04T09:10:00+07:00',
+  },
+  {
+    id: 'sample-report-user-0101',
+    target: {
+      id: '00000000-0000-4000-8000-000000000729',
+      author: 'Nguyễn Minh Anh',
+      authorId: '00000000-0000-4000-8000-000000000101',
+      authorUsername: 'nguyenminhanh',
+      email: 'user@pawtner.demo',
+      kind: 'post',
+      text: 'Bánh Bao đi dạo công viên cuối tuần cùng bạn mới.',
+    },
+    reporter: 'ngoc-han@pawtner.demo',
+    reason: 'Thông tin y tế / chăm sóc sai lệch, gây nguy hiểm',
+    details: 'Người báo cáo đề nghị kiểm tra chú thích chăm sóc thú cưng.',
+    created: '2026-12-04T11:30:00+07:00',
+  },
+]
+
+export const sampleEntityResolutions: Record<string, Resolution> = {
+  'home-comment:00000000-0000-4000-8000-000000000802': {
+    decision: 'keep',
+    note: 'Bình luận mang tính trêu đùa thân thiện, không vi phạm quy tắc cộng đồng.',
+    date: '2026-12-04T14:00:00+07:00',
+  },
+}

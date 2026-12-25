@@ -1,5 +1,5 @@
 import PostFeedViewer from '../../shared/feed/PostFeedViewer'
-import { MessageCircle, Star, Store, UserRoundCheck, UserRoundPlus } from 'lucide-react'
+import { MapPin, MessageCircle, Star, Store, UserRoundCheck, UserRoundPlus } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
@@ -9,20 +9,20 @@ import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
 import Button from '../../../shared/ui/Button'
 import { readAccountEmail } from '../../../features/profile/accountEmail'
 import { ownerIdentity, useOwnedShop } from '../../../features/profile/shop/ownedShop'
+import { shopProfilePostErrors, shopProfileTabs, shopVideoGridItems, useShopProfileData, type ShopProfileTab } from '../../../features/profile/shop/useShopProfileData'
 import { readPreference, shopSettingsPath } from '../../../features/settings/accountPreferences'
 import AccountSettings from '../../shared/settings/AccountSettings'
 import ProfileAccountActions from '../../shared/profile/ProfileAccountActions'
 import ShopProfileBookingAction from './ShopProfileBookingAction'
-import Friends from '../../user/profile/Friends'
 import { bookingShops } from '../../../features/booking/bookingShops'
 import type { MapPlace } from '../../../features/places/mapPlaces'
-import { accountId, otherAccountFriends } from '../../../features/profile/user/profileData'
+import { accountId } from '../../../features/profile/user/profileData'
 import { initialsFromName } from '../../../features/profile/socialApi'
 import type { ShopDetails } from '../../../features/shops/shopApi'
-import { shopDetailsPath } from '../../../features/shops/shopApi'
+import { followShop, shopDetailsPath } from '../../../features/shops/shopApi'
 import { isFollowingShop, toggleShopFollowing } from '../../../features/shops/shopFollowing'
 import { ProfileHeader, ProfileIdentity, ProfileShortcut, ProfileShortcuts, VideoGrid } from '../../shared/profile/ProfileSections'
-import { likedShopVideos, ownShopInformationPath, ownShopProfilePath, ownShopReviewsPath, publicShopInformationPath, publicShopReviewsPath, readPublishedShop, savedShopVideos, setShopOwner, shopAccountId, shopPlace, shopProfile, shopVideos } from '../../../features/profile/shop/shopProfileData'
+import { ownShopInformationPath, ownShopProfilePath, ownShopReviewsPath, publicShopInformationPath, publicShopReviewsPath, readPublishedShop, setShopOwner, shopAccountId, shopPlace, shopProfile } from '../../../features/profile/shop/shopProfileData'
 
 function ShopAction({ icon: Icon, label, onClick, pressed }: {
   icon: LucideIcon
@@ -40,27 +40,30 @@ function ShopAction({ icon: Icon, label, onClick, pressed }: {
   )
 }
 
-export default function ShopProfile({ visitor = false, showSettings = false, showFriends = false, place, apiShop, backTo }: {
+export default function ShopProfile({ visitor = false, showSettings = false, place, apiShop, backTo }: {
   visitor?: boolean; showSettings?: boolean; showFriends?: boolean; place?: MapPlace; apiShop?: ShopDetails; backTo?: string
 }) {
   const navigate = useNavigate()
   const state = useOwnedShop()
-  const owner = visitor ? undefined : state?.profiles?.[0]
+  const owner = visitor ? undefined : state?.activeProfile
   const placeId = apiShop?.id ?? place?.id
   const shopId = placeId ?? shopPlace.id
-  const videoTab = `Video: ${placeId ? 0 : shopVideos.length}` as const
-  const tabs = [videoTab, 'Đã lưu', 'Đã thích'] as const
-  const [tab, setTab] = useState<(typeof tabs)[number]>(videoTab)
+  const data = useShopProfileData(visitor ? apiShop?.id : owner?.shop.id, !visitor)
+  const tabs = visitor ? ['Bài đăng'] as const : shopProfileTabs
+  const [tab, setTab] = useState<ShopProfileTab>('Bài đăng')
   const [viewerIndex, setViewerIndex] = useState<number | null>(null)
   const [menuAnchor, setMenuAnchor] = useState<DOMRect>()
-  const [following, setFollowing] = useState(() => isFollowingShop(shopId))
+  const [followState, setFollowState] = useState<{ shopId: string; following: boolean; count: number }>()
+  const following = apiShop
+    ? (followState?.shopId === apiShop.id ? followState.following : apiShop.isFollowing)
+    : isFollowingShop(shopId)
+  const followerCount = apiShop
+    ? (followState?.shopId === apiShop.id ? followState.count : Math.max(apiShop.followerCount, data.followerCount))
+    : data.followerCount
   const [followError, setFollowError] = useState('')
 
   if (!visitor && !readPreference('shop-owner', false)) return <Navigate to="/profile" replace />
   if (!visitor && !owner) return <p role={state?.error ? 'alert' : 'status'} className="p-4">{state?.error ?? (state?.profiles ? 'Chưa có cửa hàng.' : 'Đang tải cửa hàng…')}</p>
-
-  const ownFriendsPath = `${ownShopProfilePath}/friends`
-  if (showFriends) return <Friends currentAccountId={shopAccountId} ownFriendsPath={ownFriendsPath} backTo={ownShopProfilePath} />
 
   const published = readPublishedShop()
   const profile = apiShop
@@ -68,17 +71,24 @@ export default function ShopProfile({ visitor = false, showSettings = false, sho
     : place ? { ...bookingShops[place.id], image: place.photos[0], isShop: true }
       : owner ? ownerIdentity(owner) : { ...shopProfile, name: published.name }
   const profileId = placeId ? accountId(profile.name) : shopAccountId
-  const videos = placeId ? [] : tab === 'Đã lưu' ? savedShopVideos : tab === 'Đã thích' ? likedShopVideos : shopVideos
+  const posts = data.lists[tab] ?? []
+  const postsError = data.lists[tab] === null ? shopProfilePostErrors[tab] : undefined
   const email = visitor ? published.email || shopProfile.email : owner?.shop.email || readAccountEmail()
+  const handle = apiShop ? `@${apiShop.username}` : owner ? `@${owner.shop.username}` : place?.description ?? email
 
   function switchRole() {
     setShopOwner(false)
     navigate('/profile', { replace: true })
   }
 
-  function toggleFollow() {
+  async function toggleFollow() {
     try {
-      setFollowing(toggleShopFollowing(shopId))
+      if (apiShop) {
+        const res = await followShop(apiShop.id, !following)
+        setFollowState({ shopId: apiShop.id, following: res.following, count: res.followerCount })
+      } else {
+        toggleShopFollowing(shopId)
+      }
       setFollowError('')
     } catch {
       setFollowError('Không thể lưu trạng thái theo dõi.')
@@ -96,40 +106,38 @@ export default function ShopProfile({ visitor = false, showSettings = false, sho
           onMenu={(event) => visitor ? setMenuAnchor(event.currentTarget.getBoundingClientRect()) : navigate(shopSettingsPath)}
           onSwitchRole={switchRole}
         />
-        <ProfileIdentity profile={profile} subtitle={apiShop ? apiShop.address ?? apiShop.category ?? '' : place?.description ?? email}
-          bio={apiShop?.description ?? undefined} friendCount={place ? otherAccountFriends(profileId).length : 56}
-          views={place ? '0' : '1,2M'} likes={place ? '0' : '8,6K'}
-          friendsPath={apiShop ? undefined : visitor ? `/profile/${profileId}/friends` : ownFriendsPath} />
+        <ProfileIdentity profile={profile} subtitle={handle}
+          bio={apiShop?.description ?? undefined} friendCount={followerCount} statsLabel="Người theo dõi"
+          views={data.views} likes={data.likes} />
 
         {visitor && (
           <div className="mx-5 mt-7 grid grid-cols-3 gap-2">
-            <ShopAction icon={following ? UserRoundCheck : UserRoundPlus} label={following ? 'Đang theo dõi' : 'Theo dõi'} pressed={following} onClick={toggleFollow} />
+            <ShopAction icon={following ? UserRoundCheck : UserRoundPlus} label={following ? 'Đang theo dõi' : 'Theo dõi'} pressed={following} onClick={() => void toggleFollow()} />
             <ShopAction icon={MessageCircle} label="Nhắn tin" onClick={() => navigate(`/chat/${encodeURIComponent(shopId)}`)} />
             <ShopProfileBookingAction apiShop={apiShop} place={place} />
           </div>
         )}
         {followError && <p role="status" className="mx-5 mt-2 text-sm text-muted">{followError}</p>}
         <ProfileShortcuts compact={visitor}>
+          {!visitor && <ProfileShortcut icon={MapPin} title="Địa điểm đã lưu" to="/profile/saved-places" state={{ fromShopProfile: true }} />}
           <ProfileShortcut icon={Store} title="Thông tin cửa hàng" to={placeId ? shopDetailsPath(placeId) : visitor ? publicShopInformationPath : ownShopInformationPath} state={visitor ? { fromProfile: true } : undefined} />
           <ProfileShortcut icon={Star} title="Đánh giá" to={placeId ? `/shops/${encodeURIComponent(placeId)}/reviews` : visitor ? publicShopReviewsPath : ownShopReviewsPath} state={visitor ? { fromProfile: true } : undefined} filled />
         </ProfileShortcuts>
 
-        <UnderlineTabs label="Nội dung hồ sơ" items={tabs} selected={tab} onChange={setTab}
+        <UnderlineTabs label="Nội dung hồ sơ" items={tabs} selected={tab} onChange={setTab} counts={data.counts} showZeroCounts plainCounts
           variant="profile" className="mt-2.5 border-b border-auth-line" />
-        {videos.length ? <VideoGrid videos={videos} onSelectVideo={setViewerIndex} /> : (
-          <p role="status" className="px-4 py-6 text-sm text-muted">
-            {tab === 'Đã lưu' ? 'Chưa có video đã lưu.' : tab === 'Đã thích' ? 'Chưa có video đã thích.' : 'Cửa hàng chưa có video nào.'}
+        {data.loading ? <p role="status" className="px-4 py-6 text-sm text-muted">Đang tải video…</p> : posts.length ? <VideoGrid videos={shopVideoGridItems(posts)} onSelectVideo={setViewerIndex} /> : (
+          <p role={postsError ? 'alert' : 'status'} className="px-4 py-6 text-sm text-muted">
+            {postsError ?? (tab === 'Đã lưu' ? 'Chưa có video đã lưu.' : tab === 'Đã thích' ? 'Chưa có video đã thích.' : 'Hiện chưa có bài đăng')}
           </p>
         )}
       </div>
       <HomeNavigation onProfile />
-      {viewerIndex !== null && (
+      {viewerIndex !== null && posts.length > 0 && (
         <PostFeedViewer
           desktop={false}
           initialIndex={viewerIndex}
-          posts={videos.map(({ post }) => tab === videoTab
-            ? { ...post, author: profile.name, avatar: profile.image ?? post.avatar }
-            : post)}
+          posts={posts}
           onClose={() => setViewerIndex(null)}
         />
       )}

@@ -1,10 +1,14 @@
-import { demoPost, sendReport } from '../../../features/moderation/moderation'
+import { cleanCommentTargetId, demoPost, sendReport } from '../../../features/moderation/moderation'
 import type { ReportTarget } from '../../../features/moderation/moderation'
+import { ModerationApiError, submitReportApi } from '../../../features/moderation/moderationApi'
 import { signedInEmail } from '../../../features/moderation/session'
+import { resolveUserEmail } from '../../../features/feed/feedData'
 import { getDevSocialUser, isUuid, resolveBackendUserId, socialApi } from '../../../features/profile/socialApi'
+import { getAuthSession } from '../../../features/auth/authSession'
 import { accountId } from '../../../features/profile/user/profileData'
 import { setAccountBlocked } from '../../../features/settings/accountPreferences'
 import { useEffect, useRef, useState } from 'react'
+import { Pencil, Trash2 } from 'lucide-react'
 import { AuthButton } from '../auth/AuthControls'
 import DialogHeader from '../../../shared/ui/DialogHeader'
 import OptionsDialog, { optionRowClass } from '../../../shared/ui/OptionsDialog'
@@ -44,6 +48,7 @@ export default function VideoOptions({
   target = demoPost,
   desktop = false,
   anchor,
+  ownerActions,
 }: {
   onClose: () => void
   onBlock: () => void
@@ -51,10 +56,12 @@ export default function VideoOptions({
   target?: VideoReportTarget
   desktop?: boolean
   anchor?: DOMRect
+  ownerActions?: { onEdit: () => void; onDelete: () => void }
 }) {
   const comment = target.kind === 'comment'
   const [feedback, setFeedback] = useState('')
   const [blocking, setBlocking] = useState(false)
+  const [submittingReport, setSubmittingReport] = useState(false)
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [view, setView] = useState<'options' | 'report' | 'sent' | 'block'>('options')
   const [reason, setReason] = useState('')
@@ -77,11 +84,11 @@ export default function VideoOptions({
     const slug = accountId(target.author)
     const targetUuid = (target.authorId && isUuid(target.authorId) ? target.authorId : undefined)
       ?? resolveBackendUserId(slug)
-    const devUser = getDevSocialUser()
+    const actorId = getAuthSession()?.user.id ?? getDevSocialUser()
 
     try {
-      if (devUser && targetUuid && devUser !== targetUuid) {
-        await socialApi.blockUser(devUser, targetUuid)
+      if (actorId && targetUuid && actorId !== targetUuid) {
+        await socialApi.blockUser(actorId, targetUuid)
         setAccountBlocked(targetUuid, true)
       }
       if (slug) setAccountBlocked(slug, true)
@@ -120,18 +127,33 @@ export default function VideoOptions({
         style={anchorStyle}
         className={`left-auto w-[216px] ${placement}`}
       >
-        <button type="button" onClick={() => setView('report')} className={optionRowClass}>
-          <img src={reportIcon} alt="" className="size-4 shrink-0" />
-          Báo cáo {subject}
-        </button>
-        <button
-          type="button"
-          onClick={comment ? (onHideComment ?? onBlock) : () => setView('block')}
-          className={optionRowClass}
-        >
-          <img src={comment ? hideIcon : blockIcon} alt="" className="size-4 shrink-0" />
-          {comment ? 'Ẩn bình luận' : 'Chặn người dùng này'}
-        </button>
+        {ownerActions ? (
+          <>
+            <button type="button" onClick={ownerActions.onEdit} className={optionRowClass}>
+              <Pencil size={16} aria-hidden="true" className="shrink-0" />
+              Chỉnh sửa bài đăng
+            </button>
+            <button type="button" onClick={ownerActions.onDelete} className={`${optionRowClass} text-booking-danger`}>
+              <Trash2 size={16} aria-hidden="true" className="shrink-0" />
+              Xóa bài đăng
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" onClick={() => setView('report')} className={optionRowClass}>
+              <img src={reportIcon} alt="" className="size-4 shrink-0" />
+              Báo cáo {subject}
+            </button>
+            <button
+              type="button"
+              onClick={comment ? (onHideComment ?? onBlock) : () => setView('block')}
+              className={optionRowClass}
+            >
+              <img src={comment ? hideIcon : blockIcon} alt="" className="size-4 shrink-0" />
+              {comment ? 'Ẩn bình luận' : 'Chặn người dùng này'}
+            </button>
+          </>
+        )}
       </OptionsDialog>
     )
   }
@@ -157,13 +179,39 @@ export default function VideoOptions({
       )}
 
       {view === 'report' && (
-        <form onSubmit={(event) => {
+        <form onSubmit={async (event) => {
           event.preventDefault()
-          const email = signedInEmail()
+          if (submittingReport) return
+          const email = signedInEmail() || resolveUserEmail()
           if (!email) { setFeedback('Đăng nhập để gửi báo cáo.'); return }
           if (!reason) return
+          const details = String(new FormData(event.currentTarget).get('report-details') ?? '').trim().slice(0, 500)
+          const rawTargetId = comment ? cleanCommentTargetId(target) : target.id
+          if (isUuid(rawTargetId)) {
+            setSubmittingReport(true)
+            setFeedback('')
+            try {
+              await submitReportApi({
+                targetType: comment ? 'COMMENT' : 'POST',
+                targetId: rawTargetId,
+                reason,
+                details,
+              })
+              setFeedback('Đã gửi báo cáo. Bạn sẽ nhận được kết quả trong Thông báo.')
+              setView('sent')
+            } catch (cause) {
+              if (cause instanceof ModerationApiError && cause.status === 409) {
+                setFeedback('Bạn đã báo cáo nội dung này.')
+                setView('sent')
+              } else {
+                setFeedback(cause instanceof Error ? cause.message : 'Không thể gửi báo cáo. Vui lòng thử lại.')
+              }
+            } finally {
+              setSubmittingReport(false)
+            }
+            return
+          }
           try {
-            const details = String(new FormData(event.currentTarget).get('report-details') ?? '').trim()
             const saved = sendReport(target, email, reason, details)
             setFeedback(saved ? 'Đã gửi báo cáo. Bạn sẽ nhận được kết quả trong Thông báo.' : 'Bạn đã báo cáo nội dung này.')
             setView('sent')
@@ -195,7 +243,7 @@ export default function VideoOptions({
           </label>
           {feedback && <p role="alert" className="mb-2 text-sm text-booking-danger">{feedback}</p>}
           <div className="flex justify-end border-t border-auth-line pt-1.5">
-            <SendButton label="Gửi báo cáo" disabled={!reason} />
+            <SendButton label={submittingReport ? 'Đang gửi…' : 'Gửi báo cáo'} disabled={!reason || submittingReport} />
           </div>
         </form>
       )}

@@ -1,3 +1,5 @@
+import { useSavedPlaces } from '../../../features/places/savedPlaces'
+import { PlaceSaveButton } from '../profile/SavedPlaceList'
 import PostFeedViewer from '../feed/PostFeedViewer'
 import { BookmarkPlus, Check, ChevronLeft, Funnel, Heart, Play, Search as SearchIcon, Star, UserRoundCheck, UserRoundPlus, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -5,8 +7,9 @@ import type { ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import searchShop from '../../../assets/desktop-home/search-shop.png'
 import searchPlay from '../../../assets/desktop-home/search-play.svg'
+import { getAuthSession } from '../../../features/auth/authSession'
 import { accountProfile } from '../../../features/profile/user/profileData'
-import { initialsFromName } from '../../../features/profile/socialApi'
+import { getDevSocialUser, initialsFromName, socialApi } from '../../../features/profile/socialApi'
 import pawPrint from '../../../assets/paw-print.svg'
 import { AuthLayout } from '../layout/AuthLayout'
 import InitialAvatar from '../../../shared/ui/InitialAvatar'
@@ -16,7 +19,8 @@ import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
 import { normalizeSearch } from '../../../shared/utils/normalizeSearch'
 import { shopProfilePath } from '../../../features/shops/shopApi'
 import { isFollowingShop, toggleShopFollowing } from '../../../features/shops/shopFollowing'
-import { searchPostsApi, searchShopsApi, searchUsersApi, sendFriendRequestApi, toFeedItem, type PostSearchItem, type ShopSearchItem, type UserSearchItem } from '../../../features/search/searchApi'
+import { searchPostsApi, searchShopsApi, searchUsersApi, toFeedItem, type PostSearchItem, type ShopSearchItem, type UserSearchItem } from '../../../features/search/searchApi'
+import { FriendInviteDialog } from '../../user/profile/FriendshipDialogs'
 import { readRecentSearches, rememberSearch, saveRecentSearches } from './searchHistory'
 
 const categories = ['Tất cả', 'Người dùng', 'Video', 'Cửa hàng']
@@ -27,27 +31,30 @@ function formatDaysAgo(isoDate: string) {
   return Number.isNaN(diffDays) || diffDays === 0 ? 'Hôm nay' : `${diffDays} ngày trước`
 }
 
-function ResultProfile({ name, image, initials, shopId, desktop, to, searchBackTo, usePlaceholder = false, initialActive = false, friendLabel, onAction, children }: {
+function ResultProfile({ name, image, initials, shopId, userId, desktop, to, searchBackTo, usePlaceholder = false, requestSent = false, alreadyFriend = false, saved, children }: {
   name: string
   image?: string
   initials?: string
   shopId?: string
+  userId?: string
   desktop: boolean
   to?: string
   searchBackTo?: string
   usePlaceholder?: boolean
-  initialActive?: boolean
-  friendLabel?: string
-  onAction?: () => Promise<boolean> | void
+  requestSent?: boolean
+  alreadyFriend?: boolean
+  saved?: boolean
   children?: ReactNode
 }) {
   const isShop = Boolean(shopId)
   const linkState = searchBackTo ? { searchBackTo } : undefined
-  const [active, setActive] = useState(() => shopId ? isFollowingShop(shopId) : initialActive)
-  const alreadyFriend = !isShop && friendLabel === 'Bạn bè'
+  const [active, setActive] = useState(() => Boolean(shopId && isFollowingShop(shopId)))
+  const [inviteOpen, setInviteOpen] = useState(false)
+  const [sendingInvite, setSendingInvite] = useState(false)
+  const [inviteError, setInviteError] = useState('')
+  const pending = !isShop && (requestSent || active)
 
-  async function handleAction() {
-    if (alreadyFriend) return
+  function handleAction() {
     if (shopId) {
       try {
         setActive(toggleShopFollowing(shopId))
@@ -56,18 +63,35 @@ function ResultProfile({ name, image, initials, shopId, desktop, to, searchBackT
       }
       return
     }
-    if (onAction) {
-      const ok = await onAction()
-      if (ok === false) return
+    setInviteError('')
+    setInviteOpen(true)
+  }
+
+  async function sendInvite(note: string) {
+    if (!userId || sendingInvite) return
+    const senderId = getAuthSession()?.user.id ?? getDevSocialUser()
+    if (!senderId) {
+      setInviteError('Bạn cần đăng nhập để gửi lời mời kết bạn.')
+      return
     }
-    setActive((current) => !current)
+    setSendingInvite(true)
+    setInviteError('')
+    try {
+      await socialApi.sendFriendRequest(senderId, userId, note)
+      setActive(true)
+      setInviteOpen(false)
+    } catch (error) {
+      setInviteError(error instanceof Error ? error.message : 'Không thể gửi lời mời kết bạn.')
+    } finally {
+      setSendingInvite(false)
+    }
   }
 
   const actionIcon = isShop
     ? active ? <Check size={17} aria-hidden="true" /> : <BookmarkPlus size={17} aria-hidden="true" />
     : alreadyFriend
       ? <UserRoundCheck size={18} aria-hidden="true" />
-      : active
+      : pending
         ? <Check size={17} aria-hidden="true" />
         : <UserRoundPlus size={18} aria-hidden="true" />
 
@@ -89,16 +113,26 @@ function ResultProfile({ name, image, initials, shopId, desktop, to, searchBackT
         </div>
         <button
           type="button"
-          disabled={alreadyFriend}
-          aria-label={isShop ? `Theo dõi ${name}` : `Kết bạn với ${name}`}
-          aria-pressed={active || alreadyFriend}
+          disabled={alreadyFriend || pending}
+          aria-label={isShop ? `Theo dõi ${name}` : alreadyFriend || pending ? undefined : `Kết bạn với ${name}`}
+          aria-haspopup={userId && !alreadyFriend && !pending ? 'dialog' : undefined}
+          aria-pressed={isShop ? active : alreadyFriend || pending}
           onClick={handleAction}
-          className={`desktop-action inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-pill border border-transparent px-3.5 text-sm font-bold transition-colors hover:brightness-95 aria-pressed:border-amber aria-pressed:bg-auth-cream aria-pressed:text-cocoa disabled:opacity-80 ${isShop ? 'bg-cocoa text-white' : 'bg-amber text-ink'}`}
+          className="desktop-action inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-pill border border-transparent bg-amber px-3.5 text-sm font-bold text-white transition-colors hover:brightness-95 aria-pressed:border-amber aria-pressed:bg-auth-cream aria-pressed:text-cocoa disabled:opacity-80"
         >
           {actionIcon}
-          {isShop ? (active ? 'Đang theo dõi' : 'Theo dõi') : (friendLabel ?? (active ? 'Đã gửi lời mời' : 'Kết bạn'))}
+          {isShop ? (active ? 'Đang theo dõi' : 'Theo dõi') : alreadyFriend ? 'Bạn bè' : pending ? 'Đã gửi lời mời' : 'Kết bạn'}
         </button>
+        {shopId && <PlaceSaveButton id={shopId} name={name} saved={saved} />}
       </div>
+      {inviteOpen && (
+        <FriendInviteDialog
+          busy={sendingInvite}
+          error={inviteError}
+          onClose={() => { if (!sendingInvite) setInviteOpen(false) }}
+          onSend={sendInvite}
+        />
+      )}
     </section>
   )
 }
@@ -116,6 +150,7 @@ export default function SearchContent({ desktop, autoFocus = false, panel = fals
   const inputRef = useRef<HTMLInputElement>(null)
   const [draft, setDraft] = useState(initialQuery)
   const [query, setQuery] = useState(panel ? '' : initialQuery)
+  const savedPlaces = useSavedPlaces()
   const [recent, setRecent] = useState(readRecentSearches)
   const [category, setCategory] = useState(categories[0])
   const [filterOpen, setFilterOpen] = useState(false)
@@ -254,11 +289,11 @@ export default function SearchContent({ desktop, autoFocus = false, panel = fals
                       image={user.avatarUrl || undefined}
                       initials={initialsFromName(user.fullName)}
                       to={`/profile/${user.username || user.id}`}
-                      initialActive={user.requestSent}
-                      friendLabel={user.isFriend ? 'Bạn bè' : undefined}
-                      onAction={user.isFriend ? undefined : () => sendFriendRequestApi(user.id)}
+                      userId={user.id}
+                      requestSent={user.requestSent}
+                      alreadyFriend={user.isFriend}
                     >
-                      <span>{user.followerCount.toLocaleString('vi-VN')} Follower · {user.likesCount.toLocaleString('vi-VN')} Lượt thích</span>
+                      <span>{user.followerCount.toLocaleString('vi-VN')} Bạn bè · {user.likesCount.toLocaleString('vi-VN')} Lượt thích</span>
                     </ResultProfile>
                   ))}
                 </div>
@@ -270,7 +305,8 @@ export default function SearchContent({ desktop, autoFocus = false, panel = fals
                 <div className={desktop && !panel ? 'search-profile-list' : 'flex flex-col gap-2'}>
                   {matchingShops.map((shop) => (
                     <ResultProfile key={shop.id} desktop={desktop} name={shop.name} image={shop.imageUrl ?? (desktop ? searchShop : pawPrint)}
-                      usePlaceholder={!shop.imageUrl} to={shopProfilePath(shop.id)} shopId={shop.id}
+                      usePlaceholder={!shop.imageUrl} to={shopProfilePath((shop as { username?: string | null }).username || shop.id)} shopId={shop.id}
+                      saved={savedPlaces.items && !savedPlaces.loading ? savedPlaces.items.some(item => item.shopId === shop.id) : undefined}
                       searchBackTo={`/search?${new URLSearchParams({ q: query })}`}>
                       {typeof shop.averageRating === 'number' && (
                         <span className="flex items-center gap-1">

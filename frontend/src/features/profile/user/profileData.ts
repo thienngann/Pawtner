@@ -6,20 +6,9 @@ import pawPrint from '../../../assets/paw-print.svg'
 import { bookingShops } from '../../booking/bookingShops'
 import { normalizeSearch } from '../../../shared/utils/normalizeSearch'
 
-export const friends = [
-  { name: 'Thiên Ngân', initials: 'N' },
-  { name: 'Mai Chi', initials: 'MC' },
-  { name: 'PetLovers Store', initials: 'PL', isShop: true },
-  { name: 'Lan Anh', initials: 'LA' },
-  { name: 'Quốc Việt', initials: 'QV' },
-  { name: 'Trí Viên', initials: 'TV' },
-]
+export const friends: { name: string; initials: string; isShop?: boolean }[] = []
 
-export const incomingFriendRequests = [
-  { name: 'Phạm Bảo Trâm', initials: 'BT', request: 'Xin chào, mình là Bảo Trâm. Kết bạn với mình nhé!' },
-  { name: 'Nguyễn Minh Khang', initials: 'MK', request: 'Chào bạn, mình là Minh Khang. Rất vui được làm quen!' },
-  { name: 'Trần Ngọc Hân', initials: 'NH', request: 'Mình là Ngọc Hân. Cùng chia sẻ chuyện chăm bé nhé!' },
-]
+export const incomingFriendRequests: { name: string; initials: string; request: string }[] = []
 
 export function accountId(name: string) {
   return normalizeSearch(name.trim()).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
@@ -91,7 +80,6 @@ export const profileVideos = MOCK_DESKTOP_POSTS.map((post, index) => ({
 }))
 
 export const publicProfileVideos = [...profileVideos.slice(4), ...profileVideos.slice(0, 4)]
-export const savedProfileVideos = profileVideos.slice(1, 4)
 export const likedProfileVideos = profileVideos.slice(4, 7)
 
 const friendshipStorageKey = 'pawtner:demo-friends'

@@ -30,7 +30,7 @@ final class ShopReviewData {
         }
 
         void check() {
-            if (!VietmapController.validCoordinates(lat, lng) || !opensAt.isBefore(closesAt)) {
+            if (!VietmapController.validCoordinates(lat, lng) || opensAt.equals(closesAt)) {
                 throw error(HttpStatus.BAD_REQUEST, "INVALID_SHOP_DETAILS", "Vị trí hoặc giờ mở cửa không hợp lệ.");
             }
         }

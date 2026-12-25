@@ -2,7 +2,7 @@ export type Role = 'USER' | 'SHOP_OWNER' | 'ADMIN'
 
 export type Identity = { id: string; email: string; fullName: string; username?: string; role: Role }
 export type Session = { user: Identity; expiresAt: string }
-export type AccountSummary = Identity & { createdAt: string; lockReason: string | null }
+export type AccountSummary = Identity & { createdAt: string; lockReason: string | null; lockUntil?: string | null }
 
 export class AuthError extends Error {
   readonly status: number
@@ -39,9 +39,11 @@ export const authApi = {
     request<void>('/auth/recovery/reset', 'POST', { email, resetToken, password }),
   changePassword: (currentPassword: string, password: string) =>
     request<void>('/auth/password', 'PUT', { currentPassword, password }),
+  requestEmailChangeOtp: (email: string) => request<void>('/auth/email/request', 'POST', { email }),
+  confirmEmailChange: (email: string, code: string) => request<{ email: string }>('/auth/email', 'PUT', { email, code }),
   accounts: () => request<AccountSummary[]>('/admin/accounts', 'GET'),
-  setAccountLock: (email: string, locked: boolean, reason?: string) =>
-    request<void>('/admin/accounts/lock', 'PATCH', { email, locked, reason }),
+  setAccountLock: (email: string, locked: boolean, reason?: string, lockUntil?: string) =>
+    request<void>('/admin/accounts/lock', 'PATCH', { email, locked, reason, lockUntil }),
 }
 
 export function authMessage(error: unknown) {

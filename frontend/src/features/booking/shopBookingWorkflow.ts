@@ -10,7 +10,8 @@ const timeZone = 'Asia/Ho_Chi_Minh'
 export const money = new Intl.NumberFormat('vi-VN')
 export type Slot = { day: string; time: string }
 export type AppointmentAction =
-  | { type: 'confirm' | 'start' | 'finish' }
+  | { type: 'confirm' | 'receive' | 'start' | 'complete_return' }
+  | { type: 'finish'; patch?: Partial<ShopAppointment> }
   | { type: 'cancel'; details: NonNullable<AppointmentDetails['cancellation']> }
   | { type: 'move'; slot: Slot; reason?: string }
 
@@ -55,7 +56,7 @@ export function slotAvailable(slot: Slot, duration: number, items: ShopAppointme
   const end = start + duration
   if (start < timeMinutes(hours.opensAt) || end > timeMinutes(hours.closesAt)) return false
   return !items.some((item) => {
-    if (item.id === ignoreId || item.status === 'Đã hủy' || item.status === 'Hoàn thành') return false
+    if (item.id === ignoreId || !['Chờ xác nhận', 'Đã xác nhận', 'Đã tiếp nhận', 'Đang thực hiện'].includes(item.status)) return false
     const booked = appointmentSlot(item.date)
     if (booked?.day !== slot.day) return false
     const bookedStart = timeMinutes(booked.time)
@@ -84,9 +85,11 @@ export function createOwnerAppointment(input: Omit<ShopAppointment, 'id' | 'stat
 
 const transitions = {
   confirm: { from: ['Chờ xác nhận'], to: 'Đã xác nhận', label: 'Xác nhận lịch hẹn' },
-  start: { from: ['Đã xác nhận'], to: 'Đang thực hiện', label: 'Bắt đầu dịch vụ' },
+  receive: { from: ['Đã xác nhận'], to: 'Đã tiếp nhận', label: 'Tiếp nhận thú cưng' },
+  start: { from: ['Đã tiếp nhận'], to: 'Đang thực hiện', label: 'Bắt đầu dịch vụ' },
   finish: { from: ['Đang thực hiện'], to: 'Hoàn thành', label: 'Hoàn tất dịch vụ' },
-  cancel: { from: ['Chờ xác nhận', 'Đã xác nhận', 'Đang thực hiện'], to: 'Đã hủy', label: 'Hủy lịch hẹn' },
+  complete_return: { from: ['Hoàn thành'], to: 'Đã trả thú cưng', label: 'Đã trả thú cưng' },
+  cancel: { from: ['Chờ xác nhận', 'Đã xác nhận', 'Đã tiếp nhận', 'Đang thực hiện'], to: 'Đã hủy', label: 'Hủy lịch hẹn' },
 } satisfies Record<string, { from: Appointment['status'][]; to: Appointment['status']; label: string }>
 
 export function hasFinalRecord(item: ShopAppointment) {
@@ -100,7 +103,7 @@ export function saveOwnerAppointment(id: string, action: AppointmentAction) {
   const item = items.find(appointment => appointment.id === id)
   if (!item) throw new Error('Không tìm thấy lịch hẹn.')
   if (action.type === 'move') {
-    if (item.status !== 'Chờ xác nhận' && item.status !== 'Đã xác nhận') throw new Error('Lịch hẹn này không còn cho phép đổi giờ.')
+    if (!['Chờ xác nhận', 'Đã xác nhận', 'Đã tiếp nhận'].includes(item.status)) throw new Error('Lịch hẹn này không còn cho phép đổi giờ.')
     if (!slotAvailable(action.slot, appointmentDuration(item), items, item.id)) throw new Error('Khung giờ đã có lịch khác hoặc đã qua.')
     updateShopAppointment(id, { date: formatSlot(action.slot) }, 'Đổi lịch hẹn')
     return
@@ -121,10 +124,12 @@ export function bookingSummary(items: ShopAppointment[]) {
   return [
     { label: 'Lịch hẹn hôm nay', value: items.filter(({ date }) => date.startsWith(shopToday())).length },
     { label: 'Chờ xác nhận', value: items.filter(({ status }) => status === 'Chờ xác nhận').length },
+    { label: 'Đã tiếp nhận', value: items.filter(({ status }) => status === 'Đã tiếp nhận').length },
     { label: 'Đang thực hiện', value: items.filter(({ status }) => status === 'Đang thực hiện').length },
-    { label: 'Đã hoàn thành', value: items.filter(({ status }) => status === 'Hoàn thành').length },
+    { label: 'Đã hoàn thành', value: items.filter(({ status }) => status === 'Hoàn thành' || status === 'Đã trả thú cưng').length },
   ]
 }
+
 export function exportOwnerAppointments(items: ShopAppointment[]) {
   const cell = (value: string | number) => {
     const text = String(value)
@@ -142,5 +147,3 @@ export function exportOwnerAppointments(items: ShopAppointment[]) {
   link.click()
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
-
-

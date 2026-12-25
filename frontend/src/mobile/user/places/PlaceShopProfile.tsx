@@ -1,3 +1,5 @@
+import { useSavedPlaces } from '../../../features/places/savedPlaces'
+import { PlaceSaveButton } from '../../shared/profile/SavedPlaceList'
 import { useAuthSession } from '../../../features/auth/authSession'
 import type { PlaceService } from '../../../features/places/mapPlaces'
 import ShopVisitActions from './ShopVisitActions'
@@ -35,7 +37,7 @@ export default function PlaceShopProfile({ showProfile = false, showReviews = fa
   const desktop = useDesktopViewport()
   const { state } = useLocation()
   const informationPath = useMatch('/shops/:placeId/information')
-  const place = placesForViewport(desktop).find(({ id }) => id === placeId)
+  const place = placesForViewport().find(({ id }) => id === placeId)
   if (!place) return placeId ? <ApiShopPage id={placeId} desktop={desktop} showProfile={showProfile} showReviews={showReviews} /> : <Navigate to="/map" replace />
   const hasPetCareReviews = place.id === 'petcare-pawpaw'
 
@@ -252,6 +254,7 @@ function ApiShopInformation({ shop, desktop }: { shop: ShopDetails; desktop: boo
 function ApiShopPage({ id, desktop, showProfile, showReviews }: { id: string; desktop: boolean; showProfile: boolean; showReviews: boolean }) {
   const load = useCallback((signal: AbortSignal) => getShop(id, signal), [id])
   const shop = useShopRequest(load)
+  const savedPlaces = useSavedPlaces()
   const { state } = useLocation()
 
   if (showProfile) {
@@ -286,7 +289,11 @@ function ApiShopPage({ id, desktop, showProfile, showReviews }: { id: string; de
       <div className="flex flex-1 flex-col gap-4 px-4 pb-6 pt-5 text-sm font-medium leading-5 text-[#302b23] lg:text-[15px]">
         {shop.status === 'loading' && <p role="status">Đang tải thông tin cửa hàng…</p>}
         {shop.status === 'error' && <p role="alert">{shop.message}</p>}
-        {shop.status === 'ready' && (showReviews ? <ApiShopReviews key={shop.data.id} shop={shop.data} /> : <ApiShopInformation key={shop.data.id} shop={shop.data} desktop={desktop} />)}
+        {shop.status === 'ready' && (showReviews ? <ApiShopReviews key={shop.data.id} shop={shop.data} /> : <>
+          <PlaceSaveButton id={id} name={shop.data.name}
+            saved={savedPlaces.items && !savedPlaces.loading ? savedPlaces.items.some(item => item.shopId === id) : undefined} />
+          <ApiShopInformation key={shop.data.id} shop={shop.data} desktop={desktop} />
+        </>)}
       </div>
     </PlaceShopPageLayout>
   )

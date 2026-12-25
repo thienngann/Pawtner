@@ -1,11 +1,20 @@
 import { normalizeSearch } from '../../shared/utils/normalizeSearch'
 import { readPreference } from '../settings/accountPreferences'
 
-export type ChatAttachment = {
+export type LocalChatAttachment = {
   id: string
-  kind: 'image' | 'file'
+  kind: 'image' | 'file' | 'audio'
   file: File
 }
+
+export type RemoteChatAttachment = {
+  id: string
+  kind: 'image' | 'file' | 'audio'
+  name: string
+  size: number
+}
+
+export type ChatAttachment = LocalChatAttachment | RemoteChatAttachment
 
 export type SentChatMessage = {
   id: number | string
@@ -37,18 +46,40 @@ export type ChatHistory = {
 export type RemoteChatMessage = {
   id: string
   conversationId: string
-  senderEmail?: string
-  senderName?: string
+  senderId?: string | null
+  senderEmail?: string | null
+  senderName?: string | null
+  messageType?: 'TEXT' | 'SYSTEM'
+  appointmentId?: string | null
+  metadata?: (Record<string, unknown> & { attachments?: RemoteChatAttachment[] }) | null
   text: string
   sentAt: string
   removedForEveryone?: boolean
 }
 
+export type RemoteChatConversation = {
+  id: string
+  kind: 'SHOP_CUSTOMER' | 'DIRECT' | 'CUSTOM'
+  shopId: string | null
+  shopName: string | null
+  customerId: string | null
+  customerName: string | null
+  peerId: string
+  peerName: string
+  peerAvatarUrl?: string | null
+  unreadCount: number
+  lastMessage: RemoteChatMessage | null
+  latestAppointmentId: string | null
+  muted: boolean
+  nickname: string | null
+}
+
 const imageTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif']
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const legacyShopChatKey = 'shop-customer-chat'
 const clockTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/
 const chatTime = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' })
-const CHAT_API_BASE = 'http://127.0.0.1:8080'
+const CHAT_API_BASE = ''
 
 export const chatImageAccept = imageTypes.join(',')
 export const maxChatAttachments = 5
@@ -58,10 +89,18 @@ export function isChatImage(file: File) {
   return file.type ? imageTypes.includes(file.type) : /\.(jpe?g|png|webp|gif|avif)$/i.test(file.name)
 }
 
+export function chatAttachmentName(attachment: ChatAttachment) {
+  return 'file' in attachment ? attachment.file.name : attachment.name
+}
+
+export function chatAttachmentUrl(id: string) {
+  return `${CHAT_API_BASE}/api/chat/attachments/${encodeURIComponent(id)}`
+}
+
 export function findChatMessageMatch({ text, attachments }: { text: string; attachments?: ChatAttachment[] }, keyword: string) {
   if (text && normalizeSearch(text).includes(keyword)) return { text }
-  const attachment = attachments?.find(({ file }) => normalizeSearch(file.name).includes(keyword))
-  if (attachment) return { text: attachment.file.name, attachmentId: attachment.id }
+  const attachment = attachments?.find((item) => normalizeSearch(chatAttachmentName(item)).includes(keyword))
+  if (attachment) return { text: chatAttachmentName(attachment), attachmentId: attachment.id }
 }
 
 export function formatChatMessageTime(sentAt: string) {
@@ -77,34 +116,64 @@ function authHeaders(userEmail?: string): Record<string, string> {
   return headers
 }
 
-export async function fetchRemoteMessages(conversationId: string, userEmail?: string): Promise<RemoteChatMessage[]> {
+export async function fetchRemoteConversations(
+  userEmail?: string,
+  options?: { scope?: 'ALL' | 'PERSONAL' | 'SHOP'; shopId?: string; signal?: AbortSignal },
+): Promise<RemoteChatConversation[] | null> {
+  try {
+    const params = new URLSearchParams()
+    if (options?.scope) params.set('scope', options.scope)
+    const cleanShopId = options?.shopId?.trim()
+    if (cleanShopId && uuidPattern.test(cleanShopId)) params.set('shopId', cleanShopId)
+    const query = params.toString()
+    const res = await fetch(`${CHAT_API_BASE}/api/chat/conversations${query ? `?${query}` : ''}`, {
+      headers: authHeaders(userEmail), signal: options?.signal, cache: 'no-store',
+    })
+    if (!res.ok) return null
+    const data = await res.json()
+    return Array.isArray(data) ? (data as RemoteChatConversation[]) : null
+  } catch {
+    return null
+  }
+}
+
+export async function fetchRemoteMessages(conversationId: string, userEmail?: string): Promise<RemoteChatMessage[] | null> {
   try {
     const res = await fetch(
       `${CHAT_API_BASE}/api/chat/messages?conversationId=${encodeURIComponent(conversationId)}`,
       { headers: authHeaders(userEmail) },
     )
-    if (!res.ok) return []
+    if (!res.ok) return null
     const data = await res.json()
-    return Array.isArray(data) ? (data as RemoteChatMessage[]) : []
+    return Array.isArray(data) ? (data as RemoteChatMessage[]) : null
   } catch {
-    return []
+    return null
   }
 }
 
 export async function sendRemoteMessage(
   conversationId: string,
   text: string,
+  attachments: LocalChatAttachment[],
   userEmail?: string,
-  senderName?: string,
 ): Promise<RemoteChatMessage | null> {
+  const headers = authHeaders(userEmail)
+  let body: FormData | string
+  if (attachments.length) {
+    const form = new FormData()
+    form.append('conversationId', conversationId)
+    form.append('text', text)
+    attachments.forEach(({ file }) => form.append('attachments', file))
+    body = form
+  } else {
+    headers['Content-Type'] = 'application/json'
+    body = JSON.stringify({ conversationId, text })
+  }
   try {
     const res = await fetch(`${CHAT_API_BASE}/api/chat/messages`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...authHeaders(userEmail),
-      },
-      body: JSON.stringify({ conversationId, text, senderName }),
+      headers,
+      body,
     })
     if (!res.ok) return null
     return (await res.json()) as RemoteChatMessage
@@ -132,6 +201,7 @@ export async function markRemoteConversationRead(conversationId: string, userEma
   try {
     await fetch(`${CHAT_API_BASE}/api/chat/read`, {
       method: 'POST',
+      signal: AbortSignal.timeout(15_000),
       headers: {
         'Content-Type': 'application/json',
         ...authHeaders(userEmail),
@@ -140,6 +210,22 @@ export async function markRemoteConversationRead(conversationId: string, userEma
     })
   } catch {
     // Giữ trạng thái đọc cục bộ nếu ngắt kết nối
+  }
+}
+
+export async function markRemoteConversationUnread(conversationId: string, userEmail?: string): Promise<void> {
+  try {
+    await fetch(`${CHAT_API_BASE}/api/chat/unread`, {
+      method: 'POST',
+      signal: AbortSignal.timeout(15_000),
+      headers: {
+        'Content-Type': 'application/json',
+        ...authHeaders(userEmail),
+      },
+      body: JSON.stringify({ conversationId }),
+    })
+  } catch {
+    // Giữ trạng thái cục bộ nếu ngắt kết nối
   }
 }
 
@@ -257,6 +343,13 @@ export async function readChatHistory(account: string, shopOwner = false): Promi
   }))
   const orderedMessages = (messages.result as SentChatMessage[]).sort((a, b) => Number(clockTime.test(b.sentAt)) - Number(clockTime.test(a.sentAt)))
   return { messages: orderedMessages, removals: removals.result, deletedConversations: deletedConversations.result }
+}
+
+export async function readDeletedChatConversationIds(account: string) {
+  const request = await chatTransaction('deletedConversations', 'readonly', (transaction) =>
+    transaction.objectStore('deletedConversations').index('account').getAll(account),
+  )
+  return (request.result as DeletedConversation[]).map(({ conversationId }) => conversationId)
 }
 
 export async function saveSentChatMessage(message: Omit<SentChatMessage, 'removedForEveryone'>): Promise<SentChatMessage> {

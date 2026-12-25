@@ -8,10 +8,15 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -22,8 +27,11 @@ import tools.jackson.databind.ObjectMapper;
 
 @Service
 class OwnedShopService {
+    private static final ZoneId SHOP_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final java.util.regex.Pattern USERNAME_PATTERN = java.util.regex.Pattern.compile("^[a-z0-9._]{3,30}$");
+    private static final Set<String> RESERVED_USERNAMES = Set.of("me", "settings", "friends", "saved-places", "pets", "admin", "shops");
     private static final String SHOP = """
-            SELECT s.id, s.owner_id, s.name, s.category, s.address, s.phone, s.description,
+            SELECT s.id, s.owner_id, s.username, s.name, s.category, s.address, s.phone, s.description,
                    s.contact_email AS email, s.latitude AS lat, s.longitude AS lng, s.image_url, s.opening_hours,
                    s.approved_at
             FROM shops s
@@ -154,13 +162,30 @@ class OwnedShopService {
         if (direct.weeklyHours() != null) direct.weeklyHours().forEach(Hours::check);
         String hoursDisplay = direct.hours() != null ? direct.hours().opensAt() + " – " + direct.hours().closesAt()
                 : direct.weeklyHours() != null ? "Giờ hoạt động theo ngày" : null;
-        jdbc.sql("""
-                UPDATE shops SET phone=coalesce(:phone, phone), description=coalesce(:description, description),
-                    contact_email=coalesce(:email, contact_email),
-                    opening_hours=coalesce(:hours, opening_hours)
-                WHERE id=:id
-                """).param("id", id).param("phone", direct.phone() == null ? null : direct.phone().strip()).param("description", direct.description())
-                .param("email", direct.email()).param("hours", hoursDisplay).update();
+        String normalizedUsername = null;
+        if (direct.username() != null) {
+            normalizedUsername = direct.username().strip().toLowerCase(Locale.ROOT);
+            if (!USERNAME_PATTERN.matcher(normalizedUsername).matches()) {
+                throw error(HttpStatus.BAD_REQUEST, "INVALID_SHOP_USERNAME",
+                        "User ID cửa hàng chỉ gồm chữ thường a-z, số 0-9, dấu chấm hoặc gạch dưới (3–30 ký tự).");
+            }
+            if (RESERVED_USERNAMES.contains(normalizedUsername)) {
+                throw error(HttpStatus.BAD_REQUEST, "INVALID_SHOP_USERNAME", "User ID cửa hàng này không được phép sử dụng.");
+            }
+        }
+        try {
+            jdbc.sql("""
+                    UPDATE shops SET username=coalesce(:username, username),
+                        phone=coalesce(:phone, phone), description=coalesce(:description, description),
+                        contact_email=coalesce(:email, contact_email),
+                        opening_hours=coalesce(:hours, opening_hours)
+                    WHERE id=:id
+                    """).param("id", id).param("username", normalizedUsername)
+                    .param("phone", direct.phone() == null ? null : direct.phone().strip()).param("description", direct.description())
+                    .param("email", direct.email()).param("hours", hoursDisplay).update();
+        } catch (DataIntegrityViolationException ex) {
+            throw error(HttpStatus.CONFLICT, "SHOP_USERNAME_ALREADY_EXISTS", "User ID cửa hàng này đã được sử dụng.");
+        }
         if (direct.hours() != null) applications.setHours(id, direct.hours().opensAt(), direct.hours().closesAt());
         if (direct.weeklyHours() != null) {
             jdbc.sql("DELETE FROM shop_weekly_hours WHERE shop_id=:id").param("id", id).update();
@@ -181,6 +206,53 @@ class OwnedShopService {
         }
         jdbc.sql("UPDATE shops SET image_url=:cover, photos_replaced=true WHERE id=:id")
                 .param("cover", cover).param("id", id).update();
+    }
+
+    @Transactional
+    public Closure addClosure(UUID user, UUID shopId, ClosureRequest request) {
+        applications.requireRole(user, Role.SHOP_OWNER, false);
+        Shop shop = lockShop(shopId);
+        if (!shop.ownerId().equals(user)) throw missing();
+        String mode = request.mode();
+        String reason = request.reason() == null || request.reason().isBlank() ? null : request.reason().strip();
+        LocalDate startDate = null;
+        LocalDate endDate = null;
+        OffsetDateTime startAt;
+        OffsetDateTime endAt;
+        if ("days".equals(mode)) {
+            if (request.startDate() == null) throw invalid();
+            startDate = request.startDate();
+            endDate = request.endDate() != null ? request.endDate() : startDate;
+            LocalDate today = LocalDate.now(SHOP_ZONE);
+            if (startDate.isBefore(today) || endDate.isBefore(startDate)) throw invalid();
+            startAt = startDate.atStartOfDay(SHOP_ZONE).toOffsetDateTime();
+            endAt = endDate.plusDays(1).atStartOfDay(SHOP_ZONE).toOffsetDateTime();
+        } else {
+            OffsetDateTime now = OffsetDateTime.now(SHOP_ZONE);
+            if (request.endAt() == null || !request.endAt().isAfter(now)) throw invalid();
+            startAt = now;
+            endAt = request.endAt().atZoneSameInstant(SHOP_ZONE).toOffsetDateTime();
+        }
+        return jdbc.sql("""
+                INSERT INTO shop_closures (shop_id, mode, start_date, end_date, start_at, end_at, reason)
+                VALUES (:shopId, :mode, :startDate, :endDate, :startAt, :endAt, :reason)
+                RETURNING id, mode, start_date, end_date, start_at, end_at, reason
+                """)
+                .param("shopId", shopId).param("mode", mode)
+                .param("startDate", startDate).param("endDate", endDate)
+                .param("startAt", startAt).param("endAt", endAt)
+                .param("reason", reason)
+                .query(Closure.class).single();
+    }
+
+    @Transactional
+    public void deleteClosure(UUID user, UUID shopId, UUID closureId) {
+        applications.requireRole(user, Role.SHOP_OWNER, false);
+        Shop shop = lockShop(shopId);
+        if (!shop.ownerId().equals(user)) throw missing();
+        int deleted = jdbc.sql("DELETE FROM shop_closures WHERE id = :id AND shop_id = :shopId")
+                .param("id", closureId).param("shopId", shopId).update();
+        if (deleted == 0) throw missing();
     }
 
     private Shop lockShop(UUID id) { return findShop(id, true); }
@@ -204,7 +276,16 @@ class OwnedShopService {
                 .map(Change::license).findFirst().orElseGet(() -> jdbc.sql("SELECT id FROM shop_applications WHERE shop_id=:id")
                         .param("id", shop.id()).query(UUID.class).optional()
                         .flatMap(id -> media.application(id, true).stream().findFirst()).orElse(null));
-        return new Profile(shop, hours, schedule, media.shop(shop.id()), license, history);
+        return new Profile(shop, hours, schedule, media.shop(shop.id()), license, history, publicClosures(jdbc, shop.id()));
+    }
+
+    static List<Closure> publicClosures(JdbcClient jdbc, UUID shop) {
+        return jdbc.sql("""
+                SELECT id, mode, start_date, end_date, start_at, end_at, reason
+                FROM shop_closures
+                WHERE shop_id = :id AND end_at > now()
+                ORDER BY start_at, id
+                """).param("id", shop).query(Closure.class).list();
     }
 
     static List<DayHours> weeklyHours(JdbcClient jdbc, UUID shop) {
@@ -234,15 +315,20 @@ class OwnedShopService {
         void check() { if (!VietmapController.validCoordinates(lat, lng)) throw invalid(); }
     }
     record Hours(@NotNull LocalTime opensAt, @NotNull LocalTime closesAt) {
-        void check() { if (!opensAt.isBefore(closesAt)) throw invalid(); }
+        void check() { if (opensAt.equals(closesAt)) throw invalid(); }
     }
     record DayHours(int isoDay, LocalTime opensAt, LocalTime closesAt) {}
-    record Direct(@Pattern(regexp = "[+0-9(). -]{7,25}") String phone, @Size(max = 3000) String description,
+    record Closure(UUID id, String mode, LocalDate startDate, LocalDate endDate, OffsetDateTime startAt,
+            OffsetDateTime endAt, String reason) {}
+    record ClosureRequest(@NotBlank @Pattern(regexp = "days|from-now") String mode, LocalDate startDate,
+            LocalDate endDate, OffsetDateTime endAt, @Size(max = 500) String reason) {}
+    record Direct(String username, @Pattern(regexp = "[+0-9(). -]{7,25}") String phone, @Size(max = 3000) String description,
             @Email @Size(max = 254) String email, @Valid Hours hours, @Size(min = 7, max = 7) List<@NotNull @Valid Hours> weeklyHours) {}
     record Edit(@Valid Direct direct, @Valid Important important, UUID pendingId, Boolean replacePhotos, @Size(max = 8) List<UUID> photoIds) {}
-    record Shop(UUID id, UUID ownerId, String name, String category, String address, String phone,
+    record Shop(UUID id, UUID ownerId, String username, String name, String category, String address, String phone,
             String description, String email, Double lat, Double lng, String imageUrl, String openingHours, OffsetDateTime approvedAt) {}
-    record Profile(Shop shop, Hours hours, List<DayHours> weeklyHours, List<ShopMedia.Reference> photos, ShopMedia.Reference license, List<Change> history) {}
+    record Profile(Shop shop, Hours hours, List<DayHours> weeklyHours, List<ShopMedia.Reference> photos,
+            ShopMedia.Reference license, List<Change> history, List<Closure> closures) {}
     private record ChangeRow(UUID id, UUID shopId, UUID submittedBy, String email, String previous, String proposed,
             String status, OffsetDateTime submittedAt, OffsetDateTime reviewedAt, String reviewNote) {}
     record Change(UUID id, UUID shopId, String email, Important previous, Important proposed, String status,

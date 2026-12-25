@@ -1,18 +1,19 @@
 import { changeOwnerAppointment, saveAppointmentResult } from '../../features/booking/appointmentApi'
+import { bookingNotificationEvent, type BookingNotificationDetail } from '../../features/booking/appointmentEvents'
 import useOwnerServerAppointments from '../../features/booking/useOwnerServerAppointments'
-import { CalendarDays, Check, ChevronLeft, ChevronRight, ClipboardCheck, Download, Play, Plus, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { CalendarDays, Check, ChevronLeft, ChevronRight, ClipboardCheck, Download, MessageCircle, PackageCheck, Play, X } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import type { ShopAppointment } from '../../features/booking/shopBookingData'
-import { canEditShopRecord } from '../../features/booking/shopBookingLogic'
-import { updateShopAppointment } from '../../features/booking/shopBookingStore'
-import { appointmentDuration, appointmentSlot, bookingSummary, currentDay, exportOwnerAppointments, money, readOwnerAppointments, saveOwnerAppointment } from '../../features/booking/shopBookingWorkflow'
+import { shopBookingChatPath } from '../../features/booking/shopBookingChat'
+import { canEditShopRecord, canStartAppointment } from '../../features/booking/shopBookingLogic'
+import { appointmentDuration, appointmentSlot, bookingSummary, currentDay, exportOwnerAppointments, money } from '../../features/booking/shopBookingWorkflow'
 import type { AppointmentAction } from '../../features/booking/shopBookingWorkflow'
 import { normalizeSearch } from '../../shared/utils/normalizeSearch'
 import FormSelect from '../../shared/forms/FormSelect'
 import Button from '../../shared/ui/Button'
 import ShopBookingDayPicker from '../../mobile/shop/booking/ShopBookingDayPicker'
-import { AppointmentDialog, CreateOwnerAppointmentDialog } from './OwnerBookingDialogs'
+import { AppointmentDialog } from './OwnerBookingDialogs'
 import type { BookingMode } from './OwnerBookingDialogs'
 import OwnerPetRecord from './OwnerPetRecord'
 
@@ -20,41 +21,68 @@ const statusFilters = {
   all: 'Tất cả',
   pending: 'Chờ xác nhận',
   confirmed: 'Đã xác nhận',
+  received: 'Đã tiếp nhận',
   active: 'Đang thực hiện',
   complete: 'Hoàn thành',
+  returned: 'Đã trả thú cưng',
   cancelled: 'Đã hủy',
+  expired: 'Đã hết hạn',
+  no_show: 'Vắng mặt',
 } as const
 type StatusFilter = keyof typeof statusFilters
 const pageSize = 10
 type TableFilters = { code: string; day: string; customer: string; pet: string; service: string }
 const emptyFilters: TableFilters = { code: '', day: '', customer: '', pet: '', service: '' }
-const labels: Record<BookingMode, string> = { confirm: 'Xác nhận', start: 'Bắt đầu', finish: 'Hoàn tất', move: 'Đổi lịch', cancel: 'Hủy lịch' }
-const messages: Record<AppointmentAction['type'], string> = {
-  confirm: 'Đã xác nhận lịch hẹn.', start: 'Đã bắt đầu dịch vụ.', finish: 'Đã hoàn tất lịch hẹn.',
-  cancel: 'Đã hủy lịch hẹn.', move: 'Đã cập nhật lịch hẹn.',
+const labels: Record<BookingMode, string> = {
+  confirm: 'Xác nhận',
+  receive: 'Tiếp nhận',
+  start: 'Bắt đầu',
+  finish: 'Hoàn tất',
+  complete_return: 'Đã trả thú cưng',
+  move: 'Đổi lịch',
+  cancel: 'Hủy lịch',
 }
-const actionIcons = { confirm: Check, start: Play, finish: ClipboardCheck, move: CalendarDays, cancel: X }
-const statusRank: Record<ShopAppointment['status'], number> = {
-  'Chờ xác nhận': 0, 'Đã xác nhận': 1, 'Đang thực hiện': 2, 'Hoàn thành': 3, 'Đã hủy': 4,
+const messages: Record<AppointmentAction['type'], string> = {
+  confirm: 'Đã xác nhận lịch hẹn.',
+  receive: 'Đã tiếp nhận thú cưng.',
+  start: 'Đã bắt đầu dịch vụ.',
+  finish: 'Đã hoàn tất lịch hẹn.',
+  complete_return: 'Đã xác nhận trả thú cưng.',
+  cancel: 'Đã hủy lịch hẹn.',
+  move: 'Đã cập nhật lịch hẹn.',
+}
+const actionIcons = {
+  confirm: Check,
+  receive: PackageCheck,
+  start: Play,
+  finish: ClipboardCheck,
+  complete_return: PackageCheck,
+  move: CalendarDays,
+  cancel: X,
+}
+function appointmentSortKey(date: string) {
+  const slot = appointmentSlot(date)
+  return slot ? `${slot.day} ${slot.time}` : ''
 }
 
 function RowActions({ item, open }: { item: ShopAppointment; open: (mode: BookingMode) => void }) {
   let modes: BookingMode[] = []
   if (item.status === 'Chờ xác nhận') modes = ['confirm', 'move', 'cancel']
-  if (item.status === 'Đã xác nhận') modes = ['start', 'move', 'cancel']
+  if (item.status === 'Đã xác nhận') modes = ['receive', 'move', 'cancel']
+  if (item.status === 'Đã tiếp nhận') modes = ['start', 'move', 'cancel']
   if (item.status === 'Đang thực hiện') modes = ['finish', 'cancel']
+  if (item.status === 'Hoàn thành') modes = ['complete_return']
   return <div className="owner-row-actions">{modes.map((mode) => {
     const Icon = actionIcons[mode]
-    return <button key={mode} type="button" data-mode={mode} aria-label={`${labels[mode]} · ${item.pet}`} onClick={() => open(mode)}><Icon size={17} /><span>{labels[mode]}</span></button>
+    const tooEarly = mode === 'start' && !canStartAppointment(item)
+    return <button key={mode} type="button" data-mode={mode} disabled={tooEarly} title={tooEarly ? 'Chỉ bắt đầu được trong 30 phút trước giờ hẹn.' : undefined} aria-label={`${labels[mode]} · ${item.pet}`} onClick={() => open(mode)}><Icon size={17} /><span>{labels[mode]}</span></button>
   })}{!modes.length && <span className="owner-muted">—</span>}</div>
 }
 
 export default function DesktopOwnerBooking({ requestedId }: { requestedId: string | null }) {
   const [params, setParams] = useSearchParams()
-  const [localItems, setItems] = useState(() => readOwnerAppointments(false))
   const [filters, setFilters] = useState(emptyFilters)
   const [page, setPage] = useState(1)
-  const [creating, setCreating] = useState(false)
   const [dialog, setDialog] = useState<{ mode: BookingMode; id: string }>()
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -62,13 +90,21 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
   const status: StatusFilter = requestedFilter && Object.hasOwn(statusFilters, requestedFilter) ? requestedFilter as StatusFilter : 'all'
 
   useEffect(() => {
-    const reload = () => setItems(readOwnerAppointments(false))
-    window.addEventListener('storage', reload)
-    return () => window.removeEventListener('storage', reload)
+    const onBookingNotice = (event: Event) => {
+      const detail = (event as CustomEvent<BookingNotificationDetail>).detail
+      if (detail?.body && detail.eventType !== 'BOOKED') setNotice(detail.body)
+    }
+    window.addEventListener(bookingNotificationEvent, onBookingNotice)
+    return () => {
+      window.removeEventListener(bookingNotificationEvent, onBookingNotice)
+    }
   }, [])
 
   const server = useOwnerServerAppointments()
-  const items = [...server.items, ...localItems]
+  const { loadDetail } = server
+  useEffect(() => { if (requestedId && /^[0-9a-f-]{36}$/i.test(requestedId)) void loadDetail(requestedId) }, [requestedId, loadDetail])
+  const items = server.items
+  const recordById = useMemo(() => new Map((server.records ?? []).map((record) => [record.id, record])), [server.records])
   const [busy, setBusy] = useState(false)
 
   const matches = (value: string, query: string) => normalizeSearch(value).includes(normalizeSearch(query.trim()))
@@ -79,7 +115,7 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
     && matches(`${item.pet} ${item.breed ?? ''}`, filters.pet)
     && (!filters.day || appointmentSlot(item.date)?.day === filters.day)
     && (!filters.service || (item.services?.some(({ name }) => name === filters.service) ?? item.service === filters.service)),
-  ).sort((a, b) => statusRank[a.status] - statusRank[b.status])
+  ).sort((a, b) => appointmentSortKey(b.date).localeCompare(appointmentSortKey(a.date)))
   const pages = Math.max(1, Math.ceil(visible.length / pageSize))
   const displayedPage = Math.min(page, pages)
   const pageItems = visible.slice((displayedPage - 1) * pageSize, displayedPage * pageSize)
@@ -113,6 +149,7 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
   function openDialog(mode: BookingMode, id: string) {
     setError('')
     setNotice('')
+    if (mode === 'finish' && /^[0-9a-f-]{36}$/i.test(id)) void loadDetail(id)
     setDialog({ mode, id })
   }
 
@@ -122,10 +159,7 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
     try {
       const record = server.records?.find((item) => item.id === id)
       if (record) server.update(await changeOwnerAppointment(record, action))
-      else {
-        saveOwnerAppointment(id, action)
-        setItems(readOwnerAppointments(false))
-      }
+      else throw new Error('Không tìm thấy lịch hẹn trên máy chủ.')
       setError('')
       setNotice(action.type === 'cancel' && items.find((item) => item.id === id)?.status === 'Chờ xác nhận' ? 'Đã từ chối lịch hẹn.' : messages[action.type])
       setDialog(undefined)
@@ -133,7 +167,6 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
       return true
     } catch (issue) {
       setError(issue instanceof Error ? issue.message : 'Không thể lưu thay đổi.')
-      setItems(readOwnerAppointments(false))
       return false
     } finally {
       setBusy(false)
@@ -144,14 +177,12 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
     try {
       const record = server.records?.find((item) => item.id === id)
       if (record) server.update(await saveAppointmentResult(record, patch))
-      else updateShopAppointment(id, patch, message)
+      else throw new Error('Không tìm thấy lịch hẹn trên máy chủ.')
       setNotice(message)
       return true
-    } catch {
-      setNotice('')
+    } catch (issue) {
+      setNotice(issue instanceof Error ? issue.message : 'Không thể lưu thay đổi.')
       return false
-    } finally {
-      setItems(readOwnerAppointments(false))
     }
   }
 
@@ -162,19 +193,36 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
         <Button size="compact" variant="outline" className="w-auto whitespace-nowrap" onClick={() => exportOwnerAppointments(visible)}>
           <Download size={15} aria-hidden="true" />Xuất danh sách
         </Button>
-        <Button size="compact" className="w-auto whitespace-nowrap" aria-haspopup="dialog" onClick={() => setCreating(true)}>
-          <Plus size={15} aria-hidden="true" />Tạo lịch trên thiết bị
-        </Button>
       </div>
     </header>
-    <dl className="owner-stats">{bookingSummary(items).map(({ label, value }) => <div className="owner-card owner-booking-stat" key={label}><div><dd>{String(value).padStart(2, '0')}</dd><dt>{label}</dt></div><CalendarDays size={20} aria-hidden="true" /></div>)}</dl>
-    {pending.length > 0 && <aside className="owner-callout owner-actions justify-between mb-4"><p><strong>{pending.length} yêu cầu đang chờ xác nhận</strong><span className="ml-2 owner-muted">{pending.slice(0, 3).map(({ pet }) => pet).join(', ')} đang chờ phản hồi.</span></p><button className="font-bold" type="button" onClick={() => changeStatus('pending')}>Xem yêu cầu mới</button></aside>}
+    <dl className="owner-stats">{bookingSummary(items).map(({ label, value }) => {
+      const applyCardFilter = () => {
+        if (label === 'Lịch hẹn hôm nay') {
+          setFilters({ ...emptyFilters, day: currentDay() })
+          changeStatus('all')
+          return
+        }
+        setFilters(emptyFilters)
+        if (label === 'Chờ xác nhận') changeStatus('pending')
+        else if (label === 'Đã tiếp nhận') changeStatus('received')
+        else if (label === 'Đang thực hiện') changeStatus('active')
+        else if (label === 'Đã hoàn thành') changeStatus('complete')
+      }
+      return <button type="button" className="owner-card owner-booking-stat text-left cursor-pointer" data-nonzero={value > 0 || undefined} key={label} onClick={applyCardFilter}><div><dd>{value}</dd><dt>{label}</dt></div><CalendarDays size={20} aria-hidden="true" /></button>
+    })}</dl>
+    {pending.length > 0 && <aside className="owner-callout owner-actions justify-between mb-4"><p><strong>{pending.length} yêu cầu đang chờ xác nhận</strong><span className="ml-2 owner-muted">{pending.slice(0, 3).map(({ pet }) => pet).join(', ')} đang chờ phản hồi từ cửa hàng.</span></p><button className="font-bold" type="button" onClick={() => changeStatus('pending')}>Xem yêu cầu mới →</button></aside>}
     {server.loading && <p role="status">Đang tải lịch hẹn…</p>}
     {server.error && <p role="alert">{server.error} <button type="button" onClick={server.retry}>Thử lại</button></p>}
     {notice && !appointment && <p className="owner-callout mb-4" role="status">{notice}</p>}
     {requestedId && !appointment && !server.loading && <p className="owner-callout mb-4" role="status">Không tìm thấy lịch hẹn. <button type="button" className="font-bold" onClick={() => showRecord()}>Đóng</button></p>}
-    <section className="owner-card owner-booking-list" aria-labelledby="owner-booking-list">
-      <div className="owner-booking-list-heading"><h2 id="owner-booking-list">Tất cả lịch hẹn</h2><p className="owner-muted">{visible.length} lịch hẹn · Ưu tiên theo trạng thái</p>{(status !== 'all' || Object.values(filters).some(Boolean)) && <button type="button" className="owner-button" onClick={() => { setFilters(emptyFilters); changeStatus('all') }}>Xóa bộ lọc</button>}</div>
+    <section className="owner-card owner-booking-list" aria-label="Tất cả lịch hẹn">
+      <div className="owner-booking-list-header">
+        <div className="flex items-baseline gap-2.5">
+          <h2>Tất cả lịch hẹn</h2>
+          <span className="text-xs owner-muted">{visible.length} lịch hẹn</span>
+        </div>
+        <span className="text-xs owner-muted">Sắp xếp theo thời gian, mới nhất lên trước</span>
+      </div>
       <div className="owner-table-scroll">
         <table className="owner-table">
           <thead><tr><th scope="col">Mã lịch</th><th scope="col">Ngày & giờ</th><th scope="col">Khách hàng</th><th scope="col">Thú cưng</th><th scope="col">Dịch vụ</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr>
@@ -185,33 +233,42 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
               <td><input aria-label="Lọc thú cưng" placeholder="Tên / loài…" value={filters.pet} onChange={(event) => filterBy('pet', event.target.value)} /></td>
               <td><FormSelect id="owner-filter-service" name="service" label="Lọc dịch vụ" labelClassName="sr-only" className="owner-booking-field owner-booking-filter" required={false} value={filters.service} onChange={(value) => filterBy('service', value)} popoverMinWidth={180} options={[{ value: '', label: 'Tất cả' }, ...services.map((service) => ({ value: service, label: service }))]} /></td>
               <td><FormSelect id="owner-filter-status" name="status" label="Lọc trạng thái" labelClassName="sr-only" className="owner-booking-field owner-booking-filter" required={false} value={status} onChange={(value) => changeStatus(value as StatusFilter)} popoverMinWidth={180} options={Object.entries(statusFilters).map(([value, label]) => ({ value, label }))} /></td>
-              <td />
+              <td>{(status !== 'all' || Object.values(filters).some(Boolean)) && <button type="button" className="owner-booking-field justify-center text-xs font-semibold text-cocoa whitespace-nowrap hover:bg-amber/10" onClick={() => { setFilters(emptyFilters); changeStatus('all') }}>Xóa bộ lọc</button>}</td>
             </tr></thead>
           <tbody>{pageItems.map((item) => {
             const [date, time] = item.date.split(' - ')
+            const record = recordById.get(item.id) as { shopId?: string | null; customerId?: string | null } | undefined
+            const chatPath = shopBookingChatPath({
+              ...item,
+              shopId: record?.shopId,
+              customerId: record?.customerId,
+            })
             return <tr key={item.id} data-selected={appointment?.id === item.id || undefined}>
-              <td><strong>#{item.reference ?? item.id}</strong></td><td>{date}<small>{time}</small></td>
-              <td>{item.customer}{item.phone && <small>{item.phone}</small>}</td>
+              <td><strong title={item.reference ?? item.id}>#{item.reference ?? (item.id.length > 16 ? item.id.slice(-6).toUpperCase() : item.id)}</strong></td><td>{date}<small>{time}</small></td>
+              <td>
+                {item.customer}
+                {item.phone && <small>{item.phone}</small>}
+                <Link
+                  to={chatPath}
+                  className="owner-profile-button"
+                  style={{ display: 'flex', width: 'fit-content', alignItems: 'center', gap: 6, whiteSpace: 'nowrap', marginTop: 6 }}
+                  aria-label={`Nhắn khách ${item.customer}`}
+                >
+                  <MessageCircle size={14} className="shrink-0" aria-hidden="true" />
+                  <span>Nhắn khách</span>
+                </Link>
+              </td>
               <td><strong>{item.pet}</strong>{item.breed && <small>{item.breed}</small>}<button type="button" className="owner-profile-button" aria-label={`Xem hồ sơ · ${item.pet}`} onClick={() => showRecord(item.id)}>{canEditShopRecord(item) ? 'Cập nhật hồ sơ' : 'Xem hồ sơ'}</button></td>
               <td>{item.service}<small>{item.price === undefined ? '' : `${money.format(item.price)}đ · `}{appointmentDuration(item)} phút</small></td>
-              <td><span className="owner-status" data-status={item.status}>{item.status}</span></td>
+              <td><span className="owner-status" data-status={item.status}>{item.status}</span>{item.status === 'Đã hủy' && item.cancellationReason && <small title={item.cancellationReason}>{item.cancellationReason}</small>}{item.rescheduleStatus === 'PROPOSED' && <small>Chờ khách xác nhận đổi giờ</small>}{item.rescheduleStatus === 'DECLINED' && <small>Khách từ chối đổi giờ</small>}</td>
               <td><RowActions item={item} open={(mode) => openDialog(mode, item.id)} /></td>
             </tr>
           })}{!visible.length && <tr><td colSpan={7}><p className="p-3 owner-muted" role="status">Không có lịch hẹn phù hợp.</p></td></tr>}</tbody>
         </table>
       </div>
-      <footer className="owner-booking-list-heading"><p className="owner-muted">{visible.length ? (displayedPage - 1) * pageSize + 1 : 0}–{Math.min(displayedPage * pageSize, visible.length)} / {visible.length} lịch hẹn</p><div className="owner-actions"><button className="owner-button" type="button" aria-label="Trang trước" disabled={displayedPage <= 1} onClick={() => setPage(displayedPage - 1)}><ChevronLeft size={15} /></button><span>Trang {displayedPage} / {pages}</span><button className="owner-button" type="button" aria-label="Trang sau" disabled={displayedPage >= pages} onClick={() => setPage(displayedPage + 1)}><ChevronRight size={15} /></button></div></footer>
+      <footer className="owner-booking-list-heading"><p className="owner-muted">Hiển thị {visible.length ? (displayedPage - 1) * pageSize + 1 : 0}–{Math.min(displayedPage * pageSize, visible.length)} / {visible.length} lịch hẹn</p><div className="owner-actions"><span className="text-xs owner-muted mr-2">{pageSize} dòng / trang</span><button className="owner-booking-page-btn" type="button" aria-label="Trang trước" disabled={displayedPage <= 1} onClick={() => setPage(displayedPage - 1)}><ChevronLeft size={15} /></button>{Array.from({ length: pages }, (_, i) => i + 1).map((p) => (<button key={p} type="button" className="owner-booking-page-btn" data-active={p === displayedPage || undefined} onClick={() => setPage(p)}>{p}</button>))}<button className="owner-booking-page-btn" type="button" aria-label="Trang sau" disabled={displayedPage >= pages} onClick={() => setPage(displayedPage + 1)}><ChevronRight size={15} /></button></div></footer>
     </section>
     {appointment && <OwnerPetRecord item={appointment} onClose={() => showRecord()} onSave={(patch, message) => saveRecord(appointment.id, patch, message)} notice={notice} />}
-    {dialog && dialogItem && <AppointmentDialog key={`${dialog.id}-${dialog.mode}`} mode={dialog.mode} item={dialogItem} items={items} error={error} busy={busy} weeklyHours={server.records?.some(({ id }) => id === dialogItem.id) ? server.hours : undefined} close={() => { setDialog(undefined); setError('') }} apply={(action) => { save(dialog.id, action) }} editRecord={() => { showRecord(dialog.id); setDialog(undefined) }} />}
-    {creating && <CreateOwnerAppointmentDialog close={() => setCreating(false)} onCreated={(id) => {
-      setItems(readOwnerAppointments(false))
-      setCreating(false)
-      setFilters(emptyFilters)
-      setPage(1)
-      setParams({ appointment: id })
-      setNotice(`Đã tạo lịch hẹn ${id}.`)
-    }} />}
-    <p className="owner-muted mt-4">Giờ Việt Nam (GMT+7)</p>
+    {dialog && dialogItem && <AppointmentDialog key={`${dialog.id}-${dialog.mode}`} mode={dialog.mode} item={dialogItem} items={items} error={error} busy={busy} weeklyHours={server.records?.some(({ id }) => id === dialogItem.id) ? server.hours : undefined} close={() => { setDialog(undefined); setError('') }} apply={(action) => { void save(dialog.id, action) }} editRecord={() => { showRecord(dialog.id); setDialog(undefined) }} />}
   </main>
 }

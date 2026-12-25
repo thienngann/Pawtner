@@ -53,7 +53,7 @@ function CareProfile({ item, onClose, onSave, actions, notice, editOnOpen }: Pro
       {tab === 'current' ? <>
         {item.rescheduleReason && <Notice tone="neutral" title="Lý do đổi lịch">{item.rescheduleReason}</Notice>}
         <Notice title="Lưu ý từ chủ nuôi">{item.notes || 'Chủ nuôi chưa cung cấp lưu ý.'}</Notice>
-        {!editable && <Notice tone="neutral" title="Hồ sơ chỉ xem">{item.status === 'Hoàn thành' ? 'Lần chăm sóc đã hoàn thành. Kết quả được lưu trong hồ sơ.' : item.status === 'Đã hủy' ? `Lịch đã hủy. ${item.cancellationReason || ''}` : 'Có thể cập nhật hồ sơ khi dịch vụ đang thực hiện.'}</Notice>}
+        {!editable && <Notice tone="neutral" title="Hồ sơ chỉ xem">{item.status === 'Hoàn thành' || item.status === 'Đã trả thú cưng' ? 'Lần chăm sóc đã hoàn thành. Kết quả được lưu trong hồ sơ.' : item.status === 'Đã hủy' ? `Lịch đã hủy. ${item.cancellationReason || ''}` : 'Có thể cập nhật hồ sơ khi dịch vụ đang thực hiện.'}</Notice>}
         {showForm ? <form id={formId} className={styles.form} onSubmit={save}>
           <h3>Cập nhật lần chăm sóc</h3>
           <div className={styles.fieldGrid}><label>Cân nặng (kg)<input type="number" min="0.1" max="200" step="0.1" required value={care.weight.replace(',', '.')} onChange={e => field('weight', e.target.value)} /></label><label>Tình trạng<input required value={care.condition} onChange={e => field('condition', e.target.value)} /></label></div>

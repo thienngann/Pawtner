@@ -3,18 +3,18 @@ import { useCallback, useEffect, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { authApi, authMessage } from '../../../features/auth/authApi'
-import { setAuthSession } from '../../../features/auth/authSession'
+import { getAuthSession, refreshAuthSession, setAuthSession } from '../../../features/auth/authSession'
 import { validNewPassword } from '../auth/submitPasswordForm'
 import { readPreference, shopSettingsPath } from '../../../features/settings/accountPreferences'
 import Button from '../../../shared/ui/Button'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import { PetDateField, PetSelect } from '../../user/pets/PetProfileFields'
 import { SettingsCard, SettingsField, SettingsForm, SettingsLayout, settingsCopyClass } from './SettingsLayout'
-import { ownProfile } from '../../../features/profile/user/profileData'
-import { getDevSocialUser, reservedUsernames, socialApi, SocialApiError, usernamePattern } from '../../../features/profile/socialApi'
+import { getDevSocialUser, initialsFromName, reservedUsernames, socialApi, SocialApiError, usernamePattern } from '../../../features/profile/socialApi'
+import InitialAvatar from '../../../shared/ui/InitialAvatar'
 
 const genders = ['Nam', 'Nữ', 'Khác', 'Không muốn tiết lộ']
-const profileDefaults = { name: 'Đỗ Mỹ Diệu', username: '', birthday: '', gender: genders[3], bio: '', phone: '', email: '', avatar: ownProfile.image }
+const profileDefaults = { name: 'Đỗ Mỹ Diệu', username: '', birthday: '', gender: genders[3], bio: '', phone: '', email: '', avatar: '' }
 
 export function EditProfileSettings({ shop = false }: { shop?: boolean }) {
   const desktop = useDesktopViewport()
@@ -28,6 +28,15 @@ export function EditProfileSettings({ shop = false }: { shop?: boolean }) {
   const [usernameError, setUsernameError] = useState('')
   const [avatarError, setAvatarError] = useState('')
   const [loadingAvatar, setLoadingAvatar] = useState(false)
+  // null: chưa sửa ô email. Khác null: đang nhập email mới, chỉ lưu sau khi xác minh OTP.
+  const [emailDraft, setEmailDraft] = useState<string | null>(null)
+  const [otpCode, setOtpCode] = useState('')
+  const [otpSent, setOtpSent] = useState(false)
+  const [emailBusy, setEmailBusy] = useState(false)
+  const [emailError, setEmailError] = useState('')
+  const [emailNotice, setEmailNotice] = useState('')
+  const shownEmail = devUser ? (emailDraft ?? profile.email) : profile.email
+  const emailChanged = Boolean(devUser) && emailDraft !== null && emailDraft.trim() !== profile.email.trim()
   const update = (key: keyof typeof profile, value: string) => {
     if (key === 'username') setUsernameError('')
     setProfile((current) => ({ ...current, [key]: value }))
@@ -49,7 +58,7 @@ export function EditProfileSettings({ shop = false }: { shop?: boolean }) {
         bio: data.bio ?? '',
         phone: data.phone ?? '',
         email: data.email ?? '',
-        avatar: data.avatarUrl ?? ownProfile.image,
+        avatar: data.avatarUrl ?? '',
       })
     } catch (cause) {
       if (!signal?.aborted) setApiError(cause instanceof Error ? cause.message : 'Không thể tải hồ sơ.')
@@ -113,8 +122,9 @@ export function EditProfileSettings({ shop = false }: { shop?: boolean }) {
         bio: saved.bio ?? '',
         phone: saved.phone ?? '',
         email: saved.email ?? '',
-        avatar: saved.avatarUrl ?? ownProfile.image,
+        avatar: saved.avatarUrl ?? '',
       })
+      void refreshAuthSession()
       return true
     } catch (cause) {
       if (cause instanceof SocialApiError && cause.fieldErrors?.username) {
@@ -164,7 +174,9 @@ export function EditProfileSettings({ shop = false }: { shop?: boolean }) {
           <div>
             <label className={`flex cursor-pointer items-center gap-4 rounded-field focus-within:outline focus-within:outline-amber ${stackedAvatar ? 'flex-col text-center' : ''}`}>
               <input type="file" accept="image/jpeg,image/png" disabled={loadingAvatar || loading || saving} className="sr-only" onChange={changeAvatar} />
-              <img src={profile.avatar} alt="" className={`shrink-0 rounded-full object-cover ${stackedAvatar ? 'size-24' : 'size-[68px]'}`} />
+              {profile.avatar
+                ? <img src={profile.avatar} alt="" className={`shrink-0 rounded-full object-cover ${stackedAvatar ? 'size-24' : 'size-[68px]'}`} />
+                : <InitialAvatar initials={initialsFromName(profile.name)} className={`shrink-0 bg-amber text-white ${stackedAvatar ? 'size-24 text-2xl' : 'size-[68px] text-xl'}`} />}
               <span className="flex flex-col gap-3">
                 <strong className="text-sm">Đổi ảnh đại diện</strong>
                 <span className="text-xs font-medium text-settings-copy">JPG hoặc PNG · Tối đa 2 MB</span>
@@ -176,7 +188,7 @@ export function EditProfileSettings({ shop = false }: { shop?: boolean }) {
           {devUser && (
             <SettingsField
               id="profile-username"
-              label="Username"
+              label="User ID (Username)"
               autoComplete="username"
               value={profile.username}
               error={usernameError || undefined}
@@ -197,8 +209,95 @@ export function EditProfileSettings({ shop = false }: { shop?: boolean }) {
         <SettingsCard title="Thông tin liên hệ" description="Chỉ bạn có thể xem thông tin liên hệ.">
           <SettingsField id="profile-phone" label="Số điện thoại" type="tel" autoComplete="tel" value={profile.phone} onChange={(event) => update('phone', event.target.value)}
             placeholder="Thêm số điện thoại" hint="Sử dụng để nhận cập nhật quan trọng về lịch hẹn." />
-          <SettingsField id="profile-email" label="Email" type="email" autoComplete="email" readOnly={Boolean(devUser)} value={profile.email} onChange={(event) => update('email', event.target.value)}
-            placeholder="Thêm địa chỉ email" hint={devUser ? 'Email gắn với tài khoản đăng nhập hiện tại.' : 'Bạn cần xác minh khi thêm hoặc thay đổi địa chỉ email.'} />
+          <SettingsField id="profile-email" label="Email" type="email" autoComplete="email" value={shownEmail}
+            onChange={(event) => {
+              if (!devUser) return update('email', event.target.value)
+              setEmailDraft(event.target.value)
+              setOtpSent(false)
+              setOtpCode('')
+              setEmailError('')
+              setEmailNotice('')
+            }}
+            placeholder="Thêm địa chỉ email" hint={devUser ? 'Đổi email cần xác minh bằng mã OTP gửi tới địa chỉ mới.' : 'Bạn cần xác minh khi thêm hoặc thay đổi địa chỉ email.'} />
+          {emailNotice && <p role="status" className="text-sm font-semibold text-emerald-700">{emailNotice}</p>}
+          {emailChanged && (
+            <div className="space-y-3 rounded-field border border-auth-line bg-post-cream/40 p-3.5">
+              {otpSent && (
+                <SettingsField
+                  id="profile-email-otp"
+                  label="Mã OTP (6 chữ số)"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={otpCode}
+                  onChange={(event) => setOtpCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="Nhập mã OTP đã gửi về email mới"
+                />
+              )}
+              {emailError && <p role="alert" className="text-sm font-semibold text-booking-danger">{emailError}</p>}
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  size="compact"
+                  variant={otpSent ? 'outline' : 'primary'}
+                  className="w-auto"
+                  disabled={emailBusy}
+                  onClick={async () => {
+                    const candidate = shownEmail.trim()
+                    if (!candidate) { setEmailError('Vui lòng nhập email mới.'); return }
+                    setEmailBusy(true)
+                    setEmailError('')
+                    try {
+                      await authApi.requestEmailChangeOtp(candidate)
+                      setOtpSent(true)
+                    } catch (cause) {
+                      setEmailError(authMessage(cause))
+                    } finally {
+                      setEmailBusy(false)
+                    }
+                  }}
+                >
+                  {emailBusy && !otpSent ? 'Đang gửi…' : otpSent ? 'Gửi lại mã OTP' : 'Gửi mã OTP'}
+                </Button>
+                {otpSent && (
+                  <Button
+                    type="button"
+                    size="compact"
+                    className="w-auto"
+                    disabled={emailBusy || otpCode.length !== 6}
+                    onClick={async () => {
+                      const candidate = shownEmail.trim()
+                      setEmailBusy(true)
+                      setEmailError('')
+                      try {
+                        const result = await authApi.confirmEmailChange(candidate, otpCode)
+                        update('email', result.email)
+                        const currentSession = getAuthSession()
+                        if (currentSession) {
+                          setAuthSession({ ...currentSession, user: { ...currentSession.user, email: result.email } })
+                        }
+                        setEmailDraft(null)
+                        setOtpSent(false)
+                        setOtpCode('')
+                        setEmailNotice('Đã cập nhật email thành công.')
+                      } catch (cause) {
+                        setEmailError(authMessage(cause))
+                      } finally {
+                        setEmailBusy(false)
+                      }
+                    }}
+                  >
+                    {emailBusy ? 'Đang xác nhận…' : 'Xác nhận đổi email'}
+                  </Button>
+                )}
+                <button type="button" className="ml-auto text-xs font-bold text-cocoa" onClick={() => {
+                  setEmailDraft(null)
+                  setOtpSent(false)
+                  setOtpCode('')
+                  setEmailError('')
+                }}>Hủy</button>
+              </div>
+            </div>
+          )}
         </SettingsCard>
       </SettingsForm>
     </SettingsLayout>
