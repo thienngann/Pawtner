@@ -1,0 +1,29 @@
+server {
+    listen ${PORT};
+    root /usr/share/nginx/html;
+    client_max_body_size 50m;
+
+    # Using a variable makes nginx look the backend up again after it is redeployed.
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=10s;
+    set $backend ${BACKEND_URL};
+
+    location ~ ^/(api|uploads|assets/feed-videos)/ {
+        proxy_pass $backend;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header Connection "";
+        # Notifications are a long-lived event stream.
+        proxy_buffering off;
+        proxy_read_timeout 1h;
+    }
+
+    location /assets/ {
+        try_files $uri =404;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+
+    location / {
+        try_files $uri /index.html;
+        add_header Cache-Control "no-cache";
+    }
+}
