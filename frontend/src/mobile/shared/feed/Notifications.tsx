@@ -35,7 +35,7 @@ export default function Notifications({ open, onClose }: { open: boolean; onClos
         setFilter(filters[0])
         onClose()
       }}
-      className="fixed inset-y-0 inset-x-0 m-0 mx-auto h-dvh max-h-none w-full max-w-[402px] overflow-hidden bg-white text-black backdrop:bg-black/55"
+      className="fixed inset-y-0 inset-x-0 m-0 mx-auto h-dvh max-h-none w-full max-w-full min-[600px]:max-w-[402px] overflow-hidden bg-white text-black backdrop:bg-black/55"
     >
       <div className="flex h-full flex-col">
         <header className="shrink-0 pb-2.5">

@@ -203,7 +203,7 @@
     padding: 32px clamp(32px, 4vw, 64px);
   }
 
-  .auth-layout :is(.auth-mobile-status, .auth-mobile-gesture, .auth-mobile-brand, .auth-mobile-photo) { display: none; }
+  .auth-layout :is(.auth-mobile-gesture, .auth-mobile-brand, .auth-mobile-photo) { display: none; }
 
   .desktop-auth-aside {
     display: flex;

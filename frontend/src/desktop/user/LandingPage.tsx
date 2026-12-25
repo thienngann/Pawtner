@@ -1,4 +1,5 @@
 import { ArrowUpRight, CircleCheck, ClipboardCheck, Flag, Heart, HeartHandshake, MapPin, MessagesSquare, PawPrint, Search, ShieldCheck, Store, UserRoundPlus } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import pets from '../../assets/login-pets.png'
 import logo from '../../assets/paw-print.svg'
@@ -46,10 +47,17 @@ function Brand() {
 
 export default function LandingPage() {
   const shops = useShops()
+  const [scrolled, setScrolled] = useState(false)
+  useEffect(() => {
+    const update = () => setScrolled(window.scrollY > 0)
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    return () => window.removeEventListener('scroll', update)
+  }, [])
   const featuredPlace = shops.status === 'ready' ? shops.data.find(({ imageUrl }) => imageUrl) ?? shops.data[0] : undefined
   return (
     <div className="landing-page">
-      <header className="landing-warm">
+      <header className="landing-topbar" data-scrolled={scrolled || undefined}>
         <div className="landing-container landing-header">
           <Brand />
           <nav aria-label="Tài khoản">

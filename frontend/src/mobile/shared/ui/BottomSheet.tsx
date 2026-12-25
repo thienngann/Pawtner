@@ -30,7 +30,7 @@ export default function BottomSheet({ title, onClose, children, className = '', 
       onClick={(event) => { if (!nonModal && event.target === event.currentTarget) onClose() }}
       className={`w-full overflow-y-auto bg-white p-0 text-black ${nonModal
         ? 'static m-0'
-        : 'fixed inset-x-0 bottom-0 top-auto mx-auto mb-0 max-h-[85dvh] max-w-[402px] rounded-t-[26px] backdrop:bg-black/55'} ${className}`}
+        : 'fixed inset-x-0 bottom-0 top-auto mx-auto mb-0 max-h-[85dvh] max-w-full min-[600px]:max-w-[402px] rounded-t-[26px] backdrop:bg-black/55'} ${className}`}
     >
       <div className="flex flex-col">
         <DialogHeader title={title} titleId={titleId} onClose={onClose} autoFocus />
