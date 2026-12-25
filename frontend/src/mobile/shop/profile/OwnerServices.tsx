@@ -13,9 +13,9 @@ import ShopServiceDialog from './ShopServiceDialog'
 import ShopServiceList from './ShopServiceList'
 import { useShopRequest } from '../../../features/shops/useShopRequest'
 
-function serviceListItem({ durationMinutes, description, ...service }: OwnerService) {
+function serviceListItem({ durationMinutes, description, category, ...service }: OwnerService) {
   return { ...service, duration: durationMinutes === null ? 'Chưa có thời lượng' : `${durationMinutes} phút`,
-    description: description ?? undefined }
+    description: description ?? undefined, category: category ?? undefined }
 }
 
 export function OwnerServicePreview({ shopId }: { shopId: string }) {
