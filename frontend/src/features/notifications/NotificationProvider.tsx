@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom'
 import { readModeration } from '../moderation/moderation'
 import { useAuthSession } from '../auth/authSession'
 import { notifyAppointmentsChanged, notifyBookingNotification } from '../booking/appointmentEvents'
-import { bookingAppointmentId, notificationApi, notificationTargetPath, type NotificationItem, type NotificationPreferences } from './notificationApi'
+import { bookingAppointmentId, bookingEventType, notificationApi, notificationTargetPath, type NotificationItem, type NotificationPreferences } from './notificationApi'
 import { NotificationContext } from './notificationContext'
 import { useNotificationStream } from './useNotificationStream'
 
@@ -190,7 +190,12 @@ function NotificationSession({ email, user, children }: { email: string; user?: 
     }
     if (item.type === 'BOOKING') {
       notifyAppointmentsChanged()
-      notifyBookingNotification({ title: formattedTitle, body: formattedBody, appointmentId: bookingAppointmentId(item.data) })
+      notifyBookingNotification({
+        title: formattedTitle,
+        body: formattedBody,
+        appointmentId: bookingAppointmentId(item.data),
+        eventType: bookingEventType(item.data),
+      })
     }
     if (inboxRequest.current) inboxUpdates.current.set(item.id, item)
     setItems((current) => merge([item], current))

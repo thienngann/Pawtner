@@ -42,7 +42,7 @@ class DevDataSeederTest {
             assertThat(count("SELECT count(*) FROM " + schema + ".users"
                     + " WHERE email='admin@pawtner.demo' AND password_hash='!legacy-video-seed-disabled'")).isEqualTo(1);
 
-            assertThat(latest.migrate().migrationsExecuted).isEqualTo(8);
+            assertThat(latest.migrate().migrationsExecuted).isEqualTo(11);
             assertThat(latest.migrate().migrationsExecuted).isZero();
             assertThat(List.of(count(oldPosts), count(oldCounters))).isEqualTo(before);
             assertThat(jdbc.queryForList(checksums, Integer.class)).startsWith(original.toArray(Integer[]::new));
@@ -121,6 +121,13 @@ class DevDataSeederTest {
                    OR image_url IS NULL OR category IS NULL OR description IS NULL
                 """)).isZero();
         assertThat(count("SELECT count(*) FROM services WHERE duration_minutes IS NULL")).isZero();
+        assertThat(jdbc.queryForList("""
+                SELECT u.username || ': ' || s.name
+                FROM shops s JOIN users u ON u.id = s.owner_id
+                """, String.class)).containsExactlyInAnyOrder(
+                "phanlong: Nhà Của Cún Mèo", "phamlinh: PetLovers Store", "hophuc: PawCare Clinic",
+                "tranhoangnam: Milu Pet Spa", "petproowner: Bệnh viện thú y PetPro",
+                "pawpawowner: PetCare PawPaw", "happypawsowner: Happy Paws Hotel");
         assertThat(count("""
                 SELECT
                     (SELECT count(*) FROM pets p LEFT JOIN users u ON u.id = p.user_id

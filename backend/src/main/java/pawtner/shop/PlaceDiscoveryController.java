@@ -115,7 +115,10 @@ public class PlaceDiscoveryController {
         args.put("offset",(long)page*size);
         var services=new StringBuilder(" WHERE v.shop_id=s.id AND v.active");
         if (f.category()!=null) { services.append(" AND lower(v.category)=lower(:category)"); args.put("category",f.category()); }
-        if (f.species()!=null) { services.append(" AND EXISTS(SELECT FROM unnest(v.species) x WHERE lower(x)=lower(:species))"); args.put("species",f.species()); }
+        if ("other".equalsIgnoreCase(f.species())) {
+            // "Khác": dịch vụ có ít nhất một loài ngoài chó và mèo.
+            services.append(" AND EXISTS(SELECT FROM unnest(v.species) x WHERE lower(x) NOT IN ('cat','dog'))");
+        } else if (f.species()!=null) { services.append(" AND EXISTS(SELECT FROM unnest(v.species) x WHERE lower(x)=lower(:species))"); args.put("species",f.species()); }
         if (f.minPrice()!=null) { services.append(" AND v.price>=:min"); args.put("min",f.minPrice()); }
         if (f.maxPrice()!=null) { services.append(" AND v.price<=:max"); args.put("max",f.maxPrice()); }
 

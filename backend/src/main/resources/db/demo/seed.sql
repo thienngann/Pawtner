@@ -27,14 +27,24 @@ INSERT INTO pets (id, user_id, name, profile) VALUES
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO shops (id, owner_id, name, address, phone, opening_hours, image_url, category, description) VALUES
-    ('00000000-0000-4000-8000-000000000301', '00000000-0000-4000-8000-000000000102', 'Nhà Của Cún Mèo', '123 Nguyễn Đình Chiểu, Phường Xuân Hòa, TP. Hồ Chí Minh', '028 3822 4567', '08:00 - 20:00', '/demo/shops/shorthair.jpg', 'Pet shop', 'Cửa hàng thú cưng và dịch vụ chăm sóc lông cho chó, mèo.'),
-    ('00000000-0000-4000-8000-000000000302', '00000000-0000-4000-8000-000000000102', 'PetLovers Store', '111, Tố Hữu, Quận 1', '0123456789', '08:00 - 21:00', '/demo/shops/shorthair.jpg', 'Pet shop', 'Cửa hàng thú cưng'),
+    ('00000000-0000-4000-8000-000000000301', '00000000-0000-4000-8000-000000000113', 'Nhà Của Cún Mèo', '123 Nguyễn Đình Chiểu, Phường Xuân Hòa, TP. Hồ Chí Minh', '028 3822 4567', '08:00 - 20:00', '/demo/shops/shorthair.jpg', 'Pet shop', 'Cửa hàng thú cưng và dịch vụ chăm sóc lông cho chó, mèo.'),
+    ('00000000-0000-4000-8000-000000000302', '00000000-0000-4000-8000-000000000110', 'PetLovers Store', '111, Tố Hữu, Quận 1', '0123456789', '08:00 - 21:00', '/demo/shops/shorthair.jpg', 'Pet shop', 'Cửa hàng thú cưng'),
     ('00000000-0000-4000-8000-000000000303', '00000000-0000-4000-8000-000000000114', 'Bệnh viện thú y PetPro', '18, Nguyễn Cơ Thạch, TP. Thủ Đức', '0000000001', '08:00 - 20:00', '/demo/shops/pets.jpg', 'Thú y', 'Bệnh viện thú y'),
     ('00000000-0000-4000-8000-000000000304', '00000000-0000-4000-8000-000000000115', 'PetCare PawPaw', '35, Nguyễn Thị Thập, Quận 7', '0000000002', '09:00 - 20:30', '/demo/shops/window-pets.jpg', 'Pet shop', 'Cửa hàng thú cưng'),
-    ('00000000-0000-4000-8000-000000000305', '00000000-0000-4000-8000-000000000102', 'PawCare Clinic', '42, Nguyễn Duy Trinh, TP. Thủ Đức', '0000000003', '08:00 - 20:00', '/demo/shops/shorthair.jpg', 'Thú y', 'Phòng khám thú y'),
+    ('00000000-0000-4000-8000-000000000305', '00000000-0000-4000-8000-000000000111', 'PawCare Clinic', '42, Nguyễn Duy Trinh, TP. Thủ Đức', '0000000003', '08:00 - 20:00', '/demo/shops/shorthair.jpg', 'Thú y', 'Phòng khám thú y'),
     ('00000000-0000-4000-8000-000000000306', '00000000-0000-4000-8000-000000000102', 'Milu Pet Spa', '27, Nguyễn Gia Trí, Bình Thạnh', '0000000004', '09:00 - 20:00', '/demo/shops/window-pets.jpg', 'Pet shop', 'Spa thú cưng'),
     ('00000000-0000-4000-8000-000000000307', '00000000-0000-4000-8000-000000000116', 'Happy Paws Hotel', '15, Xuân Thủy, TP. Thủ Đức', '0000000005', '07:00 - 22:00', '/demo/shops/pets.jpg', 'Khách sạn thú cưng', 'Khách sạn thú cưng')
 ON CONFLICT (id) DO NOTHING;
+
+UPDATE users AS demo_owner
+SET role = 'SHOP_OWNER'
+FROM (VALUES
+    ('00000000-0000-4000-8000-000000000113'::uuid, '00000000-0000-4000-8000-000000000301'::uuid),
+    ('00000000-0000-4000-8000-000000000110'::uuid, '00000000-0000-4000-8000-000000000302'::uuid),
+    ('00000000-0000-4000-8000-000000000111'::uuid, '00000000-0000-4000-8000-000000000305'::uuid)
+) AS demo(owner_id, shop_id)
+JOIN shops AS shop ON shop.id = demo.shop_id AND shop.owner_id = demo.owner_id
+WHERE demo_owner.id = demo.owner_id AND demo_owner.role = 'USER';
 
 -- Publish five demo shops and fill missing map coordinates on existing demo databases.
 -- The coordinates are sample positions near the listed neighborhoods.
@@ -53,6 +63,7 @@ FROM (VALUES
 WHERE shop.id = demo.id
   AND shop.owner_id IN (
       '00000000-0000-4000-8000-000000000102',
+      '00000000-0000-4000-8000-000000000113',
       '00000000-0000-4000-8000-000000000114',
       '00000000-0000-4000-8000-000000000115',
       '00000000-0000-4000-8000-000000000116'

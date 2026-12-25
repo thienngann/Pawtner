@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import pawtner.common.ApiException;
+import pawtner.moderation.ModerationVisibility;
 
 @RestController
 @RequestMapping("/api/shops")
@@ -31,7 +32,9 @@ public class ShopController {
                    shop.average_rating, shop.review_count, shop.open_now, shop.accepting_bookings,
                    EXISTS(SELECT FROM saved_places sp WHERE sp.shop_id=shop.id AND sp.user_id=CAST(:viewer AS uuid)) AS is_saved,
                    (SELECT count(*) FROM shop_followers sf WHERE sf.shop_id=shop.id) AS follower_count,
-                   EXISTS(SELECT FROM shop_followers sf WHERE sf.shop_id=shop.id AND sf.user_id=CAST(:viewer AS uuid)) AS is_following
+                   EXISTS(SELECT FROM shop_followers sf WHERE sf.shop_id=shop.id AND sf.user_id=CAST(:viewer AS uuid)) AS is_following,
+                   (SELECT coalesce(array_to_string(array_agg(v.name ORDER BY v.name), chr(10)), '') FROM services v
+                    WHERE v.shop_id=shop.id AND v.active) AS service_names
             FROM public_shops shop
             """;
 
@@ -63,7 +66,7 @@ public class ShopController {
                 .param("viewer", viewer.optional(request)).query(ShopSummary.class).optional()
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Không tìm thấy cửa hàng."));
         var services = jdbc.sql("""
-                SELECT id, name, price, description, duration_minutes, ignore_opening_hours FROM services
+                SELECT id, name, price, description, duration_minutes, ignore_opening_hours, array_to_string(species, ', ') AS pets FROM services
                 WHERE shop_id = :id AND active ORDER BY id
                 """)
                 .param("id", shopId)
@@ -88,8 +91,8 @@ public class ShopController {
         return jdbc.sql("""
                 SELECT COALESCE(SUM(p.views), 0) AS views, COALESCE(SUM(p.likes), 0) AS likes
                 FROM posts p WHERE p.shop_id = :id AND p.visibility = 'PUBLIC'
-                  AND p.hidden_at IS NULL AND p.deleted_at IS NULL
-                """).param("id", shopId)
+                  AND
+                """ + ModerationVisibility.POST_NOT_HIDDEN_SQL).param("id", shopId)
                 .query((rs, n) -> new ShopStats(followerCount, rs.getLong("views"), rs.getLong("likes")))
                 .single();
     }
@@ -153,7 +156,8 @@ public class ShopController {
 
     public record ShopSummary(UUID id, String username, String name, String address, String phone, String openingHours,
             String imageUrl, String category, String description, BigDecimal averageRating, long reviewCount, boolean openNow,
-            boolean acceptingBookings, boolean isSaved, long followerCount, boolean isFollowing, Double latitude, Double longitude, String contactEmail) {}
+            boolean acceptingBookings, boolean isSaved, long followerCount, boolean isFollowing, Double latitude, Double longitude, String contactEmail,
+            String serviceNames) {}
 
     public record ShopDetails(UUID id, String username, String name, String address, String phone, String openingHours,
             String imageUrl, String category, String description, BigDecimal averageRating, long reviewCount,
@@ -161,7 +165,7 @@ public class ShopController {
             List<String> photos, List<OwnedShopService.DayHours> weeklyHours, List<OwnedShopService.Closure> closures, List<ShopService> services,
             List<CustomerReviewController.DisplayReview> reviews, int reviewPage, boolean hasMoreReviews, UUID ownerId) {}
 
-    public record ShopService(UUID id, String name, BigDecimal price, String description, Integer durationMinutes, boolean ignoreOpeningHours) {}
+    public record ShopService(UUID id, String name, BigDecimal price, String description, Integer durationMinutes, boolean ignoreOpeningHours, String pets) {}
     public record ShopStats(long followerCount, long views, long likes) {}
     public record FollowResult(boolean following, long followerCount) {}
 

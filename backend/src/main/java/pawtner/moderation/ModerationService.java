@@ -93,6 +93,27 @@ public class ModerationService {
                 .query(UUID.class).optional()
                 .orElseThrow(() -> conflict("Bạn đã báo cáo đối tượng này rồi."));
 
+        // Tell the content owner once per review cycle, without revealing who reported it.
+        long reportsInCycle = jdbc.sql("SELECT count(*) FROM content_reports WHERE moderation_id = :moderationId AND cycle = :cycle")
+                .param("moderationId", moderation.id()).param("cycle", cycle).query(Long.class).single();
+        UUID ownerId = resolveOwnerId(type, body.targetId());
+        if (reportsInCycle == 1 && ownerId != null && !ownerId.equals(reporterId)) {
+            String subject = switch (type) {
+                case POST -> "Bài đăng";
+                case COMMENT -> "Bình luận";
+                case ACCOUNT -> "Tài khoản";
+                case SHOP -> "Cửa hàng";
+            };
+            String url = switch (type) {
+                case POST -> "/posts/" + body.targetId();
+                case COMMENT -> "/home";
+                case ACCOUNT -> "/profile/" + body.targetId();
+                case SHOP -> "/shops/" + body.targetId() + "/profile";
+            };
+            notifications.send(ownerId, NotificationType.SYSTEM, "Nội dung của bạn đã bị báo cáo",
+                    subject + " của bạn vừa được báo cáo và đang chờ kiểm duyệt.", url);
+        }
+
         return findReport(reportId);
     }
 

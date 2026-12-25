@@ -7,15 +7,15 @@ import type { OwnerService, ServiceFields } from '../../../features/shops/shopMa
 import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
 import Button from '../../../shared/ui/Button'
 import SearchBar from '../../../shared/ui/SearchBar'
-import { normalizeSearch } from '../../../shared/utils/normalizeSearch'
+import { fuzzyMatch } from '../../../shared/utils/fuzzySearch'
 import BottomSheet from '../../shared/ui/BottomSheet'
 import ShopServiceDialog from './ShopServiceDialog'
 import ShopServiceList from './ShopServiceList'
 import { useShopRequest } from '../../../features/shops/useShopRequest'
 
-function serviceListItem({ durationMinutes, description, category, ...service }: OwnerService) {
+function serviceListItem({ durationMinutes, description, ...service }: OwnerService) {
   return { ...service, duration: durationMinutes === null ? 'Chưa có thời lượng' : `${durationMinutes} phút`,
-    description: description ?? undefined, category: category ?? undefined }
+    description: description ?? undefined }
 }
 
 export function OwnerServicePreview({ shopId }: { shopId: string }) {
@@ -60,11 +60,9 @@ export default function OwnerServices({ shopId, desktop = false, renderHeader }:
   const records = services ?? []
   const count = records.filter(({ active }) => active).length
   const counts = { 'Tất cả': records.length, 'Đang hoạt động': count, 'Tạm ngưng': records.length - count }
-  const categories = [...new Set(records.flatMap((service) => service.category ? [service.category] : []))].sort((a, b) => a.localeCompare(b, 'vi'))
-  const searchTerm = normalizeSearch(query.trim())
   const matches = records.filter((service) =>
     (filter === 'Tất cả' || service.active === (filter === 'Đang hoạt động')) &&
-    normalizeSearch(service.name).includes(searchTerm))
+    fuzzyMatch(service.name, query))
 
   function apply(service: OwnerService, message: string) {
     setServices((current) => current?.some(({ id }) => id === service.id)
@@ -153,7 +151,6 @@ export default function OwnerServices({ shopId, desktop = false, renderHeader }:
                   <td className="w-12">{index + 1}</td>
                   <td className="!py-3 !pl-3 text-left">
                     <strong className="break-words">{service.name}</strong>
-                    {service.category && <small className="mt-0.5 break-words !text-settings-copy">{service.category}</small>}
                   </td>
                   <td>{service.pets || '—'}</td>
                   <td className="whitespace-nowrap">{service.active ? 'Đang hoạt động' : 'Tạm ngưng'}</td>
@@ -195,7 +192,7 @@ export default function OwnerServices({ shopId, desktop = false, renderHeader }:
         </div>
       }} />
     </>)}
-    {edit && <ShopServiceDialog service={edit.service} categories={categories} onClose={() => setEdit(undefined)} onSave={save} desktop={desktop} />}
+    {edit && <ShopServiceDialog service={edit.service} onClose={() => setEdit(undefined)} onSave={save} desktop={desktop} />}
     {availability && <BottomSheet title={availabilityTitle} desktop={desktop} onClose={() => { if (!busy) { setAvailability(undefined); setError('') } }}>
       <div className="space-y-4 p-4">
         <p>{availability.active ? 'Mở lại' : 'Ngừng cung cấp'} <strong>{availability.service.name}</strong>?

@@ -6,7 +6,9 @@ import jakarta.validation.constraints.*;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -36,7 +38,9 @@ public class ShopAppointmentController {
             """;
     private static final String APPOINTMENT = """
             SELECT jsonb_build_object('id',a.id,'shopId',s.id,'shop',s.name,'address',s.address,'photo',s.image_url,
-                'petId',p.id,'pet',p.name,'petPhoto',coalesce(nullif(p.photo_url,''),nullif(p.profile->>'avatarUrl','')),'scheduledAt',a.scheduled_at,'status',a.status,'notes',a.booking_notes,
+                'petId',p.id,'pet',p.name,
+                'petAvatarUrl',coalesce(nullif(btrim(p.photo_url),''),nullif(btrim(p.profile->>'avatarUrl'),'')),
+                'scheduledAt',a.scheduled_at,'status',a.status,'notes',a.booking_notes,
                 'customerId',a.user_id,'customer',coalesce(a.contact_name,u.full_name),'phone',a.contact_phone,
                 'totalPrice',CASE WHEN lines.items IS NULL THEN v.price WHEN lines.known=lines.count THEN lines.total END,
                 'priceKnown',CASE WHEN lines.items IS NULL THEN v.price IS NOT NULL ELSE lines.known=lines.count END,
@@ -84,6 +88,17 @@ public class ShopAppointmentController {
     record Change(@NotNull Action action, OffsetDateTime scheduledAt, @Size(max=200) String reason,
             @Size(max=4000) String message, @Size(max=200) String suggestedSlot) {}
     record SlotService(UUID id, String name, java.math.BigDecimal price, Integer durationMinutes, boolean active, boolean ignoreOpeningHours) {}
+    record ServicePets(UUID id, String name, String pets) {}
+
+    /** Maps English/Vietnamese species labels to one comparable form, e.g. "Cat" and "Mèo" both become "mèo". */
+    private static String normalizeSpecies(String value) {
+        String species = value == null ? "" : value.strip().toLowerCase(Locale.ROOT);
+        return switch (species) {
+            case "dog" -> "chó";
+            case "cat" -> "mèo";
+            default -> species;
+        };
+    }
     record ShopStatus(UUID id, String name, boolean canBook) {}
     record Visit(String status, long minutes, long openingMinutes, OffsetDateTime scheduledAt, String petName, String shopName) {}
     record BusySlot(OffsetDateTime start, OffsetDateTime end) {}
@@ -212,6 +227,21 @@ public class ShopAppointmentController {
         if (services.stream().anyMatch(item -> item.durationMinutes() == null)) {
             throw conflict("Một hoặc nhiều dịch vụ chưa có thời lượng. Vui lòng liên hệ cửa hàng.");
         }
+        String petSpecies = db.sql("SELECT coalesce(nullif(species,''), profile->>'species', '') FROM pets WHERE id=:pet")
+                .param("pet", input.petId()).query(String.class).single();
+        String normalizedPetSpecies = normalizeSpecies(petSpecies);
+        if (!normalizedPetSpecies.isEmpty()) {
+            var servicePets = db.sql("SELECT id,name,array_to_string(species,'|') AS pets FROM services WHERE shop_id=:shop AND id IN (:ids)")
+                    .param("shop", shop.id()).param("ids", input.serviceIds()).query(ServicePets.class).list();
+            for (ServicePets service : servicePets) {
+                if (service.pets() == null || service.pets().isBlank()) continue;
+                boolean supported = Arrays.stream(service.pets().split("\\|"))
+                        .anyMatch(pet -> normalizeSpecies(pet).equals(normalizedPetSpecies));
+                if (!supported) {
+                    throw invalid("Dịch vụ \"" + service.name() + "\" không áp dụng cho thú cưng loài " + petSpecies.strip() + ".");
+                }
+            }
+        }
         long duration = services.stream()
                 .mapToLong(item -> item.durationMinutes() == null ? 0L : item.durationMinutes().longValue())
                 .sum();
@@ -247,7 +277,7 @@ public class ShopAppointmentController {
                 "Lịch hẹn mới",
                 summary,
                 summary,
-                Map.of("fromStatus", "", "toStatus", "PENDING"));
+                Map.of("fromStatus", "", "toStatus", "PENDING", "customerName", input.customer().strip()));
         return appointment(visitId);
     }
 
@@ -276,7 +306,7 @@ public class ShopAppointmentController {
                         "Đã tiếp nhận thú cưng", msg, msg, Map.of("fromStatus", "CONFIRMED", "toStatus", "RECEIVED"));
             }
             case START -> {
-                if (!List.of("CONFIRMED", "RECEIVED").contains(visit.status())) throw statusConflict();
+                if (!"RECEIVED".equals(visit.status())) throw statusConflict();
                 if (Instant.now().isBefore(visit.scheduledAt().toInstant().minusSeconds(1800))) {
                     throw conflict("Chỉ có thể bắt đầu trong vòng 30 phút trước giờ hẹn.");
                 }
@@ -363,7 +393,7 @@ public class ShopAppointmentController {
                 .param("id", appointmentId).param("user", user).query(Visit.class).optional()
                 .orElseThrow(ShopAppointmentController::missing);
         if (moving) {
-            if (!List.of("PENDING", "CONFIRMED").contains(visit.status())) throw statusConflict();
+            if (!List.of("PENDING", "CONFIRMED", "RECEIVED").contains(visit.status())) throw statusConflict();
             record Proposal(OffsetDateTime proposedAt, String rescheduleStatus, String reason) {}
             Proposal proposal = db.sql("SELECT proposed_at,reschedule_status,reschedule_reason AS reason FROM appointments WHERE id=:id")
                     .param("id", appointmentId).query(Proposal.class).single();

@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
 import { refreshAuthSession, useAuthSession } from '../features/auth/authSession'
 import { NotificationProvider } from '../features/notifications/NotificationProvider'
+import ChatConversationsProvider from '../features/chat/ChatConversationsProvider'
 import NotificationToastHost from '../shared/ui/NotificationToastHost'
 import UserWarningGate from '../shared/ui/UserWarningGate'
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useMatch, useParams } from 'react-router-dom'
@@ -123,7 +124,7 @@ function AppRoutes() {
     return <Navigate to={admin ? '/admin' : shopMode ? ownShopOverviewPath : '/home'} replace />
   }
 
-  return (
+  const routes = (
     <DesktopComposerContext.Provider value={showComposerModal}>
       <Suspense fallback={<p role="status" className="p-6">Đang tải trang…</p>}>
       <Routes location={composerBackground}>
@@ -233,6 +234,16 @@ function AppRoutes() {
       )}
       </Suspense>
     </DesktopComposerContext.Provider>
+  )
+
+  return (
+    <ChatConversationsProvider
+      account={admin ? undefined : session?.user.email}
+      userId={session?.user.id}
+      shopOwner={Boolean(owner && readPreference('shop-owner', false))}
+    >
+      {routes}
+    </ChatConversationsProvider>
   )
 }
 

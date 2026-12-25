@@ -6,6 +6,7 @@ export type ShopAppointment = {
   customer: string
   phone?: string
   pet: string
+  petAvatarUrl?: string
   breed?: string
   notes?: string
   service: string

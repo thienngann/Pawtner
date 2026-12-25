@@ -1,5 +1,5 @@
 import { changeOwnerAppointment, saveAppointmentResult } from '../../../features/booking/appointmentApi'
-import { bookingNotificationEvent } from '../../../features/booking/appointmentEvents'
+import { bookingNotificationEvent, type BookingNotificationDetail } from '../../../features/booking/appointmentEvents'
 import { appointmentSlot } from '../../../features/booking/shopBookingWorkflow'
 import useOwnerServerAppointments from '../../../features/booking/useOwnerServerAppointments'
 import { errorMessage } from '../../../features/shops/shopManagementApi'
@@ -98,8 +98,8 @@ export default function ShopBooking({ requestedId }: { requestedId: string | nul
   const [notice, setNotice] = useState('')
   useEffect(() => {
     const onBookingNotice = (event: Event) => {
-      const detail = (event as CustomEvent<{ body?: string }>).detail
-      if (detail?.body) setNotice(detail.body)
+      const detail = (event as CustomEvent<BookingNotificationDetail>).detail
+      if (detail?.body && detail.eventType !== 'BOOKED') setNotice(detail.body)
     }
     window.addEventListener(bookingNotificationEvent, onBookingNotice)
     return () => {

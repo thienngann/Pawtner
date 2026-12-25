@@ -33,6 +33,7 @@ export function useSavedCollection<T>(
   collection: Collection,
   load: (owner: string | undefined, signal: AbortSignal) => Promise<T[]>,
   owner?: string,
+  enabled = true,
 ) {
   const account = useAuthSession()?.user.id ?? getDevSocialUser()
   const revision = useSyncExternalStore(subscribe, () => revisions[collection])
@@ -41,7 +42,7 @@ export function useSavedCollection<T>(
   }>()
 
   useEffect(() => {
-    if (!account) return
+    if (!account || !enabled) return
     let controller: AbortController
     function reload() {
       controller?.abort()
@@ -61,12 +62,12 @@ export function useSavedCollection<T>(
       controller.abort()
       window.removeEventListener('focus', reload)
     }
-  }, [account, collection, load, owner, revision])
+  }, [account, collection, enabled, load, owner, revision])
 
-  const current = result?.account === account && result?.owner === owner ? result : undefined
+  const current = enabled && result?.account === account && result?.owner === owner ? result : undefined
   return {
     items: current?.items,
-    loading: Boolean(account && current?.revision !== revision),
+    loading: Boolean(enabled && account && current?.revision !== revision),
     error: current?.revision === revision ? current.error : undefined,
   }
 }

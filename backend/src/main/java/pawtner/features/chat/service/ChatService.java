@@ -25,6 +25,9 @@ public class ChatService {
     private static final Map<String, String> IMAGE_TYPES = Map.of(
             "jpg", "image/jpeg", "jpeg", "image/jpeg", "png", "image/png",
             "webp", "image/webp", "gif", "image/gif", "avif", "image/avif");
+    private static final Map<String, String> AUDIO_TYPES = Map.of(
+            "webm", "audio/webm", "ogg", "audio/ogg", "oga", "audio/ogg",
+            "m4a", "audio/mp4", "mp4", "audio/mp4", "mp3", "audio/mpeg", "wav", "audio/wav");
 
     private final JdbcClient db;
     private final ObjectMapper json;
@@ -138,13 +141,17 @@ public class ChatService {
                        c.customer_id, cu.full_name AS customer_name, cu.avatar_url AS customer_avatar_url,
                        c.participant_a, pa.full_name AS participant_a_name, pa.avatar_url AS participant_a_avatar_url,
                        c.participant_b, pb.full_name AS participant_b_name, pb.avatar_url AS participant_b_avatar_url,
-                       coalesce((
-                           SELECT count(*) FROM chat_messages m
-                           WHERE m.conversation_id = c.id
-                             AND m.removed_for_everyone = false
-                             AND m.sender_id IS DISTINCT FROM :user
-                             AND (st.last_read_at IS NULL OR m.sent_at > st.last_read_at)
-                       ), 0) AS unread_count,
+                       GREATEST(
+                           coalesce((
+                               SELECT count(*) FROM chat_messages m
+                               WHERE m.conversation_id = c.id
+                                 AND m.removed_for_everyone = false
+                                 AND m.message_type = 'TEXT'
+                                 AND m.sender_id IS DISTINCT FROM :user
+                                 AND (st.last_read_at IS NULL OR m.sent_at > st.last_read_at)
+                           ), 0),
+                           CASE WHEN coalesce(st.marked_unread, false) THEN 1 ELSE 0 END
+                       ) AS unread_count,
                        lm.id AS last_message_id, lm.sender_id AS last_sender_id,
                        lm.sender_email AS last_sender_email, lm.sender_name AS last_sender_name,
                        lm.message_type AS last_message_type, lm.appointment_id AS last_appointment_id,
@@ -172,7 +179,7 @@ public class ChatService {
                     ORDER BY sent_at DESC, id DESC
                     LIMIT 1
                 ) lm ON true
-                WHERE """ + scopeClause + """
+                WHERE """ + " " + scopeClause + " " + """
                 ORDER BY coalesce(lm.sent_at, c.updated_at, c.created_at) DESC, c.id
                 """;
         JdbcClient.StatementSpec spec = db.sql(sql).param("user", currentUser);
@@ -312,11 +319,17 @@ public class ChatService {
         if (filename.length() > 255) filename = filename.substring(0, 255);
 
         String type = file.getContentType();
-        if (type == null || type.equals("application/octet-stream")) {
+        if (type != null) {
+            // Drop codec parameters such as "audio/webm;codecs=opus" before matching the allow-list.
+            type = type.split(";", 2)[0].strip().toLowerCase(Locale.ROOT);
+        }
+        if (type == null || type.isEmpty() || type.equals("application/octet-stream")) {
             int dot = filename.lastIndexOf('.');
-            type = dot < 0 ? "" : IMAGE_TYPES.get(filename.substring(dot + 1).toLowerCase(Locale.ROOT));
+            String extension = dot < 0 ? "" : filename.substring(dot + 1).toLowerCase(Locale.ROOT);
+            type = IMAGE_TYPES.getOrDefault(extension, AUDIO_TYPES.get(extension));
         }
         boolean image = type != null && IMAGE_TYPES.containsValue(type);
+        boolean audio = type != null && AUDIO_TYPES.containsValue(type);
 
         byte[] content;
         try {
@@ -328,9 +341,10 @@ public class ChatService {
                 INSERT INTO chat_attachments (message_id, filename, content_type, content)
                 VALUES (:message, :filename, :type, :content) RETURNING id
                 """).param("message", messageId).param("filename", filename)
-                .param("type", image ? type : "application/octet-stream").param("content", content)
+                .param("type", image || audio ? type : "application/octet-stream").param("content", content)
                 .query(UUID.class).single();
-        return new AttachmentReference(id, filename, image ? "image" : "file", content.length);
+        String kind = image ? "image" : audio ? "audio" : "file";
+        return new AttachmentReference(id, filename, kind, content.length);
     }
 
     @Transactional(readOnly = true)
@@ -417,10 +431,10 @@ public class ChatService {
                 .param("id", resolved.canonicalId()).query(Boolean.class).single();
         if (exists) {
             db.sql("""
-                    INSERT INTO chat_user_state (conversation_id, user_id, last_read_at)
-                    VALUES (:conv, :user, now())
+                    INSERT INTO chat_user_state (conversation_id, user_id, last_read_at, marked_unread)
+                    VALUES (:conv, :user, now(), false)
                     ON CONFLICT (conversation_id, user_id)
-                    DO UPDATE SET last_read_at = now()
+                    DO UPDATE SET last_read_at = now(), marked_unread = false
                     """).param("conv", resolved.canonicalId()).param("user", currentUser).update();
         }
         return Map.of("conversationId", resolved.canonicalId(), "unread", 0);
@@ -429,6 +443,16 @@ public class ChatService {
     @Transactional
     public Map<String, Object> markUnread(UUID currentUser, String rawConversationId) {
         ResolvedConversation resolved = resolveAndAuthorize(currentUser, rawConversationId);
+        boolean exists = db.sql("SELECT EXISTS(SELECT 1 FROM chat_conversations WHERE id = :id)")
+                .param("id", resolved.canonicalId()).query(Boolean.class).single();
+        if (exists) {
+            db.sql("""
+                    INSERT INTO chat_user_state (conversation_id, user_id, marked_unread)
+                    VALUES (:conv, :user, true)
+                    ON CONFLICT (conversation_id, user_id)
+                    DO UPDATE SET marked_unread = true
+                    """).param("conv", resolved.canonicalId()).param("user", currentUser).update();
+        }
         return Map.of("conversationId", resolved.canonicalId(), "unread", 1);
     }
 

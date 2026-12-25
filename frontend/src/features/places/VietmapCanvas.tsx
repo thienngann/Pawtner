@@ -63,7 +63,14 @@ export default function VietmapCanvas({ points, center, zoom = 13, focus, editab
       })
       setSdk(library)
       setMap(instance)
-    }).catch(() => { if (active) setStatus('Không thể khởi tạo bản đồ VIETMAP.') })
+    }, () => {
+      if (active) setStatus('Không thể tải thư viện bản đồ VIETMAP. Hãy tải lại trang.')
+    }).catch((error: unknown) => {
+      if (!active) return
+      setStatus(error instanceof Error && error.message.includes('Failed to initialize WebGL')
+        ? 'Trình duyệt không khởi tạo được WebGL. Hãy bật tăng tốc đồ họa và mở lại trình duyệt.'
+        : 'Không thể khởi tạo bản đồ VIETMAP.')
+    })
     return () => { active = false; instance?.remove() }
   }, [hideBasePlaces, zoom])
 

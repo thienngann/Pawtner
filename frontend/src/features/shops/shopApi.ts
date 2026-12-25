@@ -20,6 +20,8 @@ export type ShopSummary = {
   isSaved: boolean
   followerCount: number
   isFollowing: boolean
+  // Tên các dịch vụ đang hoạt động, ngăn cách bằng xuống dòng.
+  serviceNames: string
 }
 
 export type SavedShop = {
@@ -42,7 +44,7 @@ export type ShopDetails = ShopSummary & {
   photos: string[]
   weeklyHours: DayHours[]
   closures?: ShopClosureItem[]
-  services: { id: string; name: string; price: number | null; description: string | null; durationMinutes: number | null; ignoreOpeningHours: boolean }[]
+  services: { id: string; name: string; price: number | null; description: string | null; durationMinutes: number | null; ignoreOpeningHours: boolean; pets: string }[]
   reviews: ShopReview[]
   reviewPage: number
   hasMoreReviews: boolean
@@ -61,8 +63,8 @@ export type ShopReview = {
 }
 
 export function shopBookingServices(shop?: ShopDetails) {
-  return shop?.services.map(({ id, name, description, durationMinutes, price, ignoreOpeningHours }) => ({
-    id, name, ignoreOpeningHours, description: description ?? '', duration: durationMinutes ? `${durationMinutes} phút` : '', price,
+  return shop?.services.map(({ id, name, description, durationMinutes, price, ignoreOpeningHours, pets }) => ({
+    id, name, ignoreOpeningHours, description: description ?? '', duration: durationMinutes ? `${durationMinutes} phút` : '', price, pets,
   })) ?? []
 }
 

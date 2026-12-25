@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, Clock, Heart, Phone, Pin, Star } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import DesktopSidebar from '../../../desktop/user/DesktopSidebar'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import { AuthLayout } from '../../shared/layout/AuthLayout'
@@ -111,20 +111,22 @@ function SavedPlaceCard({ place, onRemove, removing, desktop }: {
 
 export default function SavedPlaces() {
   const { accountId } = useParams()
+  const { state } = useLocation()
   const session = useAuthSession()
   const ownProfile = !accountId || accountId === session?.user.id || accountId.toLowerCase() === session?.user.username?.toLowerCase()
-  return <SavedPlacesPage key={`${session?.user.id ?? ''}:${accountId ?? ''}`} accountId={ownProfile ? undefined : accountId} />
+  const fromShopProfile = state?.fromShopProfile === true && session?.user.role === 'SHOP_OWNER'
+  const shopOwnerMode = readPreference('shop-owner', false)
+  const backTo = accountId ? `/profile/${encodeURIComponent(accountId)}` : fromShopProfile || shopOwnerMode ? ownShopProfilePath : '/profile'
+  return <SavedPlacesPage key={`${session?.user.id ?? ''}:${accountId ?? ''}`} accountId={ownProfile ? undefined : accountId} backTo={backTo} />
 }
 
-function SavedPlacesPage({ accountId }: { accountId?: string }) {
+function SavedPlacesPage({ accountId, backTo }: { accountId?: string; backTo: string }) {
   const desktop = useDesktopViewport()
   const [removing, setRemoving] = useState<string>()
   const [error, setError] = useState('')
   const saved = useSavedPlaces(accountId)
   const items = saved.items ?? []
   const count = items.length
-  const shopOwnerMode = readPreference('shop-owner', false)
-  const backTo = accountId ? `/profile/${accountId}` : shopOwnerMode ? ownShopProfilePath : '/profile'
 
   async function removeShop(id: string) {
     if (removing || accountId) return

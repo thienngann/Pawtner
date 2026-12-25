@@ -12,6 +12,7 @@ const statuses: Partial<Record<string, Appointment['status']>> = {
   CANCELLED: 'Đã hủy',
   CANCELLED_BY_CUSTOMER: 'Đã hủy',
   CANCELLED_BY_SHOP: 'Đã hủy',
+  REJECTED_BY_SHOP: 'Đã hủy',
 }
 
 export const appointmentStatus = (status: string): Appointment['status'] => statuses[status] ?? 'Không xác định'

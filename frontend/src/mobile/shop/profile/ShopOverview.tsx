@@ -17,6 +17,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import CalendarMonth from '../../../shared/forms/CalendarMonth'
 import FieldPopover from '../../../shared/forms/FieldPopover'
+import FormSelect from '../../../shared/forms/FormSelect'
 import { AuthLayout } from '../../shared/layout/AuthLayout'
 import HomeNavigation from '../../shared/layout/HomeNavigation'
 import PageHeader from '../../../shared/layout/PageHeader'
@@ -32,6 +33,12 @@ type Mode = keyof typeof modes
 const serviceColors = ['#f5a623', '#96baa7', '#e5d4b5', '#d9822b', '#7b9ea8']
 const presetTaxRates = [0, 8, 10] as const
 const modes = { week: 'Theo tuần', month: 'Theo tháng', custom: 'Tùy chỉnh' } as const
+const insightOptions = [
+  { value: 'services', label: 'Lượt hoàn tất & % doanh thu' },
+  { value: 'pets', label: 'Loại thú cưng hay đến' },
+  { value: 'operations', label: 'Vận hành & khung giờ cao điểm' },
+  { value: 'invoices', label: 'Hóa đơn hoàn thành' },
+] satisfies { value: InsightTab; label: string }[]
 const number = new Intl.NumberFormat('vi-VN')
 const cardClass = 'rounded-hero border border-auth-line p-3.5 min-[380px]:p-4 max-lg:!p-3'
 const mutedClass = 'text-[#756f65]'
@@ -235,6 +242,7 @@ function ServiceAnalyticsPanel({
   activeTab: InsightTab
   onTabChange: (tab: InsightTab) => void
 }) {
+  const insightSelectId = useId()
   const topServices: ShopServiceStat[] = analytics?.topServices ?? []
   const topPets: ShopPetTypeStat[] = analytics?.topPets ?? []
   const invoices: ShopInvoiceRecord[] = analytics?.invoices ?? []
@@ -281,20 +289,21 @@ function ServiceAnalyticsPanel({
           <h2 id="shop-services-title" className="text-base font-bold lg:text-lg">Dịch vụ &amp; Phân tích</h2>
           <p className={`mt-1 text-xs ${mutedClass}`}>{appointmentCount} lịch hẹn trong kỳ đã chọn</p>
         </div>
-        <label className="flex items-center gap-1.5 text-xs font-semibold">
-          <span className={mutedClass}>Xem:</span>
-          <select
-            value={activeTab}
-            onChange={(e) => onTabChange(e.target.value as InsightTab)}
-            aria-label="Chọn góc nhìn phân tích"
-            className="rounded-field border border-auth-line bg-[#fcf8f2] px-2.5 py-1.5 text-xs font-bold text-cocoa focus-visible:outline-amber"
-          >
-            <option value="services">Lượt hoàn tất &amp; % doanh thu</option>
-            <option value="pets">Loại thú cưng hay đến</option>
-            <option value="operations">Vận hành &amp; khung giờ cao điểm</option>
-            <option value="invoices">Hóa đơn hoàn thành</option>
-          </select>
-        </label>
+        <div className="flex w-full max-w-[310px] items-center gap-1.5 text-xs font-semibold">
+          <span className={mutedClass} aria-hidden="true">Xem:</span>
+          <div className="min-w-0 flex-1">
+            <FormSelect
+              id={insightSelectId}
+              label="Chọn góc nhìn phân tích"
+              labelClassName="sr-only"
+              name="insight"
+              required={false}
+              value={activeTab}
+              onChange={(value) => onTabChange(value as InsightTab)}
+              options={insightOptions}
+            />
+          </div>
+        </div>
       </div>
 
       {activeTab === 'services' && (

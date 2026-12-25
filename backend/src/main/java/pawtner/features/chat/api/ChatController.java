@@ -69,7 +69,7 @@ public class ChatController {
     @GetMapping("/attachments/{id}")
     public ResponseEntity<byte[]> downloadAttachment(HttpServletRequest request, @PathVariable UUID id) {
         var asset = chat.getAttachment(requireUser(request), id);
-        var disposition = asset.contentType().startsWith("image/")
+        var disposition = asset.contentType().startsWith("image/") || asset.contentType().startsWith("audio/")
                 ? ContentDisposition.inline() : ContentDisposition.attachment();
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .header("X-Content-Type-Options", "nosniff")

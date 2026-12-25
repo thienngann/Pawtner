@@ -1,12 +1,22 @@
 import { useEffect, useEffectEvent, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
-import { notificationTargetPath, type NotificationItem } from '../../features/notifications/notificationApi'
+import { appointmentCode } from '../../features/booking/appointmentApi'
+import { bookingAppointmentId, bookingEventType, notificationTargetPath, type NotificationItem } from '../../features/notifications/notificationApi'
 import { useNotifications } from '../../features/notifications/notificationContext'
+
+function isBookingConfirmation(item: NotificationItem) {
+  return item.type === 'BOOKING' && bookingEventType(item.data) === 'CONFIRMED'
+}
 
 function NotificationToast({ item }: { item: NotificationItem }) {
   const { markRead, dismissToast } = useNotifications()
   const navigate = useNavigate()
+  const confirmed = isBookingConfirmation(item)
+  const appointmentId = confirmed ? bookingAppointmentId(item.data) : undefined
+  const title = confirmed
+    ? `Lịch${appointmentId ? ` #${appointmentCode(appointmentId)}` : ' hẹn'} đã được chủ cửa hàng xác nhận.`
+    : item.title
   const expire = useEffectEvent(() => dismissToast(item.id))
   useEffect(() => {
     const timer = window.setTimeout(() => expire(), 5500)
@@ -21,8 +31,8 @@ function NotificationToast({ item }: { item: NotificationItem }) {
         const path = notificationTargetPath(item)
         if (path) navigate(path)
       }}>
-        <strong className="block break-words text-sm">{item.title}</strong>
-        <span className="line-clamp-3 break-words text-sm">{item.body}</span>
+        <strong className="block break-words text-sm">{title}</strong>
+        {!confirmed && <span className="line-clamp-3 break-words text-sm">{item.body}</span>}
       </button>
       <button type="button" aria-label="Đóng thông báo" className="size-11 shrink-0" onClick={() => dismissToast(item.id)}>×</button>
     </div>
@@ -55,8 +65,13 @@ export default function NotificationToastHost() {
 
   return createPortal(
     <div role="region" aria-label="Thông báo mới" aria-live="polite"
-      className="fixed inset-x-3 top-3 z-[100] mx-auto grid max-w-[378px] gap-2 empty:hidden md:bottom-5 md:left-5 md:right-auto md:top-auto md:mx-0 md:w-96">
-      {toasts.map((item) => <NotificationToast key={item.id} item={item} />)}
+      className="md:fixed md:bottom-5 md:left-5 md:z-[100] md:grid md:w-96 md:max-w-[378px] md:gap-2">
+      <div className="fixed inset-x-3 top-3 z-[100] mx-auto grid max-w-[378px] gap-2 empty:hidden md:contents">
+        {toasts.filter((item) => !isBookingConfirmation(item)).map((item) => <NotificationToast key={item.id} item={item} />)}
+      </div>
+      <div className="fixed bottom-[calc(env(safe-area-inset-bottom)+4rem)] left-3 right-3 z-[100] grid max-w-[378px] gap-2 empty:hidden md:contents">
+        {toasts.filter(isBookingConfirmation).map((item) => <NotificationToast key={item.id} item={item} />)}
+      </div>
     </div>,
     modal ?? document.body,
   )

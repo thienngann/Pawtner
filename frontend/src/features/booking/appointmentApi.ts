@@ -16,7 +16,7 @@ export type ServerAppointment = {
   photo: string | null
   petId: string
   pet: string
-  petPhoto?: string | null
+  petAvatarUrl?: string | null
   customer: string
   phone: string | null
   notes: string | null
@@ -56,6 +56,7 @@ export type RemotePetProfile = {
 }
 
 export const serverTime = (day: string, time: string) => `${day}T${time}:00+07:00`
+export const appointmentCode = (id: string) => id.length > 16 ? id.slice(-6).toUpperCase() : id
 export const getMyAppointments = (signal?: AbortSignal) => shopJson<ServerAppointment[]>(mine, { signal, cache: 'no-store' })
 export const getOwnerAppointments = (shopId: string, signal?: AbortSignal) =>
   shopJson<ServerAppointment[]>(`${ownerShopPath(shopId)}/appointments`, { signal, cache: 'no-store' })
@@ -75,7 +76,7 @@ export const respondToMove = async (id: string, action: 'ACCEPT_MOVE' | 'DECLINE
   notifyAppointmentsChanged()
   return updated
 }
-export const getBookingPets = (signal: AbortSignal) => shopJson<{ id: string; name: string }[]>('/me/pets', { signal })
+export const getBookingPets = (signal: AbortSignal) => shopJson<{ id: string; name: string; species?: string }[]>('/me/pets', { signal })
 export const getMyPetProfiles = (signal?: AbortSignal) => shopJson<RemotePetProfile[]>('/me/pets', { signal })
 export const bookAppointment = async (input: {
   shopId: string; petId: string; serviceIds: string[]; scheduledAt: string; customer: string; phone: string; notes: string
@@ -106,7 +107,7 @@ export function customerBookingItem(record: ServerAppointment): BookingItem {
   const time = new Date(record.scheduledAt)
   return {
     id: record.id, shopId: record.shopId, shop: record.shop, pet: record.pet, address: record.address ?? undefined,
-    photo: record.petPhoto ?? '', date: `${hour.format(time)} • ${date.format(time)}`,
+    photo: record.petAvatarUrl ?? '', date: `${hour.format(time)} • ${date.format(time)}`,
     service: details.service, services: details.services, servicePrice: details.price,
     status: appointmentStatus(record.status), ownerDetails: { cancellation: record.cancellation ?? undefined },
   }
@@ -117,9 +118,8 @@ export function ownerBookingItem(record: ServerAppointment): ShopAppointment {
   const time = new Date(record.scheduledAt)
   const result = record.result
   return {
-    id: record.id,
-    reference: record.id.length > 16 ? record.id.slice(-6).toUpperCase() : record.id,
-    customer: record.customer, pet: record.pet, phone: record.phone ?? undefined, notes: record.notes ?? undefined,
+    id: record.id, reference: appointmentCode(record.id), customer: record.customer, pet: record.pet, petAvatarUrl: record.petAvatarUrl ?? undefined,
+    phone: record.phone ?? undefined, notes: record.notes ?? undefined,
     conversationId: `shop:${record.shopId}:${record.customerId}`, date: `${date.format(time)} - ${hour.format(time)}`, service: details.service,
     services: details.services, price: details.price ?? undefined, duration: details.duration,
     status: appointmentStatus(record.status), details: { cancellation: record.cancellation ?? undefined },

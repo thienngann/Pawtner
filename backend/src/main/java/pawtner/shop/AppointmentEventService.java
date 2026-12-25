@@ -6,6 +6,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -210,10 +211,18 @@ public class AppointmentEventService {
                     ? metadata.path("totalPrice").decimalValue() : null);
             String dataJson = json.writeValueAsString(notificationData);
             for (UUID recipient : recipients) {
+                String body = row.notificationBody();
+                if ("BOOKED".equals(row.eventType()) && recipient.equals(row.shopOwnerId()) && metadata.hasNonNull("customerName")) {
+                    String id = row.appointmentId().toString();
+                    String reference = id.substring(id.length() - 6).toUpperCase(Locale.ROOT);
+                    body = "%s đã đặt lịch #%s cho %s với dịch vụ %s.".formatted(
+                            metadata.path("customerName").asString(), reference,
+                            metadata.path("petName").asString(), metadata.path("serviceSummary").asString());
+                }
                 notifications.sendBookingIdempotent(
                         recipient,
                         row.notificationTitle(),
-                        row.notificationBody(),
+                        body,
                         row.notificationUrl(),
                         dataJson,
                         row.eventKey());

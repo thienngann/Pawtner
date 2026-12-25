@@ -81,6 +81,13 @@ class ShopControllerTest {
                             .andExpect(jsonPath("$.reviews[0].passwordHash").doesNotHaveJsonPath())
                             .andExpect(jsonPath("$.reviews[0].userId").doesNotHaveJsonPath())
                             .andExpect(jsonPath("$.reviews[0].email").doesNotHaveJsonPath());
+                    mvc.perform(get("/api/shops/{id}/stats", SHOP_ID))
+                            .andExpect(status().isOk())
+                            .andExpect(jsonPath("$.views").value(0))
+                            .andExpect(jsonPath("$.likes").value(0));
+                    mvc.perform(get("/api/posts/shop/{id}", SHOP_ID))
+                            .andExpect(status().isOk())
+                            .andExpect(jsonPath("$", hasSize(0)));
                     mvc.perform(get("/api/shops/{id}", "00000000-0000-4000-8000-000000000399"))
                             .andExpect(status().isNotFound())
                             .andExpect(jsonPath("$.code").value("NOT_FOUND"));

@@ -1,12 +1,12 @@
 import { changeOwnerAppointment, saveAppointmentResult } from '../../features/booking/appointmentApi'
-import { bookingNotificationEvent } from '../../features/booking/appointmentEvents'
+import { bookingNotificationEvent, type BookingNotificationDetail } from '../../features/booking/appointmentEvents'
 import useOwnerServerAppointments from '../../features/booking/useOwnerServerAppointments'
 import { CalendarDays, Check, ChevronLeft, ChevronRight, ClipboardCheck, Download, MessageCircle, PackageCheck, Play, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import type { ShopAppointment } from '../../features/booking/shopBookingData'
 import { shopBookingChatPath } from '../../features/booking/shopBookingChat'
-import { canEditShopRecord } from '../../features/booking/shopBookingLogic'
+import { canEditShopRecord, canStartAppointment } from '../../features/booking/shopBookingLogic'
 import { appointmentDuration, appointmentSlot, bookingSummary, currentDay, exportOwnerAppointments, money } from '../../features/booking/shopBookingWorkflow'
 import type { AppointmentAction } from '../../features/booking/shopBookingWorkflow'
 import { normalizeSearch } from '../../shared/utils/normalizeSearch'
@@ -68,13 +68,14 @@ function appointmentSortKey(date: string) {
 function RowActions({ item, open }: { item: ShopAppointment; open: (mode: BookingMode) => void }) {
   let modes: BookingMode[] = []
   if (item.status === 'Chờ xác nhận') modes = ['confirm', 'move', 'cancel']
-  if (item.status === 'Đã xác nhận') modes = ['receive', 'start', 'move', 'cancel']
+  if (item.status === 'Đã xác nhận') modes = ['receive', 'move', 'cancel']
   if (item.status === 'Đã tiếp nhận') modes = ['start', 'move', 'cancel']
   if (item.status === 'Đang thực hiện') modes = ['finish', 'cancel']
   if (item.status === 'Hoàn thành') modes = ['complete_return']
   return <div className="owner-row-actions">{modes.map((mode) => {
     const Icon = actionIcons[mode]
-    return <button key={mode} type="button" data-mode={mode} aria-label={`${labels[mode]} · ${item.pet}`} onClick={() => open(mode)}><Icon size={17} /><span>{labels[mode]}</span></button>
+    const tooEarly = mode === 'start' && !canStartAppointment(item)
+    return <button key={mode} type="button" data-mode={mode} disabled={tooEarly} title={tooEarly ? 'Chỉ bắt đầu được trong 30 phút trước giờ hẹn.' : undefined} aria-label={`${labels[mode]} · ${item.pet}`} onClick={() => open(mode)}><Icon size={17} /><span>{labels[mode]}</span></button>
   })}{!modes.length && <span className="owner-muted">—</span>}</div>
 }
 
@@ -90,8 +91,8 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
 
   useEffect(() => {
     const onBookingNotice = (event: Event) => {
-      const detail = (event as CustomEvent<{ body?: string }>).detail
-      if (detail?.body) setNotice(detail.body)
+      const detail = (event as CustomEvent<BookingNotificationDetail>).detail
+      if (detail?.body && detail.eventType !== 'BOOKED') setNotice(detail.body)
     }
     window.addEventListener(bookingNotificationEvent, onBookingNotice)
     return () => {
@@ -250,7 +251,7 @@ export default function DesktopOwnerBooking({ requestedId }: { requestedId: stri
                 <Link
                   to={chatPath}
                   className="owner-profile-button"
-                  style={{ display: 'inline-flex', width: 'fit-content', alignItems: 'center', gap: 6, whiteSpace: 'nowrap', marginTop: 6 }}
+                  style={{ display: 'flex', width: 'fit-content', alignItems: 'center', gap: 6, whiteSpace: 'nowrap', marginTop: 6 }}
                   aria-label={`Nhắn khách ${item.customer}`}
                 >
                   <MessageCircle size={14} className="shrink-0" aria-hidden="true" />

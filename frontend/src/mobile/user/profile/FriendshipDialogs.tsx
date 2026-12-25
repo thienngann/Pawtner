@@ -111,9 +111,9 @@ export function FriendshipNotice({ notice, onDismiss }: {
   const Icon = isInfo ? Lock : Check
 
   return (
-    <div role="status" className="pointer-events-none relative z-10 mx-auto w-full max-w-[404px]">
+    <div role="status" className="pointer-events-none fixed inset-x-4 top-3 z-50 md:inset-x-auto md:bottom-6 md:left-6 md:top-auto md:w-[360px]">
       {notice && (
-        <p className={`absolute inset-x-4 top-2 flex items-center gap-2 rounded-xl border px-4 py-3 text-sm font-bold shadow-md ${
+        <p className={`flex items-center gap-2 rounded-xl border px-4 py-3 text-sm font-bold shadow-md ${
           isInfo
             ? 'border-amber/40 bg-auth-cream text-cocoa'
             : 'border-emerald-100 bg-emerald-50 text-emerald-800'

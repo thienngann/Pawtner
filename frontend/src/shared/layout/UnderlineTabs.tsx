@@ -6,6 +6,8 @@ type UnderlineTabsProps<T extends string> = {
   selected: T
   onChange: (item: T) => void
   counts?: Partial<Record<T, number>>
+  showZeroCounts?: boolean
+  plainCounts?: boolean
   icons?: Partial<Record<T, LucideIcon>>
   lockedItems?: readonly T[]
   className?: string
@@ -14,7 +16,7 @@ type UnderlineTabsProps<T extends string> = {
 }
 
 export default function UnderlineTabs<T extends string>({
-  label, items, selected, onChange, counts, icons, lockedItems, className = '', scrollable = false, variant = 'default',
+  label, items, selected, onChange, counts, showZeroCounts = false, plainCounts = false, icons, lockedItems, className = '', scrollable = false, variant = 'default',
 }: UnderlineTabsProps<T>) {
   const social = variant !== 'default'
   return (
@@ -23,7 +25,7 @@ export default function UnderlineTabs<T extends string>({
         const Icon: LucideIcon | undefined = icons?.[item]
         const locked = lockedItems?.includes(item)
         const count = counts?.[item]
-        const hasCount = Boolean(count && count > 0)
+        const hasCount = count !== undefined && (count > 0 || (showZeroCounts && count === 0))
         return (
           <button
             key={item}
@@ -35,7 +37,9 @@ export default function UnderlineTabs<T extends string>({
             <span className="inline-flex items-center gap-1.5">
               {Icon && <Icon size={18} aria-hidden="true" />}
               <span>{item}</span>
-              {hasCount && <small className="rounded-full bg-amber px-1.5 text-xs font-semibold leading-4 text-white">{count}</small>}
+              {hasCount && (plainCounts
+                ? <span>{count}</span>
+                : <small className="rounded-full bg-amber px-1.5 text-xs font-semibold leading-4 text-white">{count}</small>)}
               {locked && <><Lock size={13} className="shrink-0" aria-hidden="true" /><span className="sr-only"> (Riêng tư)</span></>}
             </span>
             <span aria-hidden="true" className={`max-w-full rounded-pill ${variant === 'profile' ? 'h-[3px] w-[54px]' : variant === 'friends' ? 'h-0.5 w-full' : 'h-0.5 w-[76px]'} ${item === selected ? 'bg-current' : ''}`} />

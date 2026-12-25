@@ -369,8 +369,9 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
       <><span>{feed.loadError || 'Không thể tải video.'}</span><button onClick={feed.retry}>Thử lại</button></>
     )
     : feed.freshAvailable ? <button onClick={feed.refresh}>Có bài đăng mới. Làm mới</button>
-    : feed.atEnd && (feed.status === 'NEW_EXHAUSTED' || feed.status === 'END') ? <span>Bạn đã xem hết video mới.</span>
-    : feed.status === 'EMPTY' || !posts.length ? <span>Chưa có video nào.</span>
+    : feed.status === 'NEW_EXHAUSTED' ? null
+    : !posts.length ? <span>Chưa có video nào.</span>
+    : feed.atEnd && feed.status === 'END' ? <span>Bạn đã đến cuối bảng tin.</span>
     : null
   )
 

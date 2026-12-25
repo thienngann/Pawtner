@@ -3,7 +3,8 @@ import Button from '../../../shared/ui/Button'
 import DialogHeader from '../../../shared/ui/DialogHeader'
 import { EllipsisVertical, MessageCircle } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { dateParts, endTime, formatMoney, getShopBookingActions, statusLabel, type BookingAction } from '../../../features/booking/shopBookingLogic'
+import AppointmentPetAvatar from '../../../features/booking/AppointmentPetAvatar'
+import { canStartAppointment, dateParts, endTime, formatMoney, getShopBookingActions, statusLabel, type BookingAction } from '../../../features/booking/shopBookingLogic'
 import type { ShopAppointment } from '../../../features/booking/shopBookingData'
 import { shopBookingChatPath } from '../../../features/booking/shopBookingChat'
 import styles from './ShopBookingDetails.module.css'
@@ -35,7 +36,11 @@ export function StatusBadge({ status }: { status: ShopAppointment['status'] }) {
 export function AppointmentHeader({ item, actions }: { item: ShopAppointment; actions?: ReactNode }) {
   const { date, time } = dateParts(item)
   return <section className={styles.detailCard} aria-label="Thông tin lịch hẹn">
-    <div className={styles.petIdentity}><span className={styles.petIcon}><BookingIcon name="pet" /></span><div><h3>{item.pet}</h3><p>{[item.breed, item.sex, item.age, item.weight && `${item.weight} kg`].filter(Boolean).join(' · ') || 'Chưa có thông tin chi tiết'}</p></div></div>
+    <div className={styles.petIdentity}>
+      <AppointmentPetAvatar photo={item.petAvatarUrl} name={item.pet} className={`${styles.petIcon} object-cover`}
+        fallback={<span className={styles.petIcon}><BookingIcon name="pet" /></span>} />
+      <div><h3>{item.pet}</h3><p>{[item.breed, item.sex, item.age, item.weight && `${item.weight} kg`].filter(Boolean).join(' · ') || 'Chưa có thông tin chi tiết'}</p></div>
+    </div>
     <div className={styles.detailService}><strong>{item.service}</strong><span>{time} – {endTime(item)} · {date}</span></div>
     <div className={styles.detailActions}><StatusBadge status={item.status} />{actions}</div>
   </section>
@@ -88,7 +93,7 @@ export function AppointmentActions({ item, onAction, onMenu, menuOpen }: { item:
   const { primary } = getShopBookingActions(item.status)
   const reference = item.reference ?? item.id
   return <div className={listStyles.appointmentActions}>
-    {primary && <button type="button" className={listStyles.quickAction} data-action={primary.type} aria-label={`${primary.label} lịch của ${item.pet} #${reference}`} onClick={() => onAction(primary.type)}>{primary.label}</button>}
+    {primary && <button type="button" className={listStyles.quickAction} data-action={primary.type} disabled={primary.type === 'start' && !canStartAppointment(item)} aria-label={`${primary.label} lịch của ${item.pet} #${reference}`} onClick={() => onAction(primary.type)}>{primary.label}</button>}
     <button type="button" className={listStyles.moreActions} aria-label={`Tùy chọn lịch của ${item.pet} #${reference}`} aria-haspopup="dialog" aria-expanded={menuOpen} onClick={onMenu}><EllipsisVertical size={18} aria-hidden="true" /></button>
   </div>
 }

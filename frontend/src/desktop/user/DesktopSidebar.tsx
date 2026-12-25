@@ -10,7 +10,7 @@ import { switchToShopAccount } from '../../features/profile/shop/shopRegistratio
 import brandIcon from '../../assets/desktop-home/brand.svg'
 import { useNotifications } from '../../features/notifications/notificationContext'
 import { useOpenAppointmentCount } from '../../features/booking/appointmentNavigation'
-import { useUnreadChatConversationCount } from '../../features/chat/chatNavigation'
+import { useChatConversations } from '../../features/chat/chatConversationsContext'
 import DesktopNotifications from './DesktopNotifications'
 import DesktopSearch from './DesktopSearch'
 import './desktopHome.css'
@@ -31,6 +31,15 @@ const ownerNavigation = navigation.map((item) => {
   return item
 })
 
+// Only the signed-in account's own pages highlight "Trang cá nhân"; /profile/:accountId is someone else's profile.
+const ownProfileSubpages = new Set(['friends', 'saved-places'])
+
+function isOwnProfilePath(pathname: string) {
+  if (pathname === '/profile') return true
+  const [, root, section] = pathname.split('/')
+  return root === 'profile' && ownProfileSubpages.has(section ?? '')
+}
+
 export default function DesktopSidebar({ compact = false }: {
   compact?: boolean
 }) {
@@ -49,7 +58,8 @@ export default function DesktopSidebar({ compact = false }: {
   if (activePanel !== null && activePanel.locationKey !== location.key) setActivePanel(null)
   const { unreadCount, retry } = useNotifications()
   const appointmentCount = useOpenAppointmentCount(shopOwner)
-  const unreadChatCount = useUnreadChatConversationCount(shopOwner)
+  const { unreadFriends, unreadShops } = useChatConversations()
+  const unreadChatCount = unreadFriends + unreadShops
   const notificationsOpen = activePanel?.kind === 'notifications' && activePanel.locationKey === location.key && !composerOpen
   const searchOpen = activePanel?.kind === 'search' && activePanel.locationKey === location.key && !composerOpen
   const isCompact = compact || notificationsOpen || searchOpen
@@ -66,10 +76,11 @@ export default function DesktopSidebar({ compact = false }: {
         {(shopOwner ? ownerNavigation : navigation).map(({ label, icon: Icon, to, activeIconClass }) => {
           const uploads = to === '/posts/new'
           const ownerSettings = to === ownShopProfilePath && (location.pathname === shopSettingsPath || location.pathname.startsWith(`${shopSettingsPath}/`))
-          const active = composerOpen ? uploads : !notificationsOpen && !searchOpen && Boolean(to && (location.pathname === to || location.pathname.startsWith(`${to}/`) || ownerSettings))
+          const ownProfile = to === '/profile' ? isOwnProfilePath(location.pathname) : location.pathname === to || location.pathname.startsWith(`${to}/`) || ownerSettings
+          const active = composerOpen ? uploads : !notificationsOpen && !searchOpen && Boolean(to && ownProfile)
           const selected = active || (!to && notificationsOpen)
           const badgeCount = to === '/booking' ? appointmentCount : to === '/chat' ? unreadChatCount : 0
-          const badgeLabel = to === '/booking' ? `${badgeCount} lịch đang hoạt động` : `${badgeCount} cuộc trò chuyện chưa đọc`
+          const badgeLabel = to === '/booking' ? `${badgeCount} lịch đang hoạt động` : `${badgeCount} tin nhắn chưa đọc`
           const badgeClass = isCompact
             ? 'absolute left-1/2 top-0.5 translate-x-0.5 rounded-full bg-amber px-1 text-[10px] leading-4 font-semibold text-white'
             : 'ml-auto rounded-full bg-amber px-1.5 text-xs text-white'
