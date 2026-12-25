@@ -13,7 +13,7 @@ import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import { AuthLayout } from '../../shared/layout/AuthLayout'
 import AccountSettings from '../../shared/settings/AccountSettings'
 import Button from '../../../shared/ui/Button'
-import { FriendInviteDialog, FriendshipNotice, RemoveFriendDialog } from './FriendshipDialogs'
+import { DeclineFriendDialog, FriendInviteDialog, FriendshipNotice, RemoveFriendDialog } from './FriendshipDialogs'
 import Friends from './Friends'
 import HomeNavigation from '../../shared/layout/HomeNavigation'
 import DesktopSidebar from '../../../desktop/user/DesktopSidebar'
@@ -91,7 +91,7 @@ function UserProfile({ showSettings, showFriends, desktop, devUser }: {
   const accountActionsOpen = Boolean(accountActionsAnchor)
   const [notice, setNotice] = useState<{ message: string; variant?: 'success' | 'info' }>()
   const [savedProfile] = useState(() => readPreference<{ name: string; avatar?: string; bio?: string } | null>('profile', null))
-  const [friendDialog, setFriendDialog] = useState<'invite' | 'remove'>()
+  const [friendDialog, setFriendDialog] = useState<'invite' | 'remove' | 'decline'>()
   const [viewerIndex, setViewerIndex] = useState<number | null>(null)
 
   const [ownApiProfile, setOwnApiProfile] = useState<ProfileDto | null>(null)
@@ -439,8 +439,13 @@ function UserProfile({ showSettings, showFriends, desktop, devUser }: {
       if (accept) {
         setApiConnected(true)
         setPublicApiFriendCount((current) => current === null ? null : current + 1)
+        setNotice({ message: `Kết bạn thành công với ${profile.name}.` })
+      } else {
+        setFriendDialog(undefined)
+        setNotice({ message: `Đã từ chối lời mời kết bạn của ${profile.name}.` })
       }
     } catch (cause) {
+      if (!accept) setFriendDialog(undefined)
       setApiError(cause instanceof Error ? cause.message : 'Không thể xử lý lời mời kết bạn.')
     } finally {
       setBusyAction(false)
@@ -603,7 +608,7 @@ function UserProfile({ showSettings, showFriends, desktop, devUser }: {
                     <Button size="social" className="min-h-11 gap-1.5 !px-4 !text-xs !font-bold" disabled={busyAction} onClick={() => void resolveApiIncoming(true)}>
                       <Check size={16} aria-hidden="true" /> Chấp nhận
                     </Button>
-                    <Button size="social" variant="socialOutline" className="min-h-11 gap-1.5 bg-post-cream !px-4 !text-xs !font-bold" disabled={busyAction} onClick={() => void resolveApiIncoming(false)}>
+                    <Button size="social" variant="socialOutline" className="min-h-11 gap-1.5 bg-post-cream !px-4 !text-xs !font-bold" aria-haspopup="dialog" disabled={busyAction} onClick={() => setFriendDialog('decline')}>
                       <X size={16} aria-hidden="true" /> Từ chối
                     </Button>
                   </>
@@ -630,7 +635,10 @@ function UserProfile({ showSettings, showFriends, desktop, devUser }: {
             {petShortcut}
             {canViewSavedPlaces && <ProfileShortcut icon={MapPin} title="Địa điểm đã lưu" to={`/profile/${accountId}/saved-places`} />}
             {useOtherApi && apiIncoming ? (
-              <ProfileShortcut icon={Check} title="Chấp nhận lời mời" disabled={busyAction} onClick={() => void resolveApiIncoming(true)} />
+              <>
+                <ProfileShortcut icon={Check} title="Chấp nhận lời mời" disabled={busyAction} onClick={() => void resolveApiIncoming(true)} />
+                <ProfileShortcut icon={X} title="Từ chối lời mời" aria-haspopup="dialog" disabled={busyAction} onClick={() => setFriendDialog('decline')} />
+              </>
             ) : (
               <ProfileShortcut icon={connected ? UserRoundMinus : UserRoundPlus}
                 title={connected ? 'Hủy kết bạn' : sent ? 'Hủy lời mời' : 'Kết bạn'}
@@ -733,6 +741,14 @@ function UserProfile({ showSettings, showFriends, desktop, devUser }: {
             updateFriendship(withoutFriend(friendship, accountId))
           }
         }} />
+      )}
+      {accountId && friendDialog === 'decline' && (
+        <DeclineFriendDialog
+          name={profile.name}
+          busy={busyAction}
+          onClose={() => { if (!busyAction) setFriendDialog(undefined) }}
+          onConfirm={() => void resolveApiIncoming(false)}
+        />
       )}
       {viewerIndex !== null && !activeTabLocked && (
         <PostFeedViewer

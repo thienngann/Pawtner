@@ -25,6 +25,15 @@ export type ImportantFields = {
 }
 export type ShopHours = { opensAt: string; closesAt: string }
 export type DayHours = ShopHours & { isoDay: number }
+export type ShopClosureItem = {
+  id: string
+  mode: 'days' | 'from-now'
+  startDate: string | null
+  endDate: string | null
+  startAt: string
+  endAt: string
+  reason: string | null
+}
 export type ShopRegistrationDetails = ImportantFields & Coordinates & ShopHours & {
   phone: string
   description?: string
@@ -73,6 +82,7 @@ export type OwnedShop = {
   photos: ShopAttachment[]
   license: ShopAttachment | null
   history: ShopUpdate[]
+  closures?: ShopClosureItem[]
 }
 
 export async function shopRequest<T>(path: string, init?: RequestInit): Promise<T> {

@@ -8,7 +8,6 @@ import type { ReactNode, WheelEvent } from 'react'
 import { Bookmark, Check, ChevronLeft, Heart, MapPin, MessageSquare, Play, Plus, Send, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import FormSelect from '../../../shared/forms/FormSelect'
-import { accountProfile } from '../../../features/profile/user/profileData'
 import { useAuthorFriendState } from '../../../features/profile/useAuthorFriendState'
 import { visibilityLabels, type Visibility } from '../../../features/profile/socialApi'
 import { petCarePawPawId } from '../../../features/places/mapPlaces'
@@ -18,6 +17,7 @@ import { contentHidden, demoPost } from '../../../features/moderation/moderation
 import {
   deletePostApi,
   formatTime,
+  postAuthorProfilePath,
   resolveUserEmail,
   sharePostApi,
   togglePostLikeApi,
@@ -589,7 +589,7 @@ export default function PostFeedViewer({
               <div className="flex items-center gap-3">
                 <div className="relative mb-2 shrink-0">
                   <Link
-                    to={accountProfile(activePost.author, activePost.authorUsername || activePost.authorId)}
+                    to={postAuthorProfilePath(activePost)}
                     onClick={onClose}
                     aria-label={`Trang cá nhân của ${activePost.author}`}
                     className="block rounded-full focus-visible:outline-amber"
@@ -611,7 +611,7 @@ export default function PostFeedViewer({
                   )}
                 </div>
                 <Link
-                  to={accountProfile(activePost.author, activePost.authorUsername || activePost.authorId)}
+                  to={postAuthorProfilePath(activePost)}
                   onClick={onClose}
                   className="truncate text-[18px] font-bold text-black hover:text-[#703800]"
                 >
@@ -930,7 +930,11 @@ export default function PostFeedViewer({
                           </Link>
                         )}
                         <div className="mt-1 flex flex-wrap items-baseline gap-x-1">
-                          <h1 className="text-base font-bold">{post.author}</h1>
+                          <h1 className="text-base font-bold">
+                            <Link to={postAuthorProfilePath(post)} onClick={onClose} className="hover:underline">
+                              {post.author}
+                            </Link>
+                          </h1>
                           <span className="text-xs font-semibold text-white/80">
                             · <RelativeTime value={post.createdAt} fallbackDateTime="2026-11-28" />
                           </span>
@@ -960,7 +964,7 @@ export default function PostFeedViewer({
                       <aside aria-label="Tương tác với bài đăng" className="mr-0.5 flex shrink-0 flex-col items-center gap-2.5 pb-1.5">
                         <div className="grid justify-items-center">
                           <Link
-                            to={accountProfile(post.author, post.authorUsername || post.authorId)}
+                            to={postAuthorProfilePath(post)}
                             onClick={onClose}
                             aria-label={`Xem hồ sơ ${post.author}`}
                             className="rounded-full focus-visible:outline-amber"

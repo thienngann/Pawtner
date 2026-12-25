@@ -23,3 +23,10 @@ export function overlapsBusySlot(start: string, duration: number, busy: BusyInte
   const to = from + duration * 60_000
   return busy.some((slot) => from < Date.parse(slot.end) && to > Date.parse(slot.start))
 }
+
+export function overlapsShopClosure(start: string, duration: number, closures?: { startAt: string; endAt: string }[]) {
+  if (!closures?.length) return false
+  const from = Date.parse(start)
+  const to = from + Math.max(1, duration) * 60_000
+  return closures.some((closure) => from < Date.parse(closure.endAt) && to > Date.parse(closure.startAt))
+}

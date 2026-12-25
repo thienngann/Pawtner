@@ -9,6 +9,7 @@ import { useAuthSession } from '../../../features/auth/authSession'
 import { setShopSaved, shopDetailsPath, type SavedShop } from '../../../features/shops/shopApi'
 import { useSavedPlaces } from '../../../features/places/savedPlaces'
 import { ownShopProfilePath } from '../../../features/profile/shop/shopProfileData'
+import { readPreference } from '../../../features/settings/accountPreferences'
 import ShopVisitActions from './ShopVisitActions'
 import '../../../desktop/user/desktopProfile.css'
 
@@ -114,7 +115,8 @@ export default function SavedPlaces() {
   const session = useAuthSession()
   const ownProfile = !accountId || accountId === session?.user.id || accountId.toLowerCase() === session?.user.username?.toLowerCase()
   const fromShopProfile = state?.fromShopProfile === true && session?.user.role === 'SHOP_OWNER'
-  const backTo = accountId ? `/profile/${encodeURIComponent(accountId)}` : fromShopProfile ? ownShopProfilePath : '/profile'
+  const shopOwnerMode = readPreference('shop-owner', false)
+  const backTo = accountId ? `/profile/${encodeURIComponent(accountId)}` : fromShopProfile || shopOwnerMode ? ownShopProfilePath : '/profile'
   return <SavedPlacesPage key={`${session?.user.id ?? ''}:${accountId ?? ''}`} accountId={ownProfile ? undefined : accountId} backTo={backTo} />
 }
 

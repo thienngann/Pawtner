@@ -33,6 +33,8 @@ export type ShopSearchItem = {
 export type PostSearchItem = {
   id: string
   authorId: string
+  shopId?: string | null
+  authorUsername?: string
   author: string
   avatar: string | null
   media: string
@@ -99,6 +101,14 @@ export async function searchShopsApi(q: string, signal?: AbortSignal) {
   return page.items
 }
 
+export function getShopSearchOptions(signal: AbortSignal) {
+  return fetchJson<{ shopTypes: string[]; species: string[] }>('/api/shops/search/options', signal)
+}
+
+export function findShops(params: URLSearchParams, signal: AbortSignal) {
+  return fetchJson<{ items: ShopSearchItem[]; hasMore: boolean }>(`/api/shops/search?${params}`, signal)
+}
+
 export function searchPostsApi(q: string, filters: Record<string, string>, signal?: AbortSignal) {
   const params = new URLSearchParams({
     q,
@@ -113,6 +123,8 @@ export function toFeedItem(item: PostSearchItem): DesktopFeedItem {
   return {
     id: item.id,
     authorId: item.authorId,
+    shopId: item.shopId ?? null,
+    authorUsername: item.authorUsername,
     liked: item.liked,
     saved: item.saved,
     author: item.author,
@@ -124,11 +136,11 @@ export function toFeedItem(item: PostSearchItem): DesktopFeedItem {
     caption: item.caption,
     hashtags: item.hashtags,
     extraHashtags: item.extraHashtags ?? undefined,
-    visibility: item.visibility,
     likes: item.likes,
     comments: item.comments,
     shares: item.shares,
     saves: item.saves,
+    visibility: item.visibility,
     videoSrc: resolveAssetUrl(item.videoSrc, ''),
     createdAt: item.createdAt,
   }

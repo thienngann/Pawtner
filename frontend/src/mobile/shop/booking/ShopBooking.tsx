@@ -89,6 +89,7 @@ export default function ShopBooking({ requestedId }: { requestedId: string | nul
     const item = appointments.find(item => item.id === requestedId || item.reference === requestedId)
     return item ? isoDate(dateParts(item).date) : today
   })
+  const [allDays, setAllDays] = useState(false)
   const [query, setQuery] = useState('')
   const [limit, setLimit] = useState(pageSize)
   const listRef = useRef<HTMLDivElement>(null)
@@ -106,11 +107,12 @@ export default function ShopBooking({ requestedId }: { requestedId: string | nul
     }
   }, [])
   const [updateError, setUpdateError] = useState('')
-  const dayAppointments = appointments.filter(item => isoDate(dateParts(item).date) === selectedDate)
-  const visible = filterShopBookings(appointments, selectedDate, tab, query)
-  const counts = Object.fromEntries(tabs.map(tab => [tab, dayAppointments.filter(item => matchesShopBookingFilter(item, tab)).length] as const).filter(([, count]) => count > 0))
-  const daysWithAppointments = [...new Set(appointments.map(item => isoDate(dateParts(item).date)))].sort()
-  const nearestDay = daysWithAppointments.find(day => day >= selectedDate) ?? daysWithAppointments.at(-1)
+  const scopedAppointments = allDays ? appointments : appointments.filter(item => isoDate(dateParts(item).date) === selectedDate)
+  const visible = filterShopBookings(appointments, allDays ? undefined : selectedDate, tab, query)
+  const counts = Object.fromEntries(tabs.map(tab => [tab, scopedAppointments.filter(item => matchesShopBookingFilter(item, tab)).length] as const).filter(([, count]) => count > 0))
+  const matchingAcrossDays = filterShopBookings(appointments, undefined, tab, query)
+  const daysWithMatching = [...new Set(matchingAcrossDays.map(item => isoDate(dateParts(item).date)))].sort()
+  const nearestMatchingDay = daysWithMatching.find(day => day >= selectedDate) ?? daysWithMatching.at(-1)
   const detail = appointments.find(({ id, reference }) => requestedId === id || requestedId === reference)
   const actionItem = appointments.find(item => item.id === action?.id)
   const menuItem = appointments.find(item => item.id === menuId)
@@ -119,7 +121,7 @@ export default function ShopBooking({ requestedId }: { requestedId: string | nul
     setLimit(pageSize)
     listRef.current?.scrollTo({ top: 0 })
   }
-  function changeDate(day: string) { setSelectedDate(day); resetList() }
+  function changeDate(day: string) { setSelectedDate(day); setAllDays(false); resetList() }
   function changeTab(tab: ShopBookingFilter) { setTab(tab); resetList() }
 
   function closeDetail() {
@@ -160,7 +162,6 @@ export default function ShopBooking({ requestedId }: { requestedId: string | nul
       }
       server.update(record)
       setNotice(message)
-      if (patch.date) changeDate(isoDate(dateParts({ date: patch.date }).date))
       return true
     } catch (issue) {
       setUpdateError(errorMessage(issue))
@@ -176,11 +177,16 @@ export default function ShopBooking({ requestedId }: { requestedId: string | nul
           <button type="button" onClick={() => exportAppointments(visible)} disabled={!visible.length} className={styles.exportButton} aria-label="Xuất danh sách lịch đang lọc"><Download size={18} aria-hidden="true" /></button>
         }>
           <div className={styles.headingActions}>
-            <button type="button" onClick={() => changeTab('Tất cả')} aria-pressed={tab === 'Tất cả'} className={styles.totalCount}>{dayAppointments.length} lịch trong ngày</button>
+            <button type="button" onClick={() => changeTab('Tất cả')} aria-pressed={tab === 'Tất cả'} className={styles.totalCount}>
+              {scopedAppointments.length} {allDays ? 'lịch hẹn' : 'lịch trong ngày'}
+            </button>
+            <button type="button" onClick={() => { setAllDays(!allDays); resetList() }} aria-pressed={allDays} className={styles.totalCount}>
+              {allDays ? 'Lọc theo ngày' : 'Tất cả ngày'}
+            </button>
           </div>
         </PageHeader>
         <div className={styles.controls}>
-          <ShopBookingDayPicker value={selectedDate} today={today} onChange={changeDate} />
+          {!allDays && <ShopBookingDayPicker value={selectedDate} today={today} onChange={changeDate} />}
           <div className={styles.searchField}>
             <Search size={18} className="shrink-0 text-muted" aria-hidden="true" />
             <input type="search" value={query} aria-label="Tìm lịch hẹn" placeholder="Tên bé, khách, mã lịch, số điện thoại..." onChange={event => { setQuery(event.target.value); resetList() }} />
@@ -200,9 +206,24 @@ export default function ShopBooking({ requestedId }: { requestedId: string | nul
             {visible.length > limit && <button type="button" className={styles.loadMore} onClick={() => setLimit(limit + pageSize)}>Xem thêm {Math.min(pageSize, visible.length - limit)} lịch hẹn <span>({visible.length - limit} lịch còn lại)</span></button>}
           </> : <div className={styles.empty}>
             <CalendarDays size={28} className="text-caramel" aria-hidden="true" />
-            <p>{dayAppointments.length ? 'Không có lịch hẹn phù hợp với bộ lọc.' : 'Chưa có lịch hẹn trong ngày này.'}</p>
-            {dayAppointments.length ? <Button size="compact" variant="outline" className="px-4" onClick={() => { setQuery(''); changeTab('Tất cả') }}>Xem tất cả lịch trong ngày</Button>
-              : nearestDay && nearestDay !== selectedDate && <Button size="compact" variant="outline" className="px-4" onClick={() => changeDate(nearestDay)}>Xem lịch ngày {displayDate(nearestDay)}</Button>}
+            <p>{scopedAppointments.length ? 'Không có lịch hẹn phù hợp với bộ lọc.' : allDays ? 'Chưa có lịch hẹn nào.' : 'Chưa có lịch hẹn trong ngày này.'}</p>
+            <div className="flex flex-wrap justify-center gap-2">
+              {scopedAppointments.length > 0 && (
+                <Button size="compact" variant="outline" className="px-4" onClick={() => { setQuery(''); changeTab('Tất cả') }}>
+                  {allDays ? 'Xem tất cả lịch hẹn' : 'Xem tất cả lịch trong ngày'}
+                </Button>
+              )}
+              {!allDays && nearestMatchingDay && nearestMatchingDay !== selectedDate && (
+                <Button size="compact" variant="outline" className="px-4" onClick={() => changeDate(nearestMatchingDay)}>
+                  Xem lịch ngày {displayDate(nearestMatchingDay)}
+                </Button>
+              )}
+              {!allDays && matchingAcrossDays.length > 0 && (
+                <Button size="compact" variant="outline" className="px-4" onClick={() => { setAllDays(true); resetList() }}>
+                  Xem tất cả ngày ({matchingAcrossDays.length})
+                </Button>
+              )}
+            </div>
           </div>}
         </section>
       </div>

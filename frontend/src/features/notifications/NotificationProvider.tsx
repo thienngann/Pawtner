@@ -13,6 +13,12 @@ function merge(items: NotificationItem[], incoming: NotificationItem[]) {
   return Array.from(indexed.values())
 }
 
+const uuidAppointmentCodePattern = /#?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-([0-9a-f]{12}))\b/gi
+
+function formatAppointmentCodeText(text: string) {
+  return text.replace(uuidAppointmentCodePattern, (_, _full, tail: string) => `#${tail.slice(-6).toUpperCase()}`)
+}
+
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : 'Không thể tải thông báo.'
 }
@@ -177,14 +183,16 @@ function NotificationSession({ email, user, children }: { email: string; user?: 
       const oldest = seen.current.values().next()
       if (!oldest.done) seen.current.delete(oldest.value)
     }
+    const formattedTitle = formatAppointmentCodeText(item.title)
+    const formattedBody = formatAppointmentCodeText(item.body)
     if (document.visibilityState === 'visible' && (preferences?.inAppEnabled ?? true)) {
-      setToasts((current) => [...current.slice(-2), item])
+      setToasts((current) => [...current.slice(-2), { ...item, title: formattedTitle, body: formattedBody }])
     }
     if (item.type === 'BOOKING') {
       notifyAppointmentsChanged()
       notifyBookingNotification({
-        title: item.title,
-        body: item.body,
+        title: formattedTitle,
+        body: formattedBody,
         appointmentId: bookingAppointmentId(item.data),
         eventType: bookingEventType(item.data),
       })
@@ -259,8 +267,8 @@ function NotificationSession({ email, user, children }: { email: string; user?: 
         ...notices.map((item) => ({ ...item, unread: item.unread && !localRead.includes(item.id) })),
         ...items.map((item) => ({
           id: item.id,
-          message: item.title,
-          body: item.body,
+          message: formatAppointmentCodeText(item.title),
+          body: formatAppointmentCodeText(item.body),
           time: new Date(item.createdAt).toLocaleString('vi-VN'),
           unread: item.readAt === null,
           to: notificationTargetPath(item) ?? undefined,

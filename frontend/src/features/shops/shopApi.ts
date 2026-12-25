@@ -1,5 +1,5 @@
 import { savedCollectionChanged } from '../profile/savedCollections'
-import type { DayHours } from '../profile/shop/shopRegistration'
+import type { DayHours, ShopClosureItem } from '../profile/shop/shopRegistration'
 
 export type ShopSummary = {
   id: string
@@ -41,6 +41,7 @@ export type ShopDetails = ShopSummary & {
   ownerId: string
   photos: string[]
   weeklyHours: DayHours[]
+  closures?: ShopClosureItem[]
   services: { id: string; name: string; price: number | null; description: string | null; durationMinutes: number | null; ignoreOpeningHours: boolean }[]
   reviews: ShopReview[]
   reviewPage: number

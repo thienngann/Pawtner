@@ -177,10 +177,14 @@ function compactAppointmentText(text: string): string {
 const systemEventTitles: Record<string, string> = {
   BOOKED: 'Đặt lịch thành công',
   CONFIRMED: 'Đã xác nhận lịch hẹn',
+  RECEIVED: 'Đã tiếp nhận thú cưng',
   STARTED: 'Đang thực hiện dịch vụ',
   MOVED: 'Đã đổi giờ hẹn',
+  ACCEPTED: 'Khách đã đồng ý đổi giờ',
+  DECLINED: 'Khách đã từ chối đổi giờ',
   CANCELLED: 'Lịch hẹn đã hủy',
   COMPLETED: 'Đã hoàn tất dịch vụ',
+  RETURNED: 'Đã trả thú cưng',
 }
 
 const appointmentStatusPriority: Record<string, number> = {
@@ -623,8 +627,9 @@ function AppointmentDetailModal({ appointment, shopOwner, onClose, onOpenEdit, o
           <div className="grid gap-2">
             <button
               type="button"
+              disabled={!['Chờ xác nhận', 'Đã xác nhận', 'Đã tiếp nhận'].includes(appointment.status) || saving}
               onClick={() => { onClose(); onOpenEdit() }}
-              className="flex h-10 items-center justify-center gap-1.5 rounded-field border border-auth-line bg-white text-xs font-bold text-cocoa hover:bg-auth-cream"
+              className="flex h-10 items-center justify-center gap-1.5 rounded-field border border-auth-line bg-white text-xs font-bold text-cocoa hover:bg-auth-cream disabled:opacity-50"
             >
               <Edit3 size={15} className="shrink-0" />
               <span>Cập nhật lịch hẹn</span>
@@ -2163,7 +2168,7 @@ export default function Chat() {
   function openDialog(kind: ChatDialog) {
     if (!activeId) return
     if (kind === 'shop-reschedule') {
-      if (shopOwner && appointment && ['Chờ xác nhận', 'Đã xác nhận'].includes(appointment.status)) setDialog({ conversationId: activeId, kind })
+      if (shopOwner && appointment && ['Chờ xác nhận', 'Đã xác nhận', 'Đã tiếp nhận'].includes(appointment.status)) setDialog({ conversationId: activeId, kind })
       else setStorageError('Không có lịch hẹn phù hợp để đổi giờ.')
       return
     }
@@ -2390,6 +2395,7 @@ export default function Chat() {
           photos: bookingShopDetails.photos.length ? bookingShopDetails.photos : bookingShopDetails.imageUrl ? [bookingShopDetails.imageUrl] : [],
           services: shopBookingServices(bookingShopDetails).filter(({ duration }) => duration),
           weeklyHours: bookingShopDetails.weeklyHours,
+          closures: bookingShopDetails.closures,
           serverBooking: true,
         }}
         initialPet={quickBookPet}

@@ -1,12 +1,10 @@
-import OwnedShopScope from '../features/profile/shop/OwnedShopScope'
-import AdminWorkspace from '../desktop/admin/AdminWorkspace'
-import { useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import { refreshAuthSession, useAuthSession } from '../features/auth/authSession'
 import { NotificationProvider } from '../features/notifications/NotificationProvider'
 import ChatConversationsProvider from '../features/chat/ChatConversationsProvider'
 import NotificationToastHost from '../shared/ui/NotificationToastHost'
 import UserWarningGate from '../shared/ui/UserWarningGate'
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useMatch, useParams } from 'react-router-dom'
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useMatch, useParams } from 'react-router-dom'
 import ForgotPassword from './shared/auth/ForgotPassword'
 import Register from './shared/auth/Register'
 import ResetPassword from './shared/auth/ResetPassword'
@@ -14,27 +12,10 @@ import ResetSuccess from './shared/auth/ResetSuccess'
 import Login from './shared/auth/Login'
 import Home from './shared/feed/Home'
 import Search from './shared/search/Search'
-import CreatePost from './shared/feed/CreatePost'
-import PostDetailPage from './shared/feed/PostDetailPage'
 import VerifyOtp from './shared/auth/VerifyOtp'
-import Chat from './shared/chat/Chat'
-import BookingRoute from './BookingRoute'
-import MapPage from './user/places/Map'
 import Profile from './user/profile/Profile'
-import ShopProfile from './shop/profile/ShopProfile'
-import PlaceShopProfile from './user/places/PlaceShopProfile'
-import ShopOverview from './shop/profile/ShopOverview'
-import ShopInformationPage from './shop/profile/ShopInformationPage'
-import ShopLocationPage from './shop/profile/ShopLocationPage'
-import ShopServicesPage from './shop/profile/ShopServicesPage'
-import ShopManagementPage from './shop/profile/ShopManagementPage'
-import ShopRegistrationPage from './shop/profile/ShopRegistrationPage'
 import { shopRegistrationPath } from '../features/profile/shop/shopRegistration'
-import ShopReviews from './shop/profile/ShopReviews'
-import { ownShopInformationPath, ownShopManagementPath, ownShopOverviewPath, ownShopProfilePath, ownShopReviewsPath, ownShopServicesPath, publicShopInformationPath, publicShopLocationPath, publicShopProfilePath, publicShopReviewsPath, publicShopServicesPath } from '../features/profile/shop/shopProfileData'
-import SavedPlaces from './user/places/SavedPlaces'
-import PetProfiles, { PetProfileDetails } from './user/pets/PetProfiles'
-import { HealthRecordFormPage, PetProfileFormPage } from './user/pets/PetProfileForms'
+import { ownShopInformationPath, ownShopManagementPath, ownShopOverviewPath, ownShopProfilePath, ownShopReviewsPath, ownShopServicesPath, publicShopInformationPath, publicShopLocationPath, publicShopProfilePath, publicShopReviewsPath, publicShopServicesPath, setShopOwner } from '../features/profile/shop/shopProfileData'
 import { petsPath } from '../features/pets/petProfileStore'
 import { readPreference, settingsPath, shopSettingsPath } from '../features/settings/accountPreferences'
 import { ShopSettingsGuard, ShopNotificationSettings, ShopLanguageSettings, ShopSecuritySettings, ShopTwoStepSettings } from './shop/settings/ShopSettings'
@@ -43,14 +24,39 @@ import { BlockedAccountsSettings, LanguageSettings, NotificationSettings, Privac
 import HelpCenter from './shared/settings/HelpCenter'
 import ReportHistorySettings from './shared/settings/ReportHistorySettings'
 import LandingPage from '../desktop/user/LandingPage'
-import DesktopSettings, { DesktopShopAccountSettings } from '../desktop/user/DesktopSettings'
-import DesktopShopLayout from '../desktop/user/DesktopShopLayout'
-import DesktopOwnerLayout from '../desktop/shop/DesktopOwnerLayout'
-import OwnerSettings from '../desktop/shop/OwnerSettings'
-import OwnerManagement from '../desktop/shop/OwnerManagement'
-import OwnerShopProfile, { ownShopPhotosPath, publicShopPhotosPath } from '../desktop/shop/OwnerShopProfile'
 import useDesktopViewport from '../shared/layout/useDesktopViewport'
 import { DesktopComposerContext } from '../shared/layout/desktopComposerContext'
+
+const OwnedShopScope = lazy(() => import('../features/profile/shop/OwnedShopScope'))
+const AdminWorkspace = lazy(() => import('../desktop/admin/AdminWorkspace'))
+const CreatePost = lazy(() => import('./shared/feed/CreatePost'))
+const PostDetailPage = lazy(() => import('./shared/feed/PostDetailPage'))
+const Chat = lazy(() => import('./shared/chat/Chat'))
+const BookingRoute = lazy(() => import('./BookingRoute'))
+const MapPage = lazy(() => import('./user/places/Map'))
+const ShopProfile = lazy(() => import('./shop/profile/ShopProfile'))
+const PlaceShopProfile = lazy(() => import('./user/places/PlaceShopProfile'))
+const ShopOverview = lazy(() => import('./shop/profile/ShopOverview'))
+const ShopInformationPage = lazy(() => import('./shop/profile/ShopInformationPage'))
+const ShopLocationPage = lazy(() => import('./shop/profile/ShopLocationPage'))
+const ShopServicesPage = lazy(() => import('./shop/profile/ShopServicesPage'))
+const ShopManagementPage = lazy(() => import('./shop/profile/ShopManagementPage'))
+const ShopRegistrationPage = lazy(() => import('./shop/profile/ShopRegistrationPage'))
+const ShopReviews = lazy(() => import('./shop/profile/ShopReviews'))
+const SavedPlaces = lazy(() => import('./user/places/SavedPlaces'))
+const PetProfiles = lazy(() => import('./user/pets/PetProfiles'))
+const PetProfileDetails = lazy(() => import('./user/pets/PetProfiles').then((m) => ({ default: m.PetProfileDetails })))
+const HealthRecordFormPage = lazy(() => import('./user/pets/PetProfileForms').then((m) => ({ default: m.HealthRecordFormPage })))
+const PetProfileFormPage = lazy(() => import('./user/pets/PetProfileForms').then((m) => ({ default: m.PetProfileFormPage })))
+const DesktopSettings = lazy(() => import('../desktop/user/DesktopSettings'))
+const DesktopShopAccountSettings = lazy(() => import('../desktop/user/DesktopSettings').then((m) => ({ default: m.DesktopShopAccountSettings })))
+const DesktopShopLayout = lazy(() => import('../desktop/user/DesktopShopLayout'))
+const DesktopOwnerLayout = lazy(() => import('../desktop/shop/DesktopOwnerLayout'))
+const OwnerSettings = lazy(() => import('../desktop/shop/OwnerSettings'))
+const OwnerManagement = lazy(() => import('../desktop/shop/OwnerManagement'))
+const OwnerShopProfile = lazy(() => import('../desktop/shop/OwnerShopProfile'))
+const ownShopPhotosPath = `${ownShopProfilePath}/photos`
+const publicShopPhotosPath = `${publicShopProfilePath}/photos`
 
 const publicPaths = new Set(['/', '/login', '/register', '/forgot-password', '/verify-otp', '/reset-password', '/reset-success'])
 
@@ -77,6 +83,13 @@ export default function MobileApp() {
   )
 }
 
+function ShopModeScope({ desktop }: { desktop: boolean }) {
+  const owner = useAuthSession()?.user.role === 'SHOP_OWNER'
+  if (!owner) return <Navigate to="/profile" replace />
+  if (!readPreference('shop-owner', false)) setShopOwner(true)
+  return desktop ? <DesktopOwnerLayout /> : <Outlet />
+}
+
 function AppRoutes() {
   const [, refresh] = useState(0)
   useEffect(() => {
@@ -97,13 +110,13 @@ function AppRoutes() {
   const composerBackground = showComposerModal ? location.state?.composerBackground ?? '/home' : undefined
 
   const path = location.pathname.replace(/\/+$/, '') || '/'
-  const publicShop = /^\/shops\/[0-9a-f-]{36}\/(profile|information|reviews)$/i.test(path)
+  const publicShop = /^\/shops\/[^/]+\/(?:profile(?:\/(?:information(?:\/location)?|services|reviews|photos))?|information(?:\/location)?|services|reviews|photos)$/i.test(path)
   const authEntryPath = path === '/' || path === '/login' || path === '/register'
   if (session === undefined && (authEntryPath || (!publicPaths.has(path) && !publicShop && path !== '/map'))) {
     return <p role="status" className="p-6">Đang kiểm tra phiên đăng nhập…</p>
   }
   if (!publicPaths.has(path) && !publicShop && path !== '/map' && !session) {
-    return <Navigate to="/login" replace />
+    return <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}${location.hash}` }} />
   }
   if (admin && ['/home', '/home/comments'].includes(path)) return <Navigate to="/admin" replace />
   if (session && authEntryPath) {
@@ -113,6 +126,7 @@ function AppRoutes() {
 
   const routes = (
     <DesktopComposerContext.Provider value={showComposerModal}>
+      <Suspense fallback={<p role="status" className="p-6">Đang tải trang…</p>}>
       <Routes location={composerBackground}>
         <Route path="/" element={desktop ? <LandingPage /> : <Login />} />
         <Route path="/admin/*" element={admin ? <AdminWorkspace desktop={desktop} /> : <Navigate to="/home" replace />} />
@@ -145,7 +159,7 @@ function AppRoutes() {
         <Route element={desktop ? <DesktopOwnerLayout registration /> : undefined}>
           <Route path={shopRegistrationPath} element={<ShopRegistrationPage />} />
         </Route>
-        <Route element={!owner ? <Navigate to="/profile" replace /> : desktop && desktopOwner ? <DesktopOwnerLayout /> : undefined}>
+        <Route element={<ShopModeScope desktop={desktop} />}>
           <Route element={<OwnedShopScope />}>
           <Route path={ownShopProfilePath} element={desktop ? <OwnerShopProfile /> : <ShopProfile />} />
           <Route path={`${ownShopProfilePath}/friends`} element={desktop ? <OwnerShopProfile showFriends /> : <ShopProfile showFriends />} />
@@ -218,6 +232,7 @@ function AppRoutes() {
           <Route path="/posts/new/:picker?" element={<CreatePost desktop />} />
         </Routes>
       )}
+      </Suspense>
     </DesktopComposerContext.Provider>
   )
 

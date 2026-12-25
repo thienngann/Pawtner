@@ -5,6 +5,7 @@ import pugImg from '../../assets/pets/pug.jpg'
 import shorthairImg from '../../assets/search/shorthair.jpg'
 import type { MapPlace } from '../places/mapPlaces'
 import { getDevSocialUser, type Visibility } from '../profile/socialApi'
+import { accountProfile } from '../profile/user/profileData'
 
 export interface DesktopFeedItem {
   id: string
@@ -172,6 +173,11 @@ export function formatCreatedAt(isoOrMs?: string | number | null, nowMs = Date.n
   const diffDay = Math.floor(diffHour / 24)
   if (diffDay < 7) return `${diffDay} ngày trước`
   return new Date(time).toLocaleDateString('vi-VN')
+}
+
+export function postAuthorProfilePath(post: Pick<DesktopFeedItem, 'shopId' | 'author' | 'authorUsername' | 'authorId'>) {
+  if (post.shopId) return `/shops/${encodeURIComponent(post.shopId)}/profile`
+  return accountProfile(post.author, post.authorUsername || post.authorId)
 }
 
 export function mapApiPost(raw: Record<string, unknown>, index: number): DesktopFeedItem {

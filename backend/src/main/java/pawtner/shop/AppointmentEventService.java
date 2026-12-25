@@ -81,6 +81,12 @@ public class AppointmentEventService {
         return time == null ? "" : SLOT_FORMAT.format(time.atZoneSameInstant(SHOP_ZONE));
     }
 
+    public static String shortCode(UUID id) {
+        if (id == null) return "";
+        String hex = id.toString().replace("-", "");
+        return "#" + hex.substring(Math.max(0, hex.length() - 6)).toUpperCase(java.util.Locale.ROOT);
+    }
+
     @Transactional
     public UUID recordAndDeliver(
             UUID appointmentId,

@@ -1,8 +1,6 @@
 import { AtSign, Check, ChevronDown, ChevronLeft, Globe, ImagePlus, Lock, MapPin, Square, SquareCheck, Users, Video, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useLocation, useMatch, useNavigate } from 'react-router-dom'
-import chowChow from '../../../assets/search/chow-chow.jpg'
-import shorthair from '../../../assets/search/shorthair.jpg'
 import { AuthLayout } from '../layout/AuthLayout'
 import FieldPopover from '../../../shared/forms/FieldPopover'
 import Button from '../../../shared/ui/Button'
@@ -11,6 +9,9 @@ import InitialAvatar from '../../../shared/ui/InitialAvatar'
 import { useAuthSession } from '../../../features/auth/authSession'
 import { accountProfile } from '../../../features/profile/user/profileData'
 import { getDevSocialUser, initialsFromName, socialApi, type ProfileDto, type Visibility } from '../../../features/profile/socialApi'
+import { listPets } from '../../../features/pets/petApi'
+import { getShops, type ShopSummary } from '../../../features/shops/shopApi'
+import { petsPath } from '../../../features/pets/petProfileStore'
 import { ownerIdentity, useOwnedShop } from '../../../features/profile/shop/ownedShop'
 import { readPreference } from '../../../features/settings/accountPreferences'
 import SearchBar from '../../../shared/ui/SearchBar'
@@ -18,15 +19,6 @@ import { normalizeSearch } from '../../../shared/utils/normalizeSearch'
 import { createPostApi, extractVideoPosterDataUrl, resolveUserEmail, uploadPostVideoApi } from '../../../features/feed/feedData'
 
 const composerPath = '/posts/new'
-const locations = ['UIT', 'Quán ăn Bạn tôi']
-const pets = [
-  { name: 'Việt Việt', image: chowChow },
-  { name: 'Milu', image: shorthair },
-]
-const friends = [
-  { name: 'Thiên Ngân', initials: 'N' },
-  { name: 'Mai Chi', initials: 'MC' },
-]
 const actionClass = 'grid size-9 shrink-0 place-items-center rounded-pill focus-visible:outline-amber'
 
 function PostHeader({ title, onBack }: { title: string; onBack: () => void }) {
@@ -52,76 +44,172 @@ function PostAvatar({ initials, image, size = 'size-10', color = 'bg-amber' }: {
     : <InitialAvatar initials={initials ?? ''} className={`${size} ${color} text-base`} />
 }
 
-function PostPicker({ desktop, tags, selectedTags, onToggleTag, onSelectLocation, onBack }: {
+type TagEntry = { id: string; name: string; image?: string; initials?: string; to: string }
+
+function PostPicker({ desktop, tags, userId, selectedTags, onToggleTag, onSelectLocation, onBack }: {
   desktop: boolean
   tags: boolean
+  userId?: string
   selectedTags: string[]
   onToggleTag: (name: string) => void
-  onSelectLocation: (name: string) => void
+  onSelectLocation: (name: string, id?: string) => void
   onBack: () => void
 }) {
   const [query, setQuery] = useState('')
-  const term = normalizeSearch(query.trim())
-  const matches = (name: string) => normalizeSearch(name).includes(term)
+  const [petEntries, setPetEntries] = useState<TagEntry[]>([])
+  const [friendEntries, setFriendEntries] = useState<TagEntry[]>([])
+  const [shopLocations, setShopLocations] = useState<ShopSummary[]>([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+
+  useEffect(() => {
+    const controller = new AbortController()
+    let active = true
+    queueMicrotask(() => {
+      if (!active) return
+      setLoading(true)
+      setLoadError('')
+    })
+
+    if (tags) {
+      Promise.allSettled([
+        listPets(controller.signal),
+        userId ? socialApi.listFriends(userId, controller.signal) : Promise.resolve([]),
+      ]).then(([petsResult, friendsResult]) => {
+        if (!active || controller.signal.aborted) return
+        if (petsResult.status === 'fulfilled') {
+          setPetEntries(petsResult.value.map((pet) => ({
+            id: pet.id,
+            name: pet.name,
+            image: pet.photo || undefined,
+            initials: initialsFromName(pet.name),
+            to: `${petsPath}/${encodeURIComponent(pet.id)}`,
+          })))
+        }
+        if (friendsResult.status === 'fulfilled') {
+          setFriendEntries(friendsResult.value.map((friend) => {
+            const name = friend.fullName || friend.username
+            return {
+              id: friend.id,
+              name,
+              image: friend.avatarUrl || undefined,
+              initials: initialsFromName(name),
+              to: accountProfile(name, friend.username || friend.id),
+            }
+          }))
+        }
+        if (petsResult.status === 'rejected' && friendsResult.status === 'rejected') {
+          setLoadError('Không thể tải danh sách thú cưng và bạn bè.')
+        }
+        setLoading(false)
+      })
+    } else {
+      getShops(controller.signal)
+        .then((shops) => {
+          if (!active || controller.signal.aborted) return
+          setShopLocations(shops)
+          setLoading(false)
+        })
+        .catch(() => {
+          if (!active || controller.signal.aborted) return
+          setLoadError('Không thể tải danh sách cửa hàng.')
+          setLoading(false)
+        })
+    }
+
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [tags, userId])
+
+  const trimmedQuery = query.trim()
+  const term = normalizeSearch(trimmedQuery)
+  const matches = (text: string) => normalizeSearch(text).includes(term)
   const avatarSize = desktop ? 'size-8' : 'size-10'
   const pickerTextSize = desktop ? 'text-base' : 'text-sm'
   const groups = [
-    { title: 'Thú cưng của bạn', entries: pets, gap: 'gap-1.5' },
-    { title: 'Danh sách bạn bè', entries: friends, gap: 'gap-4' },
+    { title: 'Thú cưng của bạn', entries: petEntries, gap: 'gap-1.5' },
+    { title: 'Danh sách bạn bè', entries: friendEntries, gap: 'gap-4' },
   ]
+  const visibleShops = shopLocations.filter(({ name, address }) => matches(`${name} ${address ?? ''}`))
+  const hasExactShop = Boolean(trimmedQuery) && shopLocations.some(({ name }) => normalizeSearch(name) === term)
 
   return (
     <div className="flex w-full min-w-0 flex-1 flex-col bg-white">
       <PostHeader title={tags ? 'Gắn thẻ' : 'Thêm địa điểm'} onBack={onBack} />
       <div className="flex min-w-0 flex-col gap-2 px-[15px] pt-2.5">
         <div className={desktop ? '[&_input]:!text-sm' : undefined}>
-          <SearchBar compact={!desktop} value={query} onChange={setQuery} onClear={() => setQuery('')} placeholder={tags ? 'Tìm kiếm' : 'Tìm kiếm địa điểm'} />
+          <SearchBar compact={!desktop} value={query} onChange={setQuery} onClear={() => setQuery('')} placeholder={tags ? 'Tìm kiếm' : 'Tìm cửa hàng hoặc nhập địa điểm'} />
         </div>
-        {tags ? groups.map(({ title, entries, gap }) => {
-          const visible = entries.filter(({ name }) => matches(name))
-          if (!visible.length) return null
+        {loading && <p role="status" className="py-2 text-xs text-muted">Đang tải dữ liệu…</p>}
+        {loadError && <p role="alert" className="py-1 text-xs text-booking-danger">{loadError}</p>}
+        {tags ? (!loading && (
+          <>
+            {groups.map(({ title, entries, gap }) => {
+              const visible = entries.filter(({ name }) => matches(name))
+              if (!visible.length) return null
 
-          return (
-            <section key={title} className="flex flex-col gap-2 last:mt-1.5">
-              <h2 className={`${pickerTextSize} font-semibold`}>{title}</h2>
-              <ul className={`flex flex-col ${gap}`}>
-                {visible.map((entry) => {
-                  const checked = selectedTags.includes(entry.name)
-                  const CheckboxIcon = checked ? SquareCheck : Square
+              return (
+                <section key={title} className="flex flex-col gap-2 last:mt-1.5">
+                  <h2 className={`${pickerTextSize} font-semibold`}>{title}</h2>
+                  <ul className={`flex flex-col ${gap}`}>
+                    {visible.map((entry) => {
+                      const checked = selectedTags.includes(entry.name)
+                      const CheckboxIcon = checked ? SquareCheck : Square
 
-                  return (
-                    <li key={entry.name} className="flex items-center gap-2.5">
-                      <Link to={accountProfile(entry.name)} aria-label={`Xem hồ sơ ${entry.name}`} className="shrink-0 rounded-full focus-visible:outline-amber">
-                        <PostAvatar size={avatarSize} image={'image' in entry ? entry.image : undefined} initials={'initials' in entry ? entry.initials : undefined} />
-                      </Link>
-                      <label className={`flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-base font-medium ${desktop ? 'min-h-8' : 'min-h-10'}`}>
-                        <span className="flex-1">{entry.name}</span>
-                        <span className="mr-0.5 grid size-5 place-items-center">
-                          <input type="checkbox" checked={checked} onChange={() => onToggleTag(entry.name)} className="peer sr-only" />
-                          <CheckboxIcon aria-hidden="true" size={18} strokeWidth={2.5} className="rounded peer-focus-visible:ring-2 peer-focus-visible:ring-amber" />
-                        </span>
-                      </label>
-                    </li>
-                  )
-                })}
-              </ul>
-            </section>
-          )
-        }) : (
+                      return (
+                        <li key={entry.id} className="flex items-center gap-2.5">
+                          <Link to={entry.to} aria-label={`Xem hồ sơ ${entry.name}`} className="shrink-0 rounded-full focus-visible:outline-amber">
+                            <PostAvatar size={avatarSize} image={entry.image} initials={entry.initials} />
+                          </Link>
+                          <label className={`flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-base font-medium ${desktop ? 'min-h-8' : 'min-h-10'}`}>
+                            <span className="flex-1 truncate">{entry.name}</span>
+                            <span className="mr-0.5 grid size-5 place-items-center">
+                              <input type="checkbox" checked={checked} onChange={() => onToggleTag(entry.name)} className="peer sr-only" />
+                              <CheckboxIcon aria-hidden="true" size={18} strokeWidth={2.5} className="rounded peer-focus-visible:ring-2 peer-focus-visible:ring-amber" />
+                            </span>
+                          </label>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </section>
+              )
+            })}
+            {!petEntries.length && !friendEntries.length && !loadError && (
+              <p role="status" className="py-3 text-xs text-muted">Bạn chưa có thú cưng hoặc bạn bè nào để gắn thẻ.</p>
+            )}
+          </>
+        )) : (!loading && (
           <section className="flex flex-col gap-1.5">
-            <h2 className={`${pickerTextSize} font-semibold`}>Gợi ý</h2>
-            <ul className="flex flex-col gap-1.5">
-              {locations.filter(matches).map((name) => (
-                <li key={name}>
-                  <button type="button" onClick={() => onSelectLocation(name)} className={`flex w-full items-center gap-2.5 text-left ${pickerTextSize} font-medium focus-visible:outline-amber`}>
-                    <PostAvatar size={avatarSize} color={`border-2 border-white ${name === locations[0] ? 'bg-amber' : 'bg-caramel'}`} />
-                    {name}
+            <h2 className={`${pickerTextSize} font-semibold`}>Cửa hàng & địa điểm</h2>
+            <ul className="flex max-h-72 flex-col gap-1.5 overflow-y-auto">
+              {trimmedQuery && !hasExactShop && (
+                <li>
+                  <button type="button" onClick={() => onSelectLocation(trimmedQuery)} className={`flex w-full items-center gap-2.5 rounded-field px-1 py-1.5 text-left hover:bg-post-cream ${pickerTextSize} font-medium focus-visible:outline-amber`}>
+                    <PostAvatar size={avatarSize} initials={trimmedQuery.charAt(0).toUpperCase()} color="border-2 border-white bg-caramel" />
+                    <span className="min-w-0 flex-1 truncate">Dùng địa điểm “{trimmedQuery}”</span>
+                  </button>
+                </li>
+              )}
+              {visibleShops.map((shop) => (
+                <li key={shop.id}>
+                  <button type="button" onClick={() => onSelectLocation(shop.name, shop.id)} className={`flex w-full items-center gap-2.5 rounded-field px-1 py-1.5 text-left hover:bg-post-cream ${pickerTextSize} font-medium focus-visible:outline-amber`}>
+                    <PostAvatar size={avatarSize} image={shop.imageUrl || undefined} initials={initialsFromName(shop.name)} color="border-2 border-white bg-amber" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate">{shop.name}</span>
+                      {shop.address && <span className="block truncate text-xs font-normal text-muted">{shop.address}</span>}
+                    </span>
                   </button>
                 </li>
               ))}
+              {!visibleShops.length && !trimmedQuery && !loadError && (
+                <li className="py-2 text-xs text-muted">Chưa có cửa hàng nào. Bạn có thể nhập tên địa điểm ở ô tìm kiếm.</li>
+              )}
             </ul>
           </section>
-        )}
+        ))}
       </div>
     </div>
   )
@@ -317,7 +405,8 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
   const pickingLocation = Boolean(useMatch(`${composerPath}/location`))
   const [caption, setCaption] = useState('')
   const [selectedTags, setSelectedTags] = useState<string[]>([])
-  const [location, setLocation] = useState('')
+  const [pickedLocation, setPickedLocation] = useState<{ id?: string; name: string }>({ name: '' })
+  const location = pickedLocation.name
   const [video, setVideo] = useState<File>()
   const [thumbnailUrl, setThumbnailUrl] = useState<string>()
   const [videoDuration, setVideoDuration] = useState(0)
@@ -382,10 +471,11 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
           key={pickingTags ? 'tags' : 'location'}
           desktop={desktop}
           tags={pickingTags}
+          userId={devUser}
           selectedTags={selectedTags}
           onToggleTag={toggleTag}
-          onSelectLocation={(name) => {
-            setLocation(name)
+          onSelectLocation={(name, id) => {
+            setPickedLocation({ id, name })
             returnToDraft()
           }}
           onBack={returnToDraft}
@@ -423,7 +513,7 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
                     author: author.name,
                     shopId: shopOwner && ownedShop ? ownedShop.shop.id : null,
                     caption: trimmedCaption,
-                    hashtags: '',
+                    placeId: pickedLocation.id ?? null,
                     placeName: location || null,
                     tags: selectedTags,
                     media: posterDataUrl || undefined,

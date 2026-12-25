@@ -1,6 +1,5 @@
 package pawtner.social;
 
-import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -15,6 +14,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pawtner.common.ApiException;
+import pawtner.common.TextSearch;
 import pawtner.moderation.ModerationVisibility;
 import pawtner.notification.NotificationService;
 import pawtner.notification.NotificationType;
@@ -148,11 +148,8 @@ public class SocialService {
                 .param("username", normalized).query(UUID.class).optional().orElseThrow(SocialService::notFound);
     }
 
-    private static final String VI_ACCENTS = "áàảãạăắằẳẵặâấầẩẫậéèẻẽẹêếềểễệíìỉĩịóòỏõọôốồổỗộơớờởỡợúùủũụưứừửữựýỳỷỹỵđ";
-    private static final String VI_PLAIN   = "aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd";
-
     public List<UserSearchResult> searchUsers(UUID viewerId, String query) {
-        String q = normalizeSearch(query);
+        String q = TextSearch.normalize(query);
         if (q.isEmpty()) return List.of();
         record Candidate(UUID id, String username, String fullName, String avatarUrl, String bio, String profileVisibility,
                 long followerCount, long likesCount) {}
@@ -164,12 +161,17 @@ public class SocialService {
                 WHERE u.role <> 'ADMIN'
                   AND %4$s
                   AND (CAST(:viewer AS uuid) IS NULL OR u.id <> CAST(:viewer AS uuid))
-                  AND (strpos(translate(lower(u.full_name), '%1$s', '%2$s'), :q) > 0
+                  AND (strpos(%1$s, :q) > 0
                     OR strpos(lower(u.username), :q) > 0
-                    OR strpos(translate(lower(u.bio), '%1$s', '%2$s'), :q) > 0)
-                ORDER BY strpos(translate(lower(u.full_name), '%1$s', '%2$s'), :q) > 0 DESC, u.full_name, u.id
+                    OR strpos(%2$s, :q) > 0)
+                ORDER BY strpos(%1$s, :q) > 0 DESC, u.full_name, u.id
                 LIMIT 50
-                """.formatted(VI_ACCENTS, VI_PLAIN, ModerationVisibility.POST_NOT_HIDDEN_SQL, ModerationVisibility.ACCOUNT_NOT_HIDDEN_SQL)).param("viewer", viewerId).param("q", q)
+                """.formatted(
+                        TextSearch.sqlNormalized("u.full_name"),
+                        TextSearch.sqlNormalized("u.bio"),
+                        ModerationVisibility.POST_NOT_HIDDEN_SQL,
+                        ModerationVisibility.ACCOUNT_NOT_HIDDEN_SQL))
+                .param("viewer", viewerId).param("q", q)
                 .query((row, n) -> new Candidate(row.getObject("id", UUID.class), row.getString("username"),
                         row.getString("full_name"), row.getString("avatar_url"), row.getString("bio"),
                         row.getString("profile_visibility"), row.getLong("follower_count"), row.getLong("likes_count")))
@@ -441,12 +443,6 @@ public class SocialService {
         if (value == null) return null;
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
-    }
-
-    private static String normalizeSearch(String value) {
-        if (value == null) return "";
-        String lower = value.trim().toLowerCase(Locale.ROOT).replace('đ', 'd');
-        return Normalizer.normalize(lower, Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
     }
 
     private static void validateVisibility(String value) {

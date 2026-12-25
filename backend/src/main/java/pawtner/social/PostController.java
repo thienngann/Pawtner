@@ -28,6 +28,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import pawtner.common.ApiException;
+import pawtner.common.TextSearch;
 import pawtner.moderation.ModerationVisibility;
 import pawtner.notification.NotificationService;
 import pawtner.notification.NotificationType;
@@ -93,29 +94,32 @@ public class PostController {
             @RequestParam(defaultValue = "all") String category,
             @RequestParam(defaultValue = "all") String date) {
         UUID viewer = currentUser.optional(request);
-        String term = q == null ? "" : q.trim().toLowerCase(Locale.ROOT);
+        String term = TextSearch.normalize(q);
         if (term.isEmpty()) return List.of();
-        if ("friends".equals(category) && viewer == null) return List.of();
+        if (viewer == null && List.of("friends", "liked", "followed_shops").contains(category)) return List.of();
 
         var args = new HashMap<String, Object>();
         args.put("q", term);
-        var where = new StringBuilder("""
-                 WHERE strpos(lower(concat_ws(' ', u.full_name, p.caption, p.media_alt, p.hashtags, p.extra_hashtags, p.place_name)), :q) > 0
-                   AND\s""" + ModerationVisibility.POST_NOT_HIDDEN_SQL);
+        String searchable = TextSearch.sqlNormalized(
+                "concat_ws(' ', u.full_name, u.username, sh.name, sh.username, p.caption, p.media_alt, p.hashtags, p.extra_hashtags, p.place_name)");
+        var where = new StringBuilder(" WHERE strpos(" + searchable + ", :q) > 0 AND "
+                + ModerationVisibility.POST_NOT_HIDDEN_SQL);
         OffsetDateTime cutoff = dateCutoff(date);
         if (cutoff != null) {
             where.append(" AND p.created_at >= :cutoff");
             args.put("cutoff", cutoff);
         }
         if ("followed_shops".equals(category)) {
-            where.append(" AND u.role = 'SHOP_OWNER'");
+            where.append(" AND p.shop_id IS NOT NULL AND EXISTS (SELECT 1 FROM shop_followers sf WHERE sf.shop_id = p.shop_id AND sf.user_id = CAST(:viewer AS uuid))");
         } else if ("liked".equals(category)) {
-            where.append(" AND p.likes > 0");
+            where.append(" AND EXISTS (SELECT 1 FROM post_likes pl WHERE pl.post_id = p.id AND pl.user_id = CAST(:viewer AS uuid))");
         }
+        String captionNormalized = TextSearch.sqlNormalized("p.caption");
+        String hashtagsNormalized = TextSearch.sqlNormalized("p.hashtags");
         String orderBy = switch (sort) {
             case "likes" -> " ORDER BY p.likes DESC, p.created_at DESC, p.id DESC";
             case "date" -> " ORDER BY p.created_at DESC, p.id DESC";
-            default -> " ORDER BY (CASE WHEN strpos(lower(p.caption), :q) > 0 THEN 2 WHEN strpos(lower(p.hashtags), :q) > 0 THEN 1 ELSE 0 END) DESC, p.created_at DESC, p.id DESC";
+            default -> " ORDER BY (CASE WHEN strpos(" + captionNormalized + ", :q) > 0 THEN 2 WHEN strpos(" + hashtagsNormalized + ", :q) > 0 THEN 1 ELSE 0 END) DESC, p.created_at DESC, p.id DESC";
         };
         return jdbc.sql(columns() + where + orderBy + " LIMIT 200")
                 .param("viewer", viewer).params(args).query(PostController::map).list().stream()
@@ -242,7 +246,7 @@ public class PostController {
         int shares = jdbc.sql("UPDATE posts SET shares = shares + 1 WHERE id = :postId RETURNING shares")
                 .param("postId", id).query(Integer.class).single();
         notifyPostOwner(viewer, post, "Lượt chia sẻ mới", "đã chia sẻ bài viết của bạn.", null);
-        return new ShareResult(id, shares, "/profile/" + post.authorUsername());
+        return new ShareResult(id, shares, "/posts/" + id);
     }
 
     @PostMapping("/{id}/view")

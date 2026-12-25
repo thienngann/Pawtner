@@ -1,4 +1,4 @@
-import { Plus, Send, Trash2 } from 'lucide-react'
+import { Send } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { FormField } from '../../../shared/forms/FormField'
@@ -8,12 +8,19 @@ import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import Button from '../../../shared/ui/Button'
 import ShopBookingTimePicker from '../booking/ShopBookingTimePicker'
 import { placeTypes } from '../../../features/places/mapPlaces'
-import { readShopClosures, saveShopClosures, shopInformation, shopWeekdays, type ShopClosure } from '../../../features/profile/shop/shopProfileData'
-import { findPendingShopUpdate, saveOwnedShop } from '../../../features/profile/shop/ownedShop'
+import { shopInformation, shopWeekdays } from '../../../features/profile/shop/shopProfileData'
+import { addOwnedShopClosure, deleteOwnedShopClosure, findPendingShopUpdate, saveOwnedShop } from '../../../features/profile/shop/ownedShop'
 import ShopLocationPicker from '../../../features/places/ShopLocationPicker'
-import type { Coordinates, OwnedShop, ShopHours, ShopRegistration, ShopRegistrationDetails } from '../../../features/profile/shop/shopRegistration'
+import type { Coordinates, OwnedShop, ShopClosureItem, ShopHours, ShopRegistration, ShopRegistrationDetails } from '../../../features/profile/shop/shopRegistration'
 import { readAccountEmail } from '../../../features/profile/accountEmail'
 import { getDevSocialUser, socialApi } from '../../../features/profile/socialApi'
+
+const todayVnIso = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())
+const nowVnDatetimeLocal = () => new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+}).format(new Date()).replace(' ', 'T')
 
 const inputClass = '!h-11 !border-auth-line !px-3'
 const timePickerClass = `${formControlClass} ${inputClass} flex items-center justify-between gap-2 tabular-nums`
@@ -67,13 +74,13 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const closureScopeId = profile?.shop.id ?? 'pending-registration'
-  const [closures, setClosures] = useState<ShopClosure[]>(() => readShopClosures(closureScopeId))
+  const closures: ShopClosureItem[] = profile?.closures ?? []
   const [closureMode, setClosureMode] = useState<'days' | 'from-now'>('days')
   const [closureStartDate, setClosureStartDate] = useState('')
   const [closureEndDate, setClosureEndDate] = useState('')
   const [closureEndAt, setClosureEndAt] = useState('')
   const [closureReason, setClosureReason] = useState('')
+  const [closureBusy, setClosureBusy] = useState(false)
   const [closureError, setClosureError] = useState('')
   const fullWidthSubmit = !desktop && !onRegister
   const locationChanged = (location?.lat ?? null) !== savedDraft.lat || (location?.lng ?? null) !== savedDraft.lng
@@ -106,8 +113,8 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
       setError('Chọn giờ mở cửa và giờ đóng cửa.')
       return
     }
-    if (displayedHours.some(({ opensAt, closesAt }) => opensAt >= closesAt)) {
-      setError('Giờ đóng cửa phải sau giờ mở cửa.')
+    if (displayedHours.some(({ opensAt, closesAt }) => opensAt === closesAt)) {
+      setError('Giờ đóng cửa phải khác giờ mở cửa.')
       return
     }
     const selected = form.get('business-license')
@@ -313,7 +320,7 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
                 Từ ngày
                 <input
                   type="date"
-                  min={new Date().toISOString().slice(0, 10)}
+                  min={todayVnIso()}
                   value={closureStartDate}
                   onChange={(e) => { setClosureStartDate(e.target.value); setClosureError('') }}
                   className={`${formControlClass} ${inputClass}`}
@@ -323,7 +330,7 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
                 Đến ngày (bằng Từ ngày nếu nghỉ 1 ngày)
                 <input
                   type="date"
-                  min={closureStartDate || new Date().toISOString().slice(0, 10)}
+                  min={closureStartDate || todayVnIso()}
                   value={closureEndDate}
                   onChange={(e) => { setClosureEndDate(e.target.value); setClosureError('') }}
                   className={`${formControlClass} ${inputClass}`}
@@ -335,7 +342,7 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
               Nghỉ từ bây giờ đến thời điểm
               <input
                 type="datetime-local"
-                min={new Date().toISOString().slice(0, 16)}
+                min={nowVnDatetimeLocal()}
                 value={closureEndAt}
                 onChange={(e) => { setClosureEndAt(e.target.value); setClosureError('') }}
                 className={`${formControlClass} ${inputClass}`}
@@ -356,72 +363,79 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
 
           {closureError && <p role="alert" className="text-xs font-semibold text-booking-danger">{closureError}</p>}
 
-          <div className={closureUi.actions}>
-            <button
-              type="button"
-              onClick={() => {
-                const today = new Date().toISOString().slice(0, 10)
-                let nextItem: ShopClosure | undefined
-                if (closureMode === 'days') {
-                  if (!closureStartDate) { setClosureError('Chọn ngày bắt đầu nghỉ.'); return }
-                  const end = closureEndDate || closureStartDate
-                  if (closureStartDate < today) { setClosureError('Ngày nghỉ phải từ hôm nay trở đi.'); return }
-                  if (end < closureStartDate) { setClosureError('Ngày kết thúc phải từ ngày bắt đầu trở đi.'); return }
-                  nextItem = { id: `${Date.now()}`, mode: 'days', startDate: closureStartDate, endDate: end, reason: closureReason.trim() || undefined }
-                } else {
-                  if (!closureEndAt) { setClosureError('Chọn thời điểm kết thúc nghỉ.'); return }
-                  if (new Date(closureEndAt).getTime() <= Date.now()) { setClosureError('Thời điểm kết thúc phải ở tương lai.'); return }
-                  nextItem = { id: `${Date.now()}`, mode: 'from-now', startAt: new Date().toISOString(), endAt: closureEndAt, reason: closureReason.trim() || undefined }
-                }
-                const updated = [...closures, nextItem]
-                setClosures(updated)
-                saveShopClosures(closureScopeId, updated)
+          <button
+            type="button"
+            disabled={closureBusy}
+            onClick={async () => {
+              if (closureBusy) return
+              const today = todayVnIso()
+              let payload: Parameters<typeof addOwnedShopClosure>[1]
+              if (closureMode === 'days') {
+                if (!closureStartDate) { setClosureError('Chọn ngày bắt đầu nghỉ.'); return }
+                const end = closureEndDate || closureStartDate
+                if (closureStartDate < today) { setClosureError('Ngày nghỉ phải từ hôm nay trở đi.'); return }
+                if (end < closureStartDate) { setClosureError('Ngày kết thúc phải từ ngày bắt đầu trở đi.'); return }
+                payload = { mode: 'days', startDate: closureStartDate, endDate: end, reason: closureReason.trim() || undefined }
+              } else {
+                if (!closureEndAt) { setClosureError('Chọn thời điểm kết thúc nghỉ.'); return }
+                const endAtIso = closureEndAt.length === 16 ? `${closureEndAt}:00+07:00` : `${closureEndAt}+07:00`
+                if (Date.parse(endAtIso) <= Date.now()) { setClosureError('Thời điểm kết thúc phải ở tương lai.'); return }
+                payload = { mode: 'from-now', endAt: endAtIso, reason: closureReason.trim() || undefined }
+              }
+              setClosureBusy(true)
+              setClosureError('')
+              try {
+                await addOwnedShopClosure(profile.shop.id, payload)
                 setClosureStartDate('')
                 setClosureEndDate('')
                 setClosureEndAt('')
                 setClosureReason('')
-                setClosureError('')
-              }}
-              className={closureUi.primary}
-            >
-              <Plus size={15} aria-hidden="true" />
-              Thêm lịch nghỉ
-            </button>
-          </div>
+              } catch (cause) {
+                setClosureError(cause instanceof Error ? cause.message : 'Không thể thêm lịch nghỉ.')
+              } finally {
+                setClosureBusy(false)
+              }
+            }}
+            className="inline-flex items-center rounded-pill bg-amber px-3.5 py-1.5 text-xs font-bold text-white disabled:opacity-50"
+          >
+            {closureBusy ? 'Đang lưu…' : 'Thêm lịch nghỉ'}
+          </button>
 
-          <div className="space-y-2 border-t border-auth-line pt-4">
-            <h4 className="text-xs font-bold">Lịch nghỉ đã thêm</h4>
-            {closures.length === 0 ? (
-              <p className="text-xs text-settings-copy">Chưa có lịch nghỉ nào.</p>
-            ) : (
-              <ul className="space-y-2 text-xs">
-                {closures.map((item) => (
-                  <li key={item.id} className="flex items-center justify-between gap-3 rounded-field border border-auth-line bg-post-cream/30 px-3 py-2.5">
-                    <div className="min-w-0">
-                      <p className="font-bold">
-                        {item.mode === 'days'
-                          ? (item.startDate === item.endDate ? `Nghỉ ngày ${item.startDate}` : `Nghỉ từ ${item.startDate} đến ${item.endDate}`)
-                          : `Nghỉ từ bây giờ đến ${item.endAt.replace('T', ' ')}`}
-                      </p>
-                      {item.reason && <p className="mt-0.5 truncate text-settings-copy">{item.reason}</p>}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const updated = closures.filter((c) => c.id !== item.id)
-                        setClosures(updated)
-                        saveShopClosures(closureScopeId, updated)
-                      }}
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-pill border border-auth-line bg-white px-3 py-1.5 font-bold text-booking-danger transition-colors hover:border-booking-danger"
-                    >
-                      <Trash2 size={14} aria-hidden="true" />
-                      Xóa
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+          {closures.length > 0 && (
+            <ul className="space-y-1.5 pt-1 text-xs">
+              {closures.map((item) => (
+                <li key={item.id} className="flex items-center justify-between gap-2 rounded-field border border-auth-line bg-white px-3 py-2">
+                  <span>
+                    {item.mode === 'days' && item.startDate
+                      ? (item.startDate === (item.endDate ?? item.startDate)
+                        ? `Nghỉ ngày ${item.startDate}`
+                        : `Nghỉ từ ${item.startDate} đến ${item.endDate}`)
+                      : `Nghỉ từ bây giờ đến ${new Date(item.endAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}`}
+                    {item.reason ? ` · ${item.reason}` : ''}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={closureBusy}
+                    onClick={async () => {
+                      if (closureBusy) return
+                      setClosureBusy(true)
+                      setClosureError('')
+                      try {
+                        await deleteOwnedShopClosure(profile.shop.id, item.id)
+                      } catch (cause) {
+                        setClosureError(cause instanceof Error ? cause.message : 'Không thể xóa lịch nghỉ.')
+                      } finally {
+                        setClosureBusy(false)
+                      }
+                    }}
+                    className="shrink-0 font-bold text-booking-danger disabled:opacity-50"
+                  >
+                    Xóa
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
         )}
 

@@ -22,13 +22,13 @@ import VideoShare from './VideoShare'
 import VideoOptions from './VideoOptions'
 import { readSamplePostReactions, saveSamplePostReactions } from '../../../features/feed/samplePostReactions'
 import { readPreference } from '../../../features/settings/accountPreferences'
-import { accountProfile } from '../../../features/profile/user/profileData'
 import { useAuthorFriendState } from '../../../features/profile/useAuthorFriendState'
 import DesktopHome from '../../../desktop/user/DesktopHome'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import {
   fetchFeedPosts,
   MOCK_DESKTOP_POSTS,
+  postAuthorProfilePath,
   resolveUserEmail,
   sharePostApi,
   togglePostLikeApi,
@@ -584,7 +584,7 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
                     )}
                     <div className="mt-1 flex flex-wrap items-baseline gap-x-1">
                       <h1 className="text-base font-bold">
-                        <Link to={accountProfile(post.author, post.authorUsername || post.authorId)} className="hover:underline">
+                        <Link to={postAuthorProfilePath(post)} className="hover:underline">
                           {post.author}
                         </Link>
                       </h1>
@@ -626,7 +626,7 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
                   </div>
                   <aside aria-label="Tương tác với bài đăng" className="mr-0.5 flex shrink-0 flex-col items-center gap-2.5 pb-1.5">
                     <div className="grid justify-items-center">
-                      <Link to={accountProfile(post.author, post.authorUsername || post.authorId)} aria-label={`Xem hồ sơ ${post.author}`} className="rounded-full focus-visible:outline-amber">
+                      <Link to={postAuthorProfilePath(post)} aria-label={`Xem hồ sơ ${post.author}`} className="rounded-full focus-visible:outline-amber">
                         <img src={post.avatar} alt="" className="size-10 rounded-full object-cover" />
                       </Link>
                       {!isOwnAuthor(post.authorId) && (

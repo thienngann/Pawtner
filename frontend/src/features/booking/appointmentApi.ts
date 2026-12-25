@@ -118,7 +118,7 @@ export function ownerBookingItem(record: ServerAppointment): ShopAppointment {
   const time = new Date(record.scheduledAt)
   const result = record.result
   return {
-    id: record.id, customer: record.customer, pet: record.pet, petAvatarUrl: record.petAvatarUrl ?? undefined,
+    id: record.id, reference: appointmentCode(record.id), customer: record.customer, pet: record.pet, petAvatarUrl: record.petAvatarUrl ?? undefined,
     phone: record.phone ?? undefined, notes: record.notes ?? undefined,
     conversationId: `shop:${record.shopId}:${record.customerId}`, date: `${date.format(time)} - ${hour.format(time)}`, service: details.service,
     services: details.services, price: details.price ?? undefined, duration: details.duration,
