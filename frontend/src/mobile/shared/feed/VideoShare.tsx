@@ -136,7 +136,7 @@ export default function VideoShare({ postId, onClose, onShared, desktop = false 
       aria-labelledby="video-share-title"
       onClose={onClose}
       closedby={desktop ? 'any' : undefined}
-      className={`fixed inset-x-0 bottom-0 top-auto m-0 mx-auto max-h-[85dvh] w-full max-w-[402px] overflow-y-auto rounded-t-[26px] bg-white px-2.5 pb-3 text-black backdrop:bg-black/55 ${desktop ? 'desktop-home-dialog desktop-home-share' : ''}`}
+      className={`fixed inset-x-0 bottom-0 top-auto m-0 mx-auto max-h-[85dvh] w-full max-w-full min-[600px]:max-w-[402px] overflow-y-auto rounded-t-[26px] bg-white px-2.5 pb-3 text-black backdrop:bg-black/55 ${desktop ? 'desktop-home-dialog desktop-home-share' : ''}`}
       data-searching={searching}
     >
       {desktop ? (

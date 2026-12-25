@@ -453,7 +453,7 @@ function ShopMap({ user }: { user?: string }) {
     <div ref={mapAreaRef} className="flex min-h-0 flex-1 flex-col lg:relative lg:flex-row">
       {selected && <PlaceDetails key={selected.id} shop={selected} desktop={desktop} saved={isSaved(selected)} saving={saving} saveError={saveError}
         onToggleSave={user ? () => void toggleSave(selected) : undefined} onClose={() => select()} />}
-      {!selected && (Boolean(keyword) || !vietmapTileKey || !points.length || request.status !== 'ready') &&
+      {!selected && (Boolean(keyword) || !vietmapTileKey || (request.status !== 'loading' && !points.length)) &&
         <section
           ref={resultsRef}
           aria-label="Kết quả tìm địa điểm"
@@ -507,7 +507,7 @@ function ShopMap({ user }: { user?: string }) {
           </div>
         </section>}
       <VietmapCanvas points={points} center={selected && coordinates(selected)} focus={focusRequest} hideBasePlaces
-        onPointClick={(id) => select(shops.find((shop) => shop.id === id))} className="min-h-16 flex-1 lg:rounded-none" />
+        onPointClick={(id) => select(shops.find((shop) => shop.id === id))} className="min-h-16 flex-1 !rounded-none" />
     </div>
     {!desktop && panelContent}
     {!desktop && user && <HomeNavigation onMap />}

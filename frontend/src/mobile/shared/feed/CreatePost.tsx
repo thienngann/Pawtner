@@ -703,6 +703,6 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
       <div className="flex min-h-[420px] flex-col px-2 py-2 [&_h1]:text-lg">{content}</div>
     </dialog>
   ) : (
-    <AuthLayout compactStatusBar>{content}</AuthLayout>
+    <AuthLayout>{content}</AuthLayout>
   )
 }

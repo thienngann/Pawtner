@@ -42,7 +42,7 @@
 .modalFooter > p { margin-bottom: 12px; color: var(--owner-muted); font-size: 11px; }
 .modalFooter > .button { width: 100%; }
 .modalFooter > small { display: block; margin-top: 14px; color: var(--owner-muted); font-size: 11px; }
-.drawer { inset: 0; width: min(100%, 402px); height: 100dvh; max-height: 100dvh; margin: 0 auto; border-radius: 0; box-shadow: -8px 0 24px #0000001a; }
+.drawer { inset: 0; width: 100%; max-width: 100%; height: 100dvh; max-height: 100dvh; margin: 0 auto; border-radius: 0; box-shadow: -8px 0 24px #0000001a; }
 .drawer::backdrop { background: transparent; }
 .drawer .modalBody { flex: 1; gap: 16px; }
 .drawer .modalHeading h2 { line-height: 29px; }
@@ -176,7 +176,8 @@
 .modalHeading h2 { font-size: 20px; line-height: 28px; }
 .modalBody { padding: 16px; gap: 16px; }
 .modalFooter { padding: 0 16px 16px; }
-.drawer, .drawer.wide { inset: 0; width: min(100%, 402px); height: 100dvh; max-height: 100dvh; margin: 0 auto; border-radius: 0; }
+.drawer, .drawer.wide { inset: 0; width: 100%; max-width: 100%; height: 100dvh; max-height: 100dvh; margin: 0 auto; border-radius: 0; }
+@media (min-width: 600px) { .drawer, .drawer.wide { max-width: 402px; } }
 .drawer::backdrop { background: #302b2360; }
 .desktopProfile .drawer { inset-inline-start: auto; width: min(100%, 640px); max-width: 640px; }
 .dialogActions { gap: 8px; }

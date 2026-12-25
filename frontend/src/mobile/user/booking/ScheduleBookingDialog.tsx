@@ -235,7 +235,7 @@ export default function ScheduleBookingDialog({ place, initialService, initialSe
       ref={dialogRef}
       aria-labelledby={titleId}
       onCancel={(event) => { event.preventDefault(); event.stopPropagation(); if (!busy) onClose() }}
-      className={`fixed inset-0 m-0 mx-auto h-dvh max-h-none w-full max-w-[402px] overflow-hidden bg-white p-0 text-ink backdrop:bg-black/55 ${desktop ? 'lg:m-auto lg:h-auto lg:max-h-[calc(100dvh-32px)] lg:w-[calc(100%-32px)] lg:max-w-[920px] lg:rounded-hero lg:shadow-xl' : ''}`}
+      className={`fixed inset-0 m-0 mx-auto h-dvh max-h-none w-full max-w-full min-[600px]:max-w-[402px] overflow-hidden bg-white p-0 text-ink backdrop:bg-black/55 ${desktop ? 'lg:m-auto lg:h-auto lg:max-h-[calc(100dvh-32px)] lg:w-[calc(100%-32px)] lg:max-w-[920px] lg:rounded-hero lg:shadow-xl' : ''}`}
     >
       <form onSubmit={(event) => void submit(event)} onChange={() => { if (error) setError('') }} className={`flex min-h-0 flex-col ${desktop ? 'max-h-[calc(100dvh-32px)]' : 'h-full'}`}>
         {desktop ? (
