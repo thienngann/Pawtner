@@ -5,7 +5,13 @@ import PostFeedViewer from '../feed/PostFeedViewer'
 import { VideoGrid } from './ProfileSections'
 
 export default function SavedPosts({ desktop, owner }: { desktop: boolean; owner?: string }) {
-  const { items, loading, error } = useSavedCollection('posts', fetchSavedPosts, owner)
+  const collection = useSavedCollection('posts', fetchSavedPosts, owner)
+  return <SavedPostsGrid desktop={desktop} {...collection} />
+}
+
+export function SavedPostsGrid({ desktop, items, loading, error }: {
+  desktop: boolean; items?: DesktopFeedItem[]; loading: boolean; error?: string
+}) {
   const [viewer, setViewer] = useState<{ index: number; posts: DesktopFeedItem[] }>()
 
   return <>

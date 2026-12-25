@@ -8,6 +8,7 @@ import { getAuthSession } from '../../../features/auth/authSession'
 import { accountId } from '../../../features/profile/user/profileData'
 import { setAccountBlocked } from '../../../features/settings/accountPreferences'
 import { useEffect, useRef, useState } from 'react'
+import { Pencil, Trash2 } from 'lucide-react'
 import { AuthButton } from '../auth/AuthControls'
 import DialogHeader from '../../../shared/ui/DialogHeader'
 import OptionsDialog, { optionRowClass } from '../../../shared/ui/OptionsDialog'
@@ -47,6 +48,7 @@ export default function VideoOptions({
   target = demoPost,
   desktop = false,
   anchor,
+  ownerActions,
 }: {
   onClose: () => void
   onBlock: () => void
@@ -54,6 +56,7 @@ export default function VideoOptions({
   target?: VideoReportTarget
   desktop?: boolean
   anchor?: DOMRect
+  ownerActions?: { onEdit: () => void; onDelete: () => void }
 }) {
   const comment = target.kind === 'comment'
   const [feedback, setFeedback] = useState('')
@@ -124,18 +127,33 @@ export default function VideoOptions({
         style={anchorStyle}
         className={`left-auto w-[216px] ${placement}`}
       >
-        <button type="button" onClick={() => setView('report')} className={optionRowClass}>
-          <img src={reportIcon} alt="" className="size-4 shrink-0" />
-          Báo cáo {subject}
-        </button>
-        <button
-          type="button"
-          onClick={comment ? (onHideComment ?? onBlock) : () => setView('block')}
-          className={optionRowClass}
-        >
-          <img src={comment ? hideIcon : blockIcon} alt="" className="size-4 shrink-0" />
-          {comment ? 'Ẩn bình luận' : 'Chặn người dùng này'}
-        </button>
+        {ownerActions ? (
+          <>
+            <button type="button" onClick={ownerActions.onEdit} className={optionRowClass}>
+              <Pencil size={16} aria-hidden="true" className="shrink-0" />
+              Chỉnh sửa bài đăng
+            </button>
+            <button type="button" onClick={ownerActions.onDelete} className={`${optionRowClass} text-booking-danger`}>
+              <Trash2 size={16} aria-hidden="true" className="shrink-0" />
+              Xóa bài đăng
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" onClick={() => setView('report')} className={optionRowClass}>
+              <img src={reportIcon} alt="" className="size-4 shrink-0" />
+              Báo cáo {subject}
+            </button>
+            <button
+              type="button"
+              onClick={comment ? (onHideComment ?? onBlock) : () => setView('block')}
+              className={optionRowClass}
+            >
+              <img src={comment ? hideIcon : blockIcon} alt="" className="size-4 shrink-0" />
+              {comment ? 'Ẩn bình luận' : 'Chặn người dùng này'}
+            </button>
+          </>
+        )}
       </OptionsDialog>
     )
   }

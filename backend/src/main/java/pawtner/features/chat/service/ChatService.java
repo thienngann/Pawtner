@@ -128,10 +128,11 @@ public class ChatService {
         String normalizedScope = scope == null ? "ALL" : scope.strip().toUpperCase(Locale.ROOT);
         String scopeClause = switch (normalizedScope) {
             case "PERSONAL" -> "(c.kind = 'SHOP_CUSTOMER' AND c.customer_id = :user) OR (c.kind = 'DIRECT' AND (c.participant_a = :user OR c.participant_b = :user))";
-            case "SHOP" -> "c.kind = 'SHOP_CUSTOMER' AND s.owner_id = :user AND (:shopId::uuid IS NULL OR c.shop_id = :shopId::uuid)";
+            case "SHOP" -> "c.kind = 'SHOP_CUSTOMER' AND s.owner_id = :user";
             default -> "(c.kind = 'SHOP_CUSTOMER' AND (c.customer_id = :user OR s.owner_id = :user)) OR (c.kind = 'DIRECT' AND (c.participant_a = :user OR c.participant_b = :user))";
         };
-        List<ConversationRow> rows = db.sql("""
+        boolean filterShop = "SHOP".equals(normalizedScope) && shopId != null;
+        var query = db.sql("""
                 SELECT c.id, c.kind, c.shop_id, s.name AS shop_name, s.image_url AS shop_avatar_url, s.owner_id AS shop_owner_id,
                        c.customer_id, cu.full_name AS customer_name, cu.avatar_url AS customer_avatar_url,
                        c.participant_a, pa.full_name AS participant_a_name, pa.avatar_url AS participant_a_avatar_url,
@@ -141,6 +142,7 @@ public class ChatService {
                                SELECT count(*) FROM chat_messages m
                                WHERE m.conversation_id = c.id
                                  AND m.removed_for_everyone = false
+                                 AND m.message_type = 'TEXT'
                                  AND m.sender_id IS DISTINCT FROM :user
                                  AND (st.last_read_at IS NULL OR m.sent_at > st.last_read_at)
                            ), 0),
@@ -173,9 +175,11 @@ public class ChatService {
                     ORDER BY sent_at DESC, id DESC
                     LIMIT 1
                 ) lm ON true
-                WHERE """ + scopeClause + """
+                WHERE %s%s
                 ORDER BY coalesce(lm.sent_at, c.updated_at, c.created_at) DESC, c.id
-                """).param("user", currentUser).param("shopId", shopId).query(ConversationRow.class).list();
+                """.formatted(scopeClause, filterShop ? " AND c.shop_id = :shopId" : "")).param("user", currentUser);
+        if (filterShop) query = query.param("shopId", shopId);
+        List<ConversationRow> rows = query.query(ConversationRow.class).list();
 
         return rows.stream().map(row -> {
             ChatMessageItem last = null;

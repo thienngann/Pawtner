@@ -1,8 +1,8 @@
-import { cancelMyAppointment, respondToMove, customerBookingItem, getAppointmentReview, getMyAppointments, saveAppointmentReview } from '../../../features/booking/appointmentApi'
-import { readPets } from '../../../features/pets/petProfileStore'
+import { appointmentCode, cancelMyAppointment, respondToMove, customerBookingItem, getAppointmentReview, getMyAppointments, saveAppointmentReview } from '../../../features/booking/appointmentApi'
+import AppointmentPetAvatar from '../../../features/booking/AppointmentPetAvatar'
 import { initialsFromName } from '../../../features/profile/socialApi'
 import InitialAvatar from '../../../shared/ui/InitialAvatar'
-import { appointmentChangeEvent, bookingNotificationEvent } from '../../../features/booking/appointmentEvents'
+import { appointmentChangeEvent, bookingNotificationEvent, type BookingNotificationDetail } from '../../../features/booking/appointmentEvents'
 import type { ServerAppointment } from '../../../features/booking/appointmentApi'
 import { errorMessage } from '../../../features/shops/shopManagementApi'
 import { getShop, shopBookingServices } from '../../../features/shops/shopApi'
@@ -31,7 +31,7 @@ import message from '../../../assets/booking/message.svg'
 
 const tabs = ['Tất cả', 'Chờ xác nhận', 'Đã xác nhận', 'Đang thực hiện', 'Hoàn thành', 'Đã hủy', 'Đã hết hạn', 'Vắng mặt'] as const
 const statusStyles: Record<Appointment['status'], string> = {
-  'Chờ xác nhận': 'bg-amber-100 text-amber-800',
+  'Chờ xác nhận': 'bg-auth-cream text-caramel',
   'Đã xác nhận': 'bg-blue-100 text-blue-800',
   'Đang thực hiện': 'bg-violet-100 text-violet-800',
   'Hoàn thành': 'bg-emerald-100 text-emerald-800',
@@ -74,15 +74,12 @@ function BookingCard({ appointment, review, canReview, proposal, onMove, onActio
     <li className="min-w-0">
       <article className="flex h-full flex-col overflow-hidden rounded-hero border border-auth-line bg-white shadow-[0_8px_20px_rgb(77_21_0/5%)]">
         <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 px-[18px] pb-3 pt-3.5 lg:px-4 lg:py-3.5">
-          <p className="text-sm font-bold tracking-[0.04em] text-neutral-800 lg:text-base" title={id}>Mã lịch hẹn: #{id.length > 16 ? id.slice(-6).toUpperCase() : id}</p>
+          <p className="text-sm font-bold tracking-[0.04em] text-neutral-800 lg:text-base" title={id}>Mã lịch hẹn: #{appointmentCode(id)}</p>
           <span className={`rounded-pill px-2.5 py-1.5 text-[10px] font-bold lg:px-3 lg:text-xs ${statusStyles[status]}`}>{status}</span>
         </header>
         <div className="grid flex-1 grid-cols-[2fr_3fr] items-center gap-2.5 border-y border-auth-line px-3.5 py-3 lg:grid-cols-[minmax(0,min(34%,120px))_minmax(0,1fr)] lg:items-start lg:gap-3.5 lg:px-4 lg:py-3.5">
-          {photo ? (
-            <img src={photo} alt={pet} className="aspect-[155/168] w-full rounded-field object-cover" />
-          ) : (
-            <InitialAvatar initials={initialsFromName(pet)} className="aspect-[155/168] w-full rounded-field bg-amber text-2xl font-bold text-white" />
-          )}
+          <AppointmentPetAvatar photo={photo} name={pet} className="aspect-[155/168] w-full rounded-field object-cover"
+            fallback={<InitialAvatar initials={initialsFromName(pet)} className="aspect-[155/168] w-full rounded-field bg-amber text-2xl font-bold text-white" />} />
           <div className="flex min-w-0 flex-col items-start gap-2.5 text-[11px] font-bold leading-tight text-neutral-800 lg:gap-3 lg:text-xs">
             <p className="inline-flex items-center gap-2 rounded-pill bg-post-cream px-2.5 py-1.5 text-[10px] text-caramel lg:px-3 lg:text-xs">
               <PawPrint aria-hidden="true" size={13} className="shrink-0 lg:hidden" />
@@ -206,12 +203,7 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [shop, setShop] = useState<ShopDetails>()
-  const petPhotos = new Map(readPets().map((p) => [p.name.trim().toLowerCase(), p.photo]))
-  const appointments = (records ?? []).map((record) => {
-    const item = customerBookingItem(record)
-    const petPhoto = petPhotos.get(item.pet.trim().toLowerCase())
-    return { ...item, photo: petPhoto ?? '' }
-  })
+  const appointments = (records ?? []).map(customerBookingItem)
   const [active, setActive] = useState<{ id: string; mode: 'cancel' | 'review' | 'rebook' }>()
   const tabCounts = {
     'Chờ xác nhận': appointments.filter(({ status }) => status === 'Chờ xác nhận').length,
@@ -234,8 +226,8 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
   useEffect(() => {
     const refresh = () => retry((current) => current + 1)
     const onBookingNotice = (event: Event) => {
-      const detail = (event as CustomEvent<{ body?: string }>).detail
-      if (detail?.body) setNotice(detail.body)
+      const detail = (event as CustomEvent<BookingNotificationDetail>).detail
+      if (detail?.body && detail.eventType !== 'CONFIRMED') setNotice(detail.body)
     }
     window.addEventListener(appointmentChangeEvent, refresh)
     window.addEventListener(bookingNotificationEvent, onBookingNotice)
@@ -379,7 +371,7 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
           <div className="w-full max-w-md rounded-hero bg-white p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between gap-2 border-b border-auth-line pb-3">
               <h2 className="text-base font-bold text-neutral-800">
-                Mã lịch hẹn: #{detailAppointment.id.length > 16 ? detailAppointment.id.slice(-6).toUpperCase() : detailAppointment.id}
+                Mã lịch hẹn: #{appointmentCode(detailAppointment.id)}
               </h2>
               <button type="button" onClick={() => setDetailAppointment(undefined)} className="text-xs font-bold text-cocoa">Đóng</button>
             </div>

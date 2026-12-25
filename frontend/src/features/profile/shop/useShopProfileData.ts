@@ -1,24 +1,29 @@
 import { useEffect, useState } from 'react'
 import { useAuthSession } from '../../auth/authSession'
-import { fetchShopPostsApi, type DesktopFeedItem } from '../../feed/feedData'
+import { fetchShopPostsApi, fetchUserLikedPostsApi, fetchUserSavedPostsApi, type DesktopFeedItem } from '../../feed/feedData'
 import { getShopStats, type ShopStats } from '../../shops/shopApi'
 import { getDevSocialUser } from '../socialApi'
 
 const numberFormat = new Intl.NumberFormat('vi-VN')
 
+export const shopProfileTabs = ['Bài đăng', 'Đã lưu', 'Đã thích'] as const
+export type ShopProfileTab = (typeof shopProfileTabs)[number]
+
 type ProfileData = {
   stats?: ShopStats
-  posts: DesktopFeedItem[]
-  saved: DesktopFeedItem[]
-  liked: DesktopFeedItem[]
-  error?: string
+  lists: Record<ShopProfileTab, DesktopFeedItem[] | null>
 }
 
-const empty: ProfileData = { posts: [], saved: [], liked: [] }
+const empty: ProfileData = { lists: { 'Bài đăng': [], 'Đã lưu': [], 'Đã thích': [] } }
+export const shopProfilePostErrors: Record<ShopProfileTab, string> = {
+  'Bài đăng': 'Không thể tải bài đăng của cửa hàng.',
+  'Đã lưu': 'Không thể tải video đã lưu.',
+  'Đã thích': 'Không thể tải video đã thích.',
+}
 
-export function useShopProfileData(shopId?: string) {
+export function useShopProfileData(shopId?: string, ownProfile = false) {
   const viewerId = useAuthSession()?.user.id ?? getDevSocialUser()
-  const key = `${viewerId ?? ''}:${shopId ?? ''}`
+  const key = `${viewerId ?? ''}:${shopId ?? ''}:${ownProfile}`
   const [state, setState] = useState<{ key: string; data: ProfileData }>()
 
   useEffect(() => {
@@ -32,18 +37,19 @@ export function useShopProfileData(shopId?: string) {
       void Promise.allSettled([
         getShopStats(shopId, signal),
         fetchShopPostsApi(shopId, undefined, signal),
-      ] as const).then(([stats, posts]) => {
+        ownProfile && viewerId ? fetchUserSavedPostsApi(viewerId, undefined, signal) : [],
+        ownProfile && viewerId ? fetchUserLikedPostsApi(viewerId, undefined, signal) : [],
+      ] as const).then(([stats, posts, saved, liked]) => {
         if (signal.aborted) return
-        const shopStats = stats.status === 'fulfilled' ? stats.value : undefined
-        const shopPosts = posts.status === 'fulfilled' ? posts.value : null
         setState({
           key,
           data: {
-            stats: shopStats,
-            posts: shopPosts ?? [],
-            saved: [],
-            liked: [],
-            error: !shopStats || !shopPosts ? 'Không thể tải đầy đủ dữ liệu hồ sơ cửa hàng.' : undefined,
+            stats: stats.status === 'fulfilled' ? stats.value : undefined,
+            lists: {
+              'Bài đăng': posts.status === 'fulfilled' ? posts.value : null,
+              'Đã lưu': saved.status === 'fulfilled' ? saved.value : null,
+              'Đã thích': liked.status === 'fulfilled' ? liked.value : null,
+            },
           },
         })
       })
@@ -56,12 +62,18 @@ export function useShopProfileData(shopId?: string) {
       controller?.abort()
       events.forEach((event) => window.removeEventListener(event, load))
     }
-  }, [key, shopId])
+  }, [key, ownProfile, shopId, viewerId])
 
   const data = state?.key === key ? state.data : empty
+  const loading = Boolean(shopId && state?.key !== key)
   return {
     ...data,
-    loading: Boolean(shopId && state?.key !== key),
+    loading,
+    counts: loading ? undefined : {
+      'Bài đăng': data.lists['Bài đăng']?.length,
+      'Đã lưu': ownProfile ? data.lists['Đã lưu']?.length : undefined,
+      'Đã thích': ownProfile ? data.lists['Đã thích']?.length : undefined,
+    },
     followerCount: data.stats?.followerCount ?? 0,
     views: numberFormat.format(data.stats?.views ?? 0),
     likes: numberFormat.format(data.stats?.likes ?? 0),

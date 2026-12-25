@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import pawtner.common.ApiException;
+import pawtner.moderation.ModerationVisibility;
 
 @RestController
 @RequestMapping("/api/shops")
@@ -88,8 +89,8 @@ public class ShopController {
         return jdbc.sql("""
                 SELECT COALESCE(SUM(p.views), 0) AS views, COALESCE(SUM(p.likes), 0) AS likes
                 FROM posts p WHERE p.shop_id = :id AND p.visibility = 'PUBLIC'
-                  AND p.hidden_at IS NULL AND p.deleted_at IS NULL
-                """).param("id", shopId)
+                  AND
+                """ + ModerationVisibility.POST_NOT_HIDDEN_SQL).param("id", shopId)
                 .query((rs, n) -> new ShopStats(followerCount, rs.getLong("views"), rs.getLong("likes")))
                 .single();
     }

@@ -9,6 +9,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Base64;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -209,10 +210,12 @@ class BookingWorkflowIntegrationTest {
             String attachmentId = sent.at("/metadata/attachments/0/id").asString();
             String attachmentPath = "/api/chat/attachments/" + attachmentId;
 
-            mvc.perform(get("/api/chat/conversations").cookie(ownerCookie))
+            mvc.perform(get("/api/chat/conversations").param("scope", "SHOP").cookie(ownerCookie))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$[?(@.id == '%s')].lastMessage.metadata.attachments[0].id", convId)
-                            .value(org.hamcrest.Matchers.contains(attachmentId)));
+                            .value(org.hamcrest.Matchers.contains(attachmentId)))
+                    .andExpect(jsonPath("$[?(@.id == '%s')].unreadCount", convId)
+                            .value(org.hamcrest.Matchers.contains(1)));
             mvc.perform(get("/api/chat/messages").param("conversationId", convId).cookie(ownerCookie))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$[0].metadata.attachments[0].id").value(attachmentId));
@@ -251,8 +254,32 @@ class BookingWorkflowIntegrationTest {
             MvcResult booked = mvc.perform(jsonBody(post("/api/me/appointments").cookie(customerCookie),
                     bookingBody(shopId, CUSTOMER_PET_ID, serviceId, slot(3, "09:00"))))
                     .andExpect(status().isCreated()).andReturn();
-            UUID appointmentId = UUID.fromString(readJson(booked).get("id").asString());
+            JsonNode booking = readJson(booked);
+            String bookingId = booking.get("id").asString();
+            UUID appointmentId = UUID.fromString(bookingId);
             String convId = "shop:" + shopId + ":" + CUSTOMER_ID;
+
+            String bookedKey = "appointment:" + bookingId + ":BOOKED";
+            String reference = bookingId.substring(bookingId.length() - 6).toUpperCase(Locale.ROOT);
+            assertThat(jdbc.queryForObject(
+                    "SELECT body FROM notifications WHERE user_id = ? AND event_key = ?",
+                    String.class, OWNER_ID, bookedKey))
+                    .isEqualTo("%s đã đặt lịch #%s cho %s với dịch vụ Khám tổng quát."
+                            .formatted(booking.get("customer").asString(), reference, booking.get("pet").asString()));
+            assertThat(jdbc.queryForObject(
+                    "SELECT body FROM notifications WHERE user_id = ? AND event_key = ?",
+                    String.class, CUSTOMER_ID, bookedKey))
+                    .startsWith("Đã đặt lịch #" + bookingId);
+
+            mvc.perform(get("/api/chat/conversations").param("scope", "SHOP")
+                            .param("shopId", shopId.toString()).cookie(ownerCookie))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[0].id").value(convId))
+                    .andExpect(jsonPath("$[0].unreadCount").value(0));
+            mvc.perform(get("/api/chat/conversations").param("scope", "SHOP")
+                            .param("shopId", shopId.toString()).cookie(otherCustomerCookie))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.length()").value(0));
 
             // View permissions: customer & owner can view; unrelated customer & admin cannot.
             mvc.perform(get("/api/me/appointments").cookie(otherCustomerCookie))

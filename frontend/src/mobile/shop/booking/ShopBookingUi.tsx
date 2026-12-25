@@ -3,6 +3,7 @@ import Button from '../../../shared/ui/Button'
 import DialogHeader from '../../../shared/ui/DialogHeader'
 import { EllipsisVertical, MessageCircle } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import AppointmentPetAvatar from '../../../features/booking/AppointmentPetAvatar'
 import { dateParts, endTime, formatMoney, getShopBookingActions, statusLabel, type BookingAction } from '../../../features/booking/shopBookingLogic'
 import type { ShopAppointment } from '../../../features/booking/shopBookingData'
 import { shopBookingChatPath } from '../../../features/booking/shopBookingChat'
@@ -33,7 +34,11 @@ export function StatusBadge({ status }: { status: ShopAppointment['status'] }) {
 export function AppointmentHeader({ item, actions }: { item: ShopAppointment; actions?: ReactNode }) {
   const { date, time } = dateParts(item)
   return <section className={styles.detailCard} aria-label="Thông tin lịch hẹn">
-    <div className={styles.petIdentity}><span className={styles.petIcon}><BookingIcon name="pet" /></span><div><h3>{item.pet}</h3><p>{[item.breed, item.sex, item.age, item.weight && `${item.weight} kg`].filter(Boolean).join(' · ') || 'Chưa có thông tin chi tiết'}</p></div></div>
+    <div className={styles.petIdentity}>
+      <AppointmentPetAvatar photo={item.petAvatarUrl} name={item.pet} className={`${styles.petIcon} object-cover`}
+        fallback={<span className={styles.petIcon}><BookingIcon name="pet" /></span>} />
+      <div><h3>{item.pet}</h3><p>{[item.breed, item.sex, item.age, item.weight && `${item.weight} kg`].filter(Boolean).join(' · ') || 'Chưa có thông tin chi tiết'}</p></div>
+    </div>
     <div className={styles.detailService}><strong>{item.service}</strong><span>{time} – {endTime(item)} · {date}</span></div>
     <div className={styles.detailActions}><StatusBadge status={item.status} />{actions}</div>
   </section>

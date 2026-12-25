@@ -1,8 +1,7 @@
 import { useSavedPlaces } from '../../../features/places/savedPlaces'
-import ShopFinder from '../../shared/search/ShopFinder'
 import { ChevronDown, ChevronUp, Funnel, Heart, Menu, Star } from 'lucide-react'
 import { useRef, useState } from 'react'
-import type { PointerEvent, ReactNode } from 'react'
+import type { PointerEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import DesktopSidebar from '../../../desktop/user/DesktopSidebar'
 import { useAuthSession } from '../../../features/auth/authSession'
@@ -31,14 +30,23 @@ const initialFilters: Filters = { types: [], distance: 4, rating: 0 }
 const resetFilters = initialFilters
 const distanceLimits = [0, 5, 10, 20, Infinity]
 
+// Older posts and map links use the slugs from the demo data.
+const legacyShopIds = new Map([
+  ['petlovers', '00000000-0000-4000-8000-000000000302'],
+  ['petpro', '00000000-0000-4000-8000-000000000303'],
+  ['petcare-pawpaw', '00000000-0000-4000-8000-000000000304'],
+  ['pawcare-clinic', '00000000-0000-4000-8000-000000000305'],
+  ['milu-pet-spa', '00000000-0000-4000-8000-000000000306'],
+  ['happy-paws-hotel', '00000000-0000-4000-8000-000000000307'],
+])
+
 const mapSheetClass = '[scrollbar-width:thin] max-lg:[&_h2]:text-lg'
 const desktopMapPanelClass = 'max-h-[calc(100dvh-80px)] rounded-hero border border-auth-line px-1 pb-1 shadow-lg'
 
-function MapFilters({ filters, query, desktop, savedPlaces, onApply, onClose }: {
+function MapFilters({ filters, query, desktop, onApply, onClose }: {
   filters: Filters
   query: string
   desktop: boolean
-  savedPlaces: ReactNode
   onApply: (next: Filters, query: string) => void
   onClose: () => void
 }) {
@@ -63,10 +71,6 @@ function MapFilters({ filters, query, desktop, savedPlaces, onApply, onClose }: 
       onClose={onClose}
       onReset={() => { setDraft(resetFilters); setDraftQuery('') }}
       onApply={() => onApply(draft, draftQuery)}
-      afterActions={<>
-        <h3 className="mx-4 mt-1 border-t border-auth-line pt-3 text-[15px] font-bold lg:text-base">Địa điểm đã lưu</h3>
-        {savedPlaces}
-      </>}
     >
       <div className="px-4 max-lg:[&_input]:text-[13px]">
         <SearchBar value={draftQuery} onChange={setDraftQuery} onClear={() => setDraftQuery('')} placeholder="Tìm địa điểm" asField compact={!desktop} />
@@ -181,7 +185,9 @@ function ShopMap({ user }: { user?: string }) {
   const resultsDrag = useRef<{ y: number; height: number; max: number } | null>(null)
   const suppressResultsToggle = useRef(false)
   const hasActiveFilters = filters.types.length > 0 || filters.distance !== 4 || filters.rating > 0
-  const selected = shops.find(({ id }) => id === params.get('place'))
+  const requestedPlace = params.get('place')
+  const selectedId = requestedPlace && (legacyShopIds.get(requestedPlace) ?? requestedPlace)
+  const selected = shops.find(({ id }) => id === selectedId)
   const keyword = normalizeSearch(query.trim())
   const visible = shops.filter((shop) =>
     normalizeSearch(`${shop.name} ${shop.address ?? ''} ${shop.category ?? ''} ${shop.description ?? ''}`).includes(keyword)
@@ -223,8 +229,8 @@ function ShopMap({ user }: { user?: string }) {
 
   const savedPlaces = user ? <MapShopList shops={shops.filter(isSaved)} onSelect={(shop) => { select(shop); setPanel(null) }} onRemove={(shop) => void toggleSave(shop)} />
     : <p className="px-4 py-3 text-sm text-muted">Đăng nhập để lưu địa điểm.</p>
-  const searchBar = <><SearchBar value={query} onChange={search} placeholder="Tìm địa điểm" onClear={() => search('')} compact={!desktop}
-    onSubmit={(event) => { event.preventDefault(); setFocusRequest((current) => current + 1) }} /><ShopFinder initialName={query} desktop={desktop} /></>
+  const searchBar = <SearchBar value={query} onChange={search} placeholder="Tìm địa điểm" onClear={() => search('')} compact={!desktop}
+    onSubmit={(event) => { event.preventDefault(); setFocusRequest((current) => current + 1) }} />
   const controls = <>
     <Button size="compact" variant="outline"
       className={`gap-1.5 px-3.5 shadow-sm ${panel === 'filter' || hasActiveFilters ? '!border-amber !bg-auth-cream !text-cocoa' : ''}`}
@@ -240,7 +246,7 @@ function ShopMap({ user }: { user?: string }) {
       <span>Đã lưu</span>
     </Button>
   </>
-  const panelContent = panel === 'filter' ? <MapFilters filters={filters} query={query} desktop={desktop} savedPlaces={savedPlaces}
+  const panelContent = panel === 'filter' ? <MapFilters filters={filters} query={query} desktop={desktop}
     onApply={(next, nextQuery) => { setFilters(next); search(nextQuery); setPanel(null); setFocusRequest((current) => current + 1) }}
     onClose={() => setPanel(null)} /> : panel === 'saved' ? <BottomSheet title="Địa điểm đã lưu" desktop={desktop} nonModal={desktop}
     className={desktop ? 'rounded-hero' : undefined} onClose={() => setPanel(null)}>

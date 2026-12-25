@@ -32,7 +32,9 @@ public class ShopAppointmentController {
             """;
     private static final String APPOINTMENT = """
             SELECT jsonb_build_object('id',a.id,'shopId',s.id,'shop',s.name,'address',s.address,'photo',s.image_url,
-                'petId',p.id,'pet',p.name,'scheduledAt',a.scheduled_at,'status',a.status,'notes',a.booking_notes,
+                'petId',p.id,'pet',p.name,
+                'petAvatarUrl',coalesce(nullif(btrim(p.photo_url),''),nullif(btrim(p.profile->>'avatarUrl'),'')),
+                'scheduledAt',a.scheduled_at,'status',a.status,'notes',a.booking_notes,
                 'customerId',a.user_id,'customer',coalesce(a.contact_name,u.full_name),'phone',a.contact_phone,
                 'totalPrice',CASE WHEN lines.items IS NULL THEN v.price WHEN lines.known=lines.count THEN lines.total END,
                 'priceKnown',CASE WHEN lines.items IS NULL THEN v.price IS NOT NULL ELSE lines.known=lines.count END,
@@ -181,7 +183,7 @@ public class ShopAppointmentController {
                 "Lịch hẹn mới",
                 summary,
                 summary,
-                Map.of("fromStatus", "", "toStatus", "PENDING"));
+                Map.of("fromStatus", "", "toStatus", "PENDING", "customerName", input.customer().strip()));
         return appointment(visitId);
     }
 

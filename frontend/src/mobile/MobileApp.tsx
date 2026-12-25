@@ -3,6 +3,7 @@ import AdminWorkspace from '../desktop/admin/AdminWorkspace'
 import { useEffect, useState } from 'react'
 import { refreshAuthSession, useAuthSession } from '../features/auth/authSession'
 import { NotificationProvider } from '../features/notifications/NotificationProvider'
+import ChatConversationsProvider from '../features/chat/ChatConversationsProvider'
 import NotificationToastHost from '../shared/ui/NotificationToastHost'
 import UserWarningGate from '../shared/ui/UserWarningGate'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useMatch, useParams } from 'react-router-dom'
@@ -110,7 +111,7 @@ function AppRoutes() {
     return <Navigate to={admin ? '/admin' : shopMode ? ownShopOverviewPath : '/home'} replace />
   }
 
-  return (
+  const routes = (
     <DesktopComposerContext.Provider value={showComposerModal}>
       <Routes location={composerBackground}>
         <Route path="/" element={desktop ? <LandingPage /> : <Login />} />
@@ -218,6 +219,16 @@ function AppRoutes() {
         </Routes>
       )}
     </DesktopComposerContext.Provider>
+  )
+
+  return (
+    <ChatConversationsProvider
+      account={admin ? undefined : session?.user.email}
+      userId={session?.user.id}
+      shopOwner={Boolean(owner && readPreference('shop-owner', false))}
+    >
+      {routes}
+    </ChatConversationsProvider>
   )
 }
 

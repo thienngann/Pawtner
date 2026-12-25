@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { ownShopOverviewPath } from '../../../features/profile/shop/shopProfileData'
 import { readPreference } from '../../../features/settings/accountPreferences'
 import { useOpenAppointmentCount } from '../../../features/booking/appointmentNavigation'
-import { useUnreadChatConversationCount } from '../../../features/chat/chatNavigation'
+import { useChatConversations } from '../../../features/chat/chatConversationsContext'
 
 export default function HomeNavigation({ onHome = false, onChat = false, onBooking = false, onMap = false, onProfile = false, onOverview = false }: {
   onHome?: boolean
@@ -15,14 +15,15 @@ export default function HomeNavigation({ onHome = false, onChat = false, onBooki
 }) {
   const shopOwner = readPreference('shop-owner', false)
   const appointmentCount = useOpenAppointmentCount(shopOwner)
-  const unreadChatCount = useUnreadChatConversationCount(shopOwner)
+  const { unreadFriends, unreadShops } = useChatConversations()
+  const unreadChatCount = unreadFriends + unreadShops
   const highlightHome = !onChat && !onBooking && !onMap && !onProfile && !onOverview
   return (
     <nav aria-label="Điều hướng chính" className="mobile-home-navigation grid h-12 shrink-0 grid-cols-5 items-center bg-white px-3 text-black/70">
       <Link to="/home" state={{ refreshVideoFeed: true }} aria-label="Trang chủ" aria-current={onHome ? 'page' : undefined} className={`grid h-full place-items-center ${highlightHome ? 'text-black' : ''}`}>
         <House size={24} fill={highlightHome ? 'currentColor' : 'none'} />
       </Link>
-      <Link to="/chat" aria-label={`Trò chuyện${unreadChatCount ? `, ${unreadChatCount} chưa đọc` : ''}`} aria-current={onChat ? 'page' : undefined} className="relative grid h-full place-items-center aria-[current=page]:text-black">
+      <Link to="/chat" aria-label={`Trò chuyện${unreadChatCount ? `, ${unreadChatCount} tin nhắn chưa đọc` : ''}`} aria-current={onChat ? 'page' : undefined} className="relative grid h-full place-items-center aria-[current=page]:text-black">
         <MessageCircle size={22} fill={onChat ? 'currentColor' : 'none'} />
         {unreadChatCount > 0 && <span aria-hidden="true" className="absolute right-1 top-0 grid h-4 min-w-4 place-items-center rounded-full bg-amber px-1 text-[10px] font-bold leading-none text-white">{unreadChatCount}</span>}
       </Link>

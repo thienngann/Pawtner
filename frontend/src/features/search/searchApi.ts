@@ -99,14 +99,6 @@ export async function searchShopsApi(q: string, signal?: AbortSignal) {
   return page.items
 }
 
-export function getShopSearchOptions(signal: AbortSignal) {
-  return fetchJson<{ shopTypes: string[]; species: string[] }>('/api/shops/search/options', signal)
-}
-
-export function findShops(params: URLSearchParams, signal: AbortSignal) {
-  return fetchJson<{ items: ShopSearchItem[]; hasMore: boolean }>(`/api/shops/search?${params}`, signal)
-}
-
 export function searchPostsApi(q: string, filters: Record<string, string>, signal?: AbortSignal) {
   const params = new URLSearchParams({
     q,

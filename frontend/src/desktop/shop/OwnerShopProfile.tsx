@@ -1,11 +1,11 @@
 import { OwnerServicePreview } from '../../mobile/shop/profile/OwnerServices'
-import { MapPin, ArrowLeft, Bookmark, Flag, Grid2X2, Heart, Menu, MessageCircle, Pencil, Settings, Star, Store, UserRoundCheck, UserRoundPlus } from 'lucide-react'
+import { MapPin, ArrowLeft, Bookmark, Grid2X2, Heart, Menu, MessageCircle, Pencil, Settings, Star, Store, UserRoundCheck, UserRoundPlus } from 'lucide-react'
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { getShopHours, ownShopInformationPath, ownShopManagementPath, ownShopProfilePath, ownShopReviewsPath, publicShopInformationPath, publicShopLocationPath, publicShopProfilePath, publicShopReviewsPath, publicShopServicesPath, readPublishedShop, readShopServices, shopPlace, shopWeekdays } from '../../features/profile/shop/shopProfileData'
 import { shopAccountId, shopProfile } from '../../features/profile/shop/shopProfileData'
 import { ownerIdentity, saveOwnedShopPhotos, shopPhotosFor, useOwnedShop } from '../../features/profile/shop/ownedShop'
-import { shopVideoGridItems, useShopProfileData } from '../../features/profile/shop/useShopProfileData'
+import { shopProfilePostErrors, shopProfileTabs, shopVideoGridItems, useShopProfileData, type ShopProfileTab } from '../../features/profile/shop/useShopProfileData'
 import type { OwnedShop } from '../../features/profile/shop/shopRegistration'
 import { shopSettingsPath } from '../../features/settings/accountPreferences'
 import type { MapPlace } from '../../features/places/mapPlaces'
@@ -33,7 +33,6 @@ import '../user/desktopProfile.css'
 export const ownShopPhotosPath = `${ownShopProfilePath}/photos`
 export const publicShopPhotosPath = `${publicShopProfilePath}/photos`
 type ProfileTab = 'videos' | 'about' | 'photos' | 'services' | 'reviews'
-const profileTabs = ['Bài đăng', 'Đã lưu', 'Đã thích'] as const
 const profileTabIcons = { 'Bài đăng': Grid2X2, 'Đã lưu': Bookmark, 'Đã thích': Heart }
 
 function ShopAbout({ visitor, profile }: { visitor: boolean; profile?: OwnedShop }) {
@@ -81,17 +80,17 @@ function ShopAbout({ visitor, profile }: { visitor: boolean; profile?: OwnedShop
 }
 
 function ShopProfilePosts({ data }: { data: ReturnType<typeof useShopProfileData> }) {
-  const [tab, setTab] = useState<(typeof profileTabs)[number]>('Bài đăng')
+  const [tab, setTab] = useState<ShopProfileTab>('Bài đăng')
   const [viewerIndex, setViewerIndex] = useState<number | null>(null)
-  const posts = tab === 'Đã lưu' ? data.saved : tab === 'Đã thích' ? data.liked : data.posts
+  const posts = data.lists[tab] ?? []
+  const postsError = data.lists[tab] === null ? shopProfilePostErrors[tab] : undefined
   return (
     <div>
-      <UnderlineTabs label="Nội dung hồ sơ" items={profileTabs} selected={tab} onChange={setTab}
+      <UnderlineTabs label="Nội dung hồ sơ" items={shopProfileTabs} selected={tab} onChange={setTab} counts={data.counts} showZeroCounts plainCounts
         icons={profileTabIcons} variant="profile" className="desktop-profile-tabs" />
-      {data.error && <p role="alert" className="px-4 pt-4 text-sm text-muted">{data.error}</p>}
-      {data.loading ? <p role="status" className="px-4 py-6 text-sm text-muted">Đang tải video…</p> : posts.length === 0 ? !data.error && (
-        <p role="status" className="px-4 py-6 text-sm text-muted">
-          {tab === 'Đã lưu' ? 'Chưa có video đã lưu.' : tab === 'Đã thích' ? 'Chưa có video đã thích.' : 'Cửa hàng chưa có video nào.'}
+      {data.loading ? <p role="status" className="px-4 py-6 text-sm text-muted">Đang tải video…</p> : posts.length === 0 ? (
+        <p role={postsError ? 'alert' : 'status'} className="px-4 py-6 text-sm text-muted">
+          {postsError ?? (tab === 'Đã lưu' ? 'Chưa có video đã lưu.' : tab === 'Đã thích' ? 'Chưa có video đã thích.' : 'Hiện chưa có bài đăng')}
         </p>
       ) : <VideoGrid desktop videos={shopVideoGridItems(posts)} onSelectVideo={setViewerIndex} />}
       {viewerIndex !== null && posts.length > 0 && <PostFeedViewer desktop initialIndex={viewerIndex} posts={posts}
@@ -103,17 +102,16 @@ function ShopProfilePosts({ data }: { data: ReturnType<typeof useShopProfileData
 function OwnProfile({ owned }: { owned: OwnedShop }) {
   const navigate = useNavigate()
   const profile = ownerIdentity(owned)
-  const data = useShopProfileData(owned.shop.id)
+  const data = useShopProfileData(owned.shop.id, true)
   return (
     <main className="desktop-profile-main" aria-label="Hồ sơ cửa hàng">
       <div className="desktop-profile-summary">
         <ProfileIdentity desktop profile={profile} subtitle={`@${owned.shop.username}`}
           friendCount={data.followerCount} statsLabel="Người theo dõi" views={data.views} likes={data.likes} />
         <div className="desktop-profile-actions">
-          <ProfileShortcut icon={MapPin} title="Địa điểm đã lưu" to="/profile/saved-places" />
+          <ProfileShortcut icon={MapPin} title="Địa điểm đã lưu" to="/profile/saved-places" state={{ fromShopProfile: true }} />
           <ProfileShortcut icon={Store} title="Thông tin cửa hàng" to={ownShopInformationPath} />
           <ProfileShortcut icon={Star} title="Đánh giá" to={ownShopReviewsPath} filled />
-          <ProfileShortcut icon={Flag} title="Lịch sử bị tố cáo" to={`${shopSettingsPath}/report-history`} />
           <Button size="icon" variant="outline" aria-label="Cài đặt tài khoản" onClick={() => navigate(shopSettingsPath)}>
             <Settings size={19} aria-hidden="true" />
           </Button>

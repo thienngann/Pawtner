@@ -117,19 +117,21 @@ function authHeaders(userEmail?: string): Record<string, string> {
 
 export async function fetchRemoteConversations(
   userEmail?: string,
-  options?: { scope?: 'ALL' | 'PERSONAL' | 'SHOP'; shopId?: string },
-): Promise<RemoteChatConversation[]> {
+  options?: { scope?: 'ALL' | 'PERSONAL' | 'SHOP'; shopId?: string; signal?: AbortSignal },
+): Promise<RemoteChatConversation[] | null> {
   try {
     const params = new URLSearchParams()
     if (options?.scope) params.set('scope', options.scope)
     if (options?.shopId) params.set('shopId', options.shopId)
     const query = params.toString()
-    const res = await fetch(`${CHAT_API_BASE}/api/chat/conversations${query ? `?${query}` : ''}`, { headers: authHeaders(userEmail) })
-    if (!res.ok) return []
+    const res = await fetch(`${CHAT_API_BASE}/api/chat/conversations${query ? `?${query}` : ''}`, {
+      headers: authHeaders(userEmail), signal: options?.signal, cache: 'no-store',
+    })
+    if (!res.ok) return null
     const data = await res.json()
-    return Array.isArray(data) ? (data as RemoteChatConversation[]) : []
+    return Array.isArray(data) ? (data as RemoteChatConversation[]) : null
   } catch {
-    return []
+    return null
   }
 }
 
@@ -197,6 +199,7 @@ export async function markRemoteConversationRead(conversationId: string, userEma
   try {
     await fetch(`${CHAT_API_BASE}/api/chat/read`, {
       method: 'POST',
+      signal: AbortSignal.timeout(15_000),
       headers: {
         'Content-Type': 'application/json',
         ...authHeaders(userEmail),
@@ -212,6 +215,7 @@ export async function markRemoteConversationUnread(conversationId: string, userE
   try {
     await fetch(`${CHAT_API_BASE}/api/chat/unread`, {
       method: 'POST',
+      signal: AbortSignal.timeout(15_000),
       headers: {
         'Content-Type': 'application/json',
         ...authHeaders(userEmail),
@@ -337,6 +341,13 @@ export async function readChatHistory(account: string, shopOwner = false): Promi
   }))
   const orderedMessages = (messages.result as SentChatMessage[]).sort((a, b) => Number(clockTime.test(b.sentAt)) - Number(clockTime.test(a.sentAt)))
   return { messages: orderedMessages, removals: removals.result, deletedConversations: deletedConversations.result }
+}
+
+export async function readDeletedChatConversationIds(account: string) {
+  const request = await chatTransaction('deletedConversations', 'readonly', (transaction) =>
+    transaction.objectStore('deletedConversations').index('account').getAll(account),
+  )
+  return (request.result as DeletedConversation[]).map(({ conversationId }) => conversationId)
 }
 
 export async function saveSentChatMessage(message: Omit<SentChatMessage, 'removedForEveryone'>): Promise<SentChatMessage> {

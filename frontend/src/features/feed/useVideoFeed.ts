@@ -8,6 +8,7 @@ type Page = {
   expiresAt: string
   items: Item[]
   nextCursor: string | null
+  replayCursor: string | null
   status: 'MORE' | 'NEW_EXHAUSTED' | 'EMPTY' | 'END'
 }
 type Entry = Omit<Item, 'post'> & { post: DesktopFeedItem }
@@ -173,6 +174,8 @@ export function useVideoFeed(suspendPreload: boolean) {
   const page = target?.page
   const entries = target?.enabled ? target.entries : []
   const index = Math.max(0, entries.findIndex(({ post }) => post.id === target?.activeId))
+  const remaining = entries.length - index - 1
+  const nextPageCursor = page?.nextCursor ?? page?.replayCursor
   const active = entries[index]
   const sessionId = page?.sessionId
   const namespace = sessionId ? '/sessions/' + sessionId + '/items' : ''
@@ -278,9 +281,9 @@ export function useVideoFeed(suspendPreload: boolean) {
     if (!target?.enabled || loadError || loading) return
     queueMicrotask(() => {
       if (!page) load(null)
-      else if (!target.expired && page.nextCursor && entries.length - index - 1 <= 3) load(page.nextCursor)
+      else if (!target.expired && nextPageCursor && remaining <= (page.nextCursor ? 3 : 0)) load(nextPageCursor)
     })
-  }, [target, target?.enabled, target?.expired, page, loadError, loading, index, entries.length, mount, load])
+  }, [target, target?.enabled, target?.expired, page, loadError, loading, nextPageCursor, remaining, load])
 
   useEffect(() => {
     if (!sessionId || !page || !target) return
@@ -410,14 +413,14 @@ export function useVideoFeed(suspendPreload: boolean) {
     canPlay,
     warmSource: canPlay && !suspendPreload && !target?.expired && warm.key === warmKey ? warm.src : '',
     status: page?.status,
-    atEnd: index >= entries.length - 1,
+    atEnd: remaining <= 0,
     loading: loading || (!page && !loadError && target?.enabled !== false),
     loadError,
     validationError,
     expired: Boolean(target?.expired),
     freshAvailable: Boolean(target?.freshAvailable),
     refresh: () => load(null, true),
-    loadNext: page?.nextCursor && !loadError && !target?.expired ? () => load(page.nextCursor) : undefined,
+    loadNext: nextPageCursor && !loadError && !target?.expired ? () => load(nextPageCursor) : undefined,
     retry: () => {
       if (validationError) setValidation(({ epoch }) => ({ epoch: epoch + 1, key: '' }))
       if (loadError && target?.enabled) load(pendingPage === 'open' ? null : pendingPage, Boolean(target.expired))
