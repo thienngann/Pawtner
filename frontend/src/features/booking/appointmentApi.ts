@@ -57,9 +57,15 @@ export type RemotePetProfile = {
 
 export const serverTime = (day: string, time: string) => `${day}T${time}:00+07:00`
 export const appointmentCode = (id: string) => id.length > 16 ? id.slice(-6).toUpperCase() : id
-export const getMyAppointments = (signal?: AbortSignal) => shopJson<ServerAppointment[]>(mine, { signal })
+export const getMyAppointments = (signal?: AbortSignal) => shopJson<ServerAppointment[]>(mine, { signal, cache: 'no-store' })
 export const getOwnerAppointments = (shopId: string, signal?: AbortSignal) =>
-  shopJson<ServerAppointment[]>(`${ownerShopPath(shopId)}/appointments`, { signal })
+  shopJson<ServerAppointment[]>(`${ownerShopPath(shopId)}/appointments`, { signal, cache: 'no-store' })
+export const getAppointment = (id: string, signal?: AbortSignal) =>
+  shopJson<ServerAppointment>(`/appointments/${encodeURIComponent(id)}`, { signal, cache: 'no-store' })
+export const getAppointmentSlots = (shopId: string, day: string, serviceIds: string[], signal?: AbortSignal) => {
+  const query = new URLSearchParams({ day, serviceIds: serviceIds.join(',') })
+  return shopJson<string[]>(`/shops/${encodeURIComponent(shopId)}/appointment-slots?${query}`, { signal, cache: 'no-store' })
+}
 export type BusySlot = { start: string; end: string }
 export const getBusySlots = (shopId: string, day: string, signal: AbortSignal) =>
   shopJson<BusySlot[]>(`/shops/${encodeURIComponent(shopId)}/busy-slots?from=${day}&to=${day}`, { signal })
@@ -141,7 +147,7 @@ export async function changeOwnerAppointment(record: ServerAppointment, action: 
       result ? jsonRequest('POST', result) : { method: 'POST' },
     )
     notifyAppointmentsChanged()
-    return { ...record, status: 'COMPLETED', ...(result ? { result } : {}) }
+    return getOwnerAppointmentDetail(record.shopId, record.id)
   }
   const data = action.type === 'move' ? { action: 'MOVE', scheduledAt: serverTime(action.slot.day, action.slot.time), reason: action.reason }
     : action.type === 'cancel' ? { ...action.details, action: 'CANCEL' } : { action: action.type.toUpperCase() }
@@ -154,5 +160,5 @@ export async function saveAppointmentResult(record: ServerAppointment, patch: Pa
   const result = buildCareResult(patch)
   await shopJson<void>(`/shop/appointments/${record.id}/result`, jsonRequest('PUT', result))
   notifyAppointmentsChanged()
-  return { ...record, result }
+  return getAppointment(record.id)
 }

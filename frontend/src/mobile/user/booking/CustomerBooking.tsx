@@ -2,7 +2,7 @@ import { appointmentCode, cancelMyAppointment, respondToMove, customerBookingIte
 import AppointmentPetAvatar from '../../../features/booking/AppointmentPetAvatar'
 import { initialsFromName } from '../../../features/profile/socialApi'
 import InitialAvatar from '../../../shared/ui/InitialAvatar'
-import { appointmentChangeEvent, bookingNotificationEvent, type BookingNotificationDetail } from '../../../features/booking/appointmentEvents'
+import { subscribeAppointmentRefresh, bookingNotificationEvent, type BookingNotificationDetail } from '../../../features/booking/appointmentEvents'
 import type { ServerAppointment } from '../../../features/booking/appointmentApi'
 import { errorMessage } from '../../../features/shops/shopManagementApi'
 import { getShop, shopBookingServices } from '../../../features/shops/shopApi'
@@ -29,12 +29,26 @@ import store from '../../../assets/booking/store.svg'
 import storeAlt from '../../../assets/booking/store-alt.svg'
 import message from '../../../assets/booking/message.svg'
 
-const tabs = ['Tất cả', 'Chờ xác nhận', 'Đã xác nhận', 'Đang thực hiện', 'Hoàn thành', 'Đã hủy', 'Đã hết hạn', 'Vắng mặt'] as const
+const tabs = [
+  'Tất cả',
+  'Chờ xác nhận',
+  'Đã xác nhận',
+  'Đã tiếp nhận',
+  'Đang thực hiện',
+  'Hoàn thành',
+  'Đã trả thú cưng',
+  'Đã hủy',
+  'Đã hết hạn',
+  'Vắng mặt',
+] as const
+
 const statusStyles: Record<Appointment['status'], string> = {
   'Chờ xác nhận': 'bg-auth-cream text-caramel',
   'Đã xác nhận': 'bg-blue-100 text-blue-800',
+  'Đã tiếp nhận': 'bg-sky-100 text-sky-800',
   'Đang thực hiện': 'bg-violet-100 text-violet-800',
   'Hoàn thành': 'bg-emerald-100 text-emerald-800',
+  'Đã trả thú cưng': 'bg-teal-100 text-teal-800',
   'Đã hủy': 'bg-rose-100 text-rose-700',
   'Không xác định': 'bg-neutral-100 text-neutral-600',
   'Đã hết hạn': 'bg-orange-100 text-orange-800',
@@ -53,7 +67,7 @@ function BookingCard({ appointment, review, canReview, proposal, onMove, onActio
   onViewDetail: () => void
 }) {
   const { id, service, status, photo, pet, shop, date } = appointment
-  const completed = status === 'Hoàn thành'
+  const completed = status === 'Hoàn thành' || status === 'Đã trả thú cưng'
   const canceled = status === 'Đã hủy'
   const closed = completed || canceled || status === 'Đã hết hạn' || status === 'Vắng mặt' || status === 'Không xác định'
   const pending = status === 'Chờ xác nhận'
@@ -124,7 +138,7 @@ function BookingCard({ appointment, review, canReview, proposal, onMove, onActio
         </aside>}
         <footer className="flex flex-wrap items-center justify-end gap-1.5 bg-post-cream/30 px-2.5 py-3.5 lg:gap-2 lg:px-6 lg:py-3 lg:[&>button]:min-h-10">
           <p className="min-w-[72px] flex-1 text-[10px] leading-tight text-ink lg:text-xs">
-            {review ? `Đã đánh giá ${review.rating}/5 sao` : completed ? 'Dịch vụ đã hoàn thành' : canceled ? 'Lịch hẹn đã hủy' : status === 'Đã hết hạn' ? 'Lịch hẹn đã hết hạn' : status === 'Vắng mặt' ? 'Lịch hẹn vắng mặt' : 'Cần hỗ trợ? Hãy nhắn với shop'}
+            {review ? `Đã đánh giá ${review.rating}/5 sao` : status === 'Đã trả thú cưng' ? 'Thú cưng đã được bàn giao' : completed ? 'Dịch vụ đã hoàn thành' : canceled ? 'Lịch hẹn đã hủy' : status === 'Đã hết hạn' ? 'Lịch hẹn đã hết hạn' : status === 'Vắng mặt' ? 'Lịch hẹn vắng mặt' : 'Cần hỗ trợ? Hãy nhắn với shop'}
           </p>
           {completed ? (
             <>
@@ -133,7 +147,7 @@ function BookingCard({ appointment, review, canReview, proposal, onMove, onActio
             </>
           ) : !closed && (
             <>
-              {!readOnly && status !== 'Đang thực hiện' && <Button size="compact" variant="outline" aria-haspopup="dialog" className="px-2.5" onClick={() => onAction('cancel')}>Hủy lịch hẹn</Button>}
+              {!readOnly && !['Đã tiếp nhận', 'Đang thực hiện'].includes(status) && <Button size="compact" variant="outline" aria-haspopup="dialog" className="px-2.5" onClick={() => onAction('cancel')}>Hủy lịch hẹn</Button>}
               <Button size="compact" className="gap-1.5 px-2.5" onClick={onMessage}>
                 <img src={message} alt="" width={18} height={18} className="lg:size-4" />
                 Nhắn với shop
@@ -208,8 +222,10 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
   const tabCounts = {
     'Chờ xác nhận': appointments.filter(({ status }) => status === 'Chờ xác nhận').length,
     'Đã xác nhận': appointments.filter(({ status }) => status === 'Đã xác nhận').length,
+    'Đã tiếp nhận': appointments.filter(({ status }) => status === 'Đã tiếp nhận').length,
     'Đang thực hiện': appointments.filter(({ status }) => status === 'Đang thực hiện').length,
     'Hoàn thành': appointments.filter(({ status }) => status === 'Hoàn thành').length,
+    'Đã trả thú cưng': appointments.filter(({ status }) => status === 'Đã trả thú cưng').length,
     'Đã hết hạn': appointments.filter(({ status }) => status === 'Đã hết hạn').length,
     'Vắng mặt': appointments.filter(({ status }) => status === 'Vắng mặt').length,
   }
@@ -222,25 +238,29 @@ export default function CustomerBooking({ requestedId }: { requestedId: string |
   const rebookServices = shop?.id === rebookShopId ? shopBookingServices(shop).filter(({ duration }) => duration) : []
   const rebookIds = record?.services.flatMap(({ id }) => rebookServices.some((service) => service.id === id) ? [id] : [])
 
-
   useEffect(() => {
     const refresh = () => retry((current) => current + 1)
     const onBookingNotice = (event: Event) => {
       const detail = (event as CustomEvent<BookingNotificationDetail>).detail
       if (detail?.body && detail.eventType !== 'CONFIRMED') setNotice(detail.body)
     }
-    window.addEventListener(appointmentChangeEvent, refresh)
+    const unsubscribe = subscribeAppointmentRefresh(refresh)
     window.addEventListener(bookingNotificationEvent, onBookingNotice)
     return () => {
-      window.removeEventListener(appointmentChangeEvent, refresh)
+      unsubscribe()
       window.removeEventListener(bookingNotificationEvent, onBookingNotice)
     }
   }, [])
 
   useEffect(() => {
     const request = new AbortController()
-    getMyAppointments(request.signal).then(setRecords).catch((issue: unknown) => {
-      if (!request.signal.aborted) setError(errorMessage(issue))
+    getMyAppointments(request.signal).then((items) => {
+      if (!request.signal.aborted) {
+        setRecords(items)
+        setError('')
+      }
+    }).catch((issue: unknown) => {
+      if (!request.signal.aborted) { setRecords(undefined); setError(errorMessage(issue)) }
     })
     return () => request.abort()
   }, [attempt])

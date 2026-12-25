@@ -75,6 +75,7 @@ export type RemoteChatConversation = {
 }
 
 const imageTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif']
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const legacyShopChatKey = 'shop-customer-chat'
 const clockTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/
 const chatTime = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' })
@@ -122,7 +123,8 @@ export async function fetchRemoteConversations(
   try {
     const params = new URLSearchParams()
     if (options?.scope) params.set('scope', options.scope)
-    if (options?.shopId) params.set('shopId', options.shopId)
+    const cleanShopId = options?.shopId?.trim()
+    if (cleanShopId && uuidPattern.test(cleanShopId)) params.set('shopId', cleanShopId)
     const query = params.toString()
     const res = await fetch(`${CHAT_API_BASE}/api/chat/conversations${query ? `?${query}` : ''}`, {
       headers: authHeaders(userEmail), signal: options?.signal, cache: 'no-store',

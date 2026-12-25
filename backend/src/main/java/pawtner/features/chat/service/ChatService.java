@@ -16,7 +16,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import pawtner.common.ApiException;
 import pawtner.features.chat.model.ChatMessageItem;
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @Service
@@ -126,13 +125,15 @@ public class ChatService {
     @Transactional(readOnly = true)
     public List<ConversationSummary> listConversations(UUID currentUser, String scope, UUID shopId) {
         String normalizedScope = scope == null ? "ALL" : scope.strip().toUpperCase(Locale.ROOT);
+        boolean filterByShop = "SHOP".equals(normalizedScope) && shopId != null;
         String scopeClause = switch (normalizedScope) {
             case "PERSONAL" -> "(c.kind = 'SHOP_CUSTOMER' AND c.customer_id = :user) OR (c.kind = 'DIRECT' AND (c.participant_a = :user OR c.participant_b = :user))";
-            case "SHOP" -> "c.kind = 'SHOP_CUSTOMER' AND s.owner_id = :user";
+            case "SHOP" -> filterByShop
+                ? "c.kind = 'SHOP_CUSTOMER' AND s.owner_id = :user AND c.shop_id = :shopId"
+                : "c.kind = 'SHOP_CUSTOMER' AND s.owner_id = :user";
             default -> "(c.kind = 'SHOP_CUSTOMER' AND (c.customer_id = :user OR s.owner_id = :user)) OR (c.kind = 'DIRECT' AND (c.participant_a = :user OR c.participant_b = :user))";
         };
-        boolean filterShop = "SHOP".equals(normalizedScope) && shopId != null;
-        var query = db.sql("""
+        String sql = """
                 SELECT c.id, c.kind, c.shop_id, s.name AS shop_name, s.image_url AS shop_avatar_url, s.owner_id AS shop_owner_id,
                        c.customer_id, cu.full_name AS customer_name, cu.avatar_url AS customer_avatar_url,
                        c.participant_a, pa.full_name AS participant_a_name, pa.avatar_url AS participant_a_avatar_url,
@@ -175,11 +176,14 @@ public class ChatService {
                     ORDER BY sent_at DESC, id DESC
                     LIMIT 1
                 ) lm ON true
-                WHERE %s%s
+                WHERE """ + " " + scopeClause + " " + """
                 ORDER BY coalesce(lm.sent_at, c.updated_at, c.created_at) DESC, c.id
-                """.formatted(scopeClause, filterShop ? " AND c.shop_id = :shopId" : "")).param("user", currentUser);
-        if (filterShop) query = query.param("shopId", shopId);
-        List<ConversationRow> rows = query.query(ConversationRow.class).list();
+                """;
+        JdbcClient.StatementSpec spec = db.sql(sql).param("user", currentUser);
+        if (filterByShop) {
+            spec = spec.param("shopId", shopId);
+        }
+        List<ConversationRow> rows = spec.query(ConversationRow.class).list();
 
         return rows.stream().map(row -> {
             ChatMessageItem last = null;
@@ -227,24 +231,25 @@ public class ChatService {
                        m.appointment_id,
                        CASE WHEN m.appointment_id IS NULL THEN m.metadata::text
                             ELSE (
-                                COALESCE((
-                                    SELECT jsonb_strip_nulls(jsonb_build_object(
+                                (COALESCE(m.metadata, '{}'::jsonb) - 'scheduledLabel' - 'scheduledAt' - 'status' - 'petId' - 'petName' - 'petAvatarUrl' - 'serviceSummary') || COALESCE((
+                                    SELECT jsonb_build_object(
                                         'appointmentId', a.id::text,
                                         'petId', p.id::text,
                                         'petName', p.name,
                                         'petAvatarUrl', p.profile->>'avatarUrl',
                                         'scheduledAt', a.scheduled_at,
                                         'status', a.status,
-                                        'serviceSummary', (
+                                        'serviceSummary', COALESCE((
                                             SELECT string_agg(aps.name, ' · ' ORDER BY aps.position)
                                             FROM appointment_services aps
                                             WHERE aps.appointment_id = a.id
-                                        )
-                                    ))
+                                        ), v.name)
+                                    )
                                     FROM appointments a
                                     JOIN pets p ON p.id = a.pet_id
+                                    JOIN services v ON v.id = a.service_id
                                     WHERE a.id = m.appointment_id
-                                ), '{}'::jsonb) || COALESCE(m.metadata, '{}'::jsonb)
+                                ), '{}'::jsonb)
                             )::text
                        END AS metadata,
                        m.text, m.sent_at, m.removed_for_everyone

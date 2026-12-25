@@ -5,10 +5,10 @@ import type { ReactNode } from 'react'
 import DialogHeader from '../../shared/ui/DialogHeader'
 import FormSelect from '../../shared/forms/FormSelect'
 import type { ShopAppointment } from '../../features/booking/shopBookingData'
-import { addDays, appointmentDuration, availableSlots, currentDay, displayDay, formatSlot, hasFinalRecord, isHealthAppointment, weekday } from '../../features/booking/shopBookingWorkflow'
+import { addDays, appointmentDuration, availableSlots as calculateSlots, currentDay, displayDay, formatSlot, hasFinalRecord, isHealthAppointment, weekday } from '../../features/booking/shopBookingWorkflow'
 import type { AppointmentAction, Slot } from '../../features/booking/shopBookingWorkflow'
 
-export type BookingMode = 'confirm' | 'start' | 'finish' | 'cancel' | 'move'
+export type BookingMode = 'confirm' | 'receive' | 'start' | 'finish' | 'complete_return' | 'cancel' | 'move'
 
 export function BookingDialog({ title, children, close, variant }: { title: string; children: ReactNode; close: () => void; variant?: 'wide' | 'drawer' }) {
   const panel = useRef<HTMLDialogElement>(null)
@@ -28,8 +28,13 @@ export function BookingDialog({ title, children, close, variant }: { title: stri
 }
 
 const labels = {
-  confirm: 'Xác nhận lịch hẹn', start: 'Bắt đầu dịch vụ', finish: 'Hoàn tất dịch vụ',
-  cancel: 'Hủy lịch hẹn', move: 'Chọn lịch trống',
+  confirm: 'Xác nhận lịch hẹn',
+  receive: 'Tiếp nhận thú cưng',
+  start: 'Bắt đầu dịch vụ',
+  finish: 'Hoàn tất dịch vụ',
+  complete_return: 'Đã trả thú cưng',
+  cancel: 'Hủy lịch hẹn',
+  move: 'Chọn lịch trống',
 }
 
 export function AppointmentSummary({ item }: { item: ShopAppointment }) {
@@ -43,6 +48,10 @@ function relativeMonth(day: string, offset: number) {
   const date = dateOf(`${day.slice(0, 7)}-01`)
   date.setUTCMonth(date.getUTCMonth() + offset)
   return date.toISOString().slice(0, 10)
+}
+
+function availableSlots(day: string, item: ShopAppointment, items: ShopAppointment[], weeklyHours?: DayHours[]) {
+  return weeklyHours?.length && item.duration ? calculateSlots(day, item, items, weeklyHours) : []
 }
 
 function FreeSlotPicker({ item, items, close, apply, error, busy, weeklyHours }: { item: ShopAppointment; items: ShopAppointment[]; close: () => void; apply: (action: AppointmentAction) => void; error: string; busy: boolean; weeklyHours?: DayHours[] }) {
@@ -144,7 +153,7 @@ export function AppointmentDialog({ mode, item, items, close, apply, error, edit
           return { value: label, label }
         })]} />}
       </> : mode === 'finish' ? <section className="owner-card owner-stack"><h2>Kiểm tra hồ sơ trước khi hoàn tất</h2><p>{canFinish ? 'Hồ sơ đã có kết quả và sẵn sàng hoàn tất.' : 'Cần lưu kết quả chăm sóc hoặc khám trước khi hoàn tất.'}</p>{!canFinish && <button type="button" className="owner-button" onClick={editRecord}>Cập nhật hồ sơ</button>}</section> :
-        <p>{mode === 'confirm' ? 'Xác nhận yêu cầu và đưa lịch hẹn vào danh sách đã xác nhận.' : 'Chuyển lịch hẹn sang đang thực hiện để có thể cập nhật hồ sơ.'}</p>}
+        <p>{mode === 'confirm' ? 'Xác nhận yêu cầu và đưa lịch hẹn vào danh sách đã xác nhận.' : mode === 'receive' ? 'Ghi nhận cửa hàng đã tiếp nhận thú cưng trước khi bắt đầu dịch vụ.' : mode === 'complete_return' ? 'Xác nhận đã bàn giao thú cưng lại cho khách hàng sau khi hoàn tất.' : 'Chuyển lịch hẹn sang đang thực hiện để có thể cập nhật hồ sơ.'}</p>}
       {error && <p role="alert" className="owner-error">{error}</p>}
       <div className="owner-actions justify-end"><button type="button" className="owner-button" onClick={close}>Quay lại</button><button type="submit" className={mode === 'cancel' ? 'owner-button owner-button-danger' : 'owner-button owner-button-primary'} disabled={busy || (mode === 'finish' && !canFinish)}>{mode === 'cancel' ? `Xác nhận ${rejecting ? 'từ chối' : 'hủy'}` : title}</button></div>
     </form>

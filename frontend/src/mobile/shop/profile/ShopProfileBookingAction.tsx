@@ -32,6 +32,8 @@ export default function ShopProfileBookingAction({ apiShop, place, desktop = fal
     </Link>
   )
 
+  if (!/^[0-9a-f-]{36}$/i.test(place.id)) return bookingButton({ children: 'Chưa hỗ trợ đặt lịch', disabled: true, title: 'Cửa hàng chưa có dữ liệu đặt lịch trên hệ thống.' })
+
   return (
     <>
       {bookingButton({ children: 'Đặt lịch', 'aria-haspopup': 'dialog', onClick: () => setBookingOpen(true) })}

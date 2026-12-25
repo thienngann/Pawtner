@@ -7,14 +7,12 @@ import type { FormEvent } from 'react'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useMatch, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
-  addScheduledAppointment,
-  readCustomerAppointments,
   updateScheduledAppointment,
 } from '../../../features/booking/scheduledAppointments'
-import { readShopAppointments, updateShopAppointment } from '../../../features/booking/shopBookingStore'
+import { updateShopAppointment } from '../../../features/booking/shopBookingStore'
 import { shopCustomerConversationId } from '../../../features/booking/shopBookingChat'
-import { dateParts, formatMoney, getShopBookingActions, isoDate } from '../../../features/booking/shopBookingLogic'
-import { petAge, readPets } from '../../../features/pets/petProfileStore'
+import { getShopBookingActions } from '../../../features/booking/shopBookingLogic'
+import { petAge } from '../../../features/pets/petProfileStore'
 import type { PetProfile } from '../../../features/pets/petProfileStore'
 import { AuthLayout } from '../layout/AuthLayout'
 import HomeNavigation from '../layout/HomeNavigation'
@@ -144,10 +142,8 @@ const reportReasons = [
   'Vấn đề liên quan đến đặt lịch / giao dịch',
 ]
 
-const defaultBookingSlots = ['08:00', '09:00', '10:00', '11:00', '13:30', '14:00', '15:00', '16:00', '17:00', '18:00']
-const fallbackShopServices = ['Tắm vệ sinh', 'Cắt tỉa lông', 'Khám sức khỏe tổng quát']
-
 const dialogBaseClass = 'm-auto w-[calc(100%-32px)] max-w-[400px] overflow-x-hidden rounded-hero bg-white p-0 text-ink shadow-2xl backdrop:bg-black/40'
+const defaultBookingSlots = ['08:00', '09:00', '10:00', '11:00', '13:30', '14:00', '15:00', '16:00', '17:00', '18:00']
 const backClass = 'grid size-9 shrink-0 place-items-center rounded-pill focus-visible:outline-amber'
 const viewportClass = 'flex min-h-0 flex-1 flex-col'
 const recalledMessageText = 'Tin nhắn đã được thu hồi'
@@ -161,8 +157,7 @@ const systemSlotFormatter = new Intl.DateTimeFormat('vi-VN', {
   hourCycle: 'h23',
 })
 
-function formatSystemAppointmentSlot(raw?: unknown, fallbackLabel?: unknown): string {
-  if (typeof fallbackLabel === 'string' && fallbackLabel.trim()) return fallbackLabel.trim()
+function formatSystemAppointmentSlot(raw?: unknown): string {
   if (typeof raw !== 'string' || !raw.trim()) return ''
   const parsed = new Date(raw)
   if (Number.isNaN(parsed.getTime())) return raw.trim()
@@ -190,10 +185,12 @@ const systemEventTitles: Record<string, string> = {
 
 const appointmentStatusPriority: Record<string, number> = {
   'Đang thực hiện': 0,
-  'Đã xác nhận': 1,
-  'Chờ xác nhận': 2,
-  'Hoàn thành': 3,
-  'Đã hủy': 4,
+  'Đã tiếp nhận': 1,
+  'Đã xác nhận': 2,
+  'Chờ xác nhận': 3,
+  'Hoàn thành': 4,
+  'Đã trả thú cưng': 5,
+  'Đã hủy': 6,
 }
 
 function sortAppointmentsByPriority(list: ChatAppointmentInfo[]): ChatAppointmentInfo[] {
@@ -234,6 +231,21 @@ function peerProfilePath(conversation: Pick<Conversation, 'id' | 'name' | 'isSho
 function peerProfileState(conversation: Pick<Conversation, 'id' | 'name' | 'isShop'>) {
   return conversation.isShop ? undefined : { customerName: conversation.name, conversationId: conversation.id }
 }
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function resolveShopConversationId(
+  item: { id: string; customer: string; phone?: string; conversationId?: string; shopId?: string | null; customerId?: string | null },
+  fallbackShopId?: string,
+) {
+  const existing = item.conversationId?.trim()
+  if (existing) return existing
+  const shopId = item.shopId?.trim() || fallbackShopId?.trim()
+  const customerId = item.customerId?.trim()
+  if (shopId && customerId && uuidPattern.test(shopId) && uuidPattern.test(customerId)) {
+    return `shop:${shopId}:${customerId}`
+  }
+  return shopCustomerConversationId(item)
+}
 
 function mapRemoteChatMessage(m: RemoteChatMessage, account: string, sessionUserId?: string): Message {
   const isSystem = m.messageType === 'SYSTEM'
@@ -252,14 +264,6 @@ function mapRemoteChatMessage(m: RemoteChatMessage, account: string, sessionUser
     appointmentId: m.appointmentId ?? null,
     metadata: m.metadata ?? null,
   }
-}
-
-function shopServicesForId(shopId: string): string[] {
-  const place = places.find((p) => p.id === shopId)
-  if (place?.services?.length) {
-    return place.services.map((s) => s.name)
-  }
-  return fallbackShopServices
 }
 
 function ChatAvatar({ initials, image, size = 'default' }: { initials: string; image?: string; size?: AvatarSize }) {
@@ -580,132 +584,17 @@ function ShopPetInfoDialog({ shopName, pets, serverPets, bookingBusy = false, on
   )
 }
 
-function QuickShopBookingDialog({ shopId, shopName, initialPet, onClose, onBooked }: {
-  shopId: string
-  shopName: string
-  initialPet?: string
-  onClose: () => void
-  onBooked: (summaryText: string) => void
-}) {
-  const dialogRef = useRef<HTMLDialogElement>(null)
-  const titleId = useId()
-  const pets = readPets()
-  const petOptions = pets.length > 0
-    ? pets.map((p) => `${p.name} • ${p.breed || p.species}`)
-    : ['Việt Việt • Corgi', 'Miu']
-  const shopServices = shopServicesForId(shopId)
-
-  const [selectedPet, setSelectedPet] = useState(initialPet || petOptions[0])
-  const [service, setService] = useState(shopServices[0])
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10))
-  const [slot, setSlot] = useState(defaultBookingSlots[2])
-  const [notes, setNotes] = useState('')
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-    const modal = dialogRef.current
-    modal?.showModal()
-    return () => modal?.close()
-  }, [])
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!date || !slot) {
-      setError('Vui lòng chọn ngày và khung giờ hẹn.')
-      return
-    }
-    const formattedDate = date.split('-').reverse().join('/')
-    addScheduledAppointment({
-      id: `PWT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
-      customer: 'Khách hàng',
-      phone: '',
-      notes: notes.trim(),
-      shopId,
-      shop: shopName,
-      photo: '',
-      pet: selectedPet,
-      service,
-      date: `${slot} • ${formattedDate}`,
-      status: 'Chờ xác nhận',
-    })
-    onBooked(`Đã đặt lịch ${service} cho ${selectedPet} lúc ${slot} (${formattedDate}) tại ${shopName}.`)
-    onClose()
-  }
-
-  return (
-    <dialog ref={dialogRef} aria-labelledby={titleId} onCancel={(e) => { e.preventDefault(); onClose() }} className={dialogBaseClass}>
-      <form onSubmit={submit} className="grid gap-3.5 p-5">
-        <div className="flex items-center justify-between gap-2">
-          <h2 id={titleId} className="truncate text-base font-bold text-cocoa">Đặt lịch · {shopName}</h2>
-          <button type="button" onClick={onClose} aria-label="Đóng" className="grid size-8 shrink-0 place-items-center rounded-full hover:bg-search-surface">
-            <X size={18} />
-          </button>
-        </div>
-
-        <label className="grid gap-1 text-xs font-bold">
-          Thú cưng
-          <select value={selectedPet} onChange={(e) => setSelectedPet(e.target.value)} className="h-10 w-full rounded-field border border-auth-line px-3 text-sm font-medium">
-            {petOptions.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
-          </select>
-        </label>
-
-        <label className="grid gap-1 text-xs font-bold">
-          Dịch vụ của {shopName}
-          <select value={service} onChange={(e) => setService(e.target.value)} className="h-10 w-full rounded-field border border-auth-line px-3 text-sm font-medium">
-            {shopServices.map((srv) => <option key={srv} value={srv}>{srv}</option>)}
-          </select>
-        </label>
-
-        <div className="grid gap-2.5 sm:grid-cols-2">
-          <label className="grid gap-1 text-xs font-bold">
-            Ngày hẹn
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required className="h-10 w-full rounded-field border border-auth-line px-2.5 text-sm font-medium" />
-          </label>
-          <label className="grid gap-1 text-xs font-bold">
-            Khung giờ có sẵn
-            <select value={slot} onChange={(e) => setSlot(e.target.value)} className="h-10 w-full rounded-field border border-auth-line px-2.5 text-sm font-medium">
-              {defaultBookingSlots.map((s) => <option key={s} value={s}>{s}</option>)}
-            </select>
-          </label>
-        </div>
-
-        <label className="grid gap-1 text-xs font-bold">
-          Ghi chú thêm
-          <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Dặn dò cửa hàng..." className="h-10 w-full rounded-field border border-auth-line px-3 text-sm font-medium" />
-        </label>
-
-        {error && <p role="alert" className="text-xs font-semibold text-booking-danger">{error}</p>}
-
-        <div className="grid grid-cols-2 gap-2.5 pt-1">
-          <Button type="button" size="social" variant="cancel" onClick={onClose}>Hủy</Button>
-          <Button type="submit" size="social" disabled={!selectedPet || !service || !date || !slot} className="w-full disabled:cursor-not-allowed disabled:opacity-45">Xác nhận</Button>
-        </div>
-
-        <div className="flex justify-center border-t border-auth-line pt-2.5">
-          <Link
-            to={`/booking?shop=${encodeURIComponent(shopId)}`}
-            onClick={onClose}
-            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-bold text-cocoa hover:underline"
-          >
-            <span>Mở trang đặt lịch đầy đủ</span>
-            <ExternalLink size={13} className="shrink-0" />
-          </Link>
-        </div>
-      </form>
-    </dialog>
-  )
-}
-
-function AppointmentDetailModal({ appointment, shopOwner, onClose, onOpenReschedule, onOpenEdit, onConfirmStatus }: {
+function AppointmentDetailModal({ appointment, shopOwner, onClose, onOpenEdit, onConfirmStatus }: {
   appointment: ChatAppointmentInfo
   shopOwner: boolean
   onClose: () => void
-  onOpenReschedule: () => void
   onOpenEdit: () => void
   onConfirmStatus: () => void
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
+  const [saving, setSaving] = useState(false)
+  const [statusError, setStatusError] = useState('')
 
   useEffect(() => {
     const modal = dialogRef.current
@@ -740,21 +629,22 @@ function AppointmentDetailModal({ appointment, shopOwner, onClose, onOpenResched
               <Edit3 size={15} className="shrink-0" />
               <span>Cập nhật lịch hẹn</span>
             </button>
-            {appointment.status === 'Chờ xác nhận' && (
+            {(appointment.status === 'Chờ xác nhận' || appointment.status === 'Đã xác nhận') && (
               <button
                 type="button"
-                onClick={() => { onConfirmStatus(); onClose() }}
+                disabled={saving}
+                onClick={() => { setSaving(true); setStatusError(''); try { onConfirmStatus(); onClose() } catch (issue) { setStatusError(issue instanceof Error ? issue.message : 'Không thể xác nhận lịch hẹn.') } finally { setSaving(false) } }}
                 className="flex h-10 items-center justify-center gap-1.5 rounded-field bg-amber text-xs font-bold text-white"
               >
                 <CheckCircle2 size={15} className="shrink-0" />
-                <span>Xác nhận lịch hẹn ngay</span>
+                <span>{appointment.status === 'Chờ xác nhận' ? 'Xác nhận lịch hẹn ngay' : 'Đánh dấu đã tiếp nhận'}</span>
               </button>
             )}
           </div>
         ) : (
           <button
             type="button"
-            onClick={() => { onClose(); onOpenReschedule() }}
+            disabled title="Khách hàng chưa thể trực tiếp đổi giờ hẹn"
             className="flex h-10 items-center justify-center gap-1.5 rounded-field border border-auth-line bg-white text-xs font-bold text-cocoa hover:bg-auth-cream"
           >
             <CalendarClock size={15} className="shrink-0" />
@@ -762,7 +652,8 @@ function AppointmentDetailModal({ appointment, shopOwner, onClose, onOpenResched
           </button>
         )}
 
-        {shopOwner && <Button type="button" size="social" variant="cancel" onClick={onClose}>Đóng</Button>}
+        {statusError && <p role="alert" className="text-booking-danger">{statusError}</p>}
+        <Button type="button" size="social" variant="cancel" onClick={onClose}>Đóng</Button>
 
         <div className="flex justify-center border-t border-auth-line pt-2.5">
           <Link
@@ -803,9 +694,9 @@ function ShopBookingActionModal({ shopOwner, appointment, ownerRecord, onClose, 
     && (reschedule ? Boolean(date && slot && (!ownerRecord || reason.trim())) : Boolean(note))
 
   useEffect(() => {
-    const modal = dialogRef.current
-    modal?.showModal()
-    return () => modal?.close()
+    const dialog = dialogRef.current
+    dialog?.showModal()
+    return () => dialog?.close()
   }, [])
 
   function close() {
@@ -1344,7 +1235,7 @@ function ChatThread({
               const petName = typeof meta?.petName === 'string' && meta.petName.trim() ? meta.petName.trim() : ''
               const petAvatarUrl = typeof meta?.petAvatarUrl === 'string' && meta.petAvatarUrl.trim() ? meta.petAvatarUrl.trim() : ''
               const serviceSummary = typeof meta?.serviceSummary === 'string' && meta.serviceSummary.trim() ? meta.serviceSummary.trim() : ''
-              const slotText = formatSystemAppointmentSlot(meta?.scheduledAt, meta?.scheduledLabel)
+              const slotText = formatSystemAppointmentSlot(meta?.scheduledAt)
               const cleanText = compactAppointmentText(text)
               const hasStructuredDetails = Boolean(code || petName || slotText || serviceSummary)
               return (
@@ -1691,9 +1582,9 @@ export default function Chat() {
       return []
     }
   })
-  const [appointmentOverrides, setAppointmentOverrides] = useState<Record<string, Partial<ChatAppointmentInfo>>>({})
   const [selectedAppointmentByConv, setSelectedAppointmentByConv] = useState<Record<string, string>>({})
   const [statusTarget, setStatusTarget] = useState<{ conversationId: string; appointmentId: string; action: ChatAppointmentStatusAction }>()
+  const [appointmentOverrides, setAppointmentOverrides] = useState<Record<string, Partial<ChatAppointmentInfo>>>({})
   const [quotedAppointment, setQuotedAppointment] = useState<{ conversationId: string; appointment: ChatAppointmentInfo }>()
   const [composerFocusSeq, setComposerFocusSeq] = useState(0)
   const [quickBookPet, setQuickBookPet] = useState<string>()
@@ -1760,6 +1651,7 @@ export default function Chat() {
       ? activeShopPeerId ? `owner:${sessionUserId}:${activeShopPeerId}` : ''
       : customerConversationId ? `customer:${sessionUserId}:${customerConversationId}` : ''
   const [serverAppointments, setServerAppointments] = useState<{ key: string; list: ServerAppointment[] }>({ key: '', list: [] })
+  const [appointmentError, setAppointmentError] = useState('')
   const activeServerAppointments = appointmentsLoadKey && serverAppointments.key === appointmentsLoadKey
     ? serverAppointments.list
     : []
@@ -1775,10 +1667,14 @@ export default function Chat() {
         ? getOwnerAppointments(activeShopPeerId, nextController.signal)
         : getMyAppointments(nextController.signal)
       request.then((list) => {
-        if (!nextController.signal.aborted) setServerAppointments({ key: appointmentsLoadKey, list })
-      }).catch(() => {
+        if (!nextController.signal.aborted) {
+          setServerAppointments({ key: appointmentsLoadKey, list })
+          setAppointmentError('')
+        }
+      }).catch((issue: unknown) => {
         if (!nextController.signal.aborted) {
           setServerAppointments((current) => current.key === appointmentsLoadKey ? current : { key: appointmentsLoadKey, list: [] })
+          setAppointmentError(issue instanceof Error ? issue.message : 'Không thể tải lịch hẹn.')
         }
       })
     }
@@ -1795,18 +1691,7 @@ export default function Chat() {
     }
   }, [activeShopPeerId, appointmentsLoadKey])
 
-  const ownerAppointments = shopOwner ? readShopAppointments().sort((a, b) => {
-    const key = (item: typeof a) => `${isoDate(dateParts(item).date)} ${dateParts(item).time}`
-    return key(b).localeCompare(key(a))
-  }) : []
   const ownerConversations = new Map<string, Conversation>()
-  for (const item of ownerAppointments) {
-    const id = shopCustomerConversationId(item)
-    if (!ownerConversations.has(id)) ownerConversations.set(id, {
-      id, name: item.customer, initials: item.customer.trim().split(/\s+/).map(part => part[0]).slice(-2).join('').toUpperCase(),
-      time: '', unread: 0, messages: [], showWhenActive: true,
-    })
-  }
   if (shopOwner) {
     for (const rc of remoteConversations) {
       if (rc.kind !== 'SHOP_CUSTOMER' || (sessionUserId && rc.customerId === sessionUserId)) continue
@@ -1922,8 +1807,8 @@ export default function Chat() {
       const preview = remote.lastMessage ? [mapRemoteChatMessage(remote.lastMessage, account, sessionUserId)] : []
       shopConversationsMap.set(shopId, {
         id: shopId, name, initials: initialsFromName(name), avatar: remote.peerAvatarUrl ?? undefined, profilePath: shopProfilePath(shopId),
-        time: remote.lastMessage?.sentAt ? formatChatMessageTime(remote.lastMessage.sentAt) : '',
-        unread: remote.unreadCount, messages: preview, isShop: true, showWhenActive: true,
+        time: remote?.lastMessage?.sentAt ? formatChatMessageTime(remote.lastMessage.sentAt) : '',
+        unread: remote?.unreadCount ?? 0, messages: preview, isShop: true, showWhenActive: true,
       })
     }
   }
@@ -2042,38 +1927,23 @@ export default function Chat() {
         .filter((record) => record.customerId === activeCustomerPeerId)
         .map((record) => {
           const item = ownerBookingItem(record)
+          const matchedMsgAvatar = conversation?.messages.find(
+            (m) => m.appointmentId === record.id && typeof m.metadata?.petAvatarUrl === 'string',
+          )?.metadata?.petAvatarUrl
           return {
             ...item,
             reference: shortAppointmentCode(record.id),
+            petAvatarUrl: item.petAvatarUrl || (typeof matchedMsgAvatar === 'string' && matchedMsgAvatar ? matchedMsgAvatar : petAvatarById.get(record.petId)),
             price: formatServicePrice(record.priceKnown ? record.totalPrice : null),
           }
         })
     : []
 
-  const shopAppointments = !shopOwner && conversation?.isShop
-    ? readCustomerAppointments().filter(({ shopId }) => shopId === conversation.id)
-    : []
-  const localCustomerBookings: ChatAppointmentInfo[] = shopAppointments.map((item) => ({
-    ...item,
-    reference: shortAppointmentCode(item.id),
-    price: item.servicePrice === undefined ? undefined : formatServicePrice(item.servicePrice),
-  }))
-
-  const ownerBookings = ownerAppointments
-    .filter((item) => shopCustomerConversationId(item) === activeId)
-    .map((item): ChatAppointmentInfo => ({
-      ...item,
-      reference: item.reference ?? shortAppointmentCode(item.id),
-      price: item.price === undefined
-        ? undefined
-        : desktop ? formatServicePrice(item.price) : formatMoney(item.price),
-    }))
-
   const rawAppointments: ChatAppointmentInfo[] = shopOwner
-    ? (serverOwnerBookings.length > 0 ? serverOwnerBookings : ownerBookings)
+    ? serverOwnerBookings
     : (serverCustomerBookings.length > 0
         ? serverCustomerBookings
-        : conversation?.appointment ? [conversation.appointment] : localCustomerBookings)
+        : conversation?.appointment ? [conversation.appointment] : [])
 
   const appointmentsMap = new Map<string, ChatAppointmentInfo>()
   for (const item of rawAppointments) {
@@ -2149,6 +2019,8 @@ export default function Chat() {
       }))
     }
   }
+  // Giữ helper để tránh cảnh báo unused nếu cần mở rộng
+  void resolveShopConversationId
 
   function selectAppointment(appointmentId: string) {
     if (!activeId) return
@@ -2180,7 +2052,8 @@ export default function Chat() {
   }
 
   async function send(text: string, attachments: LocalChatAttachment[], linkedAppointment?: ComposerQuotedAppointment) {
-    if (!activeId || !peerId || !chatHistory || busy || readBlockedAccounts().includes(peerId)) return false
+    const canSendWithoutPeer = Boolean(activeId && (/^shop:/i.test(activeId) || uuidPattern.test(activeId)))
+    if (!activeId || (!peerId && !canSendWithoutPeer) || !chatHistory || busy || (peerId && readBlockedAccounts().includes(peerId))) return false
     const quote = linkedAppointment ?? activeQuotedAppointment
     const wireText = text && quote
       ? `[Lịch #${quote.reference ?? shortAppointmentCode(quote.id)} · ${quote.pet} · ${quote.date} · ${quote.service}]\n${text}`
@@ -2192,7 +2065,8 @@ export default function Chat() {
       if (remoteCreated) {
         const created = mapRemoteChatMessage(remoteCreated, account, sessionUserId)
         setRemoteStream((current) => {
-          if (current?.conversationId !== activeId || current.messages.some(({ id }) => id === created.id)) return current
+          if (current?.conversationId !== activeId) return { conversationId: activeId, messages: [created] }
+          if (current.messages.some(({ id }) => id === created.id)) return current
           return { conversationId: activeId, messages: [...current.messages, created] }
         })
       } else if (attachments.length || /^(?:dm:|shop:|[0-9a-f-]{36}$)/i.test(activeId)) {
@@ -2257,14 +2131,15 @@ export default function Chat() {
   async function startShopBooking(shopId: string, petSelection?: string) {
     setQuickBookPet(petSelection)
     if (!/^[0-9a-f-]{36}$/i.test(shopId)) {
-      setDialog({ conversationId: shopId, kind: 'quick-booking' })
+      setDialog(undefined)
+      setStorageError('Cửa hàng chưa có dữ liệu đặt lịch trên hệ thống.')
       return
     }
     if (bookingLoading) return
     setBookingLoading(true)
     setStorageError('')
     try {
-      const details = bookingShopDetails?.id === shopId ? bookingShopDetails : await getShop(shopId)
+      const details = await getShop(shopId)
       if (!details.acceptingBookings) {
         setDialog(undefined)
         setStorageError('Cửa hàng hiện đang tạm ngưng nhận lịch.')
@@ -2287,6 +2162,11 @@ export default function Chat() {
 
   function openDialog(kind: ChatDialog) {
     if (!activeId) return
+    if (kind === 'shop-reschedule') {
+      if (shopOwner && appointment && ['Chờ xác nhận', 'Đã xác nhận'].includes(appointment.status)) setDialog({ conversationId: activeId, kind })
+      else setStorageError('Không có lịch hẹn phù hợp để đổi giờ.')
+      return
+    }
     if (kind === 'search') setSearchTarget(undefined)
     if (kind === 'shop-edit-booking' && appointment) selectAppointment(appointment.id)
     if (kind === 'quick-booking') {
@@ -2310,11 +2190,11 @@ export default function Chat() {
     markRead(conversationId)
   }
 
-  function handleToggleMute(conversationId = activeId) {
-    if (!conversationId) return
-    const nextMuted = !mutedIds.includes(conversationId)
-    setMutedIds((prev) => nextMuted ? [...prev, conversationId] : prev.filter((id) => id !== conversationId))
-    void syncRemoteConversationSettings(conversationId, { muted: nextMuted }, account)
+  function handleToggleMute(targetConversationId = activeId) {
+    if (!targetConversationId) return
+    const nextMuted = !mutedIds.includes(targetConversationId)
+    setMutedIds((prev) => nextMuted ? [...prev, targetConversationId] : prev.filter((id) => id !== targetConversationId))
+    void syncRemoteConversationSettings(targetConversationId, { muted: nextMuted }, account)
   }
 
   function handleSaveNickname(nextNickname: string) {
@@ -2380,7 +2260,6 @@ export default function Chat() {
         return false
       }
     }
-
     if (!chatHistory) return false
     setBusy(true)
     setStorageError('')
@@ -2388,9 +2267,9 @@ export default function Chat() {
       await deleteChatConversation(account, activeId)
       hideConversation(activeId)
       setChatHistory((current) => current && {
-        messages: current.messages.filter(({ conversationId }) => conversationId !== activeId),
-        removals: current.removals.filter(({ conversationId }) => conversationId !== activeId),
-        deletedConversations: [...current.deletedConversations.filter(({ conversationId }) => conversationId !== activeId), { account, conversationId: activeId }],
+        messages: current.messages.filter(({ conversationId: cid }) => cid !== activeId),
+        removals: current.removals.filter(({ conversationId: cid }) => cid !== activeId),
+        deletedConversations: [...current.deletedConversations.filter(({ conversationId: cid }) => cid !== activeId), { account, conversationId: activeId }],
       })
       setSearchTarget(undefined)
       navigate('/chat', { replace: true })
@@ -2425,7 +2304,7 @@ export default function Chat() {
       blocked={blocked}
       muted={isMuted}
       displayName={displayName}
-      storageError={storageError}
+      storageError={appointmentError || storageError}
       searchTarget={searchTarget?.conversationId === activeId ? searchTarget : undefined}
       quotedAppointment={activeQuotedAppointment}
       composerFocusSeq={composerFocusSeq}
@@ -2481,7 +2360,7 @@ export default function Chat() {
       <ShopPetInfoDialog
         key={`${conversation.id}-pet-info`}
         shopName={displayName}
-        pets={readPets()}
+        pets={[]}
         serverPets={Boolean(sessionUserId)}
         bookingBusy={bookingLoading}
         onClose={() => setDialog(undefined)}
@@ -2519,35 +2398,26 @@ export default function Chat() {
           setDialog(undefined)
         }}
       />
-    ) : activeDialog === 'quick-booking' ? (
-      <QuickShopBookingDialog
-        key={`${conversation.id}-quick-booking-${quickBookPet ?? ''}`}
-        shopId={conversation.id}
-        shopName={displayName}
-        initialPet={quickBookPet}
-        onClose={() => setDialog(undefined)}
-        onBooked={(summary) => {
-          void send(summary, [])
-        }}
-      />
     ) : activeDialog === 'appointment-detail' && appointment ? (
       <AppointmentDetailModal
         key={`${conversation.id}-appointment-detail`}
         appointment={appointment}
         shopOwner={shopOwner}
         onClose={() => setDialog(undefined)}
-        onOpenReschedule={() => openDialog('shop-reschedule')}
         onOpenEdit={() => openDialog('shop-edit-booking')}
         onConfirmStatus={() => {
+          const isConfirm = appointment.status === 'Chờ xác nhận'
           if (selectedOwnerRecord) {
-            openAppointmentStatus('confirm')
+            // Server-side status change posts its own SYSTEM chat message, so no client message here.
+            openAppointmentStatus(isConfirm ? 'confirm' : 'receive')
             return
           }
+          const nextStatus = isConfirm ? 'Đã xác nhận' : 'Đã tiếp nhận'
           setAppointmentOverrides((prev) => ({
             ...prev,
-            [appointment.id]: { ...(prev[appointment.id] ?? {}), status: 'Đã xác nhận' },
+            [appointment.id]: { ...(prev[appointment.id] ?? {}), status: nextStatus },
           }))
-          void send(`Cửa hàng đã xác nhận lịch hẹn #${appointment.reference ?? appointment.id} cho ${appointment.pet}.`, [])
+          void send(`Cửa hàng đã ${isConfirm ? 'xác nhận' : 'tiếp nhận thú cưng cho'} lịch hẹn #${appointment.reference ?? appointment.id} cho ${appointment.pet}.`, [])
         }}
       />
     ) : activeDialog === 'shop-reschedule' || activeDialog === 'shop-edit-booking' ? (

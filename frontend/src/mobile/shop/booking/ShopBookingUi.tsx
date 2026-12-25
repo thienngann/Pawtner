@@ -13,8 +13,10 @@ import listStyles from './ShopBooking.module.css'
 const statusClass: Record<ShopAppointment['status'], string> = {
   'Chờ xác nhận': listStyles.waiting,
   'Đã xác nhận': listStyles.confirmed,
+  'Đã tiếp nhận': listStyles.confirmed,
   'Đang thực hiện': listStyles.inProgress,
   'Hoàn thành': listStyles.finished,
+  'Đã trả thú cưng': listStyles.finished,
   'Đã hủy': listStyles.cancelled,
   'Không xác định': listStyles.cancelled,
   'Đã hết hạn': listStyles.cancelled,

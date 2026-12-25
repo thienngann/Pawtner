@@ -175,17 +175,19 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
     setPaused(false)
   }
 
+  const postCount = posts.length
+  const firstPostId = posts[0]?.id ?? ''
   useLayoutEffect(() => {
     const container = streamRef.current
-    const first = posts[0]?.id ?? ''
+    const first = firstPostId
     const previous = lastScrollLayout.current
-    lastScrollLayout.current = { rendered: Boolean(container), first, length: posts.length, sessionId: feed.sessionId }
+    lastScrollLayout.current = { rendered: Boolean(container), first, length: postCount, sessionId: feed.sessionId }
     if (desktop || showComments || !container) return
-    if (previous.rendered && previous.sessionId === feed.sessionId && previous.first === first && previous.length <= posts.length) return
+    if (previous.rendered && previous.sessionId === feed.sessionId && previous.first === first && previous.length <= postCount) return
     const card = slideRefs.current[activeIndex]
     const start = slideRefs.current[0]
     if (card && start) container.scrollTop = card.offsetTop - start.offsetTop
-  }, [desktop, showComments, posts, activeIndex, feed.sessionId])
+  }, [desktop, showComments, postCount, firstPostId, activeIndex, feed.sessionId])
 
   const { progress: videoProgress, buffering, networkError, offline, retry, seek, videoProps } = useFeedPlayback(
     activePost?.id ?? '',

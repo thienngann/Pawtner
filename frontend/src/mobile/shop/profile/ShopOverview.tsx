@@ -13,7 +13,7 @@ import {
 import useOwnerServerAppointments from '../../../features/booking/useOwnerServerAppointments'
 import { appointmentSlot } from '../../../features/booking/shopBookingWorkflow'
 import { CalendarDays, ChevronDown, CircleCheck, Download, Percent, Receipt, Star, Wallet } from 'lucide-react'
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import CalendarMonth from '../../../shared/forms/CalendarMonth'
 import FieldPopover from '../../../shared/forms/FieldPopover'
@@ -493,18 +493,20 @@ function InvoiceAndTaxCard({
 export default function ShopOverview({ desktop = false }: { desktop?: boolean }) {
   const [range, setRange] = useState<DateRange>(defaultWeekRange)
   const [activeTab, setActiveTab] = useState<InsightTab>('services')
-  const [analytics, setAnalytics] = useState<ShopAnalyticsResponse | null>(null)
-  const [analyticsStatus, setAnalyticsStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
+  const [analyticsResult, setAnalyticsResult] = useState<{ shopId: string; range: DateRange; taxRevision: number; data: ShopAnalyticsResponse | null; status: 'ready' | 'error' }>()
 
   const owned = useOwnedShop()
   const activeShopId = owned?.activeShopId
-  const shouldLoadReviewFallback = Boolean(activeShopId) && analyticsStatus === 'error'
-  const rating = useOwnerReviewSummary(shouldLoadReviewFallback ? activeShopId : undefined)
-  const serverAppointments = useOwnerServerAppointments()
   const [taxState, setTaxState] = useState<{ shopId: string; rate: number }>()
   const [taxError, setTaxError] = useState('')
   const [taxRevision, setTaxRevision] = useState(0)
   const taxRate = taxState?.shopId === activeShopId ? taxState?.rate ?? 0 : 0
+  const currentAnalytics = analyticsResult?.shopId === activeShopId && analyticsResult?.range === range && analyticsResult?.taxRevision === taxRevision ? analyticsResult : undefined
+  const analytics = currentAnalytics?.data ?? null
+  const analyticsStatus = !activeShopId ? 'idle' : currentAnalytics?.status ?? 'loading'
+  const shouldLoadReviewFallback = Boolean(activeShopId) && analyticsStatus === 'error'
+  const rating = useOwnerReviewSummary(shouldLoadReviewFallback ? activeShopId : undefined)
+  const serverAppointments = useOwnerServerAppointments()
 
   useEffect(() => {
     if (!activeShopId) return
@@ -533,18 +535,15 @@ export default function ShopOverview({ desktop = false }: { desktop?: boolean })
     if (!activeShopId) return
     let active = true
     const controller = new AbortController()
-    queueMicrotask(() => { if (active) setAnalyticsStatus('loading') })
 
     getShopAnalytics(activeShopId, range, controller.signal)
       .then((data) => {
         if (!active) return
-        setAnalytics(data)
-        setAnalyticsStatus('ready')
+        setAnalyticsResult({ shopId: activeShopId, range, taxRevision, data, status: 'ready' })
       })
       .catch((err: unknown) => {
         if (!active || (err instanceof DOMException && err.name === 'AbortError')) return
-        setAnalytics(null)
-        setAnalyticsStatus('error')
+        setAnalyticsResult({ shopId: activeShopId, range, taxRevision, data: null, status: 'error' })
       })
 
     return () => {
@@ -603,8 +602,7 @@ export default function ShopOverview({ desktop = false }: { desktop?: boolean })
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
-  const stats = useMemo(
-    () => [
+  const stats = [
       {
         label: taxRate > 0 ? `Doanh thu (gồm ${number.format(taxRate)}% thuế)` : 'Doanh thu ước tính',
         value: `${number.format(totalWithTax)}đ`,
@@ -637,9 +635,7 @@ export default function ShopOverview({ desktop = false }: { desktop?: boolean })
             ? 'Không tải được đánh giá'
             : undefined,
       },
-    ],
-    [taxRate, totalWithTax, subtotal, appointmentCount, analytics?.overview, completedCount, avgRating, reviewTotal, shouldLoadReviewFallback, rating.status],
-  )
+  ]
 
   if (!readPreference('shop-owner', false)) return <Navigate to="/map" replace />
 
