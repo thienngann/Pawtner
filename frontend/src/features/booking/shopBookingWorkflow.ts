@@ -86,7 +86,7 @@ export function createOwnerAppointment(input: Omit<ShopAppointment, 'id' | 'stat
 const transitions = {
   confirm: { from: ['Chờ xác nhận'], to: 'Đã xác nhận', label: 'Xác nhận lịch hẹn' },
   receive: { from: ['Đã xác nhận'], to: 'Đã tiếp nhận', label: 'Tiếp nhận thú cưng' },
-  start: { from: ['Đã xác nhận', 'Đã tiếp nhận'], to: 'Đang thực hiện', label: 'Bắt đầu dịch vụ' },
+  start: { from: ['Đã tiếp nhận'], to: 'Đang thực hiện', label: 'Bắt đầu dịch vụ' },
   finish: { from: ['Đang thực hiện'], to: 'Hoàn thành', label: 'Hoàn tất dịch vụ' },
   complete_return: { from: ['Hoàn thành'], to: 'Đã trả thú cưng', label: 'Đã trả thú cưng' },
   cancel: { from: ['Chờ xác nhận', 'Đã xác nhận', 'Đã tiếp nhận', 'Đang thực hiện'], to: 'Đã hủy', label: 'Hủy lịch hẹn' },

@@ -16,7 +16,6 @@ const splitPets = (value: string) => value.split(',').map((pet) => pet.trim()).f
 
 export default function ShopServiceDialog({ service, onClose, onSave, desktop = false }: {
   service?: OwnerService
-  categories?: string[]
   onClose: () => void
   onSave: (fields: ServiceFields) => Promise<void>
   desktop?: boolean
@@ -45,7 +44,6 @@ export default function ShopServiceDialog({ service, onClose, onSave, desktop = 
     const name = value('name')
     const price = value('price') ? Number(value('price')) : null
     const durationMinutes = Number(value('durationMinutes'))
-    const serviceCategory = value('category')
     const pets = [...new Map([...form.getAll('pets').map(String), ...splitPets(value('extraPets'))]
       .map((pet) => [pet.toLocaleLowerCase('vi-VN'), pet])).values()].join(', ')
     const validation: Record<string, string> = {}
@@ -60,7 +58,7 @@ export default function ShopServiceDialog({ service, onClose, onSave, desktop = 
     if (Object.keys(validation).length) return
     setBusy(true)
     try {
-      await onSave({ name, price, durationMinutes, ignoreOpeningHours: form.has('ignoreOpeningHours'), description: value('description'), category: serviceCategory, pets })
+      await onSave({ name, price, durationMinutes, ignoreOpeningHours: form.has('ignoreOpeningHours'), description: value('description'), pets })
     } catch (issue) {
       if (issue instanceof ShopApiError) setErrors(issue.fieldErrors)
       setError(errorMessage(issue))
@@ -80,12 +78,8 @@ export default function ShopServiceDialog({ service, onClose, onSave, desktop = 
       </header>
       <form noValidate id={formId} onSubmit={(event) => void submit(event)} className="space-y-4 p-4">
         <FormField id="service-name" name="name" label="Tên dịch vụ" defaultValue={service?.name} className={inputClass} maxLength={200} error={errors.name} required />
-        <div className={`grid gap-3 ${desktop ? 'sm:grid-cols-[3fr_2fr]' : ''}`}>
-          <FormField id="service-category" name="category" label="Danh mục" placeholder="Ví dụ: Vệ sinh"
-            defaultValue={service?.category ?? ''} maxLength={120} className={inputClass} error={errors.category} required={false} />
-          <FormSelect id="service-duration" name="durationMinutes" label="Thời gian làm" initialValue={String(service?.durationMinutes ?? 30)}
-            options={durationOptions.map((minutes) => ({ value: String(minutes), label: `${minutes} phút` }))} className={inputClass} />
-        </div>
+        <FormSelect id="service-duration" name="durationMinutes" label="Thời gian làm" initialValue={String(service?.durationMinutes ?? 30)}
+          options={durationOptions.map((minutes) => ({ value: String(minutes), label: `${minutes} phút` }))} className={inputClass} />
         <fieldset className="space-y-2">
           <legend className="text-sm font-bold">Áp dụng cho</legend>
           <div className="flex flex-wrap gap-4">

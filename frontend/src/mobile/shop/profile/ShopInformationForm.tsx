@@ -363,8 +363,7 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
 
           {closureError && <p role="alert" className="text-xs font-semibold text-booking-danger">{closureError}</p>}
 
-          <button
-            type="button"
+          <Button
             disabled={closureBusy}
             onClick={async () => {
               if (closureBusy) return
@@ -396,10 +395,11 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
                 setClosureBusy(false)
               }
             }}
-            className="inline-flex items-center rounded-pill bg-amber px-3.5 py-1.5 text-xs font-bold text-white disabled:opacity-50"
+            className="mt-1"
+            size="large"
           >
             {closureBusy ? 'Đang lưu…' : 'Thêm lịch nghỉ'}
-          </button>
+          </Button>
 
           {closures.length > 0 && (
             <ul className="space-y-1.5 pt-1 text-xs">

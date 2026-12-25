@@ -3,13 +3,13 @@ import { readPreference } from '../settings/accountPreferences'
 
 export type LocalChatAttachment = {
   id: string
-  kind: 'image' | 'file'
+  kind: 'image' | 'file' | 'audio'
   file: File
 }
 
 export type RemoteChatAttachment = {
   id: string
-  kind: 'image' | 'file'
+  kind: 'image' | 'file' | 'audio'
   name: string
   size: number
 }

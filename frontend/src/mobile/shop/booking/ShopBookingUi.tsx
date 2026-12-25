@@ -4,7 +4,7 @@ import DialogHeader from '../../../shared/ui/DialogHeader'
 import { EllipsisVertical, MessageCircle } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import AppointmentPetAvatar from '../../../features/booking/AppointmentPetAvatar'
-import { dateParts, endTime, formatMoney, getShopBookingActions, statusLabel, type BookingAction } from '../../../features/booking/shopBookingLogic'
+import { canStartAppointment, dateParts, endTime, formatMoney, getShopBookingActions, statusLabel, type BookingAction } from '../../../features/booking/shopBookingLogic'
 import type { ShopAppointment } from '../../../features/booking/shopBookingData'
 import { shopBookingChatPath } from '../../../features/booking/shopBookingChat'
 import styles from './ShopBookingDetails.module.css'
@@ -93,7 +93,7 @@ export function AppointmentActions({ item, onAction, onMenu, menuOpen }: { item:
   const { primary } = getShopBookingActions(item.status)
   const reference = item.reference ?? item.id
   return <div className={listStyles.appointmentActions}>
-    {primary && <button type="button" className={listStyles.quickAction} data-action={primary.type} aria-label={`${primary.label} lịch của ${item.pet} #${reference}`} onClick={() => onAction(primary.type)}>{primary.label}</button>}
+    {primary && <button type="button" className={listStyles.quickAction} data-action={primary.type} disabled={primary.type === 'start' && !canStartAppointment(item)} aria-label={`${primary.label} lịch của ${item.pet} #${reference}`} onClick={() => onAction(primary.type)}>{primary.label}</button>}
     <button type="button" className={listStyles.moreActions} aria-label={`Tùy chọn lịch của ${item.pet} #${reference}`} aria-haspopup="dialog" aria-expanded={menuOpen} onClick={onMenu}><EllipsisVertical size={18} aria-hidden="true" /></button>
   </div>
 }

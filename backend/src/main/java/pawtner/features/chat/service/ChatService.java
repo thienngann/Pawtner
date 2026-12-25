@@ -25,6 +25,9 @@ public class ChatService {
     private static final Map<String, String> IMAGE_TYPES = Map.of(
             "jpg", "image/jpeg", "jpeg", "image/jpeg", "png", "image/png",
             "webp", "image/webp", "gif", "image/gif", "avif", "image/avif");
+    private static final Map<String, String> AUDIO_TYPES = Map.of(
+            "webm", "audio/webm", "ogg", "audio/ogg", "oga", "audio/ogg",
+            "m4a", "audio/mp4", "mp4", "audio/mp4", "mp3", "audio/mpeg", "wav", "audio/wav");
 
     private final JdbcClient db;
     private final ObjectMapper json;
@@ -316,11 +319,17 @@ public class ChatService {
         if (filename.length() > 255) filename = filename.substring(0, 255);
 
         String type = file.getContentType();
-        if (type == null || type.equals("application/octet-stream")) {
+        if (type != null) {
+            // Drop codec parameters such as "audio/webm;codecs=opus" before matching the allow-list.
+            type = type.split(";", 2)[0].strip().toLowerCase(Locale.ROOT);
+        }
+        if (type == null || type.isEmpty() || type.equals("application/octet-stream")) {
             int dot = filename.lastIndexOf('.');
-            type = dot < 0 ? "" : IMAGE_TYPES.get(filename.substring(dot + 1).toLowerCase(Locale.ROOT));
+            String extension = dot < 0 ? "" : filename.substring(dot + 1).toLowerCase(Locale.ROOT);
+            type = IMAGE_TYPES.getOrDefault(extension, AUDIO_TYPES.get(extension));
         }
         boolean image = type != null && IMAGE_TYPES.containsValue(type);
+        boolean audio = type != null && AUDIO_TYPES.containsValue(type);
 
         byte[] content;
         try {
@@ -332,9 +341,10 @@ public class ChatService {
                 INSERT INTO chat_attachments (message_id, filename, content_type, content)
                 VALUES (:message, :filename, :type, :content) RETURNING id
                 """).param("message", messageId).param("filename", filename)
-                .param("type", image ? type : "application/octet-stream").param("content", content)
+                .param("type", image || audio ? type : "application/octet-stream").param("content", content)
                 .query(UUID.class).single();
-        return new AttachmentReference(id, filename, image ? "image" : "file", content.length);
+        String kind = image ? "image" : audio ? "audio" : "file";
+        return new AttachmentReference(id, filename, kind, content.length);
     }
 
     @Transactional(readOnly = true)

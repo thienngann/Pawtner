@@ -113,7 +113,8 @@ export default function ChatConversationsProvider({ account, userId, shopOwner, 
   let unreadShops = 0
   for (const conversation of conversations) {
     const id = chatListId(conversation, shopOwner)
-    if (!id || hiddenIds.has(id)) continue
+    // Muted conversations keep their own row badge but do not count toward the nav and sidebar totals.
+    if (!id || hiddenIds.has(id) || conversation.muted) continue
     if (conversation.kind === 'DIRECT') unreadFriends += conversation.unreadCount
     else unreadShops += conversation.unreadCount
   }

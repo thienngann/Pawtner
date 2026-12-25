@@ -2,24 +2,25 @@ import { useSavedPlaces } from '../../../features/places/savedPlaces'
 import { findShops, getShopSearchOptions } from '../../../features/search/searchApi'
 import { ChevronDown, ChevronUp, Funnel, Heart, LocateFixed, Menu, Star } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { PointerEvent, ReactNode } from 'react'
+import type { PointerEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import DesktopSidebar from '../../../desktop/user/DesktopSidebar'
 import { useAuthSession } from '../../../features/auth/authSession'
 import VietmapCanvas from '../../../features/places/VietmapCanvas'
-import { getShopMapPin, getShopMapType, shopMapTypes, type ShopMapType } from '../../../features/places/shopMapPins'
+import { getShopMapPin, getShopMapType, type ShopMapType } from '../../../features/places/shopMapPins'
 import { defaultMapCenter, vietmapTileKey } from '../../../features/places/vietmapConfig'
 import { getShops, setShopSaved, type ShopSummary } from '../../../features/shops/shopApi'
 import { useShopRequest } from '../../../features/shops/useShopRequest'
 import { AuthLayout } from '../../shared/layout/AuthLayout'
 import BottomSheet from '../../shared/ui/BottomSheet'
 import Button from '../../../shared/ui/Button'
-import FilterChip from '../../../shared/ui/FilterChip'
 import FilterSheet from '../../shared/ui/FilterSheet'
+import FormSelect from '../../../shared/forms/FormSelect'
 import HomeNavigation from '../../shared/layout/HomeNavigation'
 import PageHeader from '../../../shared/layout/PageHeader'
 import SearchBar from '../../../shared/ui/SearchBar'
 import { normalizeSearch } from '../../../shared/utils/normalizeSearch'
+import { matchShopQuery } from '../../../shared/utils/fuzzySearch'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import PlaceDetails from './PlaceDetails'
 
@@ -72,13 +73,14 @@ const legacyShopIds = new Map([
   ['happy-paws-hotel', '00000000-0000-4000-8000-000000000307'],
 ])
 
-const mapSheetClass = '[scrollbar-width:thin] max-lg:[&_h2]:text-lg'
+// Dropdown và ô nhập giá dùng cùng chiều cao, viền và padding.
+const mapFilterFieldFix = '!h-10 !border-auth-line !px-2.5 !text-sm !font-normal'
+const mapSheetClass ='[scrollbar-width:thin] max-lg:[&_h2]:text-lg'
 const desktopMapPanelClass = 'max-h-[calc(100dvh-80px)] rounded-hero border border-auth-line px-1 pb-1 shadow-lg'
 
-function MapFilters({ filters, desktop, savedPlaces, usingUserLocation, locationStatus, onLocate, onApply, onReset, onClose }: {
+function MapFilters({ filters, desktop, usingUserLocation, locationStatus, onLocate, onApply, onReset, onClose }: {
   filters: Filters
   desktop: boolean
-  savedPlaces: ReactNode
   usingUserLocation: boolean
   locationStatus: string
   onLocate: () => void
@@ -114,22 +116,34 @@ function MapFilters({ filters, desktop, savedPlaces, usingUserLocation, location
       onClose={onClose}
       onReset={() => { setDraft(resetFilters); setPriceError(''); onReset() }}
       onApply={apply}
-      afterActions={<>
-        <h3 className="mx-4 mt-1 border-t border-auth-line pt-3 text-[15px] font-bold lg:text-base">Địa điểm đã lưu</h3>
-        {savedPlaces}
-      </>}
     >
       <fieldset className="grid grid-cols-2 gap-3 px-4">
-        <label className="grid min-w-0 gap-1 text-sm font-semibold">Loại cửa hàng
-          <select className="h-10 min-w-0 rounded-field border border-auth-line bg-white px-2.5 text-sm font-normal" value={draft.shopType} onChange={(event) => setDraft({ ...draft, shopType: event.target.value })}>
-            <option value="">Tất cả</option>{options?.shopTypes.map((type) => <option key={type} value={type}>{type}</option>)}
-          </select>
-        </label>
-        <label className="grid min-w-0 gap-1 text-sm font-semibold">Thú cưng
-          <select className="h-10 min-w-0 rounded-field border border-auth-line bg-white px-2.5 text-sm font-normal" value={draft.species} onChange={(event) => setDraft({ ...draft, species: event.target.value })}>
-            <option value="">Tất cả</option>{options?.species.map((pet) => <option key={pet} value={pet}>{({ cat: 'Mèo', dog: 'Chó' } as Record<string, string>)[pet.toLowerCase()] ?? pet}</option>)}
-          </select>
-        </label>
+        <FormSelect
+          id="map-filter-shop-type"
+          name="shopType"
+          label="Loại cửa hàng"
+          required={false}
+          value={draft.shopType}
+          onChange={(value) => setDraft({ ...draft, shopType: value })}
+          options={[{ value: '', label: 'Tất cả' }, ...(options?.shopTypes ?? []).map((type) => ({ value: type, label: type }))]}
+          labelClassName="text-sm font-semibold"
+          className={mapFilterFieldFix}
+        />
+        <FormSelect
+          id="map-filter-species"
+          name="species"
+          label="Thú cưng"
+          required={false}
+          value={draft.species}
+          onChange={(value) => setDraft({ ...draft, species: value })}
+          options={[
+            { value: '', label: 'Tất cả' },
+            ...(options?.species ?? []).map((pet) => ({ value: pet, label: ({ cat: 'Mèo', dog: 'Chó' } as Record<string, string>)[pet.toLowerCase()] ?? pet })),
+            { value: 'other', label: 'Khác' },
+          ]}
+          labelClassName="text-sm font-semibold"
+          className={mapFilterFieldFix}
+        />
       </fieldset>
       <fieldset className="grid grid-cols-2 gap-3 px-4">
         <legend className="col-span-2 mb-1 text-sm font-bold">Khoảng giá dịch vụ (đ)</legend>
@@ -271,14 +285,6 @@ function ShopMap({ user }: { user?: string }) {
     })().catch(() => { if (!controller.signal.aborted) setMatched({ key: serverCriteria, ids: new Set() }) })
     return () => controller.abort()
   }, [serverCriteria])
-  // Chip Loại địa điểm và Loại cửa hàng loại trừ nhau: chọn bên này thì bỏ bên kia.
-  function toggleType(type?: ShopMapType) {
-    setFilters((current) => {
-      if (!type) return { ...current, types: [], shopType: '' }
-      const types = current.types.includes(type) ? current.types.filter((item) => item !== type) : [...current.types, type]
-      return { ...current, types, shopType: '' }
-    })
-  }
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number }>()
   const [locationStatus, setLocationStatus] = useState('')
   const mountedRef = useRef(true)
@@ -320,7 +326,10 @@ function ShopMap({ user }: { user?: string }) {
   const keyword = normalizeSearch(query.trim())
   const distanceOrigin = userCoords ?? defaultMapCenter
   const visible = shops.filter((shop) =>
-    normalizeSearch(`${shop.name} ${shop.address ?? ''} ${shop.category ?? ''} ${shop.description ?? ''}`).includes(keyword)
+    matchShopQuery({
+      info: `${shop.name} ${shop.address ?? ''} ${shop.category ?? ''} ${shop.description ?? ''}`,
+      services: (shop.serviceNames ?? '').split('\n').filter(Boolean),
+    }, query)
     && (!filters.types.length || filters.types.includes(getShopMapType(shop.category)))
     && (!serverFilterActive || (matched?.key === serverCriteria && matched.ids.has(shop.id)))
     && (filters.rating === 0 || (shop.averageRating ?? 0) >= filters.rating)
@@ -360,16 +369,6 @@ function ShopMap({ user }: { user?: string }) {
 
   const savedPlaces = user ? <MapShopList shops={shops.filter(isSaved)} onSelect={(shop) => { select(shop); setPanel(null) }} onRemove={(shop) => void toggleSave(shop)} />
     : <p className="px-4 py-3 text-sm text-muted">Đăng nhập để lưu địa điểm.</p>
-  const typeChips = <div role="group" aria-label="Loại địa điểm" className="relative flex w-full min-w-0 gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&_label]:shrink-0 [&_label]:text-[13px] [&_label>span]:h-7 [&_label>span]:px-2.5 lg:[&_label>span]:h-8">
-    <FilterChip type="checkbox" name="map-place-type" value="all" checked={filters.types.length === 0 && !filters.shopType} onChange={() => toggleType()}>
-      Tất cả
-    </FilterChip>
-    {shopMapTypes.map((type) => (
-      <FilterChip key={type} type="checkbox" name="map-place-type" value={type} checked={filters.types.includes(type)} onChange={() => toggleType(type)}>
-        {type}
-      </FilterChip>
-    ))}
-  </div>
   const searchBar = <SearchBar value={query} onChange={search} placeholder="Tìm địa điểm" onClear={() => search('')} compact={!desktop}
     onSubmit={(event) => { event.preventDefault(); setFocusRequest((current) => current + 1) }} />
   const controls = <>
@@ -387,7 +386,7 @@ function ShopMap({ user }: { user?: string }) {
       <span>Đã lưu</span>
     </Button>
   </>
-  const panelContent = panel === 'filter' ? <MapFilters filters={filters} desktop={desktop} savedPlaces={savedPlaces}
+  const panelContent = panel === 'filter' ? <MapFilters filters={filters} desktop={desktop}
     usingUserLocation={Boolean(userCoords)} locationStatus={locationStatus} onLocate={locateUser}
     onApply={(next) => { setFilters(next); setPanel(null); setFocusRequest((current) => current + 1) }}
     onReset={() => { setFilters(resetFilters); search('') }}
@@ -442,15 +441,14 @@ function ShopMap({ user }: { user?: string }) {
   const content = <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-white text-ink lg:[--map-details-width:465px]">
     {desktop ? <div className="absolute left-3 top-3 z-[22] flex w-[460px] flex-col gap-2">
       <div className="flex items-center gap-2"><div className="min-w-0 flex-1">{searchBar}</div>{controls}</div>
-      {typeChips}
-      {panelContent && <div className={`absolute left-0 top-full mt-2 ${panel === 'saved' ? 'w-[calc(var(--map-details-width)-1.5rem)]' : 'w-[420px]'}`}>{panelContent}</div>}
+      {panelContent &&<div className={`absolute left-0 top-full mt-2 ${panel === 'saved' ? 'w-[calc(var(--map-details-width)-1.5rem)]' : 'w-[420px]'}`}>{panelContent}</div>}
     </div> : <PageHeader title="Bản đồ"><div className="flex items-center gap-2 pb-2">{searchBar}
       <button type="button" aria-label="Tùy chọn bản đồ" aria-expanded={menu} onClick={() => setMenu(!menu)}
         className={`relative grid size-10 shrink-0 place-items-center rounded-full border transition-all duration-150 active:scale-95 focus-visible:outline-amber ${menu || hasActiveFilters ? 'border-amber bg-auth-cream text-cocoa' : 'border-auth-line bg-white text-ink hover:bg-search-surface'}`}>
         <Menu size={20} aria-hidden="true" />
         {hasActiveFilters && <span aria-hidden="true" className="absolute right-1.5 top-1.5 size-2 rounded-full bg-amber" />}
       </button>
-    </div><div className="min-w-0 pb-2">{typeChips}</div>{menu && <div className="flex flex-wrap gap-2 pb-2 pt-0.5">{controls}</div>}</PageHeader>}
+    </div>{menu &&<div className="flex flex-wrap gap-2 pb-2 pt-0.5">{controls}</div>}</PageHeader>}
 
     <div ref={mapAreaRef} className="flex min-h-0 flex-1 flex-col lg:relative lg:flex-row">
       {selected && <PlaceDetails key={selected.id} shop={selected} desktop={desktop} saved={isSaved(selected)} saving={saving} saveError={saveError}

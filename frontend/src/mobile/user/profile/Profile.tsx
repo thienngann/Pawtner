@@ -531,7 +531,7 @@ function UserProfile({ showSettings, showFriends, desktop, devUser }: {
     ) : (
       <AuthLayout lockViewport>
         <div className="min-h-0 flex-1 overflow-y-auto">{content}</div>
-        <HomeNavigation onProfile />
+        <HomeNavigation onProfile={!accountId} onOtherProfile={Boolean(accountId)} />
         {dialogs}
       </AuthLayout>
     )

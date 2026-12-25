@@ -128,10 +128,9 @@ export type ServiceFields = {
   ignoreOpeningHours: boolean
   durationMinutes: number
   description: string
-  category: string
   pets: string
 }
-export type OwnerService = Omit<ServiceFields, 'price' | 'durationMinutes' | 'description' | 'category'> & {
+export type OwnerService = Omit<ServiceFields, 'price' | 'durationMinutes' | 'description'> & {
   id: string
   shopId: string
   price: number | null

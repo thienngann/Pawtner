@@ -14,11 +14,16 @@ export function getShopBookingActions(status: ShopAppointment['status']): { prim
   const cancel: BookingActionOption = { type: 'cancel', label: 'Hủy lịch' }
   const change: BookingActionOption = { type: 'change', label: 'Đổi lịch' }
   if (status === 'Chờ xác nhận') return { primary: { type: 'confirm', label: 'Xác nhận' }, secondary: [change, cancel] }
-  if (status === 'Đã xác nhận') return { primary: { type: 'receive', label: 'Tiếp nhận' }, secondary: [{ type: 'start', label: 'Bắt đầu' }, change, cancel] }
+  if (status === 'Đã xác nhận') return { primary: { type: 'receive', label: 'Tiếp nhận' }, secondary: [change, cancel] }
   if (status === 'Đã tiếp nhận') return { primary: { type: 'start', label: 'Bắt đầu' }, secondary: [change, cancel] }
   if (status === 'Đang thực hiện') return { primary: { type: 'finish', label: 'Hoàn tất' }, secondary: [cancel] }
   if (status === 'Hoàn thành') return { primary: { type: 'complete_return', label: 'Đã trả thú cưng' }, secondary: [] }
   return { secondary: [] }
+}
+// Mirrors the server rule: a service can only start within 30 minutes before the appointment time (Vietnam time).
+export const canStartAppointment = (item: Pick<ShopAppointment, 'date'>, now = Date.now()) => {
+  const { date, time } = dateParts(item)
+  return now >= Date.parse(`${isoDate(date)}T${time}:00+07:00`) - 30 * 60 * 1000
 }
 export const statusLabel = (status: ShopAppointment['status']) => status === 'Hoàn thành' ? 'Đã hoàn thành' : status
 export const formatMoney = (price?: number) => price === undefined ? 'Theo chỉ định' : `${new Intl.NumberFormat('vi-VN').format(price)}đ`
@@ -76,7 +81,7 @@ export function filterShopBookings(items: ShopAppointment[], day: string | undef
 export function canTransition(current: ShopAppointment['status'], next: ShopAppointment['status']) {
   return (current === 'Chờ xác nhận' && next === 'Đã xác nhận')
     || (current === 'Đã xác nhận' && next === 'Đã tiếp nhận')
-    || (['Đã xác nhận', 'Đã tiếp nhận'].includes(current) && next === 'Đang thực hiện')
+    || (current === 'Đã tiếp nhận' && next === 'Đang thực hiện')
     || (current === 'Đang thực hiện' && next === 'Hoàn thành')
     || (current === 'Hoàn thành' && next === 'Đã trả thú cưng')
     || (next === 'Đã hủy' && !['Hoàn thành', 'Đã trả thú cưng', 'Đã hủy'].includes(current))

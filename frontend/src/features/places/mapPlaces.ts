@@ -11,6 +11,7 @@ export type PlaceService = {
   description: string
   duration: string
   price: number | null
+  pets?: string
 }
 
 export function formatServicePrice(price: number | null) {

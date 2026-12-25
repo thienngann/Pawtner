@@ -76,7 +76,7 @@ export const respondToMove = async (id: string, action: 'ACCEPT_MOVE' | 'DECLINE
   notifyAppointmentsChanged()
   return updated
 }
-export const getBookingPets = (signal: AbortSignal) => shopJson<{ id: string; name: string }[]>('/me/pets', { signal })
+export const getBookingPets = (signal: AbortSignal) => shopJson<{ id: string; name: string; species?: string }[]>('/me/pets', { signal })
 export const getMyPetProfiles = (signal?: AbortSignal) => shopJson<RemotePetProfile[]>('/me/pets', { signal })
 export const bookAppointment = async (input: {
   shopId: string; petId: string; serviceIds: string[]; scheduledAt: string; customer: string; phone: string; notes: string

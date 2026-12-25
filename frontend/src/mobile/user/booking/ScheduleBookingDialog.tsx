@@ -34,6 +34,10 @@ type BookingPlace = Pick<MapPlace, 'name' | 'photos' | 'address' | 'hours'> & {
 }
 const shopToday = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())
 const weekdayIndex = (date: string) => (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7
+const normalizeSpecies = (value: string) => {
+  const species = value.trim().toLowerCase()
+  return species === 'dog' ? 'chó' : species === 'cat' ? 'mèo' : species
+}
 export default function ScheduleBookingDialog({ place, initialService, initialServiceNames, initialPet, onClose, onBooked }: {
   place: BookingPlace
   initialService?: BookingService
@@ -49,7 +53,7 @@ export default function ScheduleBookingDialog({ place, initialService, initialSe
   const [contactProfile, setContactProfile] = useState<ProfileDto>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [bookingPets, setBookingPets] = useState<{ id: string; name: string }[]>()
+  const [bookingPets, setBookingPets] = useState<{ id: string; name: string; species?: string }[]>()
   const [petError, setPetError] = useState('')
   const [petAttempt, retryPets] = useState(0)
   const [customerOverride, setCustomer] = useState<string>()
@@ -74,6 +78,12 @@ export default function ScheduleBookingDialog({ place, initialService, initialSe
   const petOptions = (bookingPets ?? []).map(({ id, name }) => ({ value: id, label: name }))
   const effectivePet = petOptions.find(({ value, label }) => value === selectedPet || label === selectedPet)?.value ?? petOptions[0]?.value ?? ''
   const [firstService] = selectedServices
+  const petSpecies = (bookingPets ?? []).find(({ id }) => id === effectivePet)?.species?.trim() ?? ''
+  const incompatibleServices = petSpecies ? selectedServices.filter((service) => {
+    const supported = (service.pets ?? '').split(',').map(normalizeSpecies).filter(Boolean)
+    return supported.length > 0 && !supported.includes(normalizeSpecies(petSpecies))
+  }) : []
+  const speciesMismatch = incompatibleServices.length > 0
   const navigate = useNavigate()
   const mapHours = place?.hours?.match(/^(\d{1,2}:\d{2})\s*[-–]\s*(\d{1,2}:\d{2})$/)
   const selectedHours = mapHours ? { opensAt: mapHours[1], closesAt: mapHours[2] } : undefined
@@ -113,6 +123,7 @@ export default function ScheduleBookingDialog({ place, initialService, initialSe
     && phone.trim()
     && effectivePet
     && firstService
+    && !speciesMismatch
     && bookingDate
     && effectiveHour,
   )
@@ -269,6 +280,11 @@ export default function ScheduleBookingDialog({ place, initialService, initialSe
               </p>
             )}
             {serviceField}
+            {speciesMismatch && (
+              <p role="alert" className="text-xs font-semibold text-booking-danger">
+                Dịch vụ {incompatibleServices.map(({ name }) => `"${name}"`).join(', ')} không áp dụng cho thú cưng loài {petSpecies}. Vui lòng chọn dịch vụ khác.
+              </p>
+            )}
             {place && <>
               <BookingDateField key={place.id} onChange={setBookingDate} desktop={desktop} />
               <fieldset key={`${place.id}-${bookingDate}-${duration}`} disabled={!real} className="flex min-w-0 flex-col gap-2">
