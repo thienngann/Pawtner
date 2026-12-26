@@ -96,7 +96,9 @@ export default function VietmapCanvas({ points, center, zoom = 13, focus, editab
       const element = point.name && !editable ? document.createElement('button') : undefined
       if (element) {
         element.type = 'button'
-        element.className = 'grid size-11 place-items-center rounded focus-visible:outline-cocoa'
+        element.className = point.selected
+          ? 'z-10 grid size-12 scale-125 place-items-center rounded-full border-2 border-[#703800] bg-[#fff8eb] ring-4 ring-[#f5a623]/45 shadow-lg transition-transform focus-visible:outline-cocoa'
+          : 'grid size-11 place-items-center rounded-full transition-transform hover:scale-105 focus-visible:outline-cocoa'
         element.setAttribute('aria-label', point.name ?? '')
         element.setAttribute('aria-pressed', String(Boolean(point.selected)))
         element.title = point.name ?? ''
@@ -104,7 +106,9 @@ export default function VietmapCanvas({ points, center, zoom = 13, focus, editab
           const image = document.createElement('img')
           image.src = point.image
           image.alt = ''
-          image.className = 'h-[35px] w-[26px] drop-shadow-md'
+          image.className = point.selected
+            ? 'h-[38px] w-[28px] drop-shadow-[0_4px_8px_rgba(112,56,0,0.45)]'
+            : 'h-[35px] w-[26px] drop-shadow-md'
           element.append(image)
         } else element.textContent = '📍'
         element.onclick = (event) => { event.stopPropagation(); select(point.id) }

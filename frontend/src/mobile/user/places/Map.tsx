@@ -339,7 +339,7 @@ function ShopMap({ user }: { user?: string }) {
   const points = visible.flatMap((shop) => {
     const point = coordinates(shop)
     return point ? [{ ...point, id: shop.id, name: shop.name, image: getShopMapPin(shop.category), selected: selected?.id === shop.id }] : []
-  })
+  }).sort((a, b) => Number(Boolean(a.selected)) - Number(Boolean(b.selected)))
 
   function select(shop?: ShopSummary) {
     const next = new URLSearchParams(params)

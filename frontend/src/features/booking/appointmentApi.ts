@@ -33,6 +33,9 @@ export type ServerAppointment = {
   rescheduleReason: string | null
   proposedAt: string | null
   rescheduleStatus: 'PROPOSED' | 'ACCEPTED' | 'DECLINED' | null
+  requestedAt: string | null
+  customerRescheduleReason: string | null
+  customerRescheduleStatus: 'REQUESTED' | 'APPROVED' | 'REJECTED' | null
 }
 
 const mine = '/me/appointments'
@@ -71,11 +74,36 @@ export const getBusySlots = (shopId: string, day: string, signal: AbortSignal) =
   shopJson<BusySlot[]>(`/shops/${encodeURIComponent(shopId)}/busy-slots?from=${day}&to=${day}`, { signal })
 export const getOwnerAppointmentDetail = (shopId: string, id: string, signal?: AbortSignal) =>
   shopJson<ServerAppointment>(`${ownerShopPath(shopId)}/appointments/${encodeURIComponent(id)}`, { signal })
+
 export const respondToMove = async (id: string, action: 'ACCEPT_MOVE' | 'DECLINE_MOVE') => {
   const updated = await shopJson<ServerAppointment>(`${mine}/${encodeURIComponent(id)}`, jsonRequest('PATCH', { action }))
   notifyAppointmentsChanged()
   return updated
 }
+
+export const requestCustomerReschedule = async (id: string, scheduledAt: string, reason: string) => {
+  const updated = await shopJson<ServerAppointment>(
+    `${mine}/${encodeURIComponent(id)}`,
+    jsonRequest('PATCH', { action: 'REQUEST_MOVE', scheduledAt, reason }),
+  )
+  notifyAppointmentsChanged()
+  return updated
+}
+
+export const decideCustomerReschedule = async (
+  shopId: string,
+  appointmentId: string,
+  decision: 'APPROVE_MOVE' | 'REJECT_MOVE',
+  reason?: string,
+) => {
+  const updated = await shopJson<ServerAppointment>(
+    `${ownerShopPath(shopId)}/appointments/${encodeURIComponent(appointmentId)}`,
+    jsonRequest('PATCH', { action: decision, reason }),
+  )
+  notifyAppointmentsChanged()
+  return updated
+}
+
 export const getBookingPets = (signal: AbortSignal) => shopJson<{ id: string; name: string; species?: string }[]>('/me/pets', { signal })
 export const getMyPetProfiles = (signal?: AbortSignal) => shopJson<RemotePetProfile[]>('/me/pets', { signal })
 export const bookAppointment = async (input: {
