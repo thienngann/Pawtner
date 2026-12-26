@@ -36,6 +36,8 @@ import tools.jackson.databind.ObjectMapper;
 @Transactional(readOnly = true)
 class ShopAnalyticsController {
     private static final ZoneId SHOP_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    // RETURNED only follows COMPLETED and keeps completed_at, so revenue stays on the completion date.
+    private static final Set<String> COMPLETED_STATUSES = Set.of("COMPLETED", "RETURNED");
     private static final Set<String> CANCELLED_STATUSES = Set.of(
             "CANCELLED", "REJECTED_BY_SHOP", "CANCELLED_BY_CUSTOMER", "CANCELLED_BY_SHOP", "NO_SHOW", "EXPIRED");
 
@@ -149,7 +151,7 @@ class ShopAnalyticsController {
                 WHERE v.shop_id = :shopId
                   AND (((:fromTs IS NULL OR a.scheduled_at >= :fromTs)
                     AND (:toTs IS NULL OR a.scheduled_at < :toTs))
-                    OR (a.status='COMPLETED' AND (:fromTs IS NULL OR a.completed_at >= :fromTs)
+                    OR (a.status IN ('COMPLETED','RETURNED') AND (:fromTs IS NULL OR a.completed_at >= :fromTs)
                         AND (:toTs IS NULL OR a.completed_at < :toTs)))
                 ORDER BY a.scheduled_at DESC, a.id
                 """)
@@ -202,7 +204,7 @@ class ShopAnalyticsController {
         for (AppointmentRow row : rows) {
             String status = row.status() == null ? "" : row.status().toUpperCase(Locale.ROOT);
             boolean cancelled = CANCELLED_STATUSES.contains(status) || status.startsWith("CANCELLED");
-            boolean completed = "COMPLETED".equals(status);
+            boolean completed = COMPLETED_STATUSES.contains(status);
             boolean scheduledInRange = inRange(row.scheduledAt(), startInclusive, endExclusive);
             boolean completedInRange = completed && inRange(row.completedAt(), startInclusive, endExclusive);
             OffsetDateTime scheduled = row.scheduledAt().atZone(SHOP_ZONE).toOffsetDateTime();
