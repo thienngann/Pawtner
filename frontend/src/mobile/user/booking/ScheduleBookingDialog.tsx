@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuthSession } from '../../../features/auth/authSession'
+import { petsPath } from '../../../features/pets/petProfileStore'
 import { socialApi, type ProfileDto } from '../../../features/profile/socialApi'
 import BookingDateField from './BookingDateField'
 import Button from '../../../shared/ui/Button'
@@ -275,7 +276,7 @@ export default function ScheduleBookingDialog({ place, initialService, initialSe
             {real && bookingPets?.length === 0 && (
               <p role="status" className="text-xs text-muted">
                 Hãy thêm thú cưng vào hồ sơ trước khi đặt lịch.{' '}
-                <Link to="/pets/new" onClick={onClose} className="font-bold text-cocoa underline">Thêm thú cưng</Link>
+                <Link to={`${petsPath}/new`} onClick={onClose} className="font-bold text-cocoa underline">Thêm thú cưng</Link>
               </p>
             )}
             {serviceField}

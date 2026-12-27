@@ -6,15 +6,23 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import pawtner.common.ApiException;
 
 @RestController
 public class SocialController {
+    private static final long MAX_AVATAR_BYTES = 2 * 1024 * 1024;
+    private static final Path AVATAR_UPLOAD_DIR = Path.of("uploads", "avatars").toAbsolutePath().normalize();
+
     private final CurrentUserAccess currentUser;
     private final SocialService social;
 
@@ -22,6 +30,7 @@ public class SocialController {
         this.currentUser = currentUser; this.social = social;
     }
 
+    public record AvatarUploadResult(String avatarUrl) {}
     public record ProfileBody(@NotBlank @Size(max = 120) String fullName, String username,
             @Size(max = 3_000_000) String avatarUrl, @PastOrPresent LocalDate birthday,
             @NotBlank @Size(max = 40) String gender, @Size(max = 160) String bio, @Size(max = 40) String phone) {}
@@ -45,6 +54,34 @@ public class SocialController {
         return social.updateProfile(currentUser.require(request), new SocialService.ProfileUpdate(
                 body.fullName(), body.username(), body.avatarUrl(), body.birthday(), body.gender(),
                 body.bio() == null ? "" : body.bio(), body.phone()));
+    }
+
+    @PostMapping("/api/profile/me/avatar")
+    public AvatarUploadResult uploadAvatar(HttpServletRequest request, @RequestParam("file") MultipartFile file) {
+        currentUser.require(request);
+        if (file == null || file.isEmpty() || file.getSize() > MAX_AVATAR_BYTES) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_AVATAR", "Chọn ảnh JPG hoặc PNG tối đa 2 MB.");
+        }
+        byte[] bytes;
+        try {
+            bytes = file.getBytes();
+        } catch (IOException exception) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_AVATAR", "Không thể đọc tệp ảnh.");
+        }
+        String signature = HexFormat.of().formatHex(bytes, 0, Math.min(8, bytes.length));
+        String ext;
+        if (signature.startsWith("ffd8ff")) ext = ".jpg";
+        else if (signature.startsWith("89504e470d0a1a0a")) ext = ".png";
+        else throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_AVATAR", "Chỉ hỗ trợ ảnh JPG hoặc PNG.");
+
+        String filename = UUID.randomUUID() + ext;
+        try {
+            Files.createDirectories(AVATAR_UPLOAD_DIR);
+            Files.write(AVATAR_UPLOAD_DIR.resolve(filename), bytes);
+        } catch (IOException exception) {
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "UPLOAD_FAILED", "Không thể lưu ảnh đại diện.");
+        }
+        return new AvatarUploadResult("/uploads/avatars/" + filename);
     }
 
     @GetMapping("/api/profile/me/privacy")
