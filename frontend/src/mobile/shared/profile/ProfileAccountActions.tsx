@@ -1,3 +1,4 @@
+import { getAuthSession } from '../../../features/auth/authSession'
 import { ChevronDown, History, X } from 'lucide-react'
 import { useId, useState } from 'react'
 import { readBlockedAccounts, setAccountBlocked } from '../../../features/settings/accountPreferences'
@@ -168,7 +169,7 @@ export default function ProfileAccountActions({ accountId, backendUserId, userna
   anchor: DOMRect
   onClose: () => void
 }) {
-  const devUser = getDevSocialUser()
+  const devUser = getAuthSession()?.user.id ?? getDevSocialUser()
   const targetUuid = localOnly ? undefined : backendUserId ?? resolveBackendUserId(accountId)
   const useApi = Boolean(devUser && targetUuid)
   const [view, setView] = useState<'menu' | 'confirm' | 'report' | 'history'>('menu')

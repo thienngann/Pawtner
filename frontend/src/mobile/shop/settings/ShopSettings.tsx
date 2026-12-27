@@ -3,15 +3,18 @@ import type { LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, Navigate, Outlet } from 'react-router-dom'
+import { readAccountEmail } from '../../../features/profile/accountEmail'
+import { useAuthSession } from '../../../features/auth/authSession'
 import { useNotifications } from '../../../features/notifications/notificationContext'
 import Button from '../../../shared/ui/Button'
-import { notificationPreferenceFields, readPreference, shopNotificationDefaults, shopNotificationKey, shopSettingsPath } from '../../../features/settings/accountPreferences'
+import { notificationPreferenceFields, readPreference, shopNotificationDefaults, shopSettingsPath } from '../../../features/settings/accountPreferences'
 import { SettingsCard, SettingsField, SettingsForm, SettingsLayout, settingsCopyClass } from '../../shared/settings/SettingsLayout'
 
 const settingsRowClass = 'flex min-h-12 w-full items-center gap-4 rounded-field px-3.5 py-2 text-left text-sm font-bold focus-visible:outline-amber'
 
 export function ShopSettingsGuard() {
-  return readPreference('shop-owner', false) ? <Outlet /> : <Navigate to="/profile" replace />
+  return useAuthSession()?.user.role === 'SHOP_OWNER' && readPreference('shop-owner', false)
+    ? <Outlet /> : <Navigate to="/profile" replace />
 }
 
 function ShopSettingsRow({ icon: Icon, label, path, detail }: { icon: LucideIcon; label: string; path: string; detail?: string }) {
@@ -54,40 +57,24 @@ export function ShopSettingsToggle({ label, description, checked, disabled, onCh
 const notificationGroups = [
   { title: 'Thông báo chung', rows: [['enabled', 'Thông báo trong ứng dụng', 'Nhận cập nhật về hoạt động cửa hàng.']] },
   { title: 'Hoạt động cửa hàng', rows: [
-    ['appointments', 'Lịch hẹn mới', 'Khi khách đặt lịch chăm sóc.'],
-    ['changes', 'Đổi hoặc hủy lịch', 'Cập nhật thời gian và trạng thái lịch.'],
+    ['appointments', 'Lịch hẹn', 'Lịch mới, đổi hoặc hủy lịch.'],
     ['messages', 'Tin nhắn từ khách', 'Thông báo khi có tin nhắn mới.'],
-    ['reviews', 'Đánh giá mới', 'Theo dõi phản hồi về cửa hàng.'],
+    ['reviews', 'Đánh giá & hệ thống', 'Phản hồi về cửa hàng và cập nhật hệ thống.'],
   ] },
   { title: 'Kênh nhận & tùy chọn', rows: [
-    ['email', 'Email thông báo', 'Ưu tiên nhận cập nhật qua email chủ tài khoản.'],
-    ['news', 'Tin tức từ Pawtner', 'Tính năng mới và chương trình ưu đãi.'],
+    ['email', 'Email thông báo', 'Chưa được hỗ trợ.'],
+    ['news', 'Tin tức từ Pawtner', 'Chưa được hỗ trợ.'],
   ] },
 ] as const
 export function ShopNotificationSettings({ embedded = false }: { embedded?: boolean }) {
   const { preferences, savingPreferences, preferenceError, retryPreferences, savePreferences } = useNotifications()
-  const [local, setLocal] = useState(() => readPreference(shopNotificationKey, { email: true, news: false }))
-  const [error, setError] = useState('')
-
-  function updateLocal(key: keyof typeof local, checked: boolean) {
-    const next = { ...local, [key]: checked }
-    try {
-      localStorage.setItem(`pawtner:settings:${shopNotificationKey}`, JSON.stringify(next))
-      setLocal(next)
-      setError('')
-    } catch {
-      setError('Không thể lưu tùy chọn trên thiết bị này.')
-    }
-  }
-
   const fields = (
     <>
       {notificationGroups.map(({ title, rows }) => (
         <SettingsCard key={title} title={title}>
           {rows.map(([key, label, description]) => {
             if (key === 'email' || key === 'news') {
-              return <ShopSettingsToggle key={key} label={label} description={description} checked={local[key]}
-                onChange={(checked) => updateLocal(key, checked)} />
+              return <ShopSettingsToggle key={key} label={label} description={description} checked={false} disabled onChange={() => {}} />
             }
             const field = notificationPreferenceFields[key]
             return <ShopSettingsToggle key={key} label={label} description={description}
@@ -96,7 +83,6 @@ export function ShopNotificationSettings({ embedded = false }: { embedded?: bool
           })}
         </SettingsCard>
       ))}
-      {error && <p role="alert" className="text-sm text-booking-danger">{error}</p>}
       {!preferences && !preferenceError && <p role="status">Đang tải cài đặt…</p>}
       {preferenceError && <p role="alert">{preferenceError} <button type="button" className="underline" onClick={retryPreferences}>Thử lại</button></p>}
       <p className={settingsCopyClass}>Tùy chọn được lưu tự động.</p>
@@ -106,12 +92,12 @@ export function ShopNotificationSettings({ embedded = false }: { embedded?: bool
 }
 
 export function ShopLanguageSettings() {
-  const [region, setRegion] = useState(() => readPreference('shop-region', { language: 'vi', timezone: 'Asia/Ho_Chi_Minh' }))
+  const [region, setRegion] = useState(() => ({ ...readPreference('shop-region', { language: 'vi', timezone: 'Asia/Ho_Chi_Minh' }), language: 'vi' }))
   return (
     <SettingsLayout title="Ngôn ngữ & khu vực" backTo={shopSettingsPath}>
       <SettingsForm storageKey="shop-region" value={region} backTo={shopSettingsPath} primaryOnly>
         <SettingsCard title="Ngôn ngữ hiển thị">
-          {Object.entries({ vi: 'Tiếng Việt', en: 'English' }).map(([code, label]) => (
+          {Object.entries({ vi: 'Tiếng Việt' }).map(([code, label]) => (
             <label key={code} className="flex min-h-11 cursor-pointer items-center justify-between rounded-field border border-auth-line px-4 text-sm font-bold has-[:checked]:border-amber has-[:checked]:bg-auth-tab">
               {label}<input type="radio" name="shop-language" checked={region.language === code} onChange={() => setRegion({ ...region, language: code })} className="size-4 accent-amber" />
             </label>
@@ -128,7 +114,7 @@ export function ShopLanguageSettings() {
           </label>
           <p className="flex justify-between gap-3 text-sm font-bold">Đơn vị tiền tệ <span className={settingsCopyClass}>VND · ₫</span></p>
         </SettingsCard>
-        <ShopSettingsNote>Ngôn ngữ và múi giờ được lưu làm tùy chọn trên thiết bị này.</ShopSettingsNote>
+        <ShopSettingsNote>Đổi ngôn ngữ và múi giờ chưa được hỗ trợ: lựa chọn chỉ được lưu, giao diện chưa thay đổi.</ShopSettingsNote>
       </SettingsForm>
     </SettingsLayout>
   )
@@ -137,7 +123,7 @@ export function ShopLanguageSettings() {
 const securityPath = `${shopSettingsPath}/security`
 
 export function ShopSecuritySettings() {
-  const { email } = readPreference('profile', { email: '' })
+  const { email } = { email: readAccountEmail() }
   return (
     <SettingsLayout title="Bảo mật" backTo={shopSettingsPath}>
       <div className="grid justify-items-center gap-3 py-3 text-center">

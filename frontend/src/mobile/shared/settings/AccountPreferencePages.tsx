@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { authApi, authMessage } from '../../../features/auth/authApi'
-import { getAuthSession, refreshAuthSession, setAuthSession } from '../../../features/auth/authSession'
+import { getAuthSession, refreshAuthSession, setAuthSession, useAuthSession } from '../../../features/auth/authSession'
 import { validNewPassword } from '../auth/submitPasswordForm'
 import { readPreference, shopSettingsPath } from '../../../features/settings/accountPreferences'
 import Button from '../../../shared/ui/Button'
@@ -14,12 +14,12 @@ import { getDevSocialUser, initialsFromName, reservedUsernames, socialApi, Socia
 import InitialAvatar from '../../../shared/ui/InitialAvatar'
 
 const genders = ['Nam', 'Nữ', 'Khác', 'Không muốn tiết lộ']
-const profileDefaults = { name: 'Đỗ Mỹ Diệu', username: '', birthday: '', gender: genders[3], bio: '', phone: '', email: '', avatar: '' }
+const profileDefaults = { name: '', username: '', birthday: '', gender: genders[3], bio: '', phone: '', email: '', avatar: '' }
 
 export function EditProfileSettings({ shop = false }: { shop?: boolean }) {
   const desktop = useDesktopViewport()
   const stackedAvatar = shop && !desktop
-  const devUser = getDevSocialUser()
+  const devUser = useAuthSession()?.user.id ?? getDevSocialUser()
   const [profile, setProfile] = useState(() => readPreference('profile', profileDefaults))
   const [customAvatar, setCustomAvatar] = useState<string | null>(null)
   const [loading, setLoading] = useState(Boolean(devUser))
@@ -125,7 +125,7 @@ export function EditProfileSettings({ shop = false }: { shop?: boolean }) {
         avatar: saved.avatarUrl ?? '',
       })
       void refreshAuthSession()
-      return true
+      return !emailChanged
     } catch (cause) {
       if (cause instanceof SocialApiError && cause.fieldErrors?.username) {
         setUsernameError(cause.fieldErrors.username)
@@ -249,6 +249,7 @@ export function EditProfileSettings({ shop = false }: { shop?: boolean }) {
                     try {
                       await authApi.requestEmailChangeOtp(candidate)
                       setOtpSent(true)
+                      setEmailNotice(`Đã gửi mã xác minh tới ${candidate}. Email hiện tại vẫn dùng cho đến khi bạn xác nhận mã.`)
                     } catch (cause) {
                       setEmailError(authMessage(cause))
                     } finally {
@@ -340,7 +341,7 @@ export function PasswordSettings({ shop = false }: { shop?: boolean }) {
           const password = String(data.get('new-password'))
           if (!data.get('current-password')) return 'Nhập mật khẩu hiện tại.'
           if (!validNewPassword(password)) {
-            return 'Mật khẩu mới cần ít nhất 8 ký tự, gồm chữ và số, và tối đa 72 byte UTF-8.'
+            return 'Mật khẩu mới cần ít nhất 8 ký tự, có chữ hoa, chữ thường, chữ số và tối đa 72 byte UTF-8.'
           }
           if (password !== data.get('confirm-password')) return 'Mật khẩu xác nhận không khớp.'
           return ''
@@ -353,7 +354,7 @@ export function PasswordSettings({ shop = false }: { shop?: boolean }) {
             <p>Yêu cầu mật khẩu</p>
             <ul className="list-inside list-disc">
               <li>Ít nhất 8 ký tự</li>
-              <li>Bao gồm chữ và số</li>
+            <li>Có chữ hoa, chữ thường và số</li>
               <li>Không chứa họ tên hoặc thông tin dễ đoán</li>
             </ul>
           </div>

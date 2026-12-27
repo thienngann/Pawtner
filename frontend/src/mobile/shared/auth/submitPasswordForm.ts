@@ -11,7 +11,7 @@ export function submitPasswordForm(
   const input = event.currentTarget.elements.namedItem('password')
 
   if (input instanceof HTMLInputElement && !validNewPassword(password)) {
-    input.setCustomValidity('Dùng ít nhất 8 ký tự, gồm chữ và số, và tối đa 72 byte UTF-8.')
+    input.setCustomValidity('Dùng ít nhất 8 ký tự, có chữ hoa, chữ thường và số, và tối đa 72 byte UTF-8.')
     input.reportValidity()
     input.setCustomValidity('')
     return
@@ -28,5 +28,5 @@ export function submitPasswordForm(
 }
 
 export function validNewPassword(password: string) {
-  return /^(?=.*\p{L})(?=.*\d).{8,}$/su.test(password) && new TextEncoder().encode(password).length <= 72
+  return /^(?=.*\p{Lu})(?=.*\p{Ll})(?=.*\d).{8,}$/su.test(password) && new TextEncoder().encode(password).length <= 72
 }

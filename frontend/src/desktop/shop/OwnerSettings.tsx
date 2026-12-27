@@ -1,5 +1,6 @@
 import { ArrowLeftRight, Bell } from 'lucide-react'
 import { NavLink, useNavigate } from 'react-router-dom'
+import { useAuthSession } from '../../features/auth/authSession'
 import { readAccountEmail } from '../../features/profile/accountEmail'
 import { readPublishedShop, setShopOwner } from '../../features/profile/shop/shopProfileData'
 import { readPreference, shopSettingsPath } from '../../features/settings/accountPreferences'
@@ -37,7 +38,8 @@ export function OwnerSettingsNav() {
 
 export default function OwnerSettings() {
   const profile = readPreference<{ name?: string; avatar?: string } | null>('profile', null)
-  const name = profile?.name?.trim() || 'Minh Anh'
+  const user = useAuthSession()?.user
+  const name = user?.fullName?.trim() || profile?.name?.trim() || 'Chủ cửa hàng'
   const initials = name.split(/\s+/).slice(-2).map((word) => word[0]).join('').toLocaleUpperCase('vi')
   const email = readAccountEmail() || readPublishedShop().email
 

@@ -575,6 +575,18 @@ public class ChatService {
         if (blocked) {
             throw forbidden("Không thể gửi tin nhắn vì tài khoản đã bị chặn.");
         }
+        // Quyền riêng tư "Tin nhắn" chỉ áp dụng cho chat trực tiếp; chat với cửa hàng luôn được phép.
+        if (!"DIRECT".equals(resolved.kind())) return;
+        boolean allowed = db.sql("""
+                SELECT EXISTS(SELECT 1 FROM users u WHERE u.id = :peer AND (
+                    u.messages_visibility = 'PUBLIC'
+                    OR (u.messages_visibility = 'FRIENDS_ONLY' AND EXISTS(
+                        SELECT 1 FROM friendships f
+                          WHERE f.user_low_id = LEAST(:me, :peer) AND f.user_high_id = GREATEST(:me, :peer)))))
+                """).param("me", currentUser).param("peer", peerId).query(Boolean.class).single();
+        if (!allowed) {
+            throw forbidden("Người này không nhận tin nhắn từ bạn.");
+        }
     }
 
     private void ensureConversation(ResolvedConversation resolved) {

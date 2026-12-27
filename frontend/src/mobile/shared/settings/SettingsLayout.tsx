@@ -2,7 +2,7 @@ import { ChevronLeft } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { settingsPath } from '../../../features/settings/accountPreferences'
+import { preferenceKey, settingsPath } from '../../../features/settings/accountPreferences'
 import { AuthLayout } from '../layout/AuthLayout'
 import Button from '../../../shared/ui/Button'
 import { FormField } from '../../../shared/forms/FormField'
@@ -87,6 +87,7 @@ export function SettingsForm({ children, saveLabel = 'Lưu thay đổi', storage
   const { pathname } = useLocation()
   const desktop = useDesktopViewport() && backTo.startsWith(settingsPath)
   const [error, setError] = useState('')
+  const [changed, setChanged] = useState(false)
   const close = (saved = false) => {
     if (desktop) {
       navigate(pathname, { replace: true, state: { settingsSaved: saved } })
@@ -97,7 +98,7 @@ export function SettingsForm({ children, saveLabel = 'Lưu thay đổi', storage
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (saveDisabled) return
+    if (saveDisabled || !changed) return
     const data = new FormData(event.currentTarget)
     const message = onValidate?.(data)
     if (message) {
@@ -106,7 +107,7 @@ export function SettingsForm({ children, saveLabel = 'Lưu thay đổi', storage
     }
     try {
       if (onSave && await onSave(data) === false) return
-      if (storageKey) localStorage.setItem(`pawtner:settings:${storageKey}`, JSON.stringify(value))
+      if (storageKey) localStorage.setItem(preferenceKey(storageKey), JSON.stringify(value))
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Không thể lưu thay đổi trên thiết bị này.')
       return
@@ -115,12 +116,12 @@ export function SettingsForm({ children, saveLabel = 'Lưu thay đổi', storage
   }
 
   return (
-    <form className="flex flex-col gap-4" onSubmit={submit} onChange={() => setError('')}>
+    <form className="flex flex-col gap-4" onSubmit={submit} onChange={() => { setError(''); setChanged(true) }}>
       {children}
       {error && <p role="alert" className="text-sm font-semibold text-booking-danger">{error}</p>}
       <div className={desktop ? 'desktop-settings-actions' : primaryOnly ? 'flex justify-end' : 'grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2.5'}>
         {!primaryOnly && <Button variant="cancel" className="px-2 text-center !text-sm" onClick={() => close()}>Hủy thay đổi</Button>}
-        <Button type="submit" disabled={saveDisabled} className={`min-h-11 !h-auto py-1 text-center ${primaryOnly ? 'min-w-[140px] max-w-full px-5' : 'px-3'}`}>{saveLabel}</Button>
+        <Button type="submit" disabled={saveDisabled || !changed} className={`min-h-11 !h-auto py-1 text-center ${primaryOnly ? 'min-w-[140px] max-w-full px-5' : 'px-3'}`}>{saveLabel}</Button>
       </div>
       {note && <p className={settingsCopyClass}>{note}</p>}
     </form>
