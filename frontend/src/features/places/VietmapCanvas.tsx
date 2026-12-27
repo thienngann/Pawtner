@@ -96,21 +96,44 @@ export default function VietmapCanvas({ points, center, zoom = 13, focus, editab
       const element = point.name && !editable ? document.createElement('button') : undefined
       if (element) {
         element.type = 'button'
-        element.className = 'grid size-11 place-items-center rounded focus-visible:outline-cocoa'
+        element.className = point.selected
+          ? 'group relative z-20 grid place-items-center bg-transparent p-0 transition-transform duration-150 focus-visible:outline-cocoa'
+          : 'group relative z-10 grid place-items-center bg-transparent p-0 transition-transform duration-150 hover:scale-105 focus-visible:outline-cocoa'
+        element.style.transformOrigin = '50% 100%'
+        if (point.selected) {
+          element.style.transform = 'scale(1.28)'
+          element.style.zIndex = '20'
+        }
         element.setAttribute('aria-label', point.name ?? '')
         element.setAttribute('aria-pressed', String(Boolean(point.selected)))
         element.title = point.name ?? ''
         if (point.image) {
-          const image = document.createElement('img')
-          image.src = point.image
-          image.alt = ''
-          image.className = 'h-[35px] w-[26px] drop-shadow-md'
-          element.append(image)
+          if (point.selected) {
+            const tinted = document.createElement('span')
+            tinted.setAttribute('aria-hidden', 'true')
+            tinted.className = 'block h-11 w-9 bg-[#703800] drop-shadow-[0_6px_12px_rgba(112,56,0,0.45)]'
+            tinted.style.webkitMaskImage = `url("${point.image}")`
+            tinted.style.maskImage = `url("${point.image}")`
+            tinted.style.webkitMaskRepeat = 'no-repeat'
+            tinted.style.maskRepeat = 'no-repeat'
+            tinted.style.webkitMaskPosition = 'center bottom'
+            tinted.style.maskPosition = 'center bottom'
+            tinted.style.webkitMaskSize = 'contain'
+            tinted.style.maskSize = 'contain'
+            element.append(tinted)
+          } else {
+            const image = document.createElement('img')
+            image.src = point.image
+            image.alt = ''
+            image.className = 'h-10 w-8 object-contain drop-shadow-md'
+            element.append(image)
+          }
         } else element.textContent = '📍'
         element.onclick = (event) => { event.stopPropagation(); select(point.id) }
       }
-      const marker = new sdk.Marker({ element, draggable: editable })
+      const marker = new sdk.Marker({ element, draggable: editable, anchor: 'bottom' })
         .setLngLat([point.lng, point.lat]).addTo(map)
+      if (point.selected) marker.getElement().style.zIndex = '20'
       if (editable) marker.on('dragend', () => pick(marker.getLngLat().wrap()))
       return marker
     })
