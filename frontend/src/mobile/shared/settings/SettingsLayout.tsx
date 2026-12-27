@@ -105,8 +105,15 @@ export function SettingsForm({ children, saveLabel = 'Lưu thay đổi', storage
       return
     }
     try {
+      const hadApiSave = Boolean(onSave)
       if (onSave && await onSave(data) === false) return
-      if (storageKey) localStorage.setItem(preferenceKey(storageKey), JSON.stringify(value))
+      if (storageKey) {
+        try {
+          localStorage.setItem(preferenceKey(storageKey), JSON.stringify(value))
+        } catch (storageError) {
+          if (!hadApiSave) throw storageError
+        }
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Không thể lưu thay đổi trên thiết bị này.')
       return

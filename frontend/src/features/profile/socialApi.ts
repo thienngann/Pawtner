@@ -204,6 +204,24 @@ export const socialApi = {
     request<ProfileDto>(userId, '/api/profile/me', { signal }),
   updateOwnProfile: (userId: string, body: ProfileUpdateDto, signal?: AbortSignal) =>
     request<ProfileDto>(userId, '/api/profile/me', { method: 'PUT', body: JSON.stringify(body), signal }),
+  uploadAvatar: async (userId: string, file: File, signal?: AbortSignal) => {
+    const headers = new Headers()
+    if (import.meta.env.DEV) headers.set('X-Dev-User-Id', userId)
+    const form = new FormData()
+    form.append('file', file)
+    const response = await fetch('/api/profile/me/avatar', { method: 'POST', headers, body: form, signal })
+    if (!response.ok) {
+      const error: { code?: string; message?: string; fieldErrors?: Record<string, string> } | null =
+        await response.json().catch(() => null)
+      throw new SocialApiError(
+        response.status,
+        error?.message || 'Không thể tải ảnh đại diện lên.',
+        error?.code,
+        error?.fieldErrors,
+      )
+    }
+    return response.json() as Promise<{ avatarUrl: string }>
+  },
   getPrivacy: (userId: string, signal?: AbortSignal) =>
     request<PrivacyDto>(userId, '/api/profile/me/privacy', { signal }),
   updatePrivacy: (userId: string, body: PrivacyDto, signal?: AbortSignal) =>
