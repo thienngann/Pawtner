@@ -2,7 +2,7 @@ import { ChevronLeft } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { settingsPath } from '../../../features/settings/accountPreferences'
+import { preferenceKey, settingsPath } from '../../../features/settings/accountPreferences'
 import { AuthLayout } from '../layout/AuthLayout'
 import Button from '../../../shared/ui/Button'
 import { FormField } from '../../../shared/forms/FormField'
@@ -106,7 +106,7 @@ export function SettingsForm({ children, saveLabel = 'Lưu thay đổi', storage
     }
     try {
       if (onSave && await onSave(data) === false) return
-      if (storageKey) localStorage.setItem(`pawtner:settings:${storageKey}`, JSON.stringify(value))
+      if (storageKey) localStorage.setItem(preferenceKey(storageKey), JSON.stringify(value))
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Không thể lưu thay đổi trên thiết bị này.')
       return

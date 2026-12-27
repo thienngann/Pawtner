@@ -63,6 +63,7 @@ export default function Login() {
             <Link to="/forgot-password">Quên mật khẩu?</Link>
           </div>
         </div>
+        {state?.passwordReset === true && !error && <p role="status" className="mt-3 text-sm font-semibold text-cocoa">Đổi mật khẩu thành công. Hãy đăng nhập bằng mật khẩu mới.</p>}
         {error && <p role="alert" className="mt-3 text-sm text-booking-danger">{error}</p>}
         <AuthButton disabled={pending}>
           Đăng nhập

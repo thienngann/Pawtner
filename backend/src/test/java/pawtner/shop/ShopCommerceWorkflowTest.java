@@ -298,7 +298,7 @@ class ShopCommerceWorkflowTest {
 
     private Cookie login(String name, boolean isOwner) throws Exception {
         String email = name + "@example.test";
-        String testPassword = UUID.randomUUID().toString() + "a1!";
+        String testPassword = UUID.randomUUID().toString() + "A1!";
         perform(body(post("/api/auth/register"), Map.of("email", email, "password", testPassword, "fullName", name)))
                 .andExpect(status().isCreated());
         if (isOwner) inSchema(() -> jdbc.update("UPDATE users SET role='SHOP_OWNER' WHERE email=?", email));

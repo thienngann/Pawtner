@@ -1,3 +1,4 @@
+import { canStartAppointment, startOpensLabel } from '../../features/booking/shopBookingLogic'
 import type { DayHours } from '../../features/profile/shop/shopRegistration'
 import { ChevronLeft, ChevronRight, PawPrint } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
@@ -130,6 +131,11 @@ export function AppointmentDialog({ mode, item, items, close, apply, error, edit
 }) {
   const [selectedReason, setSelectedReason] = useState('')
   if (mode === 'move') return <FreeSlotPicker item={item} items={items} close={close} apply={apply} error={error} busy={busy} weeklyHours={weeklyHours} />
+  if (mode === 'start' && !canStartAppointment(item)) return <BookingDialog title="Chưa tới giờ hẹn" close={close}>
+    <AppointmentSummary item={item} />
+    <p role="alert">Chỉ bắt đầu được trong vòng 30 phút trước giờ hẹn. Vui lòng quay lại từ <strong>{startOpensLabel(item)}</strong>.</p>
+    <div className="owner-actions justify-end"><button type="button" className="owner-button owner-button-primary" onClick={close}>Đã hiểu</button></div>
+  </BookingDialog>
   const canFinish = hasFinalRecord(item)
   const rejecting = mode === 'cancel' && item.status === 'Chờ xác nhận'
   const title = rejecting ? 'Từ chối lịch hẹn' : mode === 'cancel' && isHealthAppointment(item) ? 'Hủy lượt khám' : mode === 'finish' && isHealthAppointment(item) ? 'Hoàn tất lượt khám' : labels[mode]

@@ -1,14 +1,17 @@
 import { Minus, Plus, Upload } from 'lucide-react'
 import { useState } from 'react'
+import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import Button from '../../../shared/ui/Button'
 import FilterChip from '../../../shared/ui/FilterChip'
+import FormSelect from '../../../shared/forms/FormSelect'
 import { formControlClass } from '../../../shared/forms/formControlClass'
 import { SettingsCard, SettingsField, SettingsLayout, settingsCopyClass } from './SettingsLayout'
 import { normalizeSearch } from '../../../shared/utils/normalizeSearch'
 import { petsPath } from '../../../features/pets/petProfileStore'
 
 const topics = ['Tài khoản & bảo mật', 'Đặt lịch dịch vụ', 'Cộng đồng']
+const issueFeatures = ['Tài khoản & hồ sơ', 'Đặt lịch dịch vụ', 'Hồ sơ thú cưng', 'Tin nhắn', 'Cộng đồng', 'Thông báo', 'Khác']
 const questions = [
   {
     topic: topics[1],
@@ -34,18 +37,45 @@ const questions = [
 
 function IssueReport() {
   const [description, setDescription] = useState('')
+  const [feature, setFeature] = useState('')
   const [attachment, setAttachment] = useState<File>()
   const [fileError, setFileError] = useState('')
-  const [sent, setSent] = useState(false)
+  const [pending, setPending] = useState(false)
+  const [submitError, setSubmitError] = useState('')
+  const [submitted, setSubmitted] = useState(false)
+
+  async function submitReport(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!feature || !description.trim() || pending || fileError) return
+    setPending(true)
+    setSubmitError('')
+    setSubmitted(false)
+    try {
+      const body = new FormData()
+      body.set('feature', feature)
+      body.set('description', description.trim())
+      if (attachment) body.set('attachment', attachment)
+      const response = await fetch('/api/support/report', { method: 'POST', body, cache: 'no-store' })
+      if (!response.ok) {
+        const result: { message?: string } | null = await response.json().catch(() => null)
+        throw new Error(result?.message ?? 'Không thể gửi báo cáo. Vui lòng thử lại.')
+      }
+      setDescription('')
+      setFeature('')
+      setAttachment(undefined)
+      setSubmitted(true)
+    } catch (cause) {
+      setSubmitError(cause instanceof Error ? cause.message : 'Không thể gửi báo cáo. Vui lòng thử lại.')
+    } finally {
+      setPending(false)
+    }
+  }
 
   return (
     <SettingsCard title="Bạn đang gặp vấn đề gì?" description="Mô tả chi tiết để Pawtner có thể hỗ trợ bạn tốt hơn.">
-      <form className="flex flex-col gap-3" onChange={() => setSent(false)} onSubmit={(event) => {
-        event.preventDefault()
-        if (fileError) return
-        setSent(true)
-      }}>
-        <SettingsField id="issue-feature" label="Tính năng gặp sự cố" placeholder="Trang cá nhân" required />
+      <form className="flex flex-col gap-3" onSubmit={submitReport}>
+        <FormSelect id="issue-feature" name="feature" label="Tính năng gặp sự cố" value={feature} onChange={setFeature} disabled={pending}
+          options={[{ value: '', label: 'Chọn tính năng' }, ...issueFeatures.map((item) => ({ value: item, label: item }))]} />
         <div className="flex flex-col gap-field-gap">
           <label htmlFor="issue-description" className="text-sm font-bold">Mô tả sự cố *</label>
           <div className={`${formControlClass} flex min-h-[170px] flex-col gap-2 !border-filter-border !px-3 py-3 focus-within:outline focus-within:outline-amber`}>
@@ -58,10 +88,10 @@ function IssueReport() {
         <div className="flex flex-col gap-3">
           <label htmlFor="issue-image" className="text-sm font-bold">Ảnh chụp màn hình</label>
           <label className="relative flex min-h-[120px] cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-booking-accent/50 bg-post-cream px-4 py-4 text-center text-cocoa focus-within:outline focus-within:outline-amber">
-            <input id="issue-image" type="file" accept="image/jpeg,image/png" className="sr-only" aria-describedby="issue-image-hint"
+            <input id="issue-image" type="file" accept="image/jpeg,image/png" className="sr-only" aria-describedby="issue-image-hint" disabled={pending}
               onChange={(event) => {
                 const file = event.target.files?.[0]
-                const invalid = file && (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 10 * 1024 * 1024)
+                const invalid = file && (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 10_000_000)
                 setFileError(invalid ? 'Chọn ảnh PNG hoặc JPG tối đa 10 MB.' : '')
                 setAttachment(invalid ? undefined : file)
                 if (invalid) event.target.value = ''
@@ -74,8 +104,9 @@ function IssueReport() {
         </div>
         <div className="settings-report-actions flex flex-col gap-2 border-t border-auth-line px-3 pb-3 pt-5">
           <p className="text-xs text-muted">* Thông tin bắt buộc</p>
-          <Button type="submit" size="large">Gửi báo cáo</Button>
-          {sent && <p role="status" className="text-center text-xs font-semibold text-cocoa">Đã gửi báo cáo (mô phỏng).</p>}
+          <Button type="submit" size="large" disabled={pending || !feature || !description.trim() || Boolean(fileError)}>{pending ? 'Đang gửi…' : 'Gửi báo cáo'}</Button>
+          {submitError && <p role="alert" className="text-center text-sm font-semibold text-booking-danger">{submitError}</p>}
+          {submitted && <p role="status" className="text-center text-sm font-semibold text-cocoa">Báo cáo đã được hệ thống hỗ trợ tiếp nhận.</p>}
         </div>
       </form>
     </SettingsCard>

@@ -98,7 +98,7 @@ export default function OwnerServices({ shopId, desktop = false, renderHeader }:
     setAvailability({ service, active })
   }
 
-  const addButton = <Button size="compact" className={`shrink-0 gap-2 px-4 ${desktop ? 'min-h-10 !bg-[#dfa643] !px-5 !text-[13px]' : ''}`} aria-haspopup="dialog" disabled={!services} onClick={() => setEdit({})}>
+  const addButton = <Button size="compact" className={`shrink-0 gap-2 px-4 ${desktop ? 'min-h-10 !px-5 !text-[13px]' : ''}`} aria-haspopup="dialog" disabled={!services} onClick={() => setEdit({})}>
     <Plus size={15} aria-hidden="true" />{desktop ? 'Thêm gói dịch vụ' : 'Thêm dịch vụ'}
   </Button>
   const search = <SearchBar placeholder="Tìm tên dịch vụ..." value={query} onChange={setQuery} onClear={() => setQuery('')} />
@@ -130,7 +130,7 @@ export default function OwnerServices({ shopId, desktop = false, renderHeader }:
             <div className="flex flex-wrap gap-2" role="group" aria-label="Trạng thái dịch vụ">
               {filters.map((item) => (
                 <button key={item} type="button" aria-pressed={filter === item} onClick={() => setFilter(item)}
-                  className="h-10 whitespace-nowrap rounded-pill border border-auth-line bg-white px-4 text-[13px] font-bold aria-pressed:border-[#dfa643] aria-pressed:bg-[#dfa643] aria-pressed:text-white">
+                  className="h-10 whitespace-nowrap rounded-pill border border-auth-line bg-white px-4 text-[13px] font-bold aria-pressed:border-amber aria-pressed:bg-amber aria-pressed:text-white">
                   {item} · {counts[item]}
                 </button>
               ))}
@@ -163,7 +163,7 @@ export default function OwnerServices({ shopId, desktop = false, renderHeader }:
                         <Pencil size={15} aria-hidden="true" />Sửa
                       </Button>
                       <Button size="compact" variant={service.active ? 'danger' : 'primary'}
-                        className={`${desktopActionClass} !border-transparent ${service.active ? '!bg-[#9c5144]' : '!bg-[#dfa643]'}`}
+                        className={`${desktopActionClass} !border-transparent ${service.active ? '!bg-[#9c5144]' : '!bg-amber'}`}
                         aria-label={`${service.active ? 'Ngừng cung cấp' : 'Mở lại dịch vụ'} ${service.name}`}
                         aria-haspopup="dialog" onClick={() => confirmAvailability(service, !service.active)}>
                         {service.active ? 'Ngừng cung cấp' : 'Mở lại dịch vụ'}

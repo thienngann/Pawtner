@@ -1,5 +1,7 @@
 import type { FormEvent } from 'react'
 
+export const passwordRuleError = 'Mật khẩu cần ít nhất 8 ký tự, có chữ hoa, chữ thường và số, tối đa 72 byte.'
+
 export function submitPasswordForm(
   event: FormEvent<HTMLFormElement>,
   setError: (error: string) => void,
@@ -11,9 +13,8 @@ export function submitPasswordForm(
   const input = event.currentTarget.elements.namedItem('password')
 
   if (input instanceof HTMLInputElement && !validNewPassword(password)) {
-    input.setCustomValidity('Dùng ít nhất 8 ký tự, gồm chữ và số, và tối đa 72 byte UTF-8.')
-    input.reportValidity()
-    input.setCustomValidity('')
+    setError(passwordRuleError)
+    input.focus()
     return
   }
 
@@ -28,5 +29,5 @@ export function submitPasswordForm(
 }
 
 export function validNewPassword(password: string) {
-  return /^(?=.*\p{L})(?=.*\d).{8,}$/su.test(password) && new TextEncoder().encode(password).length <= 72
+  return /^(?=.*\p{Lu})(?=.*\p{Ll})(?=.*\d).{8,}$/su.test(password) && new TextEncoder().encode(password).length <= 72
 }

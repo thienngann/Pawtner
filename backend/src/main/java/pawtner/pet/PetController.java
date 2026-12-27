@@ -188,10 +188,10 @@ public class PetController {
                 UNION ALL
                 SELECT (a.scheduled_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date,a.id,
                     a.care_result || jsonb_build_object('source','APPOINTMENT','appointmentId',a.id,
-                        'shopId',s.shop_id,'occurredOn',(a.scheduled_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date,
+                        'shopId',s.shop_id,'shopName',shop.name,'occurredOn',(a.scheduled_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date,
                         'service',coalesce((SELECT string_agg(i.name, ' · ' ORDER BY i.position)
                             FROM appointment_services i WHERE i.appointment_id=a.id), s.name))
-                FROM appointments a JOIN services s ON s.id=a.service_id
+                FROM appointments a JOIN services s ON s.id=a.service_id JOIN shops shop ON shop.id=s.shop_id
                 WHERE a.pet_id=? AND a.status IN ('COMPLETED','RETURNED') AND a.care_result IS NOT NULL
             ) timeline ORDER BY day DESC,id
             """).params(pet,pet).query(String.class).list().stream().map(json::readTree).toList();
@@ -253,6 +253,17 @@ public class PetController {
         db.sql("UPDATE appointments SET care_result=CAST(? AS jsonb) WHERE id=?").params(payload,id).update();
     }
 
+    /** Results store the weight as typed ("4", "4,2", "4.2 kg"); blank or unreadable values leave the profile alone. */
+    private void copyWeightToProfile(UUID appointment) {
+        db.sql("""
+            UPDATE pets p SET weight=r.kg, profile=p.profile || jsonb_build_object('weightKg',r.kg)
+            FROM (SELECT a.pet_id, round(replace(substring(a.care_result->>'weight'
+                    FROM '^[[:space:]]*([0-9]{1,3}([.,][0-9]+){0,1})[[:space:]]*(kg){0,1}[[:space:]]*$'),',','.')::numeric,2) AS kg
+                FROM appointments a WHERE a.id=?) r
+            WHERE p.id=r.pet_id AND r.kg>0
+            """).param(appointment).update();
+    }
+
     @PostMapping("/shop/appointments/{id}/complete")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void complete(HttpServletRequest request, @PathVariable UUID id, @RequestBody(required = false) JsonNode result) {
@@ -283,6 +294,7 @@ public class PetController {
             events.suppressDbTrigger();
             db.sql("UPDATE appointments SET status='COMPLETED', completed_at=clock_timestamp() WHERE id=?").param(id).update();
         }
+        copyWeightToProfile(id);
         String petName = (String) row.get("pet_name");
         String message = "Lịch " + AppointmentEventService.shortCode(id) + " cho " + petName + " đã hoàn tất (IN_PROGRESS → COMPLETED).";
         events.recordAndDeliver(

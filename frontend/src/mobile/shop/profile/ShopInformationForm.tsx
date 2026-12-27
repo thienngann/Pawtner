@@ -231,7 +231,7 @@ export default function ShopInformationForm({ children, onRegister, previousRegi
           <FormField id="shop-phone" name="phone" type="tel" label="Số điện thoại" value={phone} onChange={(event) => setPhone(event.target.value)} className={inputClass} required />
           <FormField id="shop-email" name="email" type="email" label="Email liên hệ" defaultValue={draft.email ?? ''} className={inputClass} maxLength={254} required={false} />
 
-          <FormSelect id="shop-category" name="category" label="Loại hình" inline required={false} className={inputClass}
+          <FormSelect id="shop-category" name="category" label="Loại hình" inline className={inputClass}
             labelClassName="!w-20" popoverMinWidth={260}
             value={category} onChange={(value) => { setCategory(value); setStatus(''); setError('') }}
             options={[...new Set([

@@ -1,6 +1,7 @@
-import { changeOwnerAppointment, saveAppointmentResult } from '../../../features/booking/appointmentApi'
+import { awaitsShopReschedule, changeOwnerAppointment, saveAppointmentResult } from '../../../features/booking/appointmentApi'
 import { bookingNotificationEvent, type BookingNotificationDetail } from '../../../features/booking/appointmentEvents'
 import { appointmentSlot } from '../../../features/booking/shopBookingWorkflow'
+import RescheduleRequest from '../../../features/booking/RescheduleRequest'
 import useOwnerServerAppointments from '../../../features/booking/useOwnerServerAppointments'
 import { errorMessage } from '../../../features/shops/shopManagementApi'
 import { CalendarClock, CalendarDays, ChevronRight, CircleCheck, Download, MessageCircle, PackageCheck, Search, X } from 'lucide-react'
@@ -82,8 +83,10 @@ export default function ShopBooking({ requestedId }: { requestedId: string | nul
   const [tab, setTab] = useState<ShopBookingFilter>('Sắp tới')
   const server = useOwnerServerAppointments()
   const { loadDetail } = server
-  useEffect(() => { if (requestedId && /^[0-9a-f-]{36}$/i.test(requestedId)) void loadDetail(requestedId) }, [requestedId, loadDetail])
   const appointments = server.items
+  const detail = appointments.find(({ id, reference }) => requestedId === id || requestedId === reference)
+  const detailId = detail?.id
+  useEffect(() => { if (detailId) void loadDetail(detailId) }, [detailId, loadDetail])
   const today = isoDate(shopToday())
   const [selectedDate, setSelectedDate] = useState(() => {
     const item = appointments.find(item => item.id === requestedId || item.reference === requestedId)
@@ -108,12 +111,13 @@ export default function ShopBooking({ requestedId }: { requestedId: string | nul
   }, [])
   const [updateError, setUpdateError] = useState('')
   const scopedAppointments = allDays ? appointments : appointments.filter(item => isoDate(dateParts(item).date) === selectedDate)
-  const visible = filterShopBookings(appointments, allDays ? undefined : selectedDate, tab, query)
+  const rescheduleRecords = new Map((server.records ?? []).filter(awaitsShopReschedule).map(record => [record.id, record]))
+  const visible = [...filterShopBookings(appointments, allDays ? undefined : selectedDate, tab, query)]
+    .sort((a, b) => Number(rescheduleRecords.has(b.id)) - Number(rescheduleRecords.has(a.id)))
   const counts = Object.fromEntries(tabs.map(tab => [tab, scopedAppointments.filter(item => matchesShopBookingFilter(item, tab)).length] as const).filter(([, count]) => count > 0))
   const matchingAcrossDays = filterShopBookings(appointments, undefined, tab, query)
   const daysWithMatching = [...new Set(matchingAcrossDays.map(item => isoDate(dateParts(item).date)))].sort()
   const nearestMatchingDay = daysWithMatching.find(day => day >= selectedDate) ?? daysWithMatching.at(-1)
-  const detail = appointments.find(({ id, reference }) => requestedId === id || requestedId === reference)
   const actionItem = appointments.find(item => item.id === action?.id)
   const menuItem = appointments.find(item => item.id === menuId)
 
@@ -201,8 +205,17 @@ export default function ShopBooking({ requestedId }: { requestedId: string | nul
           {server.error && <p role="alert">{server.error} <button type="button" onClick={server.retry}>Thử lại</button></p>}
           {server.loading && <p role="status">Đang tải lịch hẹn…</p>}
           {updateError && <p role="alert">{updateError}</p>}
+          {rescheduleRecords.size > 0 && <button type="button" className="flex min-h-11 w-full items-center justify-between gap-3 border-b border-auth-line bg-auth-cream px-3 text-left text-[13px] font-bold text-cocoa" onClick={() => { setQuery(''); setAllDays(true); changeTab('Tất cả') }}>
+            {rescheduleRecords.size} yêu cầu đổi giờ đang chờ duyệt<ChevronRight size={18} className="shrink-0" aria-hidden="true" />
+          </button>}
           {visible.length > 0 ? <>
-            <ul>{visible.slice(0, limit).map(item => <li key={item.id}><AppointmentRow item={item} onAction={type => openAction(item, type)} onMenu={() => setMenuId(item.id)} menuOpen={menuId === item.id} /></li>)}</ul>
+            <ul>{visible.slice(0, limit).map(item => {
+              const reschedule = rescheduleRecords.get(item.id)
+              return <li key={item.id}>
+                <AppointmentRow item={item} onAction={type => openAction(item, type)} onMenu={() => setMenuId(item.id)} menuOpen={menuId === item.id} />
+                {reschedule && <div className="px-3 pb-3"><RescheduleRequest record={reschedule} onDecided={(updated, message) => { server.update(updated); setNotice(message) }} /></div>}
+              </li>
+            })}</ul>
             {visible.length > limit && <button type="button" className={styles.loadMore} onClick={() => setLimit(limit + pageSize)}>Xem thêm {Math.min(pageSize, visible.length - limit)} lịch hẹn <span>({visible.length - limit} lịch còn lại)</span></button>}
           </> : <div className={styles.empty}>
             <CalendarDays size={28} className="text-caramel" aria-hidden="true" />
@@ -228,7 +241,7 @@ export default function ShopBooking({ requestedId }: { requestedId: string | nul
         </section>
       </div>
       <HomeNavigation onBooking />
-      {requestedId && (detail ? <ShopBookingProfile key={detail.id} item={detail} onClose={closeDetail} onSave={(patch, message) => updateAppointment(detail.id, patch, message)}
+      {requestedId && (detail ? <ShopBookingProfile key={detail.id} item={detail} detail={server.details[detail.id] ?? 'loading'} onRetry={() => void loadDetail(detail.id)} onClose={closeDetail} onSave={(patch, message) => updateAppointment(detail.id, patch, message)}
         actions={<AppointmentActions item={detail} onAction={type => openAction(detail, type)} onMenu={() => setMenuId(detail.id)} menuOpen={menuId === detail.id} />} />
         : <BookingModal title="Chi tiết lịch hẹn" onClose={closeDetail}><p role="status">{server.loading ? 'Đang tải lịch hẹn…' : 'Không tìm thấy lịch hẹn.'}</p></BookingModal>)}
       {menuItem && <BottomSheet title="Tùy chọn lịch hẹn" className="[&_h2]:text-[17px]" onClose={() => setMenuId(undefined)}>

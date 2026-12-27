@@ -3,7 +3,7 @@ import { subscribeAppointmentRefresh } from './appointmentEvents'
 import { getMyAppointments } from './appointmentApi'
 import useOwnerServerAppointments from './useOwnerServerAppointments'
 
-const openStatuses = new Set(['PENDING', 'CONFIRMED', 'IN_PROGRESS'])
+const openStatuses = new Set(['PENDING', 'CONFIRMED', 'RECEIVED', 'IN_PROGRESS'])
 
 export function useOpenAppointmentCount(shopOwner: boolean) {
   const owner = useOwnerServerAppointments()

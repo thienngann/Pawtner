@@ -1,4 +1,5 @@
-import { ChevronDown, History, X } from 'lucide-react'
+import { getAuthSession } from '../../../features/auth/authSession'
+import { History, X } from 'lucide-react'
 import { useId, useState } from 'react'
 import { readBlockedAccounts, setAccountBlocked } from '../../../features/settings/accountPreferences'
 import { getDevSocialUser, isUuid, resolveBackendUserId, socialApi } from '../../../features/profile/socialApi'
@@ -11,6 +12,7 @@ import ProfileDialog from './ProfileDialog'
 import OptionsDialog, { optionRowClass } from '../../../shared/ui/OptionsDialog'
 import reportIcon from '../../../assets/desktop-home/report.svg'
 import blockIcon from '../../../assets/desktop-home/block.svg'
+import FormSelect from '../../../shared/forms/FormSelect'
 import Button from '../../../shared/ui/Button'
 import InitialAvatar from '../../../shared/ui/InitialAvatar'
 
@@ -129,15 +131,9 @@ function AccountReport({
               Hoạt động
             </span>
           </div>
-          <div className="flex flex-col gap-2">
-            <label htmlFor={reasonId} className="text-[13px] font-bold">Lý do báo cáo *</label>
-            <div className="grid items-center">
-              <select id={reasonId} name="reason" required className="col-start-1 row-start-1 min-h-11 w-full appearance-none rounded-field border border-auth-line bg-white py-2 pl-3 pr-8 text-[13px] font-medium text-muted focus-visible:outline-amber">
-                {reportReasons.map((reason) => <option key={reason}>{reason}</option>)}
-              </select>
-              <ChevronDown size={15} className="pointer-events-none col-start-1 row-start-1 mr-3 justify-self-end text-muted" aria-hidden="true" />
-            </div>
-          </div>
+          <FormSelect id={reasonId} name="reason" label="Lý do báo cáo" initialValue={reportReasons[0]} disabled={busy}
+            options={reportReasons.map((reason) => ({ value: reason, label: reason }))}
+            labelClassName="!text-[13px]" className="!h-11 !px-3 !text-[13px]" />
           <div className="flex flex-col gap-2">
             <label htmlFor={noteId} className="text-[13px] font-bold">Ghi chú cụ thể</label>
             <div className="flex flex-col rounded-field border border-auth-line px-3 py-3 focus-within:outline focus-within:outline-amber">
@@ -168,7 +164,7 @@ export default function ProfileAccountActions({ accountId, backendUserId, userna
   anchor: DOMRect
   onClose: () => void
 }) {
-  const devUser = getDevSocialUser()
+  const devUser = getAuthSession()?.user.id ?? getDevSocialUser()
   const targetUuid = localOnly ? undefined : backendUserId ?? resolveBackendUserId(accountId)
   const useApi = Boolean(devUser && targetUuid)
   const [view, setView] = useState<'menu' | 'confirm' | 'report' | 'history'>('menu')

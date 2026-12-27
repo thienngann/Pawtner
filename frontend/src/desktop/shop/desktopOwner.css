@@ -137,7 +137,7 @@
 .owner-table th, .owner-table td { padding: 9px 10px; border-bottom: 1px solid var(--owner-line); vertical-align: middle; }
 .owner-table thead { background: #faf8f4; }
 .owner-table tr[data-selected] { background: var(--owner-soft); }
-.owner-table tbody tr:last-child td { border-bottom: 0; }
+.owner-table tbody tr:last-child td, .owner-table tbody tr[data-reschedule] td { border-bottom: 0; }
 .owner-table small { display: block; color: var(--owner-muted); }
 .owner-stats { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 14px; margin-bottom: 16px; }
 .owner-stats dd:first-of-type { font-size: 25px; font-weight: 750; }
@@ -236,10 +236,15 @@
 .owner-booking-field:focus-visible { outline: 2px solid var(--owner-accent); }
 .owner-booking-filter { min-width: 105px; max-width: 150px; }
 .owner-status { display: inline-block; min-width: 92px; padding: 4px 7px; border-radius: 20px; background: #f1efec; color: #5f5a53; text-align: center; font-size: 11px; font-weight: 750; }
-.owner-status:is([data-status='Chờ xác nhận'],[data-status='Đang thực hiện']) { background: #fff0ce; color: #775006; }
-.owner-status[data-status='Đã xác nhận'] { background: #e7f0fa; color: #2c5b87; }
-.owner-status[data-status='Hoàn thành'] { background: #e6f2eb; color: #28664c; }
-.owner-status[data-status='Đã hủy'] { background: #f8e8e4; color: #973b31; }
+.owner-status[data-status='Chờ xác nhận'] { background: #fff0b8; color: #6f5200; }
+.owner-status[data-status='Đã xác nhận'] { background: #dce9fb; color: #24538a; }
+.owner-status[data-status='Đã tiếp nhận'] { background: #cff1f3; color: #12606a; }
+.owner-status[data-status='Đang thực hiện'] { background: #e9e0fa; color: #5b3a99; }
+.owner-status[data-status='Hoàn thành'] { background: #d8f0df; color: #1f6540; }
+.owner-status[data-status='Đã trả thú cưng'] { background: #e6edbd; color: #4f5a12; }
+.owner-status[data-status='Đã hủy'] { background: #fbdcd9; color: #97291f; }
+.owner-status[data-status='Đã hết hạn'] { background: #ffdfc2; color: #8a4208; }
+.owner-status[data-status='Vắng mặt'] { background: #d7dce4; color: #3f4a5a; }
 .owner-booking-dialog { width: min(570px,calc(100% - 32px)); max-height: calc(100dvh - 32px); margin: auto; overflow: auto; overscroll-behavior: contain; color: var(--owner-ink); border: 1px solid var(--owner-line); border-radius: 16px; background: white; box-shadow: 0 12px 35px #302b2338; }
 .owner-booking-dialog::backdrop { background: #302b2355; }
 .owner-booking-dialog[data-variant=wide] { width: min(1150px,calc(100% - 48px)); }

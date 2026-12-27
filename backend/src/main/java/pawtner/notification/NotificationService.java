@@ -23,19 +23,20 @@ public class NotificationService {
     /**
      * Sends an inbox notification to a Pawtner user by ID. Call this from the transaction
      * that performs the originating action so the notification rolls back with it.
-     * A disabled category skips delivery. When in-app delivery is enabled, connected
-     * clients receive an event after commit. Use an app-relative path or null for url.
+     * Category preferences control live delivery while notifications remain in the inbox.
+     * Use an app-relative path or null for url.
      */
     @Transactional
     public void send(UUID userId, NotificationType type, String title, String body, String url) {
         var settings = preferences.get(userId);
-        if (!settings.enabled(type)) return;
-        deliver(userId, type, title, body, url, settings.inAppEnabled());
+        deliver(userId, type, title, body, url, settings.inAppEnabled() && settings.enabled(type));
     }
 
     @Transactional
     public void sendShopReview(UUID userId, String title, String body, String url) {
-        deliver(userId, NotificationType.SYSTEM, title, body, url, preferences.get(userId).inAppEnabled());
+        var settings = preferences.get(userId);
+        deliver(userId, NotificationType.SYSTEM, title, body, url,
+                settings.inAppEnabled() && settings.systemEnabled());
     }
 
     @Transactional

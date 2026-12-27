@@ -21,9 +21,17 @@ export function getShopBookingActions(status: ShopAppointment['status']): { prim
   return { secondary: [] }
 }
 // Mirrors the server rule: a service can only start within 30 minutes before the appointment time (Vietnam time).
-export const canStartAppointment = (item: Pick<ShopAppointment, 'date'>, now = Date.now()) => {
+const startOpensAt = (item: Pick<ShopAppointment, 'date'>) => {
   const { date, time } = dateParts(item)
-  return now >= Date.parse(`${isoDate(date)}T${time}:00+07:00`) - 30 * 60 * 1000
+  return Date.parse(`${isoDate(date)}T${time}:00+07:00`) - 30 * 60 * 1000
+}
+export const canStartAppointment = (item: Pick<ShopAppointment, 'date'>, now = Date.now()) => now >= startOpensAt(item)
+const startFormat = new Intl.DateTimeFormat('vi-VN', {
+  timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', hourCycle: 'h23',
+})
+export const startOpensLabel = (item: Pick<ShopAppointment, 'date'>) => {
+  const parts = Object.fromEntries(startFormat.formatToParts(startOpensAt(item)).map(({ type, value }) => [type, value]))
+  return `${parts.hour}:${parts.minute} ${parts.day}/${parts.month}`
 }
 export const statusLabel = (status: ShopAppointment['status']) => status === 'Hoàn thành' ? 'Đã hoàn thành' : status
 export const formatMoney = (price?: number) => price === undefined ? 'Theo chỉ định' : `${new Intl.NumberFormat('vi-VN').format(price)}đ`

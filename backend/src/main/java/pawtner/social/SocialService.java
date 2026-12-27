@@ -60,6 +60,7 @@ public class SocialService {
     }
 
     public Profile updateProfile(UUID userId, ProfileUpdate body) {
+        validateAvatar(body.avatarUrl());
         String normalizedUsername = null;
         if (body.username() != null) {
             normalizedUsername = body.username().strip().toLowerCase(Locale.ROOT);
@@ -90,6 +91,29 @@ public class SocialService {
 
     public record ProfileUpdate(String fullName, String username, String avatarUrl, LocalDate birthday, String gender,
             String bio, String phone) {}
+
+    private static void validateAvatar(String avatarUrl) {
+        if (avatarUrl == null || !avatarUrl.startsWith("data:")) return;
+        int comma = avatarUrl.indexOf(',');
+        String header = comma < 0 ? "" : avatarUrl.substring(0, comma).toLowerCase(Locale.ROOT);
+        if (comma < 0 || !(header.equals("data:image/jpeg;base64") || header.equals("data:image/png;base64"))) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_AVATAR", "Ảnh đại diện phải là JPG hoặc PNG.");
+        }
+        try {
+            byte[] bytes = java.util.Base64.getDecoder().decode(avatarUrl.substring(comma + 1));
+            if (bytes.length > 2 * 1024 * 1024) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_AVATAR", "Ảnh đại diện tối đa 2 MB.");
+            }
+            boolean png = header.equals("data:image/png;base64") && bytes.length >= 8
+                    && java.util.Arrays.equals(new byte[] {(byte) 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a},
+                            java.util.Arrays.copyOf(bytes, 8));
+            boolean jpeg = header.equals("data:image/jpeg;base64") && bytes.length >= 3
+                    && (bytes[0] & 0xff) == 0xff && (bytes[1] & 0xff) == 0xd8 && (bytes[2] & 0xff) == 0xff;
+            if (!png && !jpeg) throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_AVATAR", "Nội dung ảnh không hợp lệ.");
+        } catch (IllegalArgumentException exception) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_AVATAR", "Ảnh đại diện không hợp lệ.");
+        }
+    }
 
     public PublicProfile publicProfile(UUID viewerId, String idOrUsername) {
         return publicProfile(viewerId, resolveUserId(idOrUsername));

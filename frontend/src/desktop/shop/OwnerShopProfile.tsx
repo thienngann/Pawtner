@@ -29,6 +29,7 @@ import ShopReviews from '../../mobile/shop/profile/ShopReviews'
 import Friends from '../../mobile/user/profile/Friends'
 import DesktopSidebar from '../user/DesktopSidebar'
 import '../user/desktopProfile.css'
+import './desktopOwner.css'
 
 export const ownShopPhotosPath = `${ownShopProfilePath}/photos`
 export const publicShopPhotosPath = `${publicShopProfilePath}/photos`
