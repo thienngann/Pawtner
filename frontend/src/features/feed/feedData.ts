@@ -1,3 +1,4 @@
+import { preferenceKey } from '../settings/accountPreferences'
 import { savedCollectionChanged } from '../profile/savedCollections'
 import petsIcon from '../../assets/desktop-home/pets.png'
 import corgiImg from '../../assets/pets/corgi.jpg'
@@ -88,7 +89,7 @@ export function resolveUserEmail(explicitEmail?: string): string {
   const candidate = (explicitEmail ?? '').trim()
   if (candidate) return candidate
   try {
-    const rawProfile = localStorage.getItem('pawtner:settings:profile')
+    const rawProfile = localStorage.getItem(preferenceKey('profile'))
     if (rawProfile) {
       const parsed = JSON.parse(rawProfile) as { email?: unknown }
       if (typeof parsed.email === 'string' && parsed.email.trim()) {

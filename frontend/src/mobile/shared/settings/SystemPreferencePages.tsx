@@ -132,8 +132,8 @@ export function PrivacySettings({ shop = false }: { shop?: boolean }) {
           <AudienceField name="posts" label="Bài đăng mới" description="Lựa chọn mặc định khi đăng bài trong cộng đồng." value={privacy.posts} onChange={update('posts')} />
           {!shop && <AudienceField name="messages" label="Tin nhắn" description="Ai có thể gửi tin nhắn cho bạn." value={privacy.messages} onChange={update('messages')} />}
         </SettingsCard>
-        <SettingsCard title="Hồ sơ thú cưng" description="Thông tin chi tiết chỉ được chia sẻ với cơ sở khi bạn đính kèm vào lịch hẹn.">
-          <AudienceField name="pets" label="Hiển thị hồ sơ thú cưng" description="Giới hạn người xem ngoài các lịch hẹn đã đặt." value={privacy.pets} onChange={update('pets')} />
+        <SettingsCard title="Hồ sơ thú cưng" description="Lựa chọn này áp dụng cho người xem trang cá nhân. Khi bạn đính kèm hồ sơ vào lịch hẹn, cơ sở nhận thông tin theo các mục chia sẻ trong hồ sơ thú cưng.">
+          <AudienceField name="pets" label="Ai có thể xem hồ sơ thú cưng trên trang cá nhân" description="Quyền này không thay đổi thông tin bạn chủ động gửi cho cơ sở cùng lịch hẹn." value={privacy.pets} onChange={update('pets')} />
         </SettingsCard>
         <SettingsCard title="Hoạt động & nội dung đã lưu" description="Kiểm soát ai có thể xem các mục trên trang cá nhân của bạn.">
           <AudienceField name="savedVideos" label="Video đã lưu" description="Ai có thể xem danh sách video bạn đã lưu." value={privacy.savedVideos} onChange={update('savedVideos')} />
@@ -151,7 +151,7 @@ export function PrivacySettings({ shop = false }: { shop?: boolean }) {
 }
 
 export function BlockedAccountsSettings({ shop = false }: { shop?: boolean }) {
-  const devUser = getDevSocialUser()
+  const devUser = useAuthSession()?.user.id ?? getDevSocialUser()
   const [localAccounts, setLocalAccounts] = useState(readBlockedAccounts)
   const [apiAccounts, setApiAccounts] = useState<BlockedAccountDto[]>([])
   const [loading, setLoading] = useState(Boolean(devUser))
@@ -256,8 +256,7 @@ const notificationGroups = [
       ['appointments', 'Lịch hẹn & nhắc lịch', 'Xác nhận, thay đổi, hủy lịch và lời nhắc trước giờ hẹn.'],
       ['messages', 'Tin nhắn', 'Tin nhắn mới từ cửa hàng và bạn bè.'],
       ['community', 'Tương tác cộng đồng', 'Lượt yêu thích, bình luận và lời mời kết bạn.'],
-      ['system', 'Cập nhật hệ thống', 'Thông tin về tài khoản và ứng dụng Pawtner.'],
-      ['offers', 'Ưu đãi & gợi ý', 'Khám phá dịch vụ, chương trình và nội dung mới.'],
+      ['offers', 'Ưu đãi & gợi ý', 'Chưa được hỗ trợ.'],
     ],
   },
   {
@@ -265,7 +264,7 @@ const notificationGroups = [
     description: 'Thiết lập cách bạn muốn nhận cập nhật.',
     rows: [
       ['browser', 'Thông báo trên trình duyệt', 'Cần cấp quyền thông báo trong trình duyệt của bạn.'],
-      ['email', 'Email', 'Nhận bản tổng hợp và nhắc lịch qua email đã xác minh.'],
+      ['email', 'Email', 'Chưa được hỗ trợ.'],
     ],
   },
 ] as const
@@ -273,11 +272,35 @@ const notificationGroups = [
 export function NotificationSettings() {
   const { preferences, savingPreferences, preferenceError, retryPreferences, savePreferences } = useNotifications()
   const [changes, setChanges] = useState<Partial<NotificationPreferences>>({})
-  const [local, setLocal] = useState(() => readPreference('notifications', { offers: false, email: false }))
+  const [channelError, setChannelError] = useState('')
+  const [channelNotice, setChannelNotice] = useState('')
+  const enabled = changes.inAppEnabled ?? preferences?.inAppEnabled ?? true
+
+  async function setBrowserNotifications(checked: boolean) {
+    setChannelError('')
+    setChannelNotice('')
+    if (!checked) {
+      const saved = await savePreferences({ pushEnabled: false })
+      if (saved) setChannelNotice('Đã tắt tùy chọn thông báo trình duyệt.')
+      return
+    }
+    if (!('Notification' in window)) {
+      setChannelError('Trình duyệt này không hỗ trợ thông báo. Hãy thử trình duyệt khác.')
+      return
+    }
+    const permission = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission
+    if (permission !== 'granted') {
+      setChannelError('Quyền thông báo đang bị từ chối. Hãy mở cài đặt trang web trong trình duyệt, cho phép Thông báo rồi thử lại.')
+      return
+    }
+    const saved = await savePreferences({ pushEnabled: true })
+    if (saved) setChannelNotice('Trình duyệt đã cấp quyền. Tùy chọn đã được lưu.')
+    else setChannelError('Không thể lưu tùy chọn. Vui lòng thử lại.')
+  }
 
   return (
     <SettingsLayout title="Thông báo" description="Chọn những cập nhật bạn muốn nhận từ Pawtner.">
-      <SettingsForm storageKey="notifications" value={local} saveDisabled={savingPreferences}
+      <SettingsForm saveDisabled={savingPreferences}
         onSave={() => Object.keys(changes).length ? savePreferences(changes) : true}>
         {!preferences && !preferenceError && <p role="status">Đang tải cài đặt…</p>}
         {preferenceError && <p role="alert">{preferenceError} <button type="button" className="underline" onClick={retryPreferences}>Thử lại</button></p>}
@@ -287,7 +310,8 @@ export function NotificationSettings() {
               const field = key in notificationPreferenceFields
                 ? notificationPreferenceFields[key as keyof typeof notificationPreferenceFields] : undefined
               const checked = field ? changes[field] ?? preferences?.[field] ?? notificationDefaults[key as keyof typeof notificationDefaults]
-                : key === 'browser' ? preferences?.pushEnabled ?? false : local[key as keyof typeof local]
+                : key === 'browser' ? preferences?.pushEnabled ?? false : false
+              const disabled = key === 'email' || key === 'offers' || Boolean(field && (!preferences || savingPreferences || (key !== 'enabled' && !enabled)))
               return (
                 <label key={key} className="flex cursor-pointer items-center justify-between gap-3">
                   <span className="flex min-w-0 flex-col gap-2">
@@ -295,11 +319,11 @@ export function NotificationSettings() {
                     <span id={`notification-${key}-hint`} className={settingsCopyClass}>{hint}</span>
                   </span>
                   <span className="flex shrink-0">
-                    <input role="switch" type="checkbox" checked={checked} disabled={key === 'browser' || Boolean(field && (!preferences || savingPreferences))} aria-labelledby={`notification-${key}`} aria-describedby={`notification-${key}-hint`}
+                    <input role="switch" type="checkbox" checked={checked} disabled={disabled || (key === 'browser' && (!preferences || savingPreferences))} aria-labelledby={`notification-${key}`} aria-describedby={`notification-${key}-hint`}
                       onChange={(event) => {
                         const checked = event.target.checked
-                        if (field) setChanges((current) => ({ ...current, [field]: checked }))
-                        else setLocal((current) => ({ ...current, [key]: checked }))
+                        if (key === 'browser') void setBrowserNotifications(checked)
+                        else if (field) setChanges((current) => ({ ...current, [field]: checked }))
                       }} className="peer sr-only" />
                     <span aria-hidden="true" className="flex h-6 w-[42px] items-center rounded-pill border border-field-placeholder bg-settings-toggle px-0.5 peer-checked:justify-end peer-checked:border-amber peer-checked:bg-amber peer-focus-visible:outline peer-focus-visible:outline-amber">
                       <span className="size-[18px] shrink-0 rounded-full border border-field-placeholder bg-white" />
@@ -310,18 +334,18 @@ export function NotificationSettings() {
             })}
           </SettingsCard>
         ))}
+        {channelError && <p role="alert" className="text-sm font-semibold text-booking-danger">{channelError}</p>}
+        {channelNotice && <p role="status" className="text-sm font-semibold text-cocoa">{channelNotice}</p>}
+        <p className={settingsCopyClass}>Email chưa được hỗ trợ gửi thông báo. Khi tắt thông báo chung, các lựa chọn nội dung được giữ nguyên để dùng lại khi bật.</p>
       </SettingsForm>
     </SettingsLayout>
   )
 }
 
-const languages = [
-  { code: 'vi', label: 'Tiếng Việt', translation: 'Vietnamese' },
-  { code: 'en', label: 'English', translation: 'Tiếng Anh' },
-] as const
+const languages = [{ code: 'vi', label: 'Tiếng Việt', translation: 'Vietnamese' }] as const
 
 export function LanguageSettings() {
-  const [language, setLanguage] = useState(() => readPreference<'vi' | 'en'>('language', 'vi'))
+  const [language, setLanguage] = useState(() => readPreference<'vi'>('language', 'vi'))
 
   return (
     <SettingsLayout title="Ngôn ngữ" description="Chọn ngôn ngữ hiển thị phù hợp với bạn.">
@@ -341,7 +365,7 @@ export function LanguageSettings() {
             ))}
           </fieldset>
         </SettingsCard>
-        <p className={settingsCopyClass}>Thay đổi ngôn ngữ không làm thay đổi bài đăng, tin nhắn hoặc nội dung do người dùng chia sẻ.</p>
+        <p className={settingsCopyClass}>Đổi ngôn ngữ chưa được hỗ trợ: lựa chọn chỉ được lưu, giao diện vẫn là tiếng Việt.</p>
       </SettingsForm>
     </SettingsLayout>
   )

@@ -16,6 +16,7 @@ export type NotificationPreferences = {
   messageEnabled: boolean
   communityEnabled: boolean
   systemEnabled: boolean
+  emailEnabled: boolean
 }
 export type NotificationPage = { items: NotificationItem[]; nextCursor: string | null }
 

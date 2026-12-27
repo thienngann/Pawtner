@@ -1954,7 +1954,7 @@ export default function Chat() {
 
   useEffect(() => {
     function syncBlockList(event: StorageEvent) {
-      if (event.key === blockedAccountsKey || event.key === null) setBlockedIds(readBlockedAccounts())
+      if (event.key === blockedAccountsKey() || event.key === null) setBlockedIds(readBlockedAccounts())
     }
     window.addEventListener('storage', syncBlockList)
     return () => window.removeEventListener('storage', syncBlockList)

@@ -90,6 +90,12 @@ function ShopModeScope({ desktop }: { desktop: boolean }) {
   return desktop ? <DesktopOwnerLayout /> : <Outlet />
 }
 
+function UserSettingsGuard() {
+  const role = useAuthSession()?.user.role
+  if (role === 'USER' || (role === 'SHOP_OWNER' && !readPreference('shop-owner', false))) return <Outlet />
+  return <Navigate to={role === 'SHOP_OWNER' ? shopSettingsPath : '/admin'} replace />
+}
+
 function AppRoutes() {
   const [, refresh] = useState(0)
   useEffect(() => {
@@ -186,6 +192,7 @@ function AppRoutes() {
           </Route>
           </Route>
         </Route>
+        <Route element={<UserSettingsGuard />}>
         <Route path={settingsPath} element={desktop ? <DesktopSettings /> : undefined}>
           <Route index element={desktop ? <Navigate to="edit-profile" replace /> : <Profile showSettings />} />
           <Route path="edit-profile" element={<EditProfileSettings />} />
@@ -197,6 +204,7 @@ function AppRoutes() {
           <Route path="notifications" element={<NotificationSettings />} />
           <Route path="language" element={<LanguageSettings />} />
           <Route path="help" element={<HelpCenter />} />
+        </Route>
         </Route>
         <Route path={petsPath}>
           <Route index element={<PetProfiles />} />

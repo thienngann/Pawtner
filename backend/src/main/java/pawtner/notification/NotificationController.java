@@ -72,6 +72,10 @@ public class NotificationController {
     @PutMapping("/preferences")
     public NotificationPreferences updatePreferences(HttpServletRequest request,
             @Valid @RequestBody NotificationPreferences body) {
+        if (Boolean.TRUE.equals(body.emailEnabled())) {
+            throw new ApiException(HttpStatus.NOT_IMPLEMENTED, "EMAIL_NOT_AVAILABLE",
+                    "Kênh email chưa hỗ trợ xác minh địa chỉ và gửi thông báo.");
+        }
         return preferences.save(user(request, false), body);
     }
 

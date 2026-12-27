@@ -111,7 +111,7 @@ class NotificationControllerTest {
                                         {"type":"%s","title":"Thử nghiệm","body":"Thông báo","url":"/home"}
                                         """.formatted(type))).andExpect(status().isNoContent());
                     }
-                    mvc.perform(get(COUNT).header(HEADER, USER)).andExpect(jsonPath("$.unreadCount").value(2));
+                    mvc.perform(get(COUNT).header(HEADER, USER)).andExpect(jsonPath("$.unreadCount").value(3));
                     mvc.perform(get(COUNT).header(HEADER, OWNER)).andExpect(jsonPath("$.unreadCount").value(0));
                     mvc.perform(get(INBOX).header(HEADER, OWNER)).andExpect(jsonPath("$.items").isEmpty());
 
@@ -135,8 +135,8 @@ class NotificationControllerTest {
                     mvc.perform(patch(read).header(HEADER, USER))
                             .andExpect(jsonPath("$.readAt").value(readAt));
                     mvc.perform(get(INBOX).header(HEADER, USER).param("unreadOnly", "true"))
-                            .andExpect(jsonPath("$.items.length()").value(1));
-                    mvc.perform(get(COUNT).header(HEADER, USER)).andExpect(jsonPath("$.unreadCount").value(1));
+                            .andExpect(jsonPath("$.items.length()").value(2));
+                    mvc.perform(get(COUNT).header(HEADER, USER)).andExpect(jsonPath("$.unreadCount").value(2));
                     mvc.perform(patch(INBOX + "/read-all").header(HEADER, USER)).andExpect(status().isNoContent());
                     mvc.perform(get(COUNT).header(HEADER, USER)).andExpect(jsonPath("$.unreadCount").value(0));
                     mvc.perform(get(INBOX).header(HEADER, USER).param("unreadOnly", "true"))

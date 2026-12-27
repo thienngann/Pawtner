@@ -27,7 +27,7 @@ import pawtner.common.Role;
 public class AuthService {
     static final int SESSION_SECONDS = 7 * 24 * 60 * 60;
     private static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9_-]{43}");
-    private static final Pattern PASSWORD = Pattern.compile("(?s)(?=.*\\p{L})(?=.*[0-9]).{8,}");
+    private static final Pattern PASSWORD = Pattern.compile("(?s)(?=.*\\p{Lu})(?=.*\\p{Ll})(?=.*[0-9]).{8,}");
     private static final Set<String> RESERVED_USERNAMES = Set.of("me", "settings", "friends", "saved-places", "pets", "admin");
     private static final SecureRandom RANDOM = new SecureRandom();
     private final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder();
@@ -41,6 +41,7 @@ public class AuthService {
     void register(String email, String fullName, String password) {
         String cleanEmail = email.strip();
         String cleanName = fullName.strip();
+        validatePasswordIdentity(password, cleanName, cleanEmail);
         String hash = encodePassword(password);
         String base = baseUsername(cleanName, cleanEmail);
 
@@ -228,9 +229,30 @@ public class AuthService {
     }
 
     void updatePassword(UUID userId, String password) {
+        var identity = jdbc.sql("SELECT full_name, email FROM users WHERE id = :id")
+                .param("id", userId).query((row, n) -> new String[] {row.getString("full_name"), row.getString("email")})
+                .optional().orElseThrow(AuthService::unauthorized);
+        validatePasswordIdentity(password, identity[0], identity[1]);
         jdbc.sql("UPDATE users SET password_hash = :hash WHERE id = :id")
                 .param("hash", encodePassword(password)).param("id", userId).update();
         revokeCredentials(userId);
+    }
+
+    private static void validatePasswordIdentity(String password, String fullName, String email) {
+        String normalizedPassword = normalizeIdentityText(password);
+        boolean containsName = java.util.Arrays.stream(normalizeIdentityText(fullName).split("\\s+"))
+                .filter(part -> part.length() >= 3).anyMatch(normalizedPassword::contains);
+        String emailName = normalizeIdentityText(email).split("@", 2)[0];
+        if (containsName || (emailName.length() >= 3 && normalizedPassword.contains(emailName))) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_PASSWORD", "Mật khẩu không được chứa họ tên hoặc thông tin dễ đoán.");
+        }
+    }
+
+    private static String normalizeIdentityText(String value) {
+    return Normalizer.normalize(value, Normalizer.Form.NFD)
+            .replaceAll("\\p{M}+", "")
+            .toLowerCase(Locale.ROOT)
+            .replace('đ', 'd');
     }
 
     private void revokeCredentials(UUID userId) {
@@ -241,7 +263,7 @@ public class AuthService {
     private String encodePassword(String password) {
         if (!PASSWORD.matcher(password).matches() || !fitsBcrypt(password)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_PASSWORD",
-                    "Mật khẩu cần ít nhất 8 ký tự, gồm chữ và số, và tối đa 72 byte UTF-8.");
+                    "Mật khẩu cần ít nhất 8 ký tự, có chữ hoa, chữ thường và số, tối đa 72 byte UTF-8.");
         }
         return passwords.encode(password);
     }
