@@ -54,6 +54,24 @@ export function usePetDetails(petId?: string, includeHealth = true) {
   return state?.id === petId ? state : undefined
 }
 
+export type CareVisit = {
+  appointmentId: string
+  shopName: string
+  occurredOn: string
+  service: string
+  performed?: string | null
+  findings?: string | null
+  notes?: string | null
+  medication?: string | null
+  instructions?: string | null
+  weight?: string | null
+}
+
+export async function listCareVisits(petId: string, signal?: AbortSignal) {
+  const items = await shopJson<(CareVisit & { source: string })[]>(`/me/pets/${encodeURIComponent(petId)}/history`, { signal, cache: 'no-store' })
+  return items.filter(({ source }) => source === 'APPOINTMENT')
+}
+
 export function savePetProfile(pet: PetProfile) {
   const path = pet.id ? `/pets/${encodeURIComponent(pet.id)}` : '/pets'
   return shopJson<ProfilePetDto>(path, jsonRequest(pet.id ? 'PUT' : 'POST', {

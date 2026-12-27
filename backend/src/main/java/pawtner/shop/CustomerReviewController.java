@@ -196,7 +196,9 @@ public class CustomerReviewController {
     }
 
     private static void requireCompleted(Visit visit) {
-        if (!"COMPLETED".equals(visit.status())) throw conflict("Chỉ được đánh giá sau khi lịch hẹn hoàn tất.");
+        if (!List.of("COMPLETED", "RETURNED").contains(visit.status())) {
+            throw conflict("Chỉ được đánh giá sau khi lịch hẹn hoàn tất.");
+        }
     }
 
     private static ApiException conflict(String message) {

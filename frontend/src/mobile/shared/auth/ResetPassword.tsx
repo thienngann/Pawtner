@@ -12,7 +12,8 @@ export default function ResetPassword() {
   const navigate = useNavigate()
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
-  const grant = getResetGrant()
+  // Keep the grant for this visit: clearing it after success must not trigger the redirect below.
+  const [grant] = useState(getResetGrant)
 
   if (!grant) return <Navigate to="/forgot-password" replace />
 
@@ -38,7 +39,7 @@ export default function ResetPassword() {
             await authApi.reset(grant.email, grant.token, password)
             setResetGrant()
             await refreshAuthSession()
-            navigate('/reset-success', { replace: true })
+            navigate('/login', { replace: true, state: { passwordReset: true } })
           } catch (cause) {
             setError(authMessage(cause))
           } finally {

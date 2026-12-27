@@ -90,6 +90,12 @@ export const requestCustomerReschedule = async (id: string, scheduledAt: string,
   return updated
 }
 
+const movableStatuses = new Set(['PENDING', 'CONFIRMED', 'RECEIVED'])
+export const awaitsShopReschedule = (record: ServerAppointment) =>
+  record.customerRescheduleStatus === 'REQUESTED' && Boolean(record.requestedAt) && movableStatuses.has(record.status)
+
+export const rescheduleRejectionReason = 'Cửa hàng chưa sắp xếp được khung giờ này.'
+
 export const decideCustomerReschedule = async (
   shopId: string,
   appointmentId: string,
@@ -188,5 +194,5 @@ export async function saveAppointmentResult(record: ServerAppointment, patch: Pa
   const result = buildCareResult(patch)
   await shopJson<void>(`/shop/appointments/${record.id}/result`, jsonRequest('PUT', result))
   notifyAppointmentsChanged()
-  return getAppointment(record.id)
+  return getOwnerAppointmentDetail(record.shopId, record.id)
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
-import { Bell, Check, Clock3, ExternalLink, Flag, History, LockKeyhole, LogOut, PawPrint, Unlock, X, XCircle } from 'lucide-react'
+import { Bell, Check, Clock3, ExternalLink, Flag, History, LifeBuoy, LockKeyhole, LogOut, PawPrint, Unlock, X, XCircle } from 'lucide-react'
 import SearchBar from '../../shared/ui/SearchBar'
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import brand from '../../assets/desktop-home/brand.svg'
@@ -29,6 +29,7 @@ import { refreshAuthSession } from '../../features/auth/authSession'
 import { useLogout } from '../../features/auth/useLogout'
 import { useNotifications } from '../../features/notifications/notificationContext'
 import { listShopReviews, reviewShopRequest, shopStatuses, type ShopReview } from '../../features/profile/shop/shopRegistration'
+import { listSupportReports, setSupportReportResolved, supportAttachmentUrl, type SupportReport } from '../../features/support/supportApi'
 import { normalizeSearch } from '../../shared/utils/normalizeSearch'
 import FormSelect from '../../shared/forms/FormSelect'
 import UnderlineTabs from '../../shared/layout/UnderlineTabs'
@@ -41,6 +42,7 @@ import './admin.css'
 const links = [
   { to: 'shops', label: 'Xét duyệt cơ sở' },
   { to: 'reports', label: 'Kiểm duyệt nội dung' },
+  { to: 'support', label: 'Báo cáo sự cố' },
   { to: 'accounts', label: 'Quản lý tài khoản' },
 ]
 const pageSize = 5
@@ -64,12 +66,15 @@ export default function AdminWorkspace({ desktop }: { desktop: boolean }) {
   const [moderation, setModeration] = useState(readModeration)
   const [apiReportGroups, setApiReportGroups] = useState<EntityReportGroup[]>([])
   const [reportVersion, setReportVersion] = useState(0)
+  const [supportReports, setSupportReports] = useState<SupportReport[]>()
+  const [supportFailed, setSupportFailed] = useState(false)
+  const [supportVersion, setSupportVersion] = useState(0)
   const readKey = `admin-notifications-read:${signedInEmail()}`
   const storageKey = `pawtner:settings:${readKey}`
   const [readIds, setReadIds] = useState(() => readPreference<string[]>(readKey, []))
   const read = new Set(readIds)
   const mergedGroups = mergeReportGroups(apiReportGroups, moderation)
-  const items = adminActivityItems(apps ?? [], mergedGroups, desktop)
+  const items = adminActivityItems(apps ?? [], mergedGroups, supportReports ?? [], desktop)
     .map((item) => ({ ...item, unread: !read.has(item.id) }))
   const unread = items.filter((item) => item.unread)
   const pendingShopCount = (apps ?? []).filter((app) => app.status === 'pending').length
@@ -77,6 +82,7 @@ export default function AdminWorkspace({ desktop }: { desktop: boolean }) {
   const tabCounts: Partial<Record<(typeof links)[number]['to'], number>> = {
     shops: pendingShopCount,
     reports: pendingReportCount,
+    support: (supportReports ?? []).filter((report) => !report.resolvedAt).length,
   }
 
   useEffect(() => {
@@ -91,12 +97,47 @@ export default function AdminWorkspace({ desktop }: { desktop: boolean }) {
 
   useEffect(() => {
     if (!desktop) return
-    const controller = new AbortController()
-    void fetchAdminReportsApi(undefined, controller.signal)
-      .then((groups) => { if (!controller.signal.aborted) setApiReportGroups(groups) })
-      .catch(() => { /* keep local sample fallback */ })
-    return () => controller.abort()
+    let controller: AbortController | undefined
+    const pull = () => {
+      if (document.visibilityState !== 'visible') return
+      controller?.abort()
+      const { signal } = controller = new AbortController()
+      fetchAdminReportsApi(undefined, signal)
+        .then((groups) => { if (!signal.aborted) setApiReportGroups(groups) })
+        .catch(() => { /* keep the last loaded list and local samples */ })
+    }
+    pull()
+    const timer = window.setInterval(pull, 30_000)
+    document.addEventListener('visibilitychange', pull)
+    return () => {
+      controller?.abort()
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', pull)
+    }
   }, [desktop, reportVersion])
+
+  useEffect(() => {
+    if (!desktop) return
+    let controller: AbortController | undefined
+    const pull = () => {
+      if (document.visibilityState !== 'visible') return
+      controller?.abort()
+      const { signal } = controller = new AbortController()
+      listSupportReports(signal).then((reports) => {
+        if (signal.aborted) return
+        setSupportReports(reports)
+        setSupportFailed(false)
+      }).catch(() => { if (!signal.aborted) setSupportFailed(true) })
+    }
+    pull()
+    const timer = window.setInterval(pull, 30_000)
+    document.addEventListener('visibilitychange', pull)
+    return () => {
+      controller?.abort()
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', pull)
+    }
+  }, [desktop, supportVersion])
 
   useEffect(() => {
     const refreshModeration = () => {
@@ -122,6 +163,10 @@ export default function AdminWorkspace({ desktop }: { desktop: boolean }) {
 
   function refreshReports() {
     setReportVersion((value) => value + 1)
+  }
+
+  function refreshSupport() {
+    setSupportVersion((value) => value + 1)
   }
 
   function markRead(ids: string[]) {
@@ -174,6 +219,7 @@ export default function AdminWorkspace({ desktop }: { desktop: boolean }) {
           {desktop && <><Route path="reports" element={<ReportQueue key={search} groups={mergedGroups} onRefresh={refreshReports} />} />
           <Route path="reports/post/:targetId" element={<ReportedContentDetail kind="post" groups={mergedGroups} onRefresh={refreshReports} />} />
           <Route path="reports/comment/:targetId" element={<ReportedContentDetail kind="comment" groups={mergedGroups} onRefresh={refreshReports} />} />
+          <Route path="support" element={<SupportQueue key={search} reports={supportReports} failed={supportFailed} refresh={refreshSupport} />} />
           <Route path="accounts" element={<Accounts moderation={moderation} groups={mergedGroups} onRefreshReports={refreshReports} />} /></>}
           <Route path="*" element={<Navigate to="/admin/shops" replace />} />
         </Routes>
@@ -450,7 +496,7 @@ function ReportedContentDetail({ kind, groups, onRefresh }: { kind: 'post' | 'co
   )
 }
 
-function adminActivityItems(applications: ShopReview[], reportGroups: EntityReportGroup[], desktop: boolean) {
+function adminActivityItems(applications: ShopReview[], reportGroups: EntityReportGroup[], supportReports: SupportReport[], desktop: boolean) {
   return [
     ...applications.filter(({ status }) => status === 'pending').map(({ id, type, date, name }) => ({
       id,
@@ -476,6 +522,17 @@ function adminActivityItems(applications: ShopReview[], reportGroups: EntityRepo
         query: target.author,
       })),
     ),
+    ...supportReports.filter((report) => desktop && !report.resolvedAt).map(({ id, feature, fullName, createdAt }) => ({
+      id,
+      kind: 'support' as const,
+      targetId: id,
+      title: `${fullName} báo cáo sự cố`,
+      detail: feature,
+      date: createdAt,
+      icon: LifeBuoy,
+      route: 'support',
+      query: id,
+    })),
   ].sort((a, b) => Date.parse(b.date || '1970-01-01') - Date.parse(a.date || '1970-01-01'))
 }
 
@@ -881,6 +938,84 @@ function ReportQueue({ groups, onRefresh }: { groups: EntityReportGroup[]; onRef
           onClose={() => setHistoryEntity(undefined)}
         />
       )}
+    </>
+  )
+}
+
+function SupportQueue({ reports, failed, refresh }: { reports?: SupportReport[]; failed: boolean; refresh: () => void }) {
+  const [params] = useSearchParams()
+  const [query, setQuery] = useState(() => params.get('q') ?? '')
+  const [feature, setFeature] = useState('')
+  const [status, setStatus] = useState('')
+  const [selected, select] = useState<SupportReport>()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const features = [...new Set((reports ?? []).map((report) => report.feature))]
+  const rows = (reports ?? []).filter((row) => matches(query, row.id, row.fullName, row.email, row.description) &&
+    (!feature || row.feature === feature) && (!status || (row.resolvedAt ? 'resolved' : 'pending') === status))
+
+  function open(report?: SupportReport) {
+    setError('')
+    select(report)
+  }
+
+  async function toggleResolved(report: SupportReport) {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await setSupportReportResolved(report.id, !report.resolvedAt)
+      select(undefined)
+      refresh()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Không thể cập nhật báo cáo. Vui lòng thử lại.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      {failed && <p role="alert" className="admin-error">Không thể tải báo cáo sự cố. <button type="button" onClick={refresh}>Thử lại</button></p>}
+      <AdminTable filterKey={JSON.stringify([query, feature, status])} title="Danh sách báo cáo sự cố" items={rows}
+        empty={reports || failed ? 'Chưa có báo cáo sự cố phù hợp.' : 'Đang tải báo cáo sự cố…'}
+        columns={['Sự cố', 'Người gửi', 'Tính năng', 'Ngày gửi', 'Trạng thái', 'Thao tác']}
+        filters={<>
+          <SearchField value={query} onChange={setQuery} label="Tìm nội dung, người gửi hoặc email…" />
+          <Filter value={feature} onChange={setFeature} label="Tính năng" options={ [['', 'Tất cả tính năng'], ...features.map((item): [string, string] => [item, item])] } />
+          <Filter value={status} onChange={setStatus} label="Trạng thái" options={ [['', 'Tất cả trạng thái'], ['pending', 'Chờ xử lý'], ['resolved', 'Đã xử lý']] } />
+        </>}
+        render={(row) => <tr key={row.id}>
+          <td><div className="admin-item"><span className="admin-symbol"><LifeBuoy size={18} /></span><div><strong className="line-clamp-2">{row.description}</strong>{row.hasAttachment && <small>Có ảnh đính kèm</small>}</div></div></td>
+          <td>{row.fullName}<small>{row.email}</small></td><td>{row.feature}</td><td>{dateLabel(row.createdAt)}</td>
+          <td><span className="admin-chip" data-status={row.resolvedAt ? 'approved' : 'pending'}>{row.resolvedAt ? 'Đã xử lý' : 'Chờ xử lý'}</span></td>
+          <td><Button className="px-4" size="compact" variant={row.resolvedAt ? 'outline' : 'primary'} onClick={() => open(row)}>{row.resolvedAt ? 'Chi tiết' : 'Xem và xử lý'}</Button></td>
+        </tr>} />
+      {selected && <AdminDialog title="Chi tiết sự cố" onClose={() => open()} busy={busy}>
+        <div className="admin-dialog-body">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 break-words"><strong>{selected.fullName}</strong><small>{selected.email}</small></div>
+            <span className="admin-chip" data-status={selected.resolvedAt ? 'approved' : 'pending'}>{selected.resolvedAt ? 'Đã xử lý' : 'Chờ xử lý'}</span>
+          </div>
+          <div className="admin-note bg-white">
+            <strong>{selected.feature}</strong>
+            <small>Gửi lúc {new Date(selected.createdAt).toLocaleString('vi-VN')}</small>
+            <p className="mt-2 whitespace-pre-wrap">{selected.description}</p>
+          </div>
+          {selected.hasAttachment && (
+            <a href={supportAttachmentUrl(selected.id)} target="_blank" rel="noreferrer" className="mt-3.5 block">
+              <img src={supportAttachmentUrl(selected.id)} alt={`Ảnh đính kèm: ${selected.attachmentName ?? 'ảnh chụp màn hình'}`} className="max-h-96 w-full rounded-field object-contain" />
+            </a>
+          )}
+          {selected.resolvedAt && <p className="mt-3">Đã xử lý lúc {new Date(selected.resolvedAt).toLocaleString('vi-VN')}</p>}
+          {error && <p role="alert" className="admin-error mt-3">{error}</p>}
+        </div>
+        <footer className="admin-dialog-actions">
+          <Button className="px-5" onClick={() => void toggleResolved(selected)} disabled={busy}>
+            {busy ? 'Đang lưu…' : selected.resolvedAt ? 'Mở lại' : 'Đánh dấu đã xử lý'}
+          </Button>
+        </footer>
+      </AdminDialog>}
     </>
   )
 }

@@ -12,6 +12,7 @@ const settingsLinks = [
   ['edit-profile', 'Chỉnh sửa hồ sơ'],
   ['password', 'Đổi mật khẩu'],
   ['privacy', 'Quyền riêng tư'],
+  ['report-history', 'Lịch sử bị tố cáo'],
   ['notifications', 'Thông báo'],
   ['language', 'Ngôn ngữ'],
   ['help', 'Trung tâm trợ giúp'],

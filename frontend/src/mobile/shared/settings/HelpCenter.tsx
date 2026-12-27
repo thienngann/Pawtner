@@ -4,12 +4,14 @@ import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import Button from '../../../shared/ui/Button'
 import FilterChip from '../../../shared/ui/FilterChip'
+import FormSelect from '../../../shared/forms/FormSelect'
 import { formControlClass } from '../../../shared/forms/formControlClass'
 import { SettingsCard, SettingsField, SettingsLayout, settingsCopyClass } from './SettingsLayout'
 import { normalizeSearch } from '../../../shared/utils/normalizeSearch'
 import { petsPath } from '../../../features/pets/petProfileStore'
 
 const topics = ['Tài khoản & bảo mật', 'Đặt lịch dịch vụ', 'Cộng đồng']
+const issueFeatures = ['Tài khoản & hồ sơ', 'Đặt lịch dịch vụ', 'Hồ sơ thú cưng', 'Tin nhắn', 'Cộng đồng', 'Thông báo', 'Khác']
 const questions = [
   {
     topic: topics[1],
@@ -72,11 +74,8 @@ function IssueReport() {
   return (
     <SettingsCard title="Bạn đang gặp vấn đề gì?" description="Mô tả chi tiết để Pawtner có thể hỗ trợ bạn tốt hơn.">
       <form className="flex flex-col gap-3" onSubmit={submitReport}>
-        <label htmlFor="issue-feature" className="text-sm font-bold">Tính năng gặp sự cố *</label>
-        <select id="issue-feature" required value={feature} onChange={(event) => setFeature(event.target.value)} className={`${formControlClass} min-h-12 px-3`}>
-          <option value="">Chọn tính năng</option>
-          {['Tài khoản & hồ sơ', 'Đặt lịch dịch vụ', 'Hồ sơ thú cưng', 'Tin nhắn', 'Cộng đồng', 'Thông báo', 'Khác'].map((item) => <option key={item}>{item}</option>)}
-        </select>
+        <FormSelect id="issue-feature" name="feature" label="Tính năng gặp sự cố" value={feature} onChange={setFeature} disabled={pending}
+          options={[{ value: '', label: 'Chọn tính năng' }, ...issueFeatures.map((item) => ({ value: item, label: item }))]} />
         <div className="flex flex-col gap-field-gap">
           <label htmlFor="issue-description" className="text-sm font-bold">Mô tả sự cố *</label>
           <div className={`${formControlClass} flex min-h-[170px] flex-col gap-2 !border-filter-border !px-3 py-3 focus-within:outline focus-within:outline-amber`}>

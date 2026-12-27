@@ -4,6 +4,7 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import Button from '../../../shared/ui/Button'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import DeletePetDialog from './DeletePetDialog'
+import PetCareHistory from './PetCareHistory'
 import { PetIdentity, PetPhoto, PetProfileLayout, PetSex, PetStats } from './PetProfileLayout'
 import { displayPetDate, petsPath } from '../../../features/pets/petProfileStore'
 import type { HealthRecord, PetProfile } from '../../../features/pets/petProfileStore'
@@ -260,6 +261,7 @@ export function PetProfileDetails() {
           {!desktop && <Button size="social" className="w-full max-w-[180px] gap-1 self-end" onClick={() => navigate(`${healthPath}/new`)}>
             <Plus size={16} /> Thêm ghi chép
           </Button>}
+          <PetCareHistory key={pet.id} petId={pet.id} />
         </section>
       </div>
     </PetProfileLayout>

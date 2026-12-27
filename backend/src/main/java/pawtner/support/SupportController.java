@@ -12,6 +12,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -94,14 +95,30 @@ public class SupportController {
         return jdbc.sql("""
                 SELECT r.id, r.user_id, u.full_name, u.email, r.feature, r.description,
                        r.attachment_name, r.attachment_type, (r.attachment_bytes IS NOT NULL) AS has_attachment,
-                       r.created_at
+                       r.created_at, r.resolved_at
                 FROM support_requests r JOIN users u ON u.id = r.user_id
-                ORDER BY r.created_at DESC, r.id DESC LIMIT :limit
+                ORDER BY (r.resolved_at IS NOT NULL), r.created_at DESC, r.id DESC LIMIT :limit
                 """).param("limit", limit).query((row, index) -> new SupportReport(
                 row.getObject("id", UUID.class), row.getObject("user_id", UUID.class),
                 row.getString("full_name"), row.getString("email"), row.getString("feature"),
                 row.getString("description"), row.getString("attachment_name"), row.getString("attachment_type"),
-                row.getBoolean("has_attachment"), row.getObject("created_at", OffsetDateTime.class))).list();
+                row.getBoolean("has_attachment"), row.getObject("created_at", OffsetDateTime.class),
+                row.getObject("resolved_at", OffsetDateTime.class))).list();
+    }
+
+    @PatchMapping("/admin/support/reports/{id}")
+    @Transactional
+    @org.springframework.web.bind.annotation.ResponseStatus(HttpStatus.NO_CONTENT)
+    public void setResolved(HttpServletRequest request, @PathVariable UUID id, @RequestParam boolean resolved) {
+        requireAdmin(request);
+        int updated = jdbc.sql("""
+                UPDATE support_requests
+                SET resolved_at = CASE WHEN :resolved THEN COALESCE(resolved_at, now()) END
+                WHERE id = :id
+                """).param("resolved", resolved).param("id", id).update();
+        if (updated == 0) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "SUPPORT_REPORT_NOT_FOUND", "Không tìm thấy báo cáo sự cố.");
+        }
     }
 
     @GetMapping("/admin/support/reports/{id}/attachment")
@@ -131,7 +148,7 @@ public class SupportController {
     public record AcceptedReport(UUID id) {}
     public record SupportReport(UUID id, UUID userId, String fullName, String email, String feature,
             String description, String attachmentName, String attachmentType, boolean hasAttachment,
-            OffsetDateTime createdAt) {}
+            OffsetDateTime createdAt, OffsetDateTime resolvedAt) {}
 
     private static boolean validImageSignature(String contentType, byte[] bytes) {
         if ("image/png".equals(contentType)) {

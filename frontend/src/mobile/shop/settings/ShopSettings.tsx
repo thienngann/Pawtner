@@ -6,6 +6,7 @@ import { Link, Navigate, Outlet } from 'react-router-dom'
 import { readAccountEmail } from '../../../features/profile/accountEmail'
 import { useAuthSession } from '../../../features/auth/authSession'
 import { useNotifications } from '../../../features/notifications/notificationContext'
+import FormSelect from '../../../shared/forms/FormSelect'
 import Button from '../../../shared/ui/Button'
 import { notificationPreferenceFields, readPreference, shopNotificationDefaults, shopSettingsPath } from '../../../features/settings/accountPreferences'
 import { SettingsCard, SettingsField, SettingsForm, SettingsLayout, settingsCopyClass } from '../../shared/settings/SettingsLayout'
@@ -91,6 +92,12 @@ export function ShopNotificationSettings({ embedded = false }: { embedded?: bool
   return embedded ? <div className="mt-3 space-y-3">{fields}</div> : <SettingsLayout title="Thông báo" backTo={shopSettingsPath}>{fields}</SettingsLayout>
 }
 
+const timezones = [
+  { value: 'Asia/Ho_Chi_Minh', label: '(GMT+07:00) Việt Nam' },
+  { value: 'Asia/Singapore', label: '(GMT+08:00) Singapore' },
+  { value: 'UTC', label: '(GMT+00:00) UTC' },
+]
+
 export function ShopLanguageSettings() {
   const [region, setRegion] = useState(() => ({ ...readPreference('shop-region', { language: 'vi', timezone: 'Asia/Ho_Chi_Minh' }), language: 'vi' }))
   return (
@@ -104,14 +111,8 @@ export function ShopLanguageSettings() {
           ))}
         </SettingsCard>
         <SettingsCard title="Thiết lập khu vực">
-          <label className="grid gap-2 text-sm font-bold">
-            Múi giờ
-            <select value={region.timezone} onChange={(event) => setRegion({ ...region, timezone: event.target.value })} className="min-h-11 rounded-field border border-auth-line bg-white px-3 font-medium">
-              <option value="Asia/Ho_Chi_Minh">(GMT+07:00) Việt Nam</option>
-              <option value="Asia/Singapore">(GMT+08:00) Singapore</option>
-              <option value="UTC">(GMT+00:00) UTC</option>
-            </select>
-          </label>
+          <FormSelect id="shop-timezone" name="timezone" label="Múi giờ" required={false} options={timezones}
+            value={region.timezone} onChange={(timezone) => setRegion({ ...region, timezone })} />
           <p className="flex justify-between gap-3 text-sm font-bold">Đơn vị tiền tệ <span className={settingsCopyClass}>VND · ₫</span></p>
         </SettingsCard>
         <ShopSettingsNote>Đổi ngôn ngữ và múi giờ chưa được hỗ trợ: lựa chọn chỉ được lưu, giao diện chưa thay đổi.</ShopSettingsNote>

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { ShopAppointment } from '../../../features/booking/shopBookingData'
 import { AppointmentSummary, BookingButton, BookingModal, Notice, type BookingAction } from './ShopBookingUi'
-import { isHealthAppointment, vaccineMissingFields } from '../../../features/booking/shopBookingLogic'
+import { canStartAppointment, isHealthAppointment, startOpensLabel, vaccineMissingFields } from '../../../features/booking/shopBookingLogic'
 import styles from './ShopBookingDetails.module.css'
 
 export default function ShopBookingActionDialog({ item, action, onClose, onSave, onOpenHealth }: {
@@ -56,6 +56,11 @@ export default function ShopBookingActionDialog({ item, action, onClose, onSave,
     setBusy(false)
     if (!saved) setError('Chưa lưu được thay đổi. Vui lòng thử lại.')
   }
+  if (action === 'start' && !canStartAppointment(item)) return <BookingModal title="Chưa tới giờ hẹn" onClose={onClose}
+    footer={<BookingButton onClick={onClose}>Đã hiểu</BookingButton>}>
+    <AppointmentSummary item={item} />
+    <p role="alert">Chỉ bắt đầu được trong vòng 30 phút trước giờ hẹn. Vui lòng quay lại từ <strong>{startOpensLabel(item)}</strong>.</p>
+  </BookingModal>
   return <BookingModal title={title} subtitle={subtitle} onClose={onClose} footer={<div className={styles.dialogActions}><BookingButton variant="outline" onClick={onClose}>Quay lại</BookingButton><BookingButton variant={action === 'cancel' ? 'danger' : 'primary'} disabled={busy || disabled} onClick={() => void submit()}>{action === 'confirm' ? 'Xác nhận lịch hẹn' : action === 'receive' ? 'Xác nhận tiếp nhận' : action === 'start' ? 'Bắt đầu dịch vụ' : action === 'complete_return' ? 'Xác nhận đã trả' : action === 'cancel' ? 'Xác nhận hủy lịch' : medical ? 'Lưu & hoàn tất lượt khám' : 'Lưu & hoàn thành'}</BookingButton></div>}>
     <AppointmentSummary item={item} />
     {error && <p role="alert" className={styles.error}>{error}</p>}
