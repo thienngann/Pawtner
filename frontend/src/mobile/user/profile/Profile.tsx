@@ -310,9 +310,7 @@ function UserProfile({ showSettings, showFriends, desktop, devUser }: {
     ? { name: ownApiProfile.fullName, initials: initialsFromName(ownApiProfile.fullName), image: ownApiProfile.avatarUrl || undefined }
     : useOtherApi && publicApiProfile
       ? { name: publicApiProfile.fullName, initials: initialsFromName(publicApiProfile.fullName), image: publicApiProfile.avatarUrl || undefined }
-      : useOtherApi && loadingApi
-        ? { name: '', initials: '', image: undefined }
-        : mockProfile ?? { name: 'Người dùng Pawtner', initials: 'P' }
+      : mockProfile ?? { name: 'Người dùng Pawtner', initials: 'P' }
 
   const email = useOwnApi && ownApiProfile
     ? `@${ownApiProfile.username}`
@@ -355,9 +353,9 @@ function UserProfile({ showSettings, showFriends, desktop, devUser }: {
     ? ownApiLikedPosts.map(mapFeedPostToGridItem)
     : reactions.liked && samplePostPreview.post ? [samplePostPreview, ...likedProfileVideos] : likedProfileVideos
   const tabCounts = {
-    'Bài đăng': loadingApi ? undefined : primaryVideos.length,
+    'Bài đăng': primaryVideos.length,
     'Đã lưu': canViewSavedVideos ? savedPosts.items?.length : undefined,
-    'Đã thích': canViewLikedVideos && !loadingApi ? likedVideos.length : undefined,
+    'Đã thích': canViewLikedVideos ? likedVideos.length : undefined,
   }
   const videos = activeTabLocked
     ? []
@@ -537,6 +535,10 @@ function UserProfile({ showSettings, showFriends, desktop, devUser }: {
     )
   }
 
+  if (loadingApi) {
+    return layout(<p role="status" className="px-5 py-2 text-xs text-muted">Đang đồng bộ hồ sơ…</p>, null)
+  }
+
   const showBlockedState = (useOtherApi && apiProfileUnavailable) || isBlockedLocal
 
   if (showBlockedState) {
@@ -567,6 +569,16 @@ function UserProfile({ showSettings, showFriends, desktop, devUser }: {
     )
   }
 
+  const profileError = apiError && (
+    <p role="alert" className="px-5 py-2 text-xs font-semibold text-booking-danger">
+      {apiError}{' '}
+      <button type="button" className="underline" onClick={() => void (useOwnApi ? loadOwnApi() : loadOtherApi())}>Thử lại</button>
+    </p>
+  )
+  if (profileError && !ownApiProfile && !publicApiProfile) {
+    return layout(profileError, null)
+  }
+
   return layout(
     <>
       {!desktop && (
@@ -578,13 +590,7 @@ function UserProfile({ showSettings, showFriends, desktop, devUser }: {
           onSwitchRole={switchRole}
         />
       )}
-      {loadingApi && <p role="status" className="px-5 py-2 text-xs text-muted">Đang đồng bộ hồ sơ…</p>}
-      {apiError && (
-        <p role="alert" className="px-5 py-2 text-xs font-semibold text-booking-danger">
-          {apiError}{' '}
-          <button type="button" className="underline" onClick={() => void (useOwnApi ? loadOwnApi() : loadOtherApi())}>Thử lại</button>
-        </p>
-      )}
+      {profileError}
       <div className={desktop ? 'desktop-profile-summary' : undefined}>
         <ProfileIdentity
           profile={profile}
@@ -687,7 +693,7 @@ function UserProfile({ showSettings, showFriends, desktop, devUser }: {
         lockedItems={lockedTabs} variant="profile" className={desktop ? 'desktop-profile-tabs' : 'mt-2.5 border-b border-auth-line'} />
       {isSavedTab && !activeTabLocked ? <SavedPostsGrid key={targetUuid} desktop={desktop} {...savedPosts} /> : videos.length ? <VideoGrid desktop={desktop} videos={videos} onSelectVideo={setViewerIndex} /> : (
         <p role="status" className="px-4 py-8 text-sm text-muted">
-          {isVideoTabSelected ? 'Chưa có bài đăng nào.' : loadingApi ? 'Đang tải video…' : activeTabLocked
+          {isVideoTabSelected ? 'Chưa có bài đăng nào.' : activeTabLocked
             ? isSavedTab ? 'Danh sách video đã lưu là riêng tư.' : 'Danh sách video đã thích là riêng tư.'
             : isSavedTab ? 'Chưa có video đã lưu.' : 'Chưa có video đã thích.'}
         </p>
