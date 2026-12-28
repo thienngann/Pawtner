@@ -5,7 +5,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { authApi, authMessage } from '../../../features/auth/authApi'
 import { getAuthSession, refreshAuthSession, setAuthSession, useAuthSession } from '../../../features/auth/authSession'
 import { validNewPassword } from '../auth/submitPasswordForm'
-import { readPreference, shopSettingsPath } from '../../../features/settings/accountPreferences'
+import { preferenceKey, readPreference, shopSettingsPath } from '../../../features/settings/accountPreferences'
 import Button from '../../../shared/ui/Button'
 import useDesktopViewport from '../../../shared/layout/useDesktopViewport'
 import { PetDateField, PetSelect } from '../../user/pets/PetProfileFields'
@@ -22,12 +22,13 @@ export function EditProfileSettings({ shop = false }: { shop?: boolean }) {
   const devUser = useAuthSession()?.user.id ?? getDevSocialUser()
   const [profile, setProfile] = useState(() => readPreference('profile', profileDefaults))
   const [customAvatar, setCustomAvatar] = useState<string | null>(null)
+  const [avatarFile, setAvatarFile] = useState<File | null>(null)
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
   const [loading, setLoading] = useState(Boolean(devUser))
   const [saving, setSaving] = useState(false)
   const [apiError, setApiError] = useState('')
   const [usernameError, setUsernameError] = useState('')
   const [avatarError, setAvatarError] = useState('')
-  const [loadingAvatar, setLoadingAvatar] = useState(false)
   // null: chưa sửa ô email. Khác null: đang nhập email mới, chỉ lưu sau khi xác minh OTP.
   const [emailDraft, setEmailDraft] = useState<string | null>(null)
   const [otpCode, setOtpCode] = useState('')
@@ -42,6 +43,11 @@ export function EditProfileSettings({ shop = false }: { shop?: boolean }) {
     setProfile((current) => ({ ...current, [key]: value }))
   }
 
+  useEffect(() => {
+    if (!avatarPreview) return
+    return () => URL.revokeObjectURL(avatarPreview)
+  }, [avatarPreview])
+
   const loadProfile = useCallback(async (signal?: AbortSignal) => {
     if (!devUser) return
     setLoading(true)
@@ -50,6 +56,8 @@ export function EditProfileSettings({ shop = false }: { shop?: boolean }) {
       const data = await socialApi.getOwnProfile(devUser, signal)
       if (signal?.aborted) return
       setCustomAvatar(data.avatarUrl)
+      setAvatarFile(null)
+      setAvatarPreview(null)
       setProfile({
         name: data.fullName,
         username: data.username ?? '',
@@ -85,16 +93,8 @@ export function EditProfileSettings({ shop = false }: { shop?: boolean }) {
       return
     }
     setAvatarError('')
-    setLoadingAvatar(true)
-    const reader = new FileReader()
-    reader.onload = () => {
-      const result = String(reader.result)
-      setCustomAvatar(result)
-      update('avatar', result)
-    }
-    reader.onerror = () => setAvatarError('Không thể đọc ảnh này.')
-    reader.onloadend = () => setLoadingAvatar(false)
-    reader.readAsDataURL(file)
+    setAvatarFile(file)
+    setAvatarPreview(URL.createObjectURL(file))
   }
 
   async function saveToApi() {
@@ -104,17 +104,26 @@ export function EditProfileSettings({ shop = false }: { shop?: boolean }) {
     setUsernameError('')
     const normalizedUsername = profile.username.trim().toLowerCase()
     try {
+      let nextAvatarUrl = customAvatar
+      if (avatarFile) {
+        const uploaded = await socialApi.uploadAvatar(devUser, avatarFile)
+        nextAvatarUrl = uploaded.avatarUrl
+        setCustomAvatar(nextAvatarUrl)
+        setAvatarFile(null)
+      }
       const saved = await socialApi.updateOwnProfile(devUser, {
         fullName: profile.name.trim(),
         username: normalizedUsername || undefined,
-        avatarUrl: customAvatar,
+        avatarUrl: nextAvatarUrl,
         birthday: profile.birthday || null,
         gender: profile.gender || genders[3],
         bio: profile.bio.trim(),
         phone: profile.phone.trim() || null,
       })
       setCustomAvatar(saved.avatarUrl)
-      setProfile({
+      setAvatarFile(null)
+      setAvatarPreview(null)
+      const nextProfile = {
         name: saved.fullName,
         username: saved.username ?? '',
         birthday: saved.birthday ?? '',
@@ -123,7 +132,20 @@ export function EditProfileSettings({ shop = false }: { shop?: boolean }) {
         phone: saved.phone ?? '',
         email: saved.email ?? '',
         avatar: saved.avatarUrl ?? '',
-      })
+      }
+      setProfile(nextProfile)
+      try {
+        localStorage.setItem(preferenceKey('profile'), JSON.stringify(nextProfile))
+      } catch {
+        // Ignore storage quota issues after server save succeeded
+      }
+      const session = getAuthSession()
+      if (session && session.user.id === saved.id) {
+        setAuthSession({
+          ...session,
+          user: { ...session.user, fullName: saved.fullName, username: saved.username },
+        })
+      }
       void refreshAuthSession()
       return !emailChanged
     } catch (cause) {
@@ -141,12 +163,11 @@ export function EditProfileSettings({ shop = false }: { shop?: boolean }) {
   return (
     <SettingsLayout title={shop ? 'Thông tin cá nhân' : 'Chỉnh sửa hồ sơ'} backTo={shop ? shopSettingsPath : undefined}
       description={shop ? undefined : 'Cập nhật thông tin và cách Pawtner liên hệ với bạn.'}>
-      <SettingsForm backTo={shop ? shopSettingsPath : undefined} primaryOnly={shop} storageKey="profile"
+      <SettingsForm backTo={shop ? shopSettingsPath : undefined} primaryOnly={shop} storageKey={devUser ? undefined : 'profile'}
         value={{ ...profile, name: profile.name.trim() }}
-        saveDisabled={loading || saving || loadingAvatar}
+        saveDisabled={loading || saving}
         onSave={devUser ? saveToApi : undefined}
         onValidate={() => {
-          if (loadingAvatar) return 'Ảnh đang được tải.'
           if (!profile.name.trim()) return 'Nhập họ và tên.'
           if (devUser) {
             const candidate = profile.username.trim().toLowerCase()
@@ -173,9 +194,9 @@ export function EditProfileSettings({ shop = false }: { shop?: boolean }) {
         <SettingsCard title={shop ? 'Thông tin của chủ tài khoản' : 'Thông tin cá nhân'} description={shop ? undefined : 'Thông tin này giúp bạn kết nối và đặt lịch chăm sóc thú cưng.'}>
           <div>
             <label className={`flex cursor-pointer items-center gap-4 rounded-field focus-within:outline focus-within:outline-amber ${stackedAvatar ? 'flex-col text-center' : ''}`}>
-              <input type="file" accept="image/jpeg,image/png" disabled={loadingAvatar || loading || saving} className="sr-only" onChange={changeAvatar} />
-              {profile.avatar
-                ? <img src={profile.avatar} alt="" className={`shrink-0 rounded-full object-cover ${stackedAvatar ? 'size-24' : 'size-[68px]'}`} />
+              <input type="file" accept="image/jpeg,image/png" disabled={loading || saving} className="sr-only" onChange={changeAvatar} />
+              {(avatarPreview || profile.avatar)
+                ? <img src={avatarPreview || profile.avatar} alt="" className={`shrink-0 rounded-full object-cover ${stackedAvatar ? 'size-24' : 'size-[68px]'}`} />
                 : <InitialAvatar initials={initialsFromName(profile.name)} className={`shrink-0 bg-amber text-white ${stackedAvatar ? 'size-24 text-2xl' : 'size-[68px] text-xl'}`} />}
               <span className="flex flex-col gap-3">
                 <strong className="text-sm">Đổi ảnh đại diện</strong>
