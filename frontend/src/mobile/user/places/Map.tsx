@@ -338,7 +338,8 @@ function ShopMap({ user }: { user?: string }) {
   const isSaved = (shop: ShopSummary) => saved.items ? saved.items.some(item => item.shopId === shop.id) : shop.isSaved
   const points = visible.flatMap((shop) => {
     const point = coordinates(shop)
-    return point ? [{ ...point, id: shop.id, name: shop.name, image: getShopMapPin(shop.category), selected: selected?.id === shop.id }] : []
+    const isSelected = selected?.id === shop.id
+    return point ? [{ ...point, id: shop.id, name: shop.name, image: getShopMapPin(shop.category, isSelected), selected: isSelected }] : []
   }).sort((a, b) => Number(Boolean(a.selected)) - Number(Boolean(b.selected)))
 
   function select(shop?: ShopSummary) {

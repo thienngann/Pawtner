@@ -2,7 +2,9 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { Map as Vietmap, Marker } from '@vietmap/vietmap-gl-js'
 import '@vietmap/vietmap-gl-js/dist/vietmap-gl.css'
 import type { Coordinates } from '../profile/shop/shopRegistration'
+import { computePinZoomStyle, DEFAULT_MAP_ZOOM, FIT_BOUNDS_MAX_ZOOM, type PinZoomStyle } from './pinZoomStyle'
 import { defaultMapCenter, vietmapTileKey as tileKey } from './vietmapConfig'
+import './vietmapPins.css'
 
 type Point = Coordinates & { id: string; name?: string; image?: string; selected?: boolean }
 
@@ -20,7 +22,22 @@ function hideBasemapPlaces(map: Vietmap) {
   }
 }
 
-export default function VietmapCanvas({ points, center, zoom = 13, focus, editable, hideBasePlaces, onPick, onPointClick, className }: {
+function applyPinZoomStyle(container: HTMLElement, zoom: number, previous: PinZoomStyle | null): PinZoomStyle {
+  const next = computePinZoomStyle(zoom)
+  if (!previous || previous.scale !== next.scale) {
+    container.style.setProperty('--pin-scale', String(next.scale))
+  }
+  if (!previous || previous.opacity !== next.opacity) {
+    container.style.setProperty('--pin-opacity', String(next.opacity))
+  }
+  if (!previous || previous.hidden !== next.hidden) {
+    container.style.setProperty('--pin-visibility', next.hidden ? 'hidden' : 'visible')
+    container.style.setProperty('--pin-pointer-events', next.hidden ? 'none' : 'auto')
+  }
+  return next
+}
+
+export default function VietmapCanvas({ points, center, zoom = DEFAULT_MAP_ZOOM, focus, editable, hideBasePlaces, onPick, onPointClick, className }: {
   points: Point[]
   center?: Coordinates
   zoom?: number
@@ -44,6 +61,11 @@ export default function VietmapCanvas({ points, center, zoom = 13, focus, editab
     const container = node.current
     let instance: Vietmap | undefined
     let active = true
+    let lastPinStyle = applyPinZoomStyle(container, zoom, null)
+    const syncPinZoom = () => {
+      if (!instance) return
+      lastPinStyle = applyPinZoomStyle(container, instance.getZoom(), lastPinStyle)
+    }
     void import('@vietmap/vietmap-gl-js/dist/vietmap-gl.js').then(({ default: library }) => {
       if (!active) return
       const created = new library.Map({
@@ -51,10 +73,15 @@ export default function VietmapCanvas({ points, center, zoom = 13, focus, editab
         style: `https://maps.vietmap.vn/maps/styles/tm/style.json?apikey=${encodeURIComponent(tileKey)}`,
       })
       instance = created
+      syncPinZoom()
       if (hideBasePlaces) created.once('styledata', () => hideBasemapPlaces(created))
       instance.addControl(new library.NavigationControl(), 'bottom-right')
+      instance.on('zoom', syncPinZoom)
       instance.on('click', ({ lngLat }) => pick(lngLat.wrap()))
-      instance.on('load', () => setStatus(''))
+      instance.on('load', () => {
+        syncPinZoom()
+        setStatus('')
+      })
       instance.on('error', ({ error }) => {
         const code = 'status' in error && typeof error.status === 'number' && error.status >= 400
           ? ` (HTTP ${error.status})`
@@ -71,7 +98,11 @@ export default function VietmapCanvas({ points, center, zoom = 13, focus, editab
         ? 'Trình duyệt không khởi tạo được WebGL. Hãy bật tăng tốc đồ họa và mở lại trình duyệt.'
         : 'Không thể khởi tạo bản đồ VIETMAP.')
     })
-    return () => { active = false; instance?.remove() }
+    return () => {
+      active = false
+      instance?.off('zoom', syncPinZoom)
+      instance?.remove()
+    }
   }, [hideBasePlaces, zoom])
 
   const lat = center?.lat
@@ -84,7 +115,7 @@ export default function VietmapCanvas({ points, center, zoom = 13, focus, editab
     if (!map || !sdk || !points.length) return
     const bounds = new sdk.LngLatBounds()
     for (const point of points) bounds.extend([point.lng, point.lat])
-    map.fitBounds(bounds, { padding: 45, maxZoom: 15 })
+    map.fitBounds(bounds, { padding: 45, maxZoom: FIT_BOUNDS_MAX_ZOOM })
   })
   useEffect(() => {
     if (focus) fitPoints()
@@ -93,47 +124,40 @@ export default function VietmapCanvas({ points, center, zoom = 13, focus, editab
   useEffect(() => {
     if (!map || !sdk) return
     const markers: Marker[] = points.map((point) => {
-      const element = point.name && !editable ? document.createElement('button') : undefined
-      if (element) {
-        element.type = 'button'
-        element.className = point.selected
-          ? 'group relative z-20 grid place-items-center bg-transparent p-0 transition-transform duration-150 focus-visible:outline-cocoa'
-          : 'group relative z-10 grid place-items-center bg-transparent p-0 transition-transform duration-150 hover:scale-105 focus-visible:outline-cocoa'
-        element.style.transformOrigin = '50% 100%'
-        if (point.selected) {
-          element.style.transform = 'scale(1.28)'
-          element.style.zIndex = '20'
-        }
-        element.setAttribute('aria-label', point.name ?? '')
-        element.setAttribute('aria-pressed', String(Boolean(point.selected)))
-        element.title = point.name ?? ''
+      let element: HTMLElement | undefined
+      if (point.name && !editable) {
+        const selected = Boolean(point.selected)
+        const anchor = document.createElement('div')
+        anchor.className = 'vietmap-pin-anchor'
+        anchor.dataset.selected = String(selected)
+
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.className = 'vietmap-pin-button'
+        button.dataset.selected = String(selected)
+        button.setAttribute('aria-label', point.name)
+        button.setAttribute('aria-pressed', String(selected))
+        button.title = point.name
         if (point.image) {
-          if (point.selected) {
-            const tinted = document.createElement('span')
-            tinted.setAttribute('aria-hidden', 'true')
-            tinted.className = 'block h-11 w-9 bg-[#703800] drop-shadow-[0_6px_12px_rgba(112,56,0,0.45)]'
-            tinted.style.webkitMaskImage = `url("${point.image}")`
-            tinted.style.maskImage = `url("${point.image}")`
-            tinted.style.webkitMaskRepeat = 'no-repeat'
-            tinted.style.maskRepeat = 'no-repeat'
-            tinted.style.webkitMaskPosition = 'center bottom'
-            tinted.style.maskPosition = 'center bottom'
-            tinted.style.webkitMaskSize = 'contain'
-            tinted.style.maskSize = 'contain'
-            element.append(tinted)
-          } else {
-            const image = document.createElement('img')
-            image.src = point.image
-            image.alt = ''
-            image.className = 'h-10 w-8 object-contain drop-shadow-md'
-            element.append(image)
-          }
-        } else element.textContent = '📍'
-        element.onclick = (event) => { event.stopPropagation(); select(point.id) }
+          const image = document.createElement('img')
+          image.src = point.image
+          image.alt = ''
+          image.draggable = false
+          image.className = selected ? 'vietmap-pin-icon vietmap-pin-icon--selected' : 'vietmap-pin-icon'
+          button.append(image)
+        } else {
+          const fallback = document.createElement('span')
+          fallback.setAttribute('aria-hidden', 'true')
+          fallback.className = 'vietmap-pin-fallback'
+          fallback.textContent = '📍'
+          button.append(fallback)
+        }
+        button.onclick = (event) => { event.stopPropagation(); select(point.id) }
+        anchor.append(button)
+        element = anchor
       }
       const marker = new sdk.Marker({ element, draggable: editable, anchor: 'bottom' })
         .setLngLat([point.lng, point.lat]).addTo(map)
-      if (point.selected) marker.getElement().style.zIndex = '20'
       if (editable) marker.on('dragend', () => pick(marker.getLngLat().wrap()))
       return marker
     })

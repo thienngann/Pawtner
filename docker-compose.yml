@@ -15,5 +15,33 @@ services:
       timeout: 3s
       retries: 15
 
+  backend:
+    build: ./backend
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Inside Compose the database is reached by service name, not 127.0.0.1.
+      DB_URL: jdbc:postgresql://postgres:5432/pawtner
+      DB_USERNAME: ${DB_USERNAME:-pawtner}
+      DB_PASSWORD: ${DB_PASSWORD:-pawtner_dev}
+      PORT: 8080
+      # The dev profile loads db/demo/*.sql at startup, adding any missing demo rows.
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./backend/uploads:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:3000:80"
+    depends_on:
+      - backend
+
 volumes:
   postgres-data:

@@ -32,13 +32,31 @@ kiểm tra trạng thái trong `pawtner/health` và migration trong
 - Docker đang chạy và có Docker Compose v2 trở lên.
 - Node.js 22.12 trở lên và npm để chạy frontend.
 
+## Chạy toàn bộ bằng Docker
+
+Từ thư mục gốc, sao chép `.env.example` thành `.env` nếu chưa có, rồi chạy:
+
+```powershell
+docker compose up -d --build
+```
+
+Mở `http://localhost:3000`. Lệnh này chạy frontend, backend và PostgreSQL, đồng thời
+nạp dữ liệu demo còn thiếu. Để không nạp, đặt `SPRING_PROFILES_ACTIVE=default` trong `.env`. Lần đầu
+mất vài phút để tải image và thư viện. Nếu dùng bản đồ, điền Tilemap Key vào
+`frontend/.env.local` trước khi build. Xem log bằng `docker compose logs -f backend`
+và dừng bằng `docker compose down`; dữ liệu vẫn được giữ.
+
+Để sửa code với tải lại nhanh, chỉ chạy PostgreSQL bằng Docker theo hướng dẫn dưới đây.
+Nếu backend đang chạy trong Docker, dừng nó trước bằng `docker compose stop backend`
+vì cả hai dùng cổng 8080.
+
 ## Chạy PostgreSQL và backend
 
 Từ thư mục gốc, sao chép cấu hình dev và khởi động PostgreSQL.
 
 ```powershell
 Copy-Item .env.example .env
-docker compose up -d
+docker compose up -d postgres
 docker compose ps
 ```
 
@@ -73,7 +91,7 @@ Sau khi dừng backend, rời ổ đĩa tạm rồi chạy `subst P: /D` để g
 
 ## Dữ liệu demo
 
-Khởi động PostgreSQL bằng `docker compose up -d --wait` từ thư mục gốc.
+Khởi động PostgreSQL bằng `docker compose up -d --wait postgres` từ thư mục gốc.
 Trong `backend/`, bật profile `dev` để thêm dữ liệu demo sau khi Flyway cập nhật schema.
 
 ```powershell
@@ -135,7 +153,7 @@ Lệnh `docker compose down -v` xóa toàn bộ dữ liệu trong volume Postgre
 
 ```powershell
 docker compose down -v
-docker compose up -d --wait
+docker compose up -d --wait postgres
 ```
 
 Sau đó khởi động lại backend với profile `dev`.
@@ -176,6 +194,46 @@ PostgreSQL lưu bài đăng demo cùng URL video và ảnh bìa. Spring Boot ph�
 các file demo tại `/assets/feed-videos/`. Vite chuyển tiếp đường dẫn này trong
 môi trường dev. Khi triển khai frontend và backend riêng, cấu hình reverse proxy
 chuyển `/assets/feed-videos/` đến backend giống như `/api/`.
+
+## Deploy backend lên Railway
+
+Backend được build bằng `backend/Dockerfile`. Database là dịch vụ PostgreSQL của
+Railway; Railway không chạy trực tiếp `docker-compose.yml`, mỗi phần là một dịch vụ.
+
+1. Trong project Railway, thêm dịch vụ **PostgreSQL**.
+2. Thêm dịch vụ từ repo GitHub và đặt **Root Directory** là `/backend`.
+3. Gắn volume vào dịch vụ backend tại `/app/uploads`. Thiếu volume, video người
+   dùng tải lên sẽ mất sau mỗi lần deploy.
+4. Đặt các biến dưới đây cho dịch vụ backend. Đổi `Postgres` nếu dịch vụ database
+   có tên khác. Không dùng thẳng `DATABASE_URL` vì JDBC cần định dạng riêng.
+5. Đặt **Healthcheck Path** là `/api/health`.
+
+```text
+DB_URL=jdbc:postgresql://${{Postgres.PGHOST}}:${{Postgres.PGPORT}}/${{Postgres.PGDATABASE}}
+DB_USERNAME=${{Postgres.PGUSER}}
+DB_PASSWORD=${{Postgres.PGPASSWORD}}
+AUTH_COOKIE_SECURE=true
+PAWTNER_VIDEO_FEED_CURSOR_SECRET=<chuỗi ngẫu nhiên dài>
+```
+
+Thêm `VIETMAP_SERVICES_KEY` và các biến `SMTP_*` như trong `.env.example`.
+Railway tự cấp `PORT`. Flyway tạo schema ở lần khởi động đầu tiên.
+
+Migration đã tạo sẵn một phần dữ liệu demo. Để nạp đủ, đặt thêm
+`SPRING_PROFILES_ACTIVE=dev`. Chỉ dùng cho bản demo: mật khẩu của các tài khoản demo,
+gồm cả tài khoản admin, được ghi công khai trong README này.
+
+Để deploy frontend, thêm một dịch vụ nữa từ cùng repo với **Root Directory** là
+`/frontend`, rồi đặt `BACKEND_URL` và `VITE_VIETMAP_TILEMAP_KEY`. Đặt `PORT=8080` cho
+dịch vụ backend để địa chỉ nội bộ cố định, và đổi `backend` nếu dịch vụ có tên khác.
+
+```text
+BACKEND_URL=http://${{backend.RAILWAY_PRIVATE_DOMAIN}}:8080
+```
+
+Chỉ cần tạo tên miền công khai cho frontend. Nginx chuyển tiếp `/api`, `/uploads` và
+`/assets/feed-videos/` đến backend trên cùng tên miền, vì cookie đăng nhập dùng
+`SameSite=Strict`.
 
 ## Chuẩn bị VIETMAP cho Issue #15
 
