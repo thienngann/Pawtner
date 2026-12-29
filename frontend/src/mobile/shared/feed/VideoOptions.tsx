@@ -8,7 +8,7 @@ import { getAuthSession } from '../../../features/auth/authSession'
 import { accountId } from '../../../features/profile/user/profileData'
 import { setAccountBlocked } from '../../../features/settings/accountPreferences'
 import { useEffect, useRef, useState } from 'react'
-import { Pencil, Trash2 } from 'lucide-react'
+import { Lock, Pencil, Trash2 } from 'lucide-react'
 import { AuthButton } from '../auth/AuthControls'
 import DialogHeader from '../../../shared/ui/DialogHeader'
 import OptionsDialog, { optionRowClass } from '../../../shared/ui/OptionsDialog'
@@ -55,7 +55,7 @@ export default function VideoOptions({
   target?: VideoReportTarget
   desktop?: boolean
   anchor?: DOMRect
-  ownerActions?: { onEdit: () => void; onDelete: () => void }
+  ownerActions?: { onEditCaption: () => void; onEditVisibility?: () => void; onDelete: () => void }
 }) {
   const comment = target.kind === 'comment'
   const [feedback, setFeedback] = useState('')
@@ -109,7 +109,7 @@ export default function VideoOptions({
 
     const anchorStyle = desktop && anchor
       ? (() => {
-          const popupHeight = 104
+          const popupHeight = ownerActions ? (comment ? 104 : 152) : 104
           const openAbove = anchor.bottom + 8 + popupHeight > window.innerHeight - 16
           const top = openAbove
             ? Math.max(12, anchor.top - popupHeight - 8)
@@ -128,13 +128,19 @@ export default function VideoOptions({
       >
         {ownerActions ? (
           <>
-            <button type="button" onClick={ownerActions.onEdit} className={optionRowClass}>
+            <button type="button" onClick={ownerActions.onEditCaption} className={optionRowClass}>
               <Pencil size={16} aria-hidden="true" className="shrink-0" />
-              Chỉnh sửa bài đăng
+              {comment ? 'Chỉnh sửa bình luận' : 'Chỉnh sửa chú thích'}
             </button>
+            {!comment && ownerActions.onEditVisibility && (
+              <button type="button" onClick={ownerActions.onEditVisibility} className={optionRowClass}>
+                <Lock size={16} aria-hidden="true" className="shrink-0" />
+                Chỉnh sửa quyền riêng tư
+              </button>
+            )}
             <button type="button" onClick={ownerActions.onDelete} className={`${optionRowClass} text-booking-danger`}>
               <Trash2 size={16} aria-hidden="true" className="shrink-0" />
-              Xóa bài đăng
+              {comment ? 'Xóa bình luận' : 'Xóa bài đăng'}
             </button>
           </>
         ) : (

@@ -325,7 +325,7 @@ public class ModerationService {
 
         jdbc.sql("DELETE FROM moderation_warnings WHERE moderation_id = :id AND acknowledged_at IS NULL")
                 .param("id", row.id()).update();
-        if (decision == ModerationDecision.WARN && ownerId != null) {
+        if ((decision == ModerationDecision.WARN || lockAccount) && ownerId != null) {
             TargetSnapshot snapshot = loadTargetSnapshot(type, row.targetId());
             String latestReason = jdbc.sql("""
                     SELECT reason FROM content_reports
@@ -333,6 +333,11 @@ public class ModerationService {
                     ORDER BY created_at DESC, id DESC LIMIT 1
                     """).param("moderationId", row.id()).param("cycle", row.currentCycle())
                     .query(String.class).optional().orElse("");
+            String warningNote = lockAccount
+                    ? "Tài khoản của bạn đã vi phạm quy định, bị khóa"
+                            + (lockUntil != null ? " tới " + VN_DATE_TIME.format(lockUntil) : " vĩnh viễn")
+                            + ". Lý do: " + body.note()
+                    : body.note();
             jdbc.sql("""
                     INSERT INTO moderation_warnings (moderation_id, user_id, target_type, target_id, target_text, reason, note)
                     VALUES (:moderationId, :userId, :type, :targetId, :targetText, :reason, :note)
@@ -343,12 +348,12 @@ public class ModerationService {
                     .param("targetId", row.targetId())
                     .param("targetText", snapshot.text() == null ? "" : snapshot.text())
                     .param("reason", latestReason)
-                    .param("note", body.note())
+                    .param("note", warningNote)
                     .update();
         }
 
         notifyDecision(adminId, row.id(), row.currentCycle(), type, row.targetId(), ownerId, decision,
-                body.note(), lockDurationLabel, lockUntil);
+                body.note(), lockAccount, lockDurationLabel, lockUntil);
 
         ModerationRow updated = jdbc.sql(MODERATION_SELECT + " WHERE m.id = :id")
                 .param("id", row.id()).query(ModerationRow.class).single();
@@ -460,6 +465,7 @@ public class ModerationService {
             UUID ownerId,
             ModerationDecision decision,
             String note,
+            boolean lockAccount,
             String lockDurationLabel,
             OffsetDateTime lockUntil
     ) {
@@ -470,8 +476,10 @@ public class ModerationService {
             case LOCK -> "Khóa tài khoản";
             case REVISE -> "Yêu cầu chỉnh sửa bài đăng";
         };
-        String lockPart = decision == ModerationDecision.LOCK && lockDurationLabel != null && !lockDurationLabel.isBlank()
-                ? " Thời gian khóa: " + lockDurationLabel + (lockUntil != null ? " (đến " + VN_DATE_TIME.format(lockUntil) + ")" : "") + "."
+        String lockPart = lockAccount
+                ? " Thời gian khóa: "
+                        + (lockDurationLabel != null && !lockDurationLabel.isBlank() ? lockDurationLabel : "Khóa tài khoản")
+                        + (lockUntil != null ? " (đến " + VN_DATE_TIME.format(lockUntil) + ")" : " (vĩnh viễn)") + "."
                 : "";
         String body = label + ". Ghi chú: " + note + lockPart;
         String url = switch (type) {
@@ -485,10 +493,18 @@ public class ModerationService {
                 SELECT DISTINCT reporter_id FROM content_reports
                 WHERE moderation_id = :moderationId AND cycle = :cycle
                 """).param("moderationId", moderationId).param("cycle", cycle).query(UUID.class).list());
-        if (ownerId != null) {
-            recipients.add(ownerId);
-        }
         recipients.remove(adminId);
+        if (ownerId != null && !ownerId.equals(adminId)) {
+            if (lockAccount) {
+                String ownerMessage = "Tài khoản của bạn đã vi phạm quy định, bị khóa"
+                        + (lockUntil != null ? " tới " + VN_DATE_TIME.format(lockUntil) : " vĩnh viễn")
+                        + ". Lý do: " + note;
+                notifications.send(ownerId, NotificationType.SYSTEM, "Tài khoản đã bị khóa", ownerMessage, url);
+                recipients.remove(ownerId);
+            } else {
+                recipients.add(ownerId);
+            }
+        }
 
         for (UUID recipient : recipients) {
             notifications.send(recipient, NotificationType.SYSTEM, "Kết quả kiểm duyệt", body, url);

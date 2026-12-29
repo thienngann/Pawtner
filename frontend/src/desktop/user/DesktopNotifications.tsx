@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { X } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import avatar from '../../assets/search/pets.jpg'
 import { useAuthSession } from '../../features/auth/authSession'
 import { setShopOwner } from '../../features/profile/shop/shopProfileData'
+import NotificationAvatar from '../../features/notifications/NotificationAvatar'
 import { useNotifications } from '../../features/notifications/notificationContext'
 import UnderlineTabs from '../../shared/layout/UnderlineTabs'
 
@@ -84,7 +84,7 @@ export default function DesktopNotifications({ trigger, onClose }: {
           <section key={label}>
             <h3>{label}</h3>
             <ul>
-              {items.map(({ id, message, body, time, to, unread }) => (
+              {items.map(({ id, message, body, time, to, unread, avatarUrl, actorName, isShop }) => (
                 <li key={id}>
                   <button type="button" data-unread={unread || undefined} aria-disabled={!to && !unread} onClick={() => {
                     if (unread) markRead(id)
@@ -96,7 +96,7 @@ export default function DesktopNotifications({ trigger, onClose }: {
                       navigate(to)
                     }
                   }}>
-                    <img src={avatar} alt="" />
+                    <NotificationAvatar avatarUrl={avatarUrl} actorName={actorName} isShop={isShop} />
                     <span>{formatNotificationText(message)}{body && <span className="block text-sm font-normal">{formatNotificationText(body)}</span>}<small>{time}</small></span>
                     {unread && <span className="desktop-notifications-dot"><span className="sr-only">Chưa đọc</span></span>}
                   </button>

@@ -10,12 +10,15 @@ import InitialAvatar from '../../../shared/ui/InitialAvatar'
 import VideoOptions from './VideoOptions'
 import {
   addPostCommentApi,
+  deletePostCommentApi,
   fetchPostCommentsApi,
   resolveUserEmail,
   toggleCommentLikeApi,
+  updatePostCommentApi,
 } from '../../../features/feed/feedData'
 import { RelativeTime } from '../../../features/feed/RelativeTime'
-import { initialsFromName } from '../../../features/profile/socialApi'
+import { useAuthSession } from '../../../features/auth/authSession'
+import { getDevSocialUser, initialsFromName, isUuid } from '../../../features/profile/socialApi'
 import closeIcon from '../../../assets/desktop-home/comments-close.svg'
 import optionsIcon from '../../../assets/desktop-home/comments-options.svg'
 import likeIcon from '../../../assets/desktop-home/comments-like.svg'
@@ -162,11 +165,20 @@ export default function PostComments({
   onHide: (id: string) => void
 }) {
   const navigate = useNavigate()
+  const session = useAuthSession()
+  const currentUserId = session?.user?.id?.trim() || getDevSocialUser()
   const targetPostId = postId ?? 'demo-post'
   const [draft, setDraft] = useState('')
   const [replying, setReplying] = useState<Comment>()
   const [expanded, setExpanded] = useState<string[]>([])
   const [optionsState, setOptionsState] = useState<{ id: string; anchor?: DOMRect }>()
+  const [editingComment, setEditingComment] = useState<Comment | null>(null)
+  const [editCommentText, setEditCommentText] = useState('')
+  const [editCommentBusy, setEditCommentBusy] = useState(false)
+  const [editCommentError, setEditCommentError] = useState('')
+  const [deletingComment, setDeletingComment] = useState<Comment | null>(null)
+  const [deleteCommentBusy, setDeleteCommentBusy] = useState(false)
+  const [deleteCommentError, setDeleteCommentError] = useState('')
   const [apiComments, setApiComments] = useState<Comment[] | null>(null)
   const [settledPostId, setSettledPostId] = useState<string>()
   const [previousPostId, setPreviousPostId] = useState(targetPostId)
@@ -215,7 +227,7 @@ export default function PostComments({
   const loading = apiComments === null && settledPostId !== targetPostId
   const activeList = apiComments ?? (loading ? [] : comments)
   const visible = activeList.filter((comment) => !comment.hidden)
-  const visibleCount = loading ? '' : String(visible.length).padStart(2, '0')
+  const visibleCount = loading ? '' : String(visible.length)
   const visibleIds = new Set(visible.map(({ id }) => id))
   const threads = visible.filter(({ threadId }) => !threadId || !visibleIds.has(threadId))
   const highlightedTarget = highlightCommentId
@@ -274,6 +286,55 @@ export default function PostComments({
   }
 
   const selectedComment = optionsState ? activeList.find((comment) => comment.id === optionsState.id) : undefined
+  const isOwnComment = (comment?: Comment) => Boolean(
+    comment && (
+      comment.author === 'Bạn'
+      || (currentUserId && comment.authorId && comment.authorId === currentUserId)
+    ),
+  )
+
+  async function handleSaveCommentEdit(event: React.FormEvent) {
+    event.preventDefault()
+    const trimmed = editCommentText.trim()
+    if (!editingComment || !trimmed || editCommentBusy) return
+    if (isUuid(targetPostId) && isUuid(editingComment.id)) {
+      setEditCommentBusy(true)
+      setEditCommentError('')
+      const updated = await updatePostCommentApi(targetPostId, editingComment.id, trimmed, resolveUserEmail())
+      setEditCommentBusy(false)
+      if (!updated) {
+        setEditCommentError('Không thể chỉnh sửa bình luận. Vui lòng thử lại.')
+        return
+      }
+      setApiComments((prev) =>
+        prev ? prev.map((item) => (item.id === editingComment.id ? { ...item, text: updated.text } : item)) : prev,
+      )
+      setEditingComment(null)
+      return
+    }
+    setApiComments((prev) =>
+      prev ? prev.map((item) => (item.id === editingComment.id ? { ...item, text: trimmed } : item)) : prev,
+    )
+    setEditingComment(null)
+  }
+
+  async function handleConfirmCommentDelete() {
+    if (!deletingComment || deleteCommentBusy) return
+    if (isUuid(targetPostId) && isUuid(deletingComment.id)) {
+      setDeleteCommentBusy(true)
+      setDeleteCommentError('')
+      const ok = await deletePostCommentApi(targetPostId, deletingComment.id, resolveUserEmail())
+      setDeleteCommentBusy(false)
+      if (!ok) {
+        setDeleteCommentError('Không thể xóa bình luận. Vui lòng thử lại.')
+        return
+      }
+    }
+    const targetId = deletingComment.id
+    setDeletingComment(null)
+    handleLocalHide(targetId)
+    if (replying?.id === targetId) setReplying(undefined)
+  }
 
   return (
     <section
@@ -442,7 +503,62 @@ export default function PostComments({
             if (replying?.id === optionsState.id) setReplying(undefined)
             setOptionsState(undefined)
           }}
+          ownerActions={isOwnComment(selectedComment) ? {
+            onEditCaption: () => {
+              setEditingComment(selectedComment)
+              setEditCommentText(selectedComment.text)
+              setEditCommentError('')
+              setOptionsState(undefined)
+            },
+            onDelete: () => {
+              setDeletingComment(selectedComment)
+              setDeleteCommentError('')
+              setOptionsState(undefined)
+            },
+          } : undefined}
         />
+      )}
+      {editingComment && (
+        <div role="dialog" aria-modal="true" aria-label="Chỉnh sửa bình luận" className="fixed inset-0 z-[100] grid place-items-center bg-black/50 p-4">
+          <form onSubmit={(e) => void handleSaveCommentEdit(e)} className="w-full max-w-sm rounded-2xl bg-white p-5 text-ink shadow-xl">
+            <h2 className="text-base font-bold">Chỉnh sửa bình luận</h2>
+            <textarea
+              rows={3}
+              value={editCommentText}
+              onChange={(e) => setEditCommentText(e.target.value)}
+              maxLength={1000}
+              required
+              aria-label="Nội dung bình luận"
+              className="mt-3 w-full rounded-lg border border-auth-line px-3 py-2 text-sm focus:outline-amber"
+            />
+            {editCommentError && <p role="alert" className="mt-2 text-xs text-booking-danger">{editCommentError}</p>}
+            <div className="mt-4 flex justify-end gap-2">
+              <button type="button" onClick={() => setEditingComment(null)} className="rounded-full border border-auth-line px-4 py-2 text-xs font-bold">
+                Hủy
+              </button>
+              <button type="submit" disabled={editCommentBusy || !editCommentText.trim()} className="rounded-full bg-amber px-4 py-2 text-xs font-bold text-white disabled:opacity-50">
+                {editCommentBusy ? 'Đang lưu...' : 'Lưu thay đổi'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+      {deletingComment && (
+        <div role="dialog" aria-modal="true" aria-label="Xác nhận xóa bình luận" className="fixed inset-0 z-[100] grid place-items-center bg-black/50 p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-5 text-ink shadow-xl">
+            <h2 className="text-base font-bold">Xóa bình luận?</h2>
+            <p className="mt-2 text-sm text-muted">Bình luận này sẽ bị xóa vĩnh viễn.</p>
+            {deleteCommentError && <p role="alert" className="mt-2 text-xs text-booking-danger">{deleteCommentError}</p>}
+            <div className="mt-4 flex justify-end gap-2">
+              <button type="button" onClick={() => setDeletingComment(null)} className="rounded-full border border-auth-line px-4 py-2 text-xs font-bold">
+                Hủy
+              </button>
+              <button type="button" disabled={deleteCommentBusy} onClick={() => void handleConfirmCommentDelete()} className="rounded-full bg-booking-danger px-4 py-2 text-xs font-bold text-white disabled:opacity-50">
+                {deleteCommentBusy ? 'Đang xóa...' : 'Xóa bình luận'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </section>
   )

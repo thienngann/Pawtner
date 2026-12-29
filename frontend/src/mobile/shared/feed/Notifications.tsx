@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import avatar from '../../../assets/search/pets.jpg'
 import { useNavigate } from 'react-router-dom'
 import { useAuthSession } from '../../../features/auth/authSession'
 import { setShopOwner } from '../../../features/profile/shop/shopProfileData'
+import NotificationAvatar from '../../../features/notifications/NotificationAvatar'
 import { useNotifications } from '../../../features/notifications/notificationContext'
 import DialogHeader from '../../../shared/ui/DialogHeader'
 import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
@@ -51,7 +51,7 @@ export default function Notifications({ open, onClose }: { open: boolean; onClos
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {visibleNotifications.length ? (
             <ul className="flex flex-col gap-1 px-2">
-              {visibleNotifications.map(({ id, message, body, time, unread, to }) => (
+              {visibleNotifications.map(({ id, message, body, time, unread, to, avatarUrl, actorName, isShop }) => (
                 <li key={id} className={`overflow-hidden rounded-lg ${unread ? 'bg-auth-cream' : ''}`}>
                   <button
                     type="button"
@@ -68,7 +68,7 @@ export default function Notifications({ open, onClose }: { open: boolean; onClos
                     }}
                     className="flex min-h-[68px] w-full items-center gap-3 px-3 py-2 text-left text-[#27221b] focus-visible:outline focus-visible:-outline-offset-2"
                   >
-                    <img src={avatar} alt="" className="size-11 shrink-0 rounded-full object-cover" />
+                    <NotificationAvatar avatarUrl={avatarUrl} actorName={actorName} isShop={isShop} />
                     <span className="min-w-0 flex-1">
                       <span className={`block text-sm ${unread ? 'font-bold' : 'font-semibold'}`}>{message}</span>
                       {body && <span className="block text-sm">{body}</span>}

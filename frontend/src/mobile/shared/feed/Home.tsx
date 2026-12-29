@@ -4,6 +4,9 @@ import { useVideoFeed } from '../../../features/feed/useVideoFeed'
 import { useAuthSession } from '../../../features/auth/authSession'
 import { VideoLoadingOverlay } from '../../../features/feed/VideoLoadingOverlay'
 import { DoubleTapHeartOverlay } from '../../../features/feed/DoubleTapHeartOverlay'
+import PostAuthorAvatar from '../../../features/feed/PostAuthorAvatar'
+import { PostOwnerModals, usePostOwnerActions } from '../../../features/feed/PostOwnerModals'
+import PostVisibilityBadge from '../../../features/feed/PostVisibilityBadge'
 import { useDoubleTapLike } from '../../../features/feed/useDoubleTapLike'
 import { contentHidden, demoPost, readModeration, reviseDemoPost } from '../../../features/moderation/moderation'
 import { signedInEmail } from '../../../features/moderation/session'
@@ -119,6 +122,19 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
 
   const [following, setFollowing] = useState(false)
   const { isOwnAuthor, isAuthorFriendOrSent, toggleAuthorFriend } = useAuthorFriendState()
+  const ownerController = usePostOwnerActions({
+    email: signedInEmail(),
+    onUpdated: (updated) => {
+      setPosts((prev) => prev.map((item) => (item.id === updated.id ? { ...item, ...updated } : item)))
+    },
+    onDeleted: (deletedId) => {
+      setPosts((prev) => {
+        const remaining = prev.filter((item) => item.id !== deletedId)
+        setActiveIndex((idx) => Math.min(idx, Math.max(0, remaining.length - 1)))
+        return remaining
+      })
+    },
+  })
   const [reactions, setReactions] = useState(readSamplePostReactions)
   const { liked } = reactions
   const [captionExpanded, setCaptionExpanded] = useState(false)
@@ -597,6 +613,9 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
                           fallbackDateTime="2025-11-07"
                         />
                       </span>
+                      {isOwnAuthor(post.authorId) && post.visibility && (
+                        <PostVisibilityBadge visibility={post.visibility} variant="dark" />
+                      )}
                     </div>
                     {postCaption && <p className="mt-1 text-[13px] font-medium">{postCaption}</p>}
                     {post.tags && post.tags.length > 0 && (
@@ -628,7 +647,7 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
                   <aside aria-label="Tương tác với bài đăng" className="mr-0.5 flex shrink-0 flex-col items-center gap-2.5 pb-1.5">
                     <div className="grid justify-items-center">
                       <Link to={postAuthorProfilePath(post)} aria-label={`Xem hồ sơ ${post.author}`} className="rounded-full focus-visible:outline-amber">
-                        <img src={post.avatar} alt="" className="size-10 rounded-full object-cover" />
+                        <PostAuthorAvatar avatar={post.avatar} author={post.author} isShop={Boolean(post.shopId)} />
                       </Link>
                       {!isOwnAuthor(post.authorId) && (
                         <button
@@ -727,7 +746,7 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
           currentIndex={activeIndex}
           onIndexChange={setActiveIndex}
           onNextPage={feed.loadNext}
-          modalOpen={Boolean(optionsOpen) || shareOpen || revisionOpen || notificationsOpen}
+          modalOpen={Boolean(optionsOpen) || shareOpen || revisionOpen || notificationsOpen || Boolean(ownerController.editingPost) || Boolean(ownerController.deletingPost)}
           mediaAllowed={legacy || feed.canPlay}
           onQualified={legacy ? undefined : feed.record}
           watchKey={legacy ? undefined : feed.watchKey}
@@ -821,8 +840,23 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
               setBlockedAuthors((prev) => prev.includes(authorKey) ? prev : [...prev, authorKey])
             }
           }}
+          ownerActions={!isOptionTargetDemo && isOwnAuthor(optionTargetPost.authorId) ? {
+            onEditCaption: () => {
+              setOptionsOpen(false)
+              ownerController.openEditModal(optionTargetPost, 'caption')
+            },
+            onEditVisibility: () => {
+              setOptionsOpen(false)
+              ownerController.openEditModal(optionTargetPost, 'visibility')
+            },
+            onDelete: () => {
+              setOptionsOpen(false)
+              ownerController.openDeleteModal(optionTargetPost)
+            },
+          } : undefined}
         />
       )}
+      <PostOwnerModals controller={ownerController} />
     </>
   )
 }

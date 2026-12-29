@@ -75,12 +75,23 @@ public class NotificationRepository {
                 .param("userId", userId).update();
     }
 
-    Item insert(UUID userId, NotificationType type, String title, String body, String url) {
+    String actorDataJson(String actorName, String actorAvatarUrl) {
+        boolean hasName = actorName != null && !actorName.isBlank();
+        boolean hasAvatar = actorAvatarUrl != null && !actorAvatarUrl.isBlank();
+        if (!hasName && !hasAvatar) return null;
+        var map = new java.util.LinkedHashMap<String, Object>();
+        if (hasName) map.put("actorName", actorName.trim());
+        if (hasAvatar) map.put("actorAvatarUrl", actorAvatarUrl.trim());
+        return json.writeValueAsString(map);
+    }
+
+    Item insert(UUID userId, NotificationType type, String title, String body, String url, String dataJson) {
         return jdbc.sql("""
-                INSERT INTO notifications (user_id, type, title, body, url)
-                VALUES (:userId, :type, :title, :body, :url) RETURNING
+                INSERT INTO notifications (user_id, type, title, body, url, data)
+                VALUES (:userId, :type, :title, :body, :url, CAST(:data AS jsonb)) RETURNING
                 """ + COLUMNS).param("userId", userId).param("type", type.name())
-                .param("title", title).param("body", body).param("url", url).query(mapper()).single();
+                .param("title", title).param("body", body).param("url", url).param("data", dataJson)
+                .query(mapper()).single();
     }
 
     public Item insertIdempotent(
