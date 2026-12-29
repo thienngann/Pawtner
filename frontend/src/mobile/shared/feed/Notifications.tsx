@@ -4,6 +4,7 @@ import { useAuthSession } from '../../../features/auth/authSession'
 import { setShopOwner } from '../../../features/profile/shop/shopProfileData'
 import NotificationAvatar from '../../../features/notifications/NotificationAvatar'
 import { useNotifications } from '../../../features/notifications/notificationContext'
+import { formatNotificationText } from '../../../features/notifications/formatNotificationText'
 import DialogHeader from '../../../shared/ui/DialogHeader'
 import UnderlineTabs from '../../../shared/layout/UnderlineTabs'
 
@@ -70,8 +71,8 @@ export default function Notifications({ open, onClose }: { open: boolean; onClos
                   >
                     <NotificationAvatar avatarUrl={avatarUrl} actorName={actorName} isShop={isShop} />
                     <span className="min-w-0 flex-1">
-                      <span className={`block text-sm ${unread ? 'font-bold' : 'font-semibold'}`}>{message}</span>
-                      {body && <span className="block text-sm">{body}</span>}
+                      <span className={`block text-sm ${unread ? 'font-bold' : 'font-semibold'}`}>{formatNotificationText(message)}</span>
+                      {body && <span className="block text-sm">{formatNotificationText(body)}</span>}
                       <span className="mt-1 block text-xs">{time}</span>
                     </span>
                     {unread && (
