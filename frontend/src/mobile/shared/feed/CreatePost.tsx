@@ -333,12 +333,12 @@ async function captureVideoFrame(srcUrl: string, atSecond?: number): Promise<{ d
   })
 }
 
-async function readImageAsThumbnail(file: File): Promise<string | null> {
+async function readImageAsThumbnail(file: File, maxDim = 640): Promise<string | null> {
   return new Promise((resolve) => {
     const url = URL.createObjectURL(file)
     const img = new Image()
     img.onload = () => {
-      const scale = Math.min(1, 640 / Math.max(img.width || 1, img.height || 1))
+      const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1))
       const canvas = document.createElement('canvas')
       canvas.width = Math.max(1, Math.round(img.width * scale))
       canvas.height = Math.max(1, Math.round(img.height * scale))
@@ -408,12 +408,14 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
   const [pickedLocation, setPickedLocation] = useState<{ id?: string; name: string }>({ name: '' })
   const location = pickedLocation.name
   const [video, setVideo] = useState<File>()
+  const [photos, setPhotos] = useState<{ id: string; dataUrl: string; name: string }[]>([])
   const [thumbnailUrl, setThumbnailUrl] = useState<string>()
   const [videoDuration, setVideoDuration] = useState(0)
   const [thumbnailTime, setThumbnailTime] = useState(0)
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState('')
   const videoInput = useRef<HTMLInputElement>(null)
+  const photoInput = useRef<HTMLInputElement>(null)
   const thumbnailInput = useRef<HTMLInputElement>(null)
   const dialogRef = useRef<HTMLDialogElement>(null)
 
@@ -440,9 +442,33 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
 
   function selectVideo(file?: File) {
     setVideo(file)
+    if (file) setPhotos([])
     setThumbnailUrl(undefined)
     setVideoDuration(0)
     setThumbnailTime(0)
+  }
+
+  async function addPhotos(files: FileList | null) {
+    if (!files || files.length === 0) return
+    const selected = Array.from(files).filter((file) => file.type.startsWith('image/'))
+    if (selected.length === 0) return
+    selectVideo(undefined)
+    const converted = await Promise.all(
+      selected.map(async (file, index) => {
+        const dataUrl = await readImageAsThumbnail(file, 1080)
+        if (!dataUrl) return null
+        return {
+          id: `${Date.now()}-${index}-${Math.random().toString(36).slice(2, 8)}`,
+          dataUrl,
+          name: file.name,
+        }
+      }),
+    )
+    const valid = converted.filter((item): item is { id: string; dataUrl: string; name: string } => item !== null)
+    if (valid.length > 0) {
+      setPhotos((current) => [...current, ...valid].slice(0, 35))
+      if (submitError) setSubmitError('')
+    }
   }
 
   function closeComposer() {
@@ -487,7 +513,7 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
             className="flex w-full min-w-0 flex-1 flex-col px-5 pb-[15px] pt-3"
             onSubmit={async (event) => {
               event.preventDefault()
-              if (submitting || (!caption.trim() && !video)) return
+              if (submitting || (!caption.trim() && !video && photos.length === 0)) return
               setSubmitting(true)
               setSubmitError('')
               try {
@@ -508,6 +534,12 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
                 }
 
                 const trimmedCaption = caption.trim()
+                const photoUrls = !video && photos.length > 0 ? photos.map((photo) => photo.dataUrl) : undefined
+                const defaultAlt = video
+                  ? (video.name || 'Video thú cưng')
+                  : photos.length > 1
+                    ? `Bộ ${photos.length} ảnh thú cưng`
+                    : (photos[0]?.name || 'Ảnh thú cưng')
                 const created = await createPostApi(
                   {
                     author: author.name,
@@ -516,8 +548,9 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
                     placeId: pickedLocation.id ?? null,
                     placeName: location || null,
                     tags: selectedTags,
-                    media: posterDataUrl || undefined,
-                    mediaAlt: trimmedCaption || video?.name || 'Video thú cưng',
+                    media: video ? (thumbnailUrl || posterDataUrl || undefined) : photoUrls?.[0],
+                    mediaUrls: photoUrls,
+                    mediaAlt: trimmedCaption || defaultAlt,
                     videoSrc: uploadedVideoUrl,
                     visibility,
                   },
@@ -575,6 +608,17 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
                   selectVideo(file)
                   if (submitError) setSubmitError('')
                 }
+                event.target.value = ''
+              }}
+            />
+            <input
+              ref={photoInput}
+              type="file"
+              accept="image/*"
+              multiple
+              hidden
+              onChange={(event) => {
+                void addPhotos(event.target.files)
                 event.target.value = ''
               }}
             />
@@ -661,11 +705,52 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
                 </div>
               </div>
             )}
-            {!video && thumbnailUrl && (
-              <div className="mt-2 flex items-center gap-2 rounded-xl border border-auth-line p-2 text-xs text-cocoa">
-                <img src={thumbnailUrl} alt="Ảnh bìa bài đăng" className="h-12 w-12 rounded-lg object-cover" />
-                <span className="flex-1 truncate font-medium">Ảnh bìa đã chọn</span>
-                <button type="button" aria-label="Xóa ảnh bìa" className={actionClass} onClick={() => setThumbnailUrl(undefined)}><X size={16} /></button>
+            {!video && photos.length > 0 && (
+              <div className="mt-2 grid gap-2 rounded-xl border border-auth-line bg-post-cream/40 p-2.5 text-xs text-cocoa">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold">
+                    Đã chọn {photos.length} ảnh{photos.length > 1 ? ' (trình chiếu)' : ''}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => photoInput.current?.click()}
+                      className="inline-flex items-center gap-1 rounded-full border border-auth-line bg-white px-2.5 py-1 text-[11px] font-semibold hover:border-amber"
+                    >
+                      <ImagePlus size={13} />
+                      Thêm ảnh
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPhotos([])}
+                      className="rounded-full border border-auth-line bg-white px-2.5 py-1 text-[11px] font-semibold hover:border-amber"
+                    >
+                      Xóa tất cả
+                    </button>
+                  </div>
+                </div>
+                <div className="flex gap-2 overflow-x-auto pb-1">
+                  {photos.map((photo, index) => (
+                    <div key={photo.id} className="relative shrink-0">
+                      <img
+                        src={photo.dataUrl}
+                        alt={photo.name || `Ảnh ${index + 1}`}
+                        className="h-20 w-16 rounded-lg border border-auth-line object-cover"
+                      />
+                      <span className="absolute left-1 top-1 grid size-4 place-items-center rounded-full bg-black/65 text-[10px] font-bold text-white">
+                        {index + 1}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={`Xóa ảnh ${index + 1}`}
+                        onClick={() => setPhotos((current) => current.filter((item) => item.id !== photo.id))}
+                        className="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full bg-black/75 text-white hover:bg-black"
+                      >
+                        <X size={12} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
             {submitError && (
@@ -676,11 +761,11 @@ export default function CreatePost({ desktop = false }: { desktop?: boolean }) {
             <div className="mt-2 flex flex-col gap-2">
               <div role="group" aria-label="Tùy chọn bài đăng" className={`mx-auto flex h-9 items-center justify-center gap-0.5 rounded-pill border-2 border-auth-line text-cocoa ${desktop ? 'w-40' : 'w-44'}`}>
                 <button type="button" aria-label="Thêm video" className={toolbarActionClass} onClick={() => videoInput.current?.click()}><Video size={21} fill="currentColor" /></button>
-                <button type="button" aria-label="Chọn ảnh bìa" className={toolbarActionClass} onClick={() => thumbnailInput.current?.click()}><ImagePlus size={19} strokeWidth={2.5} /></button>
+                <button type="button" aria-label="Thêm ảnh" className={toolbarActionClass} onClick={() => photoInput.current?.click()}><ImagePlus size={19} strokeWidth={2.5} /></button>
                 <Link to={`${composerPath}/tags`} replace={desktop} state={pickerState} aria-label="Gắn thẻ" className={toolbarActionClass}><AtSign size={20} strokeWidth={3} /></Link>
                 <Link to={`${composerPath}/location`} replace={desktop} state={pickerState} aria-label="Thêm địa điểm" className={toolbarActionClass}><MapPin size={20} strokeWidth={2.75} /></Link>
               </div>
-              <Button type="submit" className={`w-full !h-9 ${desktop ? '!text-base' : '!text-[13px]'}`} disabled={submitting || (!caption.trim() && !video)}>
+              <Button type="submit" className={`w-full !h-9 ${desktop ? '!text-base' : '!text-[13px]'}`} disabled={submitting || (!caption.trim() && !video && photos.length === 0)}>
                 {submitting ? 'Đang đăng…' : 'Đăng bài'}
               </Button>
             </div>
