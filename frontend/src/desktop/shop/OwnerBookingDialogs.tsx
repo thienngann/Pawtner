@@ -52,7 +52,7 @@ function relativeMonth(day: string, offset: number) {
 }
 
 function availableSlots(day: string, item: ShopAppointment, items: ShopAppointment[], weeklyHours?: DayHours[]) {
-  return weeklyHours?.length && item.duration ? calculateSlots(day, item, items, weeklyHours) : []
+  return calculateSlots(day, item, items, weeklyHours)
 }
 
 function FreeSlotPicker({ item, items, close, apply, error, busy, weeklyHours }: { item: ShopAppointment; items: ShopAppointment[]; close: () => void; apply: (action: AppointmentAction) => void; error: string; busy: boolean; weeklyHours?: DayHours[] }) {

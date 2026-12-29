@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { appointmentCode } from '../../features/booking/appointmentApi'
 import { bookingAppointmentId, bookingEventType, notificationTargetPath, type NotificationItem } from '../../features/notifications/notificationApi'
 import { useNotifications } from '../../features/notifications/notificationContext'
+import { formatNotificationText } from '../../features/notifications/formatNotificationText'
 
 function isBookingConfirmation(item: NotificationItem) {
   return item.type === 'BOOKING' && bookingEventType(item.data) === 'CONFIRMED'
@@ -31,8 +32,8 @@ function NotificationToast({ item }: { item: NotificationItem }) {
         const path = notificationTargetPath(item)
         if (path) navigate(path)
       }}>
-        <strong className="block break-words text-sm">{title}</strong>
-        {!confirmed && <span className="line-clamp-3 break-words text-sm">{item.body}</span>}
+        <strong className="block break-words text-sm">{formatNotificationText(title)}</strong>
+        {!confirmed && <span className="line-clamp-3 break-words text-sm">{formatNotificationText(item.body)}</span>}
       </button>
       <button type="button" aria-label="Đóng thông báo" className="size-11 shrink-0" onClick={() => dismissToast(item.id)}>×</button>
     </div>

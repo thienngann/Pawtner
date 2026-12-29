@@ -2,9 +2,6 @@ import { useOwnedShop } from '../../../features/profile/shop/ownedShop'
 import { useOwnerReviewSummary } from '../../../features/shops/useShopRequest'
 import {
   getShopAnalytics,
-  getShopTaxRate,
-  updateShopTaxRate,
-  errorMessage,
   type ShopAnalyticsResponse,
   type ShopInvoiceRecord,
   type ShopPetTypeStat,
@@ -12,7 +9,7 @@ import {
 } from '../../../features/shops/shopManagementApi'
 import useOwnerServerAppointments from '../../../features/booking/useOwnerServerAppointments'
 import { appointmentSlot } from '../../../features/booking/shopBookingWorkflow'
-import { CalendarDays, ChevronDown, CircleCheck, Download, Percent, Receipt, Star, Wallet } from 'lucide-react'
+import { CalendarDays, ChevronDown, CircleCheck, Download, Star, Wallet } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import CalendarMonth from '../../../shared/forms/CalendarMonth'
@@ -31,7 +28,6 @@ type InsightTab = 'services' | 'pets' | 'operations' | 'invoices'
 type Mode = keyof typeof modes
 
 const serviceColors = ['#f5a623', '#96baa7', '#e5d4b5', '#d9822b', '#7b9ea8']
-const presetTaxRates = [0, 8, 10] as const
 const modes = { week: 'Theo tuần', month: 'Theo tháng', custom: 'Tùy chỉnh' } as const
 const insightOptions = [
   { value: 'services', label: 'Lượt hoàn tất & % doanh thu' },
@@ -168,15 +164,10 @@ function OverviewDatePicker({ range, onChange, compact = false }: { range: DateR
 function RevenueChart({
   days,
   revenue,
-  taxRate,
-  grandTotal,
 }: {
   days: DayChartPoint[]
   revenue: number
-  taxRate: number
-  grandTotal: number
 }) {
-  const totalWithTax = grandTotal
   const maxRevenue = Math.max(1_500_000, ...days.map((d) => d.revenue))
 
   return (
@@ -185,7 +176,7 @@ function RevenueChart({
         <div>
           <h2 id="shop-revenue-title" className="text-base font-bold lg:text-lg">Doanh thu dịch vụ</h2>
           <p className={`mt-1 text-xs ${mutedClass}`}>
-            Doanh thu từ các lịch hẹn đã hoàn thành{taxRate > 0 ? ` (đã gồm ${number.format(taxRate)}% thuế)` : ''}
+            Doanh thu từ các lịch hẹn đã hoàn thành
           </p>
         </div>
         <p className={`mt-1 flex shrink-0 items-center gap-1.5 text-xs ${mutedClass}`}>
@@ -193,8 +184,7 @@ function RevenueChart({
         </p>
       </div>
       <p className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 lg:mt-4">
-        <strong className="text-lg lg:text-2xl">{number.format(totalWithTax)}đ</strong>
-        {taxRate > 0 && <span className={`text-xs ${mutedClass}`}>(Trước thuế: {number.format(revenue)}đ)</span>}
+        <strong className="text-lg lg:text-2xl">{number.format(revenue)}đ</strong>
       </p>
 
       {days.length > 0 ? (
@@ -415,130 +405,19 @@ function ServiceAnalyticsPanel({
   )
 }
 
-function InvoiceAndTaxCard({
-  subtotal,
-  taxRate,
-  taxAmount,
-  grandTotal,
-  onTaxRateChange,
-  invoiceCount,
-}: {
-  subtotal: number
-  taxRate: number
-  taxAmount: number
-  grandTotal: number
-  onTaxRateChange: (rate: number) => void
-  invoiceCount: number
-}) {
-  const [customDraft, setCustomDraft] = useState(String(taxRate))
-
-  return (
-    <section className="owner-card owner-stack" aria-labelledby="shop-tax-card-title">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
-          <Receipt size={16} className="text-cocoa" aria-hidden="true" />
-          <h2 id="shop-tax-card-title">Hóa đơn &amp; Thuế</h2>
-        </div>
-        <span className="text-xs font-semibold text-[#746c60]">{invoiceCount} hóa đơn</span>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Percent size={13} className="text-[#746c60]" aria-hidden="true" />
-        {presetTaxRates.map((rate) => (
-          <button
-            key={rate}
-            type="button"
-            aria-pressed={taxRate === rate}
-            onClick={() => { setCustomDraft(String(rate)); onTaxRateChange(rate) }}
-            className={`rounded-field border px-2.5 py-1 text-xs font-bold transition ${
-              taxRate === rate ? 'border-amber bg-amber text-white' : 'border-auth-line bg-[#fcf8f2] text-cocoa'
-            }`}
-          >
-            {rate}%
-          </button>
-        ))}
-        <label className="ml-auto flex items-center gap-1 text-xs font-semibold">
-          <span className="text-[#746c60]">Tùy chỉnh:</span>
-          <input
-            type="number"
-            min={0}
-            max={100}
-            step="0.5"
-            value={customDraft}
-            onChange={(e) => {
-              const raw = e.target.value
-              setCustomDraft(raw)
-            }}
-            onBlur={() => {
-              const parsed = Number(customDraft)
-              if (customDraft.trim() && Number.isFinite(parsed) && parsed >= 0 && parsed <= 100) onTaxRateChange(parsed)
-              else setCustomDraft(String(taxRate))
-            }}
-            aria-label="Mức thuế tùy chỉnh (%)"
-            className="w-16 rounded-field border border-auth-line bg-white px-2 py-1 text-xs font-bold text-cocoa"
-          />
-          <span>%</span>
-        </label>
-      </div>
-
-      <dl className="space-y-1.5 border-t border-auth-line pt-2.5 text-xs">
-        <div className="flex items-center justify-between">
-          <dt className="text-[#746c60]">Trước thuế (subtotal)</dt>
-          <dd className="font-bold text-cocoa">{number.format(subtotal)}đ</dd>
-        </div>
-        <div className="flex items-center justify-between">
-          <dt className="text-[#746c60]">Tiền thuế ({number.format(taxRate)}%)</dt>
-          <dd className="font-bold text-cocoa">{number.format(taxAmount)}đ</dd>
-        </div>
-        <div className="flex items-center justify-between border-t border-auth-line pt-1.5">
-          <dt className="font-bold text-cocoa">Tổng thanh toán</dt>
-          <dd className="text-sm font-bold text-[#347e66]">{number.format(grandTotal)}đ</dd>
-        </div>
-      </dl>
-    </section>
-  )
-}
-
 export default function ShopOverview({ desktop = false }: { desktop?: boolean }) {
   const [range, setRange] = useState<DateRange>(defaultWeekRange)
   const [activeTab, setActiveTab] = useState<InsightTab>('services')
-  const [analyticsResult, setAnalyticsResult] = useState<{ shopId: string; range: DateRange; taxRevision: number; data: ShopAnalyticsResponse | null; status: 'ready' | 'error' }>()
+  const [analyticsResult, setAnalyticsResult] = useState<{ shopId: string; range: DateRange; data: ShopAnalyticsResponse | null; status: 'ready' | 'error' }>()
 
   const owned = useOwnedShop()
   const activeShopId = owned?.activeShopId
-  const [taxState, setTaxState] = useState<{ shopId: string; rate: number }>()
-  const [taxError, setTaxError] = useState('')
-  const [taxRevision, setTaxRevision] = useState(0)
-  const taxRate = taxState?.shopId === activeShopId ? taxState?.rate ?? 0 : 0
-  const currentAnalytics = analyticsResult?.shopId === activeShopId && analyticsResult?.range === range && analyticsResult?.taxRevision === taxRevision ? analyticsResult : undefined
+  const currentAnalytics = analyticsResult?.shopId === activeShopId && analyticsResult?.range === range ? analyticsResult : undefined
   const analytics = currentAnalytics?.data ?? null
   const analyticsStatus = !activeShopId ? 'idle' : currentAnalytics?.status ?? 'loading'
   const shouldLoadReviewFallback = Boolean(activeShopId) && analyticsStatus === 'error'
   const rating = useOwnerReviewSummary(shouldLoadReviewFallback ? activeShopId : undefined)
   const serverAppointments = useOwnerServerAppointments()
-
-  useEffect(() => {
-    if (!activeShopId) return
-    const request = new AbortController()
-    getShopTaxRate(activeShopId, request.signal).then(({ taxRate: rate }) => {
-      if (!request.signal.aborted) setTaxState({ shopId: activeShopId, rate })
-    }).catch((issue: unknown) => {
-      if (!request.signal.aborted) setTaxError(errorMessage(issue))
-    })
-    return () => request.abort()
-  }, [activeShopId])
-
-  async function handleTaxRateChange(rate: number) {
-    if (!activeShopId) return
-    try {
-      const saved = await updateShopTaxRate(activeShopId, rate)
-      setTaxState({ shopId: activeShopId, rate: saved.taxRate })
-      setTaxError('')
-      setTaxRevision((value) => value + 1)
-    } catch (issue) {
-      setTaxError(errorMessage(issue))
-    }
-  }
 
   useEffect(() => {
     if (!activeShopId) return
@@ -548,18 +427,18 @@ export default function ShopOverview({ desktop = false }: { desktop?: boolean })
     getShopAnalytics(activeShopId, range, controller.signal)
       .then((data) => {
         if (!active) return
-        setAnalyticsResult({ shopId: activeShopId, range, taxRevision, data, status: 'ready' })
+        setAnalyticsResult({ shopId: activeShopId, range, data, status: 'ready' })
       })
       .catch((err: unknown) => {
         if (!active || (err instanceof DOMException && err.name === 'AbortError')) return
-        setAnalyticsResult({ shopId: activeShopId, range, taxRevision, data: null, status: 'error' })
+        setAnalyticsResult({ shopId: activeShopId, range, data: null, status: 'error' })
       })
 
     return () => {
       active = false
       controller.abort()
     }
-  }, [activeShopId, range, taxRevision])
+  }, [activeShopId, range])
 
   const days: DayChartPoint[] = (analytics?.dailyRevenue ?? []).map((d) => ({
     date: d.date,
@@ -571,8 +450,6 @@ export default function ShopOverview({ desktop = false }: { desktop?: boolean })
   const subtotal = typeof analytics?.overview?.estimatedRevenue === 'number'
     ? analytics.overview.estimatedRevenue
     : 0
-  const totalWithTax = analytics?.grandTotal ?? 0
-  const taxAmount = analytics?.taxAmount ?? 0
 
   const appointmentCount = typeof analytics?.overview?.totalAppointments === 'number'
     ? analytics.overview.totalAppointments
@@ -595,10 +472,7 @@ export default function ShopOverview({ desktop = false }: { desktop?: boolean })
       ['Ngày', 'Doanh thu (VND)', 'Lịch hẹn hoàn thành', 'Tổng lịch hẹn'],
       ...days.map(({ date, revenue: dayRev, completed, total }) => [date, dayRev, completed, total]),
       [],
-      ['Mức thuế (%)', taxRate],
-      ['Trước thuế (VND)', subtotal],
-      ['Tiền thuế (VND)', taxAmount],
-      ['Tổng thanh toán (VND)', totalWithTax],
+      ['Tổng doanh thu (VND)', subtotal],
     ]
     const csv = rows.map((row) => row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(',')).join('\r\n')
     const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }))
@@ -613,11 +487,11 @@ export default function ShopOverview({ desktop = false }: { desktop?: boolean })
 
   const stats = [
       {
-        label: taxRate > 0 ? `Doanh thu (gồm ${number.format(taxRate)}% thuế)` : 'Doanh thu ước tính',
-        value: `${number.format(totalWithTax)}đ`,
+        label: 'Doanh thu ước tính',
+        value: `${number.format(subtotal)}đ`,
         icon: Wallet,
-        detail: taxRate > 0 ? `Trước thuế: ${number.format(subtotal)}đ` : undefined,
         positive: true,
+        to: '/booking?status=complete',
       },
       {
         label: 'Lịch hẹn trong kỳ',
@@ -627,12 +501,14 @@ export default function ShopOverview({ desktop = false }: { desktop?: boolean })
           ? `Chờ: ${analytics.overview.pendingCount} · Xác nhận: ${analytics.overview.confirmedCount} · Khách: ${analytics.overview.uniqueCustomers}`
           : undefined,
         positive: true,
+        to: '/booking',
       },
       {
         label: 'Lịch hẹn hoàn thành',
         value: completedCount,
         icon: CircleCheck,
         detail: `${appointmentCount > 0 ? number.format(Math.round((completedCount / appointmentCount) * 100)) : 0}% tổng lịch hẹn trong kỳ`,
+        to: '/booking?status=complete',
       },
       {
         label: 'Đánh giá cửa hàng',
@@ -643,10 +519,16 @@ export default function ShopOverview({ desktop = false }: { desktop?: boolean })
           : shouldLoadReviewFallback && rating.status === 'error'
             ? 'Không tải được đánh giá'
             : undefined,
+        to: ownShopReviewsPath,
       },
   ]
 
   if (!readPreference('shop-owner', false)) return <Navigate to="/map" replace />
+
+  const targetDay = shopToday()
+  const appointments = serverAppointments.items
+  const today = appointments.filter(({ date, status }) => isAppointmentToday(date, targetDay) && status !== 'Đã hủy')
+  const pending = appointments.filter(({ status }) => status === 'Chờ xác nhận').length
 
   const dashboard = (
     <div className={desktop ? 'owner-overview space-y-4' : 'space-y-3 px-4 pb-4 pt-2 text-[#302b23]'}>
@@ -672,21 +554,25 @@ export default function ShopOverview({ desktop = false }: { desktop?: boolean })
       )}
 
       <dl className={desktop ? 'owner-stats' : 'grid grid-cols-2 gap-2'}>
-        {stats.map(({ label, value, icon: Icon, detail, positive }) => (
-          <div key={label} className={cardClass}>
-            <dt className={`flex items-start justify-between gap-1.5 text-xs font-semibold ${mutedClass}`}>
-              {label}<Icon size={17} className="shrink-0 text-cocoa" aria-hidden="true" />
-            </dt>
-            <dd className="mt-1 text-lg font-bold lg:mt-2 lg:text-2xl">{value}</dd>
-            {detail && <dd className={`mt-2 text-xs font-medium ${positive ? 'text-[#347e66]' : mutedClass}`}>{detail}</dd>}
+        {stats.map(({ label, value, icon: Icon, detail, positive, to }) => (
+          <div key={label} className={`${cardClass} transition hover:border-amber hover:bg-[#fcf8f2]/60`}>
+            <Link
+              to={to}
+              className="block h-full rounded-field focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber"
+            >
+              <dt className={`flex items-start justify-between gap-1.5 text-xs font-semibold ${mutedClass}`}>
+                {label}<Icon size={17} className="shrink-0 text-cocoa" aria-hidden="true" />
+              </dt>
+              <dd className="mt-1 text-lg font-bold lg:mt-2 lg:text-2xl">{value}</dd>
+              {detail && <dd className={`mt-2 text-xs font-medium ${positive ? 'text-[#347e66]' : mutedClass}`}>{detail}</dd>}
+            </Link>
           </div>
         ))}
       </dl>
 
       <div className={desktop ? 'owner-grid' : 'space-y-3'}>
-        {taxError && <p role="alert">{taxError}</p>}
         {!!analytics?.overview.unpricedCount && <p role="status">{analytics.overview.unpricedCount} lịch chưa có giá.</p>}
-        <RevenueChart days={days} revenue={subtotal} taxRate={taxRate} grandTotal={totalWithTax} />
+        <RevenueChart days={days} revenue={subtotal} />
         <ServiceAnalyticsPanel
           appointmentCount={appointmentCount}
           analytics={analytics}
@@ -698,10 +584,6 @@ export default function ShopOverview({ desktop = false }: { desktop?: boolean })
   )
 
   if (desktop) {
-    const targetDay = shopToday()
-    const appointments = serverAppointments.items
-    const today = appointments.filter(({ date, status }) => isAppointmentToday(date, targetDay) && status !== 'Đã hủy')
-    const pending = appointments.filter(({ status }) => status === 'Chờ xác nhận').length
     return (
       <main className="owner-stack">
         {dashboard}
@@ -735,14 +617,6 @@ export default function ShopOverview({ desktop = false }: { desktop?: boolean })
               <Link className="owner-button" to="/chat">Xem tin nhắn từ khách hàng</Link>
               <Link className="owner-button" to={ownShopReviewsPath}>Xem đánh giá mới</Link>
             </section>
-            <InvoiceAndTaxCard key={`${activeShopId}:${taxRate}`}
-              subtotal={subtotal}
-              taxRate={taxRate}
-              taxAmount={taxAmount}
-              grandTotal={totalWithTax}
-              onTaxRateChange={handleTaxRateChange}
-              invoiceCount={analytics?.invoices?.length ?? 0}
-            />
           </div>
         </div>
       </main>
@@ -760,14 +634,42 @@ export default function ShopOverview({ desktop = false }: { desktop?: boolean })
         } />
         {dashboard}
         <div className="px-4 pb-4">
-          <InvoiceAndTaxCard key={`${activeShopId}:${taxRate}`}
-            subtotal={subtotal}
-            taxRate={taxRate}
-            taxAmount={taxAmount}
-            grandTotal={totalWithTax}
-            onTaxRateChange={handleTaxRateChange}
-            invoiceCount={analytics?.invoices?.length ?? 0}
-          />
+          <section className={cardClass} aria-labelledby="mobile-today-appointments-title">
+            <div className="flex items-center justify-between gap-2">
+              <h2 id="mobile-today-appointments-title" className="text-base font-bold text-[#302b23]">
+                Lịch hẹn hôm nay
+              </h2>
+              <Link to="/booking" className="text-xs font-bold text-[#703800] hover:underline">
+                Xem tất cả
+              </Link>
+            </div>
+            {today.length > 0 ? (
+              <ul className="mt-2.5 space-y-2">
+                {today.slice(0, 5).map((item) => (
+                  <li key={item.id}>
+                    <Link
+                      to={`/booking?appointment=${encodeURIComponent(item.id)}`}
+                      className="flex items-center justify-between gap-2 rounded-field border border-auth-line bg-[#fcf8f2] px-3 py-2 text-xs transition hover:border-amber"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-bold text-cocoa">
+                          {item.date.split(' - ')[1] || item.date} · {item.pet}
+                        </p>
+                        <p className={`truncate ${mutedClass}`}>
+                          {item.customer} · {item.service}
+                        </p>
+                      </div>
+                      <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-[#703800] border border-auth-line">
+                        {item.status}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className={`py-4 text-center text-xs ${mutedClass}`}>Chưa có lịch hẹn hôm nay.</p>
+            )}
+          </section>
         </div>
       </div>
       <HomeNavigation onOverview />

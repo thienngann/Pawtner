@@ -6,23 +6,10 @@ import { useAuthSession } from '../../features/auth/authSession'
 import { setShopOwner } from '../../features/profile/shop/shopProfileData'
 import NotificationAvatar from '../../features/notifications/NotificationAvatar'
 import { useNotifications } from '../../features/notifications/notificationContext'
+import { formatNotificationText } from '../../features/notifications/formatNotificationText'
 import UnderlineTabs from '../../shared/layout/UnderlineTabs'
 
 const filters = ['Tất cả', 'Chưa đọc'] as const
-
-const statusLabels: [RegExp, string][] = [
-  [/\bpending\b/gi, 'chờ xác nhận'],
-  [/\bapproved\b/gi, 'đã phê duyệt'],
-  [/\brejected\b/gi, 'đã từ chối'],
-  [/\bconfirmed\b/gi, 'đã xác nhận'],
-  [/\bin[_ ]progress\b/gi, 'đang thực hiện'],
-  [/\bcompleted\b/gi, 'đã hoàn thành'],
-  [/\bcancell?ed\b/gi, 'đã hủy'],
-]
-
-function formatNotificationText(text: string) {
-  return statusLabels.reduce((acc, [pattern, label]) => acc.replace(pattern, label), text)
-}
 
 export default function DesktopNotifications({ trigger, onClose }: {
   trigger: RefObject<HTMLButtonElement | null>
