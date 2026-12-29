@@ -70,6 +70,7 @@
 .vietmap-pin-icon {
   display: block;
   width: 2rem;
+  max-width: none;
   height: 2.5rem;
   object-fit: contain;
   object-position: center bottom;
