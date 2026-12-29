@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useAuthSession } from '../auth/authSession'
 import { getDevSocialUser, isUuid, socialApi, type FriendRequestDto } from './socialApi'
 import {
   accountId,
@@ -10,7 +11,9 @@ import {
 } from './user/profileData'
 
 export function useAuthorFriendState() {
+  const session = useAuthSession()
   const devUser = getDevSocialUser()
+  const currentUserId = session?.user?.id?.trim() || devUser
   const [friendIds, setFriendIds] = useState<Set<string>>(() => new Set())
   const [outgoingByRecipient, setOutgoingByRecipient] = useState<Map<string, FriendRequestDto>>(() => new Map())
   const [localChanges, setLocalChanges] = useState(readFriendshipChanges)
@@ -33,8 +36,8 @@ export function useAuthorFriendState() {
   }, [devUser])
 
   const isOwnAuthor = useCallback((authorId?: string) => {
-    return Boolean(devUser && authorId && authorId === devUser)
-  }, [devUser])
+    return Boolean(currentUserId && authorId && authorId === currentUserId)
+  }, [currentUserId])
 
   const isAuthorFriendOrSent = useCallback((authorName: string, authorId?: string) => {
     if (devUser && authorId && isUuid(authorId)) {

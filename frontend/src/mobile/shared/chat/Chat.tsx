@@ -74,6 +74,7 @@ import {
 import type { ChatAttachment, ChatHistory, ChatMessageId, ChatMessageRemoval, ChatMessageRemovalScope, LocalChatAttachment, RemoteChatConversation, RemoteChatMessage } from '../../../features/chat/chatMessages'
 import { useChatConversations } from '../../../features/chat/chatConversationsContext'
 import ChatComposer from './ChatComposer'
+import SharedPostCard from './SharedPostCard'
 import ChatAppointmentStatusDialog, { type ChatAppointmentStatusAction } from './ChatAppointmentStatusDialog'
 import ChatAppointmentStatusDropdown, { type ChatAppointmentStatusOption } from './ChatAppointmentStatusDropdown'
 import type { ComposerQuotedAppointment } from './ChatComposer'
@@ -293,6 +294,13 @@ function parseQuotedMessage(text: string): { code: string; summary: string; body
   const match = quotedMessagePattern.exec(text)
   if (!match) return null
   return { code: match[1], summary: match[2], body: match[3] }
+}
+
+const sharedPostPattern = /^(?:Đã chia sẻ một video với bạn:\s*\n)?(?:https?:\/\/[^\s/]+)?\/posts\/([A-Za-z0-9_-]+)(?:[?#][^\s]*)?\s*$/
+
+function parseSharedPostMessage(text: string): string | null {
+  const match = sharedPostPattern.exec(text.trim())
+  return match ? decodeURIComponent(match[1]) : null
 }
 type AvatarSize = 'small' | 'conversation' | 'desktopConversation' | 'default' | 'large'
 
@@ -1300,10 +1308,13 @@ function ChatThread({
           >
             {displayName}
           </Link>
-          <p className="truncate text-[11px] leading-tight text-muted">
-            {!shopOwner && displayName !== name ? `Tên gốc: ${name}` : shopOwner ? 'Khách hàng' : 'Đang hoạt động'}
-            {muted ? ' · Đã tắt thông báo' : ''}
-          </p>
+          {(() => {
+            const subline = [
+              displayName !== name ? `Tên gốc: ${name}` : shopOwner ? 'Khách hàng' : '',
+              muted ? 'Đã tắt thông báo' : '',
+            ].filter(Boolean).join(' · ')
+            return subline ? <p className="truncate text-[11px] leading-tight text-muted">{subline}</p> : null
+          })()}
         </div>
         {isShop && !shopOwner && (
           <div className="flex shrink-0 items-center gap-1.5">
@@ -1625,14 +1636,22 @@ function ChatThread({
             const bubbleText = removedForEveryone ? recalledMessageText : text
             const parsedQuote = !removedForEveryone ? parseQuotedMessage(bubbleText) : null
             const renderedBubbleText = parsedQuote ? parsedQuote.body : bubbleText
+            const sharedPostId = !removedForEveryone && !parsedQuote ? parseSharedPostMessage(renderedBubbleText) : null
             const timeLabel = sentAt ? formatChatMessageTime(sentAt) : sampleTime
             const activeSearchQuery = !removedForEveryone && searchTarget?.query ? searchTarget.query : ''
             return (
               <li key={messageId} ref={highlighted ? searchResult : undefined} tabIndex={highlighted ? -1 : undefined} className={highlighted ? 'focus:outline-none' : undefined}>
                 {before && <p className="mb-2 text-center text-xs font-semibold text-muted">{before}</p>}
-                <div className={`group flex items-end ${desktop ? 'gap-3' : 'gap-2'} ${outgoing ? 'justify-end' : ''}`}>
+                <div className={`group/msg group flex items-end ${desktop ? 'gap-3' : 'gap-2'} ${outgoing ? 'justify-end' : ''}`}>
                   {showAvatar && <ChatProfileLink conversation={conversation} size={desktop ? 'conversation' : 'small'} />}
-                  <div {...pressHandlers} className={`flex min-w-0 max-w-[80%] flex-col gap-1.5 ${outgoing ? 'items-end' : 'items-start'} ${!outgoing && !showAvatar ? desktop ? 'ml-[52px]' : 'ml-11' : ''}`}>
+                  <div
+                    {...pressHandlers}
+                    onClick={desktop ? undefined : (event) => {
+                      if (event.target instanceof Element && event.target.closest('a,button,audio,video')) return
+                      toggleDetails()
+                    }}
+                    className={`flex min-w-0 max-w-[80%] flex-col gap-1.5 ${outgoing ? 'items-end' : 'items-start'} ${!outgoing && !showAvatar ? desktop ? 'ml-[52px]' : 'ml-11' : ''}`}
+                  >
                     {parsedQuote && (() => {
                       const parts = parsedQuote.summary.split(' · ')
                       const qPet = parts[0] ?? ''
@@ -1688,7 +1707,11 @@ function ChatThread({
                         </button>
                       )
                     })()}
-                    {renderedBubbleText && (
+                    {sharedPostId ? (
+                      <div data-search-match={highlightedText || undefined} className={highlightedText ? 'rounded-hero ring-2 ring-amber' : undefined}>
+                        <SharedPostCard postId={sharedPostId} />
+                      </div>
+                    ) : renderedBubbleText && (
                       <Bubble type={desktop ? undefined : 'button'} aria-expanded={desktop ? undefined : expanded} onClick={desktop ? undefined : toggleDetails} data-search-match={highlightedText || undefined} className={`w-fit max-w-full break-words rounded-hero text-left focus-visible:outline-amber ${highlightedText ? 'ring-2 ring-amber' : ''} ${removedForEveryone
                         ? 'border border-auth-line px-3 py-2 text-xs italic text-muted'
                         : `py-2.5 text-sm font-semibold leading-5 ${desktop ? 'px-3.5' : 'px-4'} ${outgoing ? 'bg-amber/20' : 'bg-search-surface'}`}`}>
@@ -1701,7 +1724,16 @@ function ChatThread({
                       </div>
                     ) : <ChatAttachmentItem key={attachment.id} attachment={attachment} desktop={desktop} />)}
                     {(desktop || expanded) && timeLabel && (
-                      <time ref={messageTime} aria-label="Giờ gửi" dateTime={sentAt ?? sampleTime} className="px-2 text-[11px] font-semibold text-muted">{timeLabel}</time>
+                      <time
+                        ref={messageTime}
+                        aria-label="Giờ gửi"
+                        dateTime={sentAt ?? sampleTime}
+                        className={desktop
+                          ? 'hidden px-2 text-[11px] font-semibold text-muted group-hover/msg:block group-focus-within/msg:block'
+                          : 'px-2 text-[11px] font-semibold text-muted'}
+                      >
+                        {timeLabel}
+                      </time>
                     )}
                   </div>
                   {desktop && (

@@ -1,27 +1,26 @@
 import { usePostSaves } from '../../../features/feed/usePostSaves'
 import { useFeedPlayback } from '../../../features/feed/useFeedPlayback'
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { VideoLoadingOverlay } from '../../../features/feed/VideoLoadingOverlay'
 import { DoubleTapHeartOverlay } from '../../../features/feed/DoubleTapHeartOverlay'
+import PostAuthorAvatar from '../../../features/feed/PostAuthorAvatar'
+import { PostOwnerModals, usePostOwnerActions } from '../../../features/feed/PostOwnerModals'
+import PostVisibilityBadge from '../../../features/feed/PostVisibilityBadge'
 import { useDoubleTapLike } from '../../../features/feed/useDoubleTapLike'
 import type { ReactNode, WheelEvent } from 'react'
 import { Bookmark, Check, ChevronLeft, Heart, MapPin, MessageSquare, Play, Plus, Send, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import FormSelect from '../../../shared/forms/FormSelect'
 import { useAuthorFriendState } from '../../../features/profile/useAuthorFriendState'
-import { visibilityLabels, type Visibility } from '../../../features/profile/socialApi'
 import { petCarePawPawId } from '../../../features/places/mapPlaces'
 import { readPreference } from '../../../features/settings/accountPreferences'
 import { signedInEmail } from '../../../features/moderation/session'
 import { contentHidden, demoPost } from '../../../features/moderation/moderation'
 import {
-  deletePostApi,
   formatTime,
   postAuthorProfilePath,
   resolveUserEmail,
   sharePostApi,
   togglePostLikeApi,
-  updatePostApi,
 } from '../../../features/feed/feedData'
 import { RelativeTime } from '../../../features/feed/RelativeTime'
 import type { DesktopFeedItem } from '../../../features/feed/feedData'
@@ -38,8 +37,6 @@ import pauseIcon from '../../../assets/desktop-home/pause.svg'
 import '../../../desktop/user/desktopHome.css'
 
 const actionClass = 'flex min-h-10 min-w-10 flex-col items-center justify-center gap-0.5 text-xs font-semibold'
-const visibilityOptions = Object.entries(visibilityLabels).map(([value, label]) => ({ value, label }))
-const keepVisibilityOption = { value: '', label: 'Giữ quyền riêng tư hiện tại' }
 
 function PostAction({ label, count, pressed, onClick, children }: {
   label: string
@@ -98,135 +95,22 @@ export default function PostFeedViewer({
 
   const postSaves = usePostSaves()
   const [paused, setPaused] = useState(false)
-  const editVisibilityId = useId()
-  const [editingPost, setEditingPost] = useState<DesktopFeedItem | null>(null)
-  const [editCaption, setEditCaption] = useState('')
-  const [editHashtags, setEditHashtags] = useState('')
-  const [editVisibility, setEditVisibility] = useState<Visibility>()
-  const [editBusy, setEditBusy] = useState(false)
-  const [editError, setEditError] = useState('')
-  const [deletingPost, setDeletingPost] = useState<DesktopFeedItem | null>(null)
-  const [deleteBusy, setDeleteBusy] = useState(false)
-  const [deleteError, setDeleteError] = useState('')
-
-  function openEditModal(post: DesktopFeedItem) {
-    setEditingPost(post)
-    setEditCaption(post.caption ?? '')
-    setEditHashtags(post.hashtags ?? '')
-    setEditVisibility(post.visibility)
-    setEditError('')
-  }
-
-  async function handleSaveEdit(event: React.FormEvent) {
-    event.preventDefault()
-    if (!editingPost || editBusy) return
-    setEditBusy(true)
-    setEditError('')
-    const updated = await updatePostApi(
-      editingPost.id,
-      { caption: editCaption.trim(), hashtags: editHashtags.trim(), visibility: editVisibility },
-      email,
-    )
-    setEditBusy(false)
-    if (!updated) {
-      setEditError('Không thể cập nhật bài đăng. Vui lòng thử lại.')
-      return
-    }
-    setPosts((prev) => prev.map((item) => (item.id === updated.id ? { ...item, ...updated } : item)))
-    setEditingPost(null)
-  }
-
-  async function handleConfirmDelete() {
-    if (!deletingPost || deleteBusy) return
-    setDeleteBusy(true)
-    setDeleteError('')
-    const ok = await deletePostApi(deletingPost.id, email)
-    setDeleteBusy(false)
-    if (!ok) {
-      setDeleteError('Không thể xóa bài đăng. Vui lòng thử lại.')
-      return
-    }
-    const remaining = posts.filter((item) => item.id !== deletingPost.id)
-    setDeletingPost(null)
-    if (remaining.length === 0) {
-      onClose()
-      return
-    }
-    setPosts(remaining)
-    setActiveIndex((idx) => Math.min(idx, remaining.length - 1))
-  }
-
-  const ownerModals = (
-    <>
-      {editingPost && (
-        <div role="dialog" aria-modal="true" aria-label="Chỉnh sửa bài đăng" className="fixed inset-0 z-[100] grid place-items-center bg-black/50 p-4">
-          <form onSubmit={(e) => void handleSaveEdit(e)} className="w-full max-w-md rounded-2xl bg-white p-5 text-ink shadow-xl">
-            <h2 className="text-base font-bold">Chỉnh sửa bài đăng</h2>
-            <div className="mt-4 grid gap-3 text-sm">
-              <label className="grid gap-1 font-semibold">
-                Nội dung
-                <textarea
-                  rows={3}
-                  value={editCaption}
-                  onChange={(e) => setEditCaption(e.target.value)}
-                  maxLength={5000}
-                  className="rounded-lg border border-auth-line px-3 py-2 font-normal focus:outline-amber"
-                  placeholder="Nhập nội dung bài đăng..."
-                />
-              </label>
-              <label className="grid gap-1 font-semibold">
-                Hashtag
-                <input
-                  type="text"
-                  value={editHashtags}
-                  onChange={(e) => setEditHashtags(e.target.value)}
-                  maxLength={500}
-                  className="rounded-lg border border-auth-line px-3 py-2 font-normal focus:outline-amber"
-                  placeholder="#Meo #Cho"
-                />
-              </label>
-              <FormSelect
-                id={editVisibilityId}
-                label="Quyền riêng tư"
-                name="visibility"
-                required={false}
-                disabled={editBusy}
-                value={editVisibility ?? ''}
-                onChange={(value) => setEditVisibility(value ? value as Visibility : undefined)}
-                options={editingPost.visibility ? visibilityOptions : [keepVisibilityOption, ...visibilityOptions]}
-              />
-            </div>
-            {editError && <p role="alert" className="mt-3 text-xs text-booking-danger">{editError}</p>}
-            <div className="mt-5 flex justify-end gap-2">
-              <button type="button" onClick={() => setEditingPost(null)} className="rounded-full border border-auth-line px-4 py-2 text-xs font-bold">
-                Hủy
-              </button>
-              <button type="submit" disabled={editBusy} className="rounded-full bg-amber px-4 py-2 text-xs font-bold text-white disabled:opacity-50">
-                {editBusy ? 'Đang lưu...' : 'Lưu thay đổi'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-      {deletingPost && (
-        <div role="dialog" aria-modal="true" aria-label="Xác nhận xóa bài đăng" className="fixed inset-0 z-[100] grid place-items-center bg-black/50 p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-white p-5 text-ink shadow-xl">
-            <h2 className="text-base font-bold">Xóa bài đăng?</h2>
-            <p className="mt-2 text-sm text-muted">Bài đăng sẽ bị xóa vĩnh viễn và không thể khôi phục.</p>
-            {deleteError && <p role="alert" className="mt-3 text-xs text-booking-danger">{deleteError}</p>}
-            <div className="mt-5 flex justify-end gap-2">
-              <button type="button" onClick={() => setDeletingPost(null)} className="rounded-full border border-auth-line px-4 py-2 text-xs font-bold">
-                Quay lại
-              </button>
-              <button type="button" disabled={deleteBusy} onClick={() => void handleConfirmDelete()} className="rounded-full bg-red-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">
-                {deleteBusy ? 'Đang xóa...' : 'Xóa bài đăng'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </>
-  )
+  const ownerController = usePostOwnerActions({
+    email,
+    onUpdated: (updated) => {
+      setPosts((prev) => prev.map((item) => (item.id === updated.id ? { ...item, ...updated } : item)))
+    },
+    onDeleted: (deletedId) => {
+      const remaining = posts.filter((item) => item.id !== deletedId)
+      if (remaining.length === 0) {
+        onClose()
+        return
+      }
+      setPosts(remaining)
+      setActiveIndex((idx) => Math.min(idx, remaining.length - 1))
+    },
+  })
+  const ownerModals = <PostOwnerModals controller={ownerController} />
 
   const streamRef = useRef<HTMLDivElement>(null)
   const slideRefs = useRef<(HTMLElement | null)[]>([])
@@ -253,7 +137,7 @@ export default function PostFeedViewer({
   const { elapsed, duration, progress: videoProgress, buffering, networkError, offline, retry, seek, videoProps } = useFeedPlayback(
     activePost?.id,
     Boolean(activePost?.videoSrc && !paused && (desktop || !commentsOpen) && !shareOpen && !optionsPost
-      && !editingPost && !deletingPost
+      && !ownerController.editingPost && !ownerController.deletingPost
       && !blockedAuthors.includes(activePost.author)),
   )
 
@@ -308,10 +192,10 @@ export default function PostFeedViewer({
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       if (optionsPost) return
-      if (editingPost || deletingPost) {
-        if (event.key === 'Escape' && !editBusy && !deleteBusy) {
-          setEditingPost(null)
-          setDeletingPost(null)
+      if (ownerController.editingPost || ownerController.deletingPost) {
+        if (event.key === 'Escape' && !ownerController.editBusy && !ownerController.deleteBusy) {
+          ownerController.closeEditModal()
+          ownerController.closeDeleteModal()
         }
         return
       }
@@ -333,7 +217,7 @@ export default function PostFeedViewer({
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [desktop, commentsOpen, goNext, goPrev, onClose, optionsPost, editingPost, deletingPost, editBusy, deleteBusy])
+  }, [desktop, commentsOpen, goNext, goPrev, onClose, optionsPost, ownerController])
 
   const { hearts, handleVideoTap } = useDoubleTapLike({
     onSingleTap: () => setPaused((p) => !p),
@@ -461,14 +345,17 @@ export default function PostFeedViewer({
         setOptions(null)
       }}
       ownerActions={isOwnAuthor(optionsPost.authorId) ? {
-        onEdit: () => {
+        onEditCaption: () => {
           setOptions(null)
-          openEditModal(optionsPost)
+          ownerController.openEditModal(optionsPost, 'caption')
+        },
+        onEditVisibility: () => {
+          setOptions(null)
+          ownerController.openEditModal(optionsPost, 'visibility')
         },
         onDelete: () => {
           setOptions(null)
-          setDeleteError('')
-          setDeletingPost(optionsPost)
+          ownerController.openDeleteModal(optionsPost)
         },
       } : undefined}
     />
@@ -589,7 +476,13 @@ export default function PostFeedViewer({
                     aria-label={`Trang cá nhân của ${activePost.author}`}
                     className="block rounded-full focus-visible:outline-amber"
                   >
-                    <img src={activePost.avatar} alt="" className="size-[50px] rounded-full object-cover" />
+                    <PostAuthorAvatar
+                      avatar={activePost.avatar}
+                      author={activePost.author}
+                      isShop={Boolean(activePost.shopId)}
+                      className="size-[50px]"
+                      textClassName="text-lg"
+                    />
                   </Link>
                   {!isOwnAuthor(activePost.authorId) && (
                     <button
@@ -616,6 +509,9 @@ export default function PostFeedViewer({
                   <span className="shrink-0 text-xs font-medium text-neutral-500">
                     · <RelativeTime value={activePost.createdAt} />
                   </span>
+                )}
+                {isOwnAuthor(activePost.authorId) && activePost.visibility && (
+                  <PostVisibilityBadge visibility={activePost.visibility} />
                 )}
               </div>
 
@@ -933,6 +829,9 @@ export default function PostFeedViewer({
                           <span className="text-xs font-semibold text-white/80">
                             · <RelativeTime value={post.createdAt} fallbackDateTime="2026-11-28" />
                           </span>
+                          {isOwnAuthor(post.authorId) && post.visibility && (
+                            <PostVisibilityBadge visibility={post.visibility} variant="dark" />
+                          )}
                         </div>
                         {post.caption && <p className="mt-1 text-[13px] font-medium">{post.caption}</p>}
                         {post.hashtags && (
@@ -964,7 +863,7 @@ export default function PostFeedViewer({
                             aria-label={`Xem hồ sơ ${post.author}`}
                             className="rounded-full focus-visible:outline-amber"
                           >
-                            <img src={post.avatar} alt="" className="size-10 rounded-full object-cover" />
+                            <PostAuthorAvatar avatar={post.avatar} author={post.author} isShop={Boolean(post.shopId)} />
                           </Link>
                           {!isOwnAuthor(post.authorId) && (
                             <button

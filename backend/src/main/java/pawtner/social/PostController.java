@@ -63,6 +63,7 @@ public class PostController {
             @Pattern(regexp = "PUBLIC|FRIENDS_ONLY|PRIVATE") String visibility) {}
     public record UploadResult(String videoUrl, int size) {}
     public record CreateComment(@NotBlank @Size(max = 1000) String text, UUID parentAuthorId, UUID threadId) {}
+    public record UpdateComment(@NotBlank @Size(max = 1000) String text) {}
     public record Post(UUID id, UUID authorId, UUID shopId, String authorUsername, String author, String avatar, String media, String mediaAlt,
             String placeId, String placeName, String caption, String hashtags, String extraHashtags,
             int likes, int comments, int shares, int saves, int views, String videoSrc, String visibility, OffsetDateTime createdAt,
@@ -211,7 +212,9 @@ public class PostController {
         int added = liked ? jdbc.sql("INSERT INTO post_likes (post_id, user_id) VALUES (:postId, :userId) ON CONFLICT DO NOTHING")
                 .param("postId", id).param("userId", viewer).update() : 0;
         int likes = jdbc.sql("""
-                UPDATE posts SET likes = GREATEST(0, likes + :delta)
+                UPDATE posts
+                SET likes = GREATEST(0, likes + :delta),
+                    views = GREATEST(views, GREATEST(0, likes + :delta))
                 WHERE id = :postId RETURNING likes
                 """).param("delta", added - deleted).param("postId", id).query(Integer.class).single();
         if (added > 0) notifyPostOwner(viewer, post, "Lượt thích mới", "đã thích bài viết của bạn.", null);
@@ -298,10 +301,12 @@ public class PostController {
 
     private void notifyPostOwner(UUID actor, Post post, String title, String action, UUID commentId) {
         if (actor == null || actor.equals(post.authorId())) return;
-        String name = jdbc.sql("SELECT full_name FROM users WHERE id = :id")
-                .param("id", actor).query(String.class).single();
+        record ActorInfo(String fullName, String avatarUrl) {}
+        var actorInfo = jdbc.sql("SELECT full_name, avatar_url FROM users WHERE id = :id")
+                .param("id", actor).query(ActorInfo.class).single();
         String url = "/posts/" + post.id() + (commentId == null ? "" : "?comment=" + commentId);
-        notifications.send(post.authorId(), NotificationType.COMMUNITY, title, name + " " + action, url);
+        notifications.send(post.authorId(), NotificationType.COMMUNITY, title, actorInfo.fullName() + " " + action,
+                url, actorInfo.fullName(), actorInfo.avatarUrl());
     }
 
     @PostMapping("/{postId}/comments/{commentId}/like")
@@ -325,6 +330,51 @@ public class PostController {
                 WHERE id = :commentId RETURNING likes
                 """).param("delta", liked ? 1 : -1).param("commentId", commentId).query(Integer.class).single();
         return new CommentLikeResult(commentId, liked, likes);
+    }
+
+    @PatchMapping("/{postId}/comments/{commentId}")
+    @Transactional
+    public CommentItem updateComment(
+            HttpServletRequest request,
+            @PathVariable UUID postId,
+            @PathVariable UUID commentId,
+            @Valid @RequestBody UpdateComment body) {
+        UUID viewer = currentUser.require(request);
+        loadVisiblePost(viewer, postId);
+        UUID owner = jdbc.sql("SELECT user_id FROM post_comments WHERE id = :commentId AND post_id = :postId")
+                .param("commentId", commentId).param("postId", postId).query(UUID.class)
+                .optional().orElseThrow(PostController::notFound);
+        if (!owner.equals(viewer)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Bạn chỉ có thể chỉnh sửa bình luận của mình.");
+        }
+        boolean visible = jdbc.sql("SELECT EXISTS(SELECT 1 FROM post_comments c WHERE c.id = :commentId AND c.post_id = :postId AND "
+                        + ModerationVisibility.COMMENT_NOT_HIDDEN_SQL + ")")
+                .param("commentId", commentId).param("postId", postId).query(Boolean.class).single();
+        if (!visible) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Bình luận đã bị ẩn nên không thể chỉnh sửa.");
+        }
+        jdbc.sql("UPDATE post_comments SET text = :text WHERE id = :commentId AND post_id = :postId AND user_id = :viewer")
+                .param("text", body.text().trim()).param("commentId", commentId).param("postId", postId).param("viewer", viewer)
+                .update();
+        return jdbc.sql(commentColumns() + " WHERE c.id = :commentId")
+                .param("viewer", viewer).param("commentId", commentId).query(PostController::mapComment).single();
+    }
+
+    @DeleteMapping("/{postId}/comments/{commentId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    public void deleteComment(HttpServletRequest request, @PathVariable UUID postId, @PathVariable UUID commentId) {
+        UUID viewer = currentUser.require(request);
+        UUID owner = jdbc.sql("SELECT user_id FROM post_comments WHERE id = :commentId AND post_id = :postId")
+                .param("commentId", commentId).param("postId", postId).query(UUID.class)
+                .optional().orElseThrow(PostController::notFound);
+        if (!owner.equals(viewer)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Bạn chỉ có thể xóa bình luận của mình.");
+        }
+        jdbc.sql("DELETE FROM post_comments WHERE id = :commentId AND post_id = :postId AND user_id = :viewer")
+                .param("commentId", commentId).param("postId", postId).param("viewer", viewer).update();
+        jdbc.sql("UPDATE posts SET comments = (SELECT count(*)::int FROM post_comments WHERE post_id = :postId) WHERE id = :postId")
+                .param("postId", postId).update();
     }
 
     @PostMapping("/upload")

@@ -1,7 +1,6 @@
 import { ArrowLeft } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import petsIcon from '../../../assets/desktop-home/pets.png'
 import postImage from '../../../assets/desktop-home/pets.png'
 import { useAuthSession } from '../../../features/auth/authSession'
 import { fetchFeedPosts, fetchPostByIdApi, resolveUserEmail, type DesktopFeedItem } from '../../../features/feed/feedData'
@@ -76,7 +75,7 @@ export default function PostDetailPage() {
           authorId: target.authorId,
           authorUsername: target.authorUsername,
           author: target.author,
-          avatar: petsIcon,
+          avatar: '',
           media: target.media || postImage,
           mediaAlt: currentModeration.captions[target.id] ?? target.text,
           caption: currentModeration.captions[target.id] ?? target.text,

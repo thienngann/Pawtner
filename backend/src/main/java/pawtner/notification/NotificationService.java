@@ -28,14 +28,21 @@ public class NotificationService {
      */
     @Transactional
     public void send(UUID userId, NotificationType type, String title, String body, String url) {
+        send(userId, type, title, body, url, null, null);
+    }
+
+    @Transactional
+    public void send(UUID userId, NotificationType type, String title, String body, String url,
+            String actorName, String actorAvatarUrl) {
         var settings = preferences.get(userId);
-        deliver(userId, type, title, body, url, settings.inAppEnabled() && settings.enabled(type));
+        deliver(userId, type, title, body, url, notifications.actorDataJson(actorName, actorAvatarUrl),
+                settings.inAppEnabled() && settings.enabled(type));
     }
 
     @Transactional
     public void sendShopReview(UUID userId, String title, String body, String url) {
         var settings = preferences.get(userId);
-        deliver(userId, NotificationType.SYSTEM, title, body, url,
+        deliver(userId, NotificationType.SYSTEM, title, body, url, null,
                 settings.inAppEnabled() && settings.systemEnabled());
     }
 
@@ -69,8 +76,9 @@ public class NotificationService {
         });
     }
 
-    private void deliver(UUID userId, NotificationType type, String title, String body, String url, boolean inAppEnabled) {
-        var item = notifications.insert(userId, type, title, body, url);
+    private void deliver(UUID userId, NotificationType type, String title, String body, String url,
+            String dataJson, boolean inAppEnabled) {
+        var item = notifications.insert(userId, type, title, body, url, dataJson);
         if (inAppEnabled) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override

@@ -4,9 +4,9 @@ import petsIcon from '../../assets/desktop-home/pets.png'
 import corgiImg from '../../assets/pets/corgi.jpg'
 import pugImg from '../../assets/pets/pug.jpg'
 import shorthairImg from '../../assets/search/shorthair.jpg'
+import { normalizeSearch } from '../../shared/utils/normalizeSearch'
 import type { MapPlace } from '../places/mapPlaces'
 import { getDevSocialUser, type Visibility } from '../profile/socialApi'
-import { accountProfile } from '../profile/user/profileData'
 
 export interface DesktopFeedItem {
   id: string
@@ -178,7 +178,10 @@ export function formatCreatedAt(isoOrMs?: string | number | null, nowMs = Date.n
 
 export function postAuthorProfilePath(post: Pick<DesktopFeedItem, 'shopId' | 'author' | 'authorUsername' | 'authorId'>) {
   if (post.shopId) return `/shops/${encodeURIComponent(post.shopId)}/profile`
-  return accountProfile(post.author, post.authorUsername || post.authorId)
+  const authorRef = post.authorUsername || post.authorId
+  if (authorRef) return `/profile/${encodeURIComponent(authorRef)}`
+  const slug = normalizeSearch(post.author.trim()).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+  return slug === 'vitamin-meo' ? '/profile' : `/profile/${slug}`
 }
 
 export function mapApiPost(raw: Record<string, unknown>, index: number): DesktopFeedItem {
@@ -189,7 +192,7 @@ export function mapApiPost(raw: Record<string, unknown>, index: number): Desktop
     shopId: typeof raw.shopId === 'string' && raw.shopId ? raw.shopId : null,
     authorUsername: typeof raw.authorUsername === 'string' && raw.authorUsername ? raw.authorUsername : undefined,
     author: typeof raw.author === 'string' && raw.author ? raw.author : 'Người dùng Pawtner',
-    avatar: resolveAssetUrl(typeof raw.avatar === 'string' ? raw.avatar : undefined, petsIcon),
+    avatar: resolveAssetUrl(typeof raw.avatar === 'string' ? raw.avatar : undefined, ''),
     media: resolveAssetUrl(typeof raw.media === 'string' ? raw.media : undefined, petsIcon),
     mediaAlt: typeof raw.mediaAlt === 'string' && raw.mediaAlt ? raw.mediaAlt : '',
     placeId: typeof raw.placeId === 'string' && raw.placeId ? (raw.placeId as MapPlace['id']) : undefined,
@@ -508,6 +511,50 @@ export async function sharePostApi(
     return (await res.json()) as { postId: string; shares: number; shareUrl: string }
   } catch {
     return null
+  }
+}
+
+export async function updatePostCommentApi(
+  postId: string,
+  commentId: string,
+  text: string,
+  userEmail?: string,
+): Promise<FeedCommentItem | null> {
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/api/posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(commentId)}`,
+      {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          ...buildAuthHeaders(userEmail),
+        },
+        body: JSON.stringify({ text: text.trim() }),
+      },
+    )
+    if (!res.ok) return null
+    return (await res.json()) as FeedCommentItem
+  } catch {
+    return null
+  }
+}
+
+export async function deletePostCommentApi(
+  postId: string,
+  commentId: string,
+  userEmail?: string,
+): Promise<boolean> {
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/api/posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(commentId)}`,
+      {
+        method: 'DELETE',
+        headers: buildAuthHeaders(userEmail),
+      },
+    )
+    return res.ok
+  } catch {
+    return false
   }
 }
 

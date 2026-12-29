@@ -3,6 +3,8 @@ import { useFeedPlayback } from '../../features/feed/useFeedPlayback'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { VideoLoadingOverlay } from '../../features/feed/VideoLoadingOverlay'
 import { DoubleTapHeartOverlay } from '../../features/feed/DoubleTapHeartOverlay'
+import PostAuthorAvatar from '../../features/feed/PostAuthorAvatar'
+import PostVisibilityBadge from '../../features/feed/PostVisibilityBadge'
 import { useDoubleTapLike } from '../../features/feed/useDoubleTapLike'
 import { RelativeTime } from '../../features/feed/RelativeTime'
 import type { ReactNode, WheelEvent } from 'react'
@@ -307,7 +309,7 @@ export default function DesktopHome({
                     to={postAuthorProfilePath(currentPost)}
                     aria-label={`Trang cá nhân của ${currentPost.author}`}
                   >
-                    <img src={currentPost.avatar} alt="" />
+                    <PostAuthorAvatar avatar={currentPost.avatar} author={currentPost.author} isShop={Boolean(currentPost.shopId)} />
                   </Link>
                   {!isOwnAuthor(currentPost.authorId) && (
                     <button
@@ -328,6 +330,9 @@ export default function DesktopHome({
                   <span className="text-xs font-normal text-white/75">
                     · <RelativeTime value={currentPost.createdAt} />
                   </span>
+                )}
+                {isOwnAuthor(currentPost.authorId) && currentPost.visibility && (
+                  <PostVisibilityBadge visibility={currentPost.visibility} variant="dark" />
                 )}
               </div>
               {activeCaption && <p>{activeCaption}</p>}

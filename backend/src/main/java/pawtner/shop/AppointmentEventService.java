@@ -198,21 +198,40 @@ public class AppointmentEventService {
         if (row == null) return;
 
         if (row.notificationDeliveredAt() == null) {
+            record ActorSummary(String name, String avatarUrl) {}
+            ActorSummary customer = db.sql("SELECT full_name AS name, avatar_url FROM users WHERE id = :id")
+                    .param("id", row.customerId()).query(ActorSummary.class).optional().orElse(null);
+            ActorSummary shop = db.sql("SELECT name, image_url AS avatar_url FROM shops WHERE id = :id")
+                    .param("id", row.shopId()).query(ActorSummary.class).optional().orElse(null);
             Set<UUID> recipients = new LinkedHashSet<>();
             recipients.add(row.customerId());
             recipients.add(row.shopOwnerId());
             var metadata = json.readTree(row.metadata());
-            Map<String, Object> notificationData = new LinkedHashMap<>();
-            notificationData.put("appointmentId", row.appointmentId().toString());
-            notificationData.put("shopId", row.shopId().toString());
-            notificationData.put("eventType", row.eventType());
-            notificationData.put("priceKnown", metadata.path("priceKnown").asBoolean(false));
-            notificationData.put("totalPrice", metadata.path("totalPrice").isNumber()
+            Map<String, Object> baseData = new LinkedHashMap<>();
+            baseData.put("appointmentId", row.appointmentId().toString());
+            baseData.put("shopId", row.shopId().toString());
+            baseData.put("eventType", row.eventType());
+            baseData.put("priceKnown", metadata.path("priceKnown").asBoolean(false));
+            baseData.put("totalPrice", metadata.path("totalPrice").isNumber()
                     ? metadata.path("totalPrice").decimalValue() : null);
-            String dataJson = json.writeValueAsString(notificationData);
             for (UUID recipient : recipients) {
+                boolean toShopOwner = recipient.equals(row.shopOwnerId());
+                ActorSummary actor = toShopOwner ? customer : shop;
+                Map<String, Object> notificationData = new LinkedHashMap<>(baseData);
+                if (actor != null) {
+                    if (actor.name() != null && !actor.name().isBlank()) {
+                        notificationData.put("actorName", actor.name().trim());
+                    }
+                    if (actor.avatarUrl() != null && !actor.avatarUrl().isBlank()) {
+                        notificationData.put("actorAvatarUrl", actor.avatarUrl().trim());
+                    }
+                }
+                if (!toShopOwner) {
+                    notificationData.put("actorIsShop", true);
+                }
+                String dataJson = json.writeValueAsString(notificationData);
                 String body = row.notificationBody();
-                if ("BOOKED".equals(row.eventType()) && recipient.equals(row.shopOwnerId()) && metadata.hasNonNull("customerName")) {
+                if ("BOOKED".equals(row.eventType()) && toShopOwner && metadata.hasNonNull("customerName")) {
                     String id = row.appointmentId().toString();
                     String reference = id.substring(id.length() - 6).toUpperCase(Locale.ROOT);
                     body = "%s đã đặt lịch #%s cho %s với dịch vụ %s.".formatted(

@@ -1,4 +1,3 @@
-import petsIcon from '../../assets/desktop-home/pets.png'
 import shorthairImg from '../../assets/search/shorthair.jpg'
 import { resolveAssetUrl, type DesktopFeedItem } from '../feed/feedData'
 import { getDevSocialUser, type Visibility } from '../profile/socialApi'
@@ -128,7 +127,7 @@ export function toFeedItem(item: PostSearchItem): DesktopFeedItem {
     liked: item.liked,
     saved: item.saved,
     author: item.author,
-    avatar: resolveAssetUrl(item.avatar, petsIcon),
+    avatar: resolveAssetUrl(item.avatar, ''),
     media: resolveAssetUrl(item.media, shorthairImg),
     mediaAlt: item.mediaAlt || item.caption || item.author,
     placeId: item.placeId ? (item.placeId as MapPlace['id']) : undefined,

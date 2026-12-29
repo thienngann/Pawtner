@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowLeftRight, Lock, Menu, Play } from 'lucide-react'
+import { ArrowLeft, ArrowLeftRight, Lock, Menu, Pencil, Play } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { MouseEventHandler, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
@@ -35,7 +35,7 @@ export function ProfileHeader({ backTo, switchRoleLabel, menuLabel, menuOpen, on
   )
 }
 
-export function ProfileIdentity({ profile, subtitle, bio, friendsPath, friendCount, statsLabel = 'Bạn bè', views, likes, desktop = false }: {
+export function ProfileIdentity({ profile, subtitle, bio, friendsPath, friendCount, statsLabel = 'Bạn bè', views, likes, desktop = false, onEditAvatar }: {
   profile: { name: string; initials: string; image?: string; isShop?: boolean }
   subtitle: string
   bio?: string
@@ -45,6 +45,7 @@ export function ProfileIdentity({ profile, subtitle, bio, friendsPath, friendCou
   views?: string
   likes?: string
   desktop?: boolean
+  onEditAvatar?: () => void
 }) {
   const Heading = desktop ? 'h1' : 'h2'
   const avatarSize = desktop ? 'size-[81px]' : 'size-[92px]'
@@ -63,9 +64,22 @@ export function ProfileIdentity({ profile, subtitle, bio, friendsPath, friendCou
           <div><strong className="block text-lg font-bold leading-6 max-lg:text-base text-ink">{likes}</strong>Lượt thích</div>
         </div>}
       </div>
-      {profile.image
-        ? <img src={profile.image} alt={profile.name} className={`mt-1 ${avatarSize} rounded-full border-[3px] border-auth-cream object-cover`} />
-        : <InitialAvatar initials={profile.initials} className={`mt-1 ${avatarSize} border-[3px] border-auth-cream ${desktop ? 'text-5xl' : 'text-2xl'} ${profile.isShop ? 'bg-cocoa text-white' : 'bg-amber text-ink'}`} />}
+      <div className={`relative shrink-0 ${desktop ? '' : `mt-1 ${avatarSize}`}`}>
+        {profile.image
+          ? <img src={profile.image} alt={profile.name} className="size-full rounded-full border-[3px] border-auth-cream object-cover" />
+          : <InitialAvatar initials={profile.initials} className={`size-full border-[3px] border-auth-cream ${desktop ? 'text-5xl' : 'text-2xl'} ${profile.isShop ? 'bg-cocoa text-white' : 'bg-amber text-ink'}`} />}
+        {onEditAvatar && (
+          <button
+            type="button"
+            onClick={onEditAvatar}
+            aria-label="Chỉnh sửa ảnh đại diện"
+            title="Chỉnh sửa ảnh đại diện"
+            className="absolute bottom-1 right-1 grid size-8 place-items-center rounded-full border-2 border-white bg-amber text-ink shadow-sm transition-transform hover:scale-105 focus-visible:outline-amber"
+          >
+            <Pencil size={14} strokeWidth={2.5} aria-hidden="true" />
+          </button>
+        )}
+      </div>
     </section>
   )
 }

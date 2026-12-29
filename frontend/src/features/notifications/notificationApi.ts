@@ -71,6 +71,28 @@ export function bookingEventType(data: unknown): string | undefined {
   return typeof eventType === 'string' ? eventType : undefined
 }
 
+export function notificationActor(item: Pick<NotificationItem, 'type' | 'body' | 'data'>): {
+  avatarUrl?: string
+  actorName?: string
+  isShop: boolean
+} {
+  const record = item.data && typeof item.data === 'object'
+    ? (item.data as { actorAvatarUrl?: unknown; actorName?: unknown; actorIsShop?: unknown; shopName?: unknown })
+    : undefined
+  const rawAvatar = typeof record?.actorAvatarUrl === 'string' ? record.actorAvatarUrl.trim() : ''
+  const rawName = typeof record?.actorName === 'string'
+    ? record.actorName.trim()
+    : (typeof record?.shopName === 'string' ? record.shopName.trim() : '')
+  const fallbackCommunityName = !rawName && item.type === 'COMMUNITY' && item.body.includes(' đã ')
+    ? item.body.split(' đã ')[0].trim()
+    : ''
+  return {
+    avatarUrl: rawAvatar || undefined,
+    actorName: rawName || fallbackCommunityName || undefined,
+    isShop: record?.actorIsShop === true,
+  }
+}
+
 export function notificationTargetPath(item: Pick<NotificationItem, 'url' | 'data'>): string | null {
   const direct = notificationPath(item.url)
   if (direct) return direct
