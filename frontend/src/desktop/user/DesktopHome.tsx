@@ -35,6 +35,7 @@ import bookmarkIcon from '../../assets/desktop-home/bookmark.svg'
 import heartIcon from '../../assets/desktop-home/heart.svg'
 import pauseIcon from '../../assets/desktop-home/pause.svg'
 import DesktopSidebar from './DesktopSidebar'
+import PhotoSlideshow from '../../shared/feed/PhotoSlideshow'
 
 type DesktopHomeProps = {
   insideOwnerLayout?: boolean
@@ -272,17 +273,28 @@ export default function DesktopHome({
               data-dir={transition?.dir}
               className={`desktop-home-media-layer ${transition ? 'desktop-home-media-entering' : ''}`}
             >
-              <video
-                {...videoProps}
-                crossOrigin="anonymous"
-                className="desktop-home-media cursor-pointer"
-                src={mediaAllowed && currentPost.videoSrc ? currentPost.videoSrc : undefined}
-                preload="metadata"
-                poster={currentPost.media || petsIcon}
-                aria-label={currentPost.mediaAlt}
-                onClick={handleVideoTap}
-              />
-              <VideoLoadingOverlay buffering={buffering} networkError={networkError} offline={offline} onRetry={retry} />
+              {currentPost.videoSrc ? (
+                <>
+                  <video
+                    {...videoProps}
+                    crossOrigin="anonymous"
+                    className="desktop-home-media cursor-pointer"
+                    src={mediaAllowed ? currentPost.videoSrc : undefined}
+                    preload="metadata"
+                    poster={currentPost.media || petsIcon}
+                    aria-label={currentPost.mediaAlt}
+                    onClick={handleVideoTap}
+                  />
+                  <VideoLoadingOverlay buffering={buffering} networkError={networkError} offline={offline} onRetry={retry} />
+                </>
+              ) : (
+                <PhotoSlideshow
+                  images={currentPost.mediaUrls?.length ? currentPost.mediaUrls : [currentPost.media || petsIcon]}
+                  alt={currentPost.mediaAlt}
+                  className="desktop-home-media cursor-pointer"
+                  onTap={handleVideoTap}
+                />
+              )}
               <DoubleTapHeartOverlay hearts={hearts} />
             </div>
 
@@ -401,37 +413,39 @@ export default function DesktopHome({
               </div>
             </div>
             {postSaves.error && <p role="alert" className="text-sm">{postSaves.error}</p>}
-            <footer className="desktop-home-player">
-              <div
-                className="desktop-home-progress"
-                aria-hidden="true"
-                onClick={(event) => {
-                  const rect = event.currentTarget.getBoundingClientRect()
-                  const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
-                  seek(ratio)
-                }}
-              >
-                <img src={comments ? commentsProgressIcon : progressTrackIcon} alt="" />
-                <div className="desktop-home-progress-fill" style={{ width: `${progressPercent}%` }} />
-                <img
-                  className="desktop-home-progress-thumb"
-                  src={progressThumbIcon}
-                  alt=""
-                  style={{ left: `${progressPercent}%` }}
-                />
-              </div>
-              <div className="desktop-home-player-controls">
-                <button
-                  type="button"
-                  aria-label={paused ? 'Tiếp tục phát' : 'Tạm dừng'}
-                  onClick={() => setPaused((p) => !p)}
-                  className="desktop-home-play-btn"
+            {currentPost.videoSrc && (
+              <footer className="desktop-home-player">
+                <div
+                  className="desktop-home-progress"
+                  aria-hidden="true"
+                  onClick={(event) => {
+                    const rect = event.currentTarget.getBoundingClientRect()
+                    const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
+                    seek(ratio)
+                  }}
                 >
-                  {paused ? <Play size={14} fill="currentColor" strokeWidth={0} /> : <img src={pauseIcon} alt="" />}
-                  <span>{formatTime(elapsed)} / {formatTime(duration)}</span>
-                </button>
-              </div>
-            </footer>
+                  <img src={comments ? commentsProgressIcon : progressTrackIcon} alt="" />
+                  <div className="desktop-home-progress-fill" style={{ width: `${progressPercent}%` }} />
+                  <img
+                    className="desktop-home-progress-thumb"
+                    src={progressThumbIcon}
+                    alt=""
+                    style={{ left: `${progressPercent}%` }}
+                  />
+                </div>
+                <div className="desktop-home-player-controls">
+                  <button
+                    type="button"
+                    aria-label={paused ? 'Tiếp tục phát' : 'Tạm dừng'}
+                    onClick={() => setPaused((p) => !p)}
+                    className="desktop-home-play-btn"
+                  >
+                    {paused ? <Play size={14} fill="currentColor" strokeWidth={0} /> : <img src={pauseIcon} alt="" />}
+                    <span>{formatTime(elapsed)} / {formatTime(duration)}</span>
+                  </button>
+                </div>
+              </footer>
+            )}
             {notice && (
               <div className="absolute left-1/2 top-4 z-10 flex max-w-[70%] -translate-x-1/2 flex-wrap justify-center gap-2 rounded-xl bg-black/80 px-3 py-2 text-center text-xs text-white [&_button]:font-bold [&_button]:underline">
                 {notice}

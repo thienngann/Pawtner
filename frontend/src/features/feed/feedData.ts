@@ -17,6 +17,7 @@ export interface DesktopFeedItem {
   avatar: string
   media: string
   mediaAlt: string
+  mediaUrls?: string[]
   placeId?: MapPlace['id']
   placeName?: string
   tags?: string[]
@@ -65,6 +66,7 @@ export interface CreatePostPayload {
   visibility?: 'public' | 'friends' | 'private'
   media?: string
   mediaAlt?: string
+  mediaUrls?: string[]
   videoSrc?: string | null
 }
 
@@ -186,6 +188,12 @@ export function postAuthorProfilePath(post: Pick<DesktopFeedItem, 'shopId' | 'au
 
 export function mapApiPost(raw: Record<string, unknown>, index: number): DesktopFeedItem {
   const { visibility } = raw
+  const mediaUrls = Array.isArray(raw.mediaUrls)
+    ? raw.mediaUrls
+        .filter((u): u is string => typeof u === 'string' && Boolean(u.trim()))
+        .map((u) => resolveAssetUrl(u, ''))
+        .filter(Boolean)
+    : []
   return {
     id: typeof raw.id === 'string' && raw.id ? raw.id : `post-${index}`,
     authorId: typeof raw.authorId === 'string' && raw.authorId ? raw.authorId : undefined,
@@ -195,6 +203,7 @@ export function mapApiPost(raw: Record<string, unknown>, index: number): Desktop
     avatar: resolveAssetUrl(typeof raw.avatar === 'string' ? raw.avatar : undefined, ''),
     media: resolveAssetUrl(typeof raw.media === 'string' ? raw.media : undefined, petsIcon),
     mediaAlt: typeof raw.mediaAlt === 'string' && raw.mediaAlt ? raw.mediaAlt : '',
+    mediaUrls: mediaUrls.length > 0 ? mediaUrls : undefined,
     placeId: typeof raw.placeId === 'string' && raw.placeId ? (raw.placeId as MapPlace['id']) : undefined,
     placeName: typeof raw.placeName === 'string' && raw.placeName ? raw.placeName : undefined,
     caption: typeof raw.caption === 'string' ? raw.caption : '',
@@ -379,8 +388,9 @@ export async function createPostApi(
       ?? (payload.tags?.length ? payload.tags.map((tag) => `#${tag.replace(/\s+/g, '')}`).join(' ') : '')
     const body = {
       caption: payload.caption,
-      mediaUrl: payload.media,
+      mediaUrl: payload.media ?? payload.mediaUrls?.[0],
       mediaAlt: payload.mediaAlt || payload.caption || '',
+      mediaUrls: payload.mediaUrls ?? [],
       videoUrl: payload.videoSrc ?? null,
       placeId: payload.placeId ?? null,
       placeName: payload.placeName ?? null,

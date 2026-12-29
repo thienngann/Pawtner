@@ -56,6 +56,7 @@ public class PostController {
 
     public record CreatePost(@Size(max = 5000) String caption, @Size(max = 3_000_000) String mediaUrl,
             @Size(max = 300) String mediaAlt, @Size(max = 3_000_000) String videoUrl,
+            @Size(max = 35) List<@Size(max = 3_000_000) String> mediaUrls,
             @Size(max = 100) String placeId, @Size(max = 200) String placeName,
             @Size(max = 500) String hashtags, @Size(max = 500) String extraHashtags,
             @Pattern(regexp = "PUBLIC|FRIENDS_ONLY|PRIVATE") String visibility, UUID shopId) {}
@@ -64,7 +65,8 @@ public class PostController {
     public record UploadResult(String videoUrl, int size) {}
     public record CreateComment(@NotBlank @Size(max = 1000) String text, UUID parentAuthorId, UUID threadId) {}
     public record UpdateComment(@NotBlank @Size(max = 1000) String text) {}
-    public record Post(UUID id, UUID authorId, UUID shopId, String authorUsername, String author, String avatar, String media, String mediaAlt,
+    public record Post(UUID id, UUID authorId, UUID shopId, String authorUsername, String author, String avatar,
+            String media, String mediaAlt, List<String> mediaUrls,
             String placeId, String placeName, String caption, String hashtags, String extraHashtags,
             int likes, int comments, int shares, int saves, int views, String videoSrc, String visibility, OffsetDateTime createdAt,
             boolean liked, boolean saved) {}
@@ -433,10 +435,13 @@ public class PostController {
     public Post create(HttpServletRequest request, @Valid @RequestBody CreatePost body) {
         UUID author = currentUser.require(request);
         String caption = body.caption() == null ? "" : body.caption().trim();
+        List<String> mediaUrls = body.mediaUrls() == null ? List.of()
+                : body.mediaUrls().stream().filter(u -> u != null && !u.isBlank()).map(String::trim).toList();
         String media = body.mediaUrl() == null ? "" : body.mediaUrl().trim();
+        if (media.isEmpty() && !mediaUrls.isEmpty()) media = mediaUrls.getFirst();
         String video = body.videoUrl() == null || body.videoUrl().isBlank() ? null : body.videoUrl().trim();
-        if (caption.isEmpty() && media.isEmpty() && video == null) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Vui lòng nhập nội dung hoặc chọn video.");
+        if (caption.isEmpty() && media.isEmpty() && mediaUrls.isEmpty() && video == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Vui lòng nhập nội dung, chọn ảnh hoặc chọn video.");
         }
         if (media.isEmpty()) media = "/assets/feed-videos/cat-plays.jpg";
         if (body.shopId() != null) {
@@ -448,12 +453,13 @@ public class PostController {
         }
         String visibility = body.visibility() == null ? (body.shopId() != null ? "PUBLIC" : social.privacy(author).posts()) : body.visibility();
         UUID id = jdbc.sql("""
-                INSERT INTO posts (user_id, shop_id, caption, media_url, media_alt, video_url, video_key, place_id, place_name,
+                INSERT INTO posts (user_id, shop_id, caption, media_url, media_alt, media_urls, video_url, video_key, place_id, place_name,
                     hashtags, extra_hashtags, visibility)
-                VALUES (:user, :shopId, :caption, :media, :alt, :video, :videoKey, :placeId, :placeName, :hashtags, :extra, :visibility)
+                VALUES (:user, :shopId, :caption, :media, :alt, :mediaUrls, :video, :videoKey, :placeId, :placeName, :hashtags, :extra, :visibility)
                 RETURNING id
                 """).param("user", author).param("shopId", body.shopId()).param("caption", caption)
                 .param("media", media).param("alt", body.mediaAlt() == null ? "" : body.mediaAlt())
+                .param("mediaUrls", mediaUrls.toArray(String[]::new))
                 .param("video", video).param("videoKey", videoIdentity.bind(video, author))
                 .param("placeId", body.placeId()).param("placeName", body.placeName())
                 .param("hashtags", body.hashtags() == null ? "" : body.hashtags())
@@ -540,7 +546,7 @@ public class PostController {
                        COALESCE(sh.username, u.username) AS author_username,
                        COALESCE(sh.name, u.full_name) AS author,
                        COALESCE(sh.image_url, u.avatar_url) AS avatar,
-                       p.media_url AS media, p.media_alt, p.place_id, p.place_name, p.caption, p.hashtags,
+                       p.media_url AS media, p.media_alt, p.media_urls, p.place_id, p.place_name, p.caption, p.hashtags,
                        p.extra_hashtags, p.likes,
                        GREATEST(0, p.comments - (SELECT count(*)::int FROM post_comments c WHERE c.post_id = p.id AND NOT ("""
                 + ModerationVisibility.COMMENT_NOT_HIDDEN_SQL + """
@@ -573,9 +579,15 @@ public class PostController {
         return jdbc.sql(columns() + " WHERE p.id = :id").param("viewer", viewer).param("id", id).query(PostController::map).single();
     }
     static Post map(java.sql.ResultSet row, int n) throws java.sql.SQLException {
+        java.sql.Array mediaUrlsArray = row.getArray("media_urls");
+        List<String> mediaUrls = mediaUrlsArray == null
+                ? List.of()
+                : java.util.Arrays.stream((String[]) mediaUrlsArray.getArray())
+                        .filter(s -> s != null && !s.isBlank())
+                        .toList();
         return new Post(row.getObject("id", UUID.class), row.getObject("author_id", UUID.class), row.getObject("shop_id", UUID.class),
                 row.getString("author_username"), row.getString("author"),
-                row.getString("avatar"), row.getString("media"), row.getString("media_alt"), row.getString("place_id"),
+                row.getString("avatar"), row.getString("media"), row.getString("media_alt"), mediaUrls, row.getString("place_id"),
                 row.getString("place_name"), row.getString("caption"), row.getString("hashtags"), row.getString("extra_hashtags"),
                 row.getInt("likes"), row.getInt("comments"), row.getInt("shares"), row.getInt("saves"), row.getInt("views"),
                 VideoIdentity.protectedUrl(row.getObject("id", UUID.class), row.getString("video_src")),

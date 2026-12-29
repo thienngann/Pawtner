@@ -38,6 +38,7 @@ import {
 } from '../../../features/feed/feedData'
 import { RelativeTime } from '../../../features/feed/RelativeTime'
 import type { DesktopFeedItem } from '../../../features/feed/feedData'
+import PhotoSlideshow from '../../../shared/feed/PhotoSlideshow'
 
 function untilDeadline(deadline: string) {
   return Date.parse(deadline) - Date.now()
@@ -128,11 +129,9 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
       setPosts((prev) => prev.map((item) => (item.id === updated.id ? { ...item, ...updated } : item)))
     },
     onDeleted: (deletedId) => {
-      setPosts((prev) => {
-        const remaining = prev.filter((item) => item.id !== deletedId)
-        setActiveIndex((idx) => Math.min(idx, Math.max(0, remaining.length - 1)))
-        return remaining
-      })
+      const remainingCount = posts.filter((item) => item.id !== deletedId).length
+      setPosts((prev) => prev.filter((item) => item.id !== deletedId))
+      setActiveIndex(Math.min(activeIndex, Math.max(0, remainingCount - 1)))
     },
   })
   const [reactions, setReactions] = useState(readSamplePostReactions)
@@ -518,74 +517,92 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
                 className="grid h-full w-full snap-start snap-always overflow-hidden bg-black text-white"
               >
                 {isCurrent ? (
-                  <>
-                    <video
-                      {...videoProps}
-                      crossOrigin="anonymous"
-                      src={legacy || feed.canPlay ? post.videoSrc || undefined : undefined}
-                      preload="metadata"
-                      poster={post.media}
-                      aria-label={post.mediaAlt}
-                      className="col-start-1 row-start-1 h-0 min-h-full w-full bg-black object-contain"
-                    />
-                    <VideoLoadingOverlay
-                      buffering={buffering}
-                      networkError={networkError}
-                      offline={offline}
-                      onRetry={retry}
-                      className="pointer-events-none col-start-1 row-start-1 z-20 grid place-items-center"
-                    />
-                    <DoubleTapHeartOverlay hearts={hearts} />
-                  </>
+                  post.videoSrc ? (
+                    <>
+                      <video
+                        {...videoProps}
+                        crossOrigin="anonymous"
+                        src={legacy || feed.canPlay ? post.videoSrc || undefined : undefined}
+                        preload="metadata"
+                        poster={post.media}
+                        aria-label={post.mediaAlt}
+                        className="col-start-1 row-start-1 h-0 min-h-full w-full bg-black object-contain"
+                      />
+                      <VideoLoadingOverlay
+                        buffering={buffering}
+                        networkError={networkError}
+                        offline={offline}
+                        onRetry={retry}
+                        className="pointer-events-none col-start-1 row-start-1 z-20 grid place-items-center"
+                      />
+                      <DoubleTapHeartOverlay hearts={hearts} />
+                    </>
+                  ) : (
+                    <>
+                      <PhotoSlideshow
+                        images={post.mediaUrls?.length ? post.mediaUrls : [post.media]}
+                        alt={post.mediaAlt}
+                        className="col-start-1 row-start-1 h-0 min-h-full w-full"
+                        onTap={handleVideoTap}
+                        onLongPress={() => {
+                          setActiveIndex(index)
+                          openOptions(true, post)
+                        }}
+                      />
+                      <DoubleTapHeartOverlay hearts={hearts} />
+                    </>
+                  )
                 ) : (
                   <img loading="lazy" src={post.media} alt={post.mediaAlt} className="col-start-1 row-start-1 h-0 min-h-full w-full bg-black object-contain" />
                 )}
-                <div className="col-start-1 row-start-1 bg-gradient-to-b from-black/30 via-transparent to-black/45" />
-                <button
-                  type="button"
-                  aria-label={paused ? 'Tiếp tục phát' : 'Tạm dừng'}
-                  aria-haspopup="dialog"
-                  onPointerDown={(event) => {
-                    if (!event.isPrimary || event.button !== 0) return
-                    didLongPress.current = false
-                    cancelHold()
-                    hold.current = {
-                      x: event.clientX,
-                      y: event.clientY,
-                      timer: window.setTimeout(() => {
-                        hold.current = null
-                        didLongPress.current = true
+                <div className="pointer-events-none col-start-1 row-start-1 bg-gradient-to-b from-black/30 via-transparent to-black/45" />
+                {post.videoSrc && (
+                  <button
+                    type="button"
+                    aria-label={paused ? 'Tiếp tục phát' : 'Tạm dừng'}
+                    aria-haspopup="dialog"
+                    onPointerDown={(event) => {
+                      if (!event.isPrimary || event.button !== 0) return
+                      didLongPress.current = false
+                      cancelHold()
+                      hold.current = {
+                        x: event.clientX,
+                        y: event.clientY,
+                        timer: window.setTimeout(() => {
+                          hold.current = null
+                          didLongPress.current = true
+                          setActiveIndex(index)
+                          openOptions(true, post)
+                        }, 500),
+                      }
+                    }}
+                    onPointerMove={(event) => {
+                      const start = hold.current
+                      if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 10) cancelHold()
+                    }}
+                    onPointerUp={cancelHold}
+                    onPointerCancel={cancelHold}
+                    onPointerLeave={cancelHold}
+                    onContextMenu={(event) => event.preventDefault()}
+                    onClick={(event) => {
+                      if (didLongPress.current) {
+                        didLongPress.current = false
+                        return
+                      }
+                      if (event.detail === 0) {
                         setActiveIndex(index)
                         openOptions(true, post)
-                      }, 500),
-                    }
-                  }}
-                  onPointerMove={(event) => {
-                    const start = hold.current
-                    if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 10) cancelHold()
-                  }}
-                  onPointerUp={cancelHold}
-                  onPointerCancel={cancelHold}
-                  onPointerLeave={cancelHold}
-                  onContextMenu={(event) => event.preventDefault()}
-                  onClick={(event) => {
-                    if (didLongPress.current) {
-                      didLongPress.current = false
-                      return
-                    }
-                    if (event.detail === 0) {
-                      setActiveIndex(index)
-                      openOptions(true, post)
-                      return
-                    }
-                    handleVideoTap(event)
-                  }}
-                  className="col-start-1 row-start-1 grid touch-pan-y select-none place-items-center focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-amber"
-                >
-                  {isCurrent && paused && (
-                    <Play aria-hidden="true" size={50} fill="currentColor" strokeWidth={0} className="-translate-y-[30px] text-white/85" />
-                  )}
-                </button>
+                        return
+                      }
+                      handleVideoTap(event)
+                    }}
+                    className="col-start-1 row-start-1 grid touch-pan-y select-none place-items-center focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-amber"
+                  >
+                    {isCurrent && paused && (
+                      <Play aria-hidden="true" size={50} fill="currentColor" strokeWidth={0} className="-translate-y-[30px] text-white/85" />
+                    )}
+                  </button>
+                )}
                 <div className="col-start-1 row-start-1 flex min-w-0 items-end justify-between gap-2 self-end px-2.5 pb-3">
                   <div className="min-w-0 flex-1">
                     {!shopOwner && post.placeName && (
@@ -703,17 +720,19 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
                     </PostAction>
                   </aside>
                 </div>
-                <div
-                  aria-hidden="true"
-                  onClick={(event) => {
-                    const rect = event.currentTarget.getBoundingClientRect()
-                    const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
-                    seek(ratio)
-                  }}
-                  className="col-start-1 row-start-1 h-[3px] cursor-pointer self-end bg-white/35"
-                >
-                  <div className="h-full bg-white transition-[width] duration-200 ease-linear" style={{ width: `${progressPercent}%` }} />
-                </div>
+                {post.videoSrc && (
+                  <div
+                    aria-hidden="true"
+                    onClick={(event) => {
+                      const rect = event.currentTarget.getBoundingClientRect()
+                      const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
+                      seek(ratio)
+                    }}
+                    className="col-start-1 row-start-1 h-[3px] cursor-pointer self-end bg-white/35"
+                  >
+                    <div className="h-full bg-white transition-[width] duration-200 ease-linear" style={{ width: `${progressPercent}%` }} />
+                  </div>
+                )}
               </section>
             )
           })}

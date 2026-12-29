@@ -34,6 +34,7 @@ import upIcon from '../../../assets/desktop-home/up.svg'
 import downIcon from '../../../assets/desktop-home/down.svg'
 import sendIcon from '../../../assets/desktop-home/send.svg'
 import pauseIcon from '../../../assets/desktop-home/pause.svg'
+import PhotoSlideshow from '../../../shared/feed/PhotoSlideshow'
 import '../../../desktop/user/desktopHome.css'
 
 const actionClass = 'flex min-h-10 min-w-10 flex-col items-center justify-center gap-0.5 text-xs font-semibold'
@@ -413,45 +414,58 @@ export default function PostFeedViewer({
             data-dir={transition?.dir}
             className={`desktop-home-media-layer ${transition ? 'desktop-home-media-entering' : ''}`}
           >
-            <video
-              {...videoProps}
-              className="desktop-home-media cursor-pointer"
-              src={activePost.videoSrc || undefined}
-              poster={activePost.media}
-              aria-label={activePost.mediaAlt}
-              onClick={handleVideoTap}
-            />
-            <VideoLoadingOverlay buffering={buffering} networkError={networkError} offline={offline} onRetry={retry} />
+            {activePost.videoSrc ? (
+              <>
+                <video
+                  {...videoProps}
+                  className="desktop-home-media cursor-pointer"
+                  src={activePost.videoSrc}
+                  poster={activePost.media}
+                  aria-label={activePost.mediaAlt}
+                  onClick={handleVideoTap}
+                />
+                <VideoLoadingOverlay buffering={buffering} networkError={networkError} offline={offline} onRetry={retry} />
+              </>
+            ) : (
+              <PhotoSlideshow
+                images={activePost.mediaUrls?.length ? activePost.mediaUrls : [activePost.media]}
+                alt={activePost.mediaAlt}
+                className="desktop-home-media cursor-pointer"
+                onTap={handleVideoTap}
+              />
+            )}
             <DoubleTapHeartOverlay hearts={hearts} />
           </div>
 
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/45 to-transparent" />
 
-          <footer className="desktop-home-player z-10">
-            <div
-              className="desktop-viewer-progress"
-              aria-hidden="true"
-              onClick={(event) => {
-                const rect = event.currentTarget.getBoundingClientRect()
-                const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
-                seek(ratio)
-              }}
-            >
-              <div className="desktop-viewer-progress-fill" style={{ width: `${progressPercent}%` }} />
-              <span className="desktop-viewer-progress-thumb" style={{ left: `${progressPercent}%` }} />
-            </div>
-            <div className="desktop-home-player-controls">
-              <button
-                type="button"
-                aria-label={paused ? 'Tiếp tục phát' : 'Tạm dừng'}
-                onClick={() => setPaused((p) => !p)}
-                className="desktop-home-play-btn"
+          {activePost.videoSrc && (
+            <footer className="desktop-home-player z-10">
+              <div
+                className="desktop-viewer-progress"
+                aria-hidden="true"
+                onClick={(event) => {
+                  const rect = event.currentTarget.getBoundingClientRect()
+                  const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
+                  seek(ratio)
+                }}
               >
-                {paused ? <Play size={15} fill="currentColor" strokeWidth={0} /> : <img src={pauseIcon} alt="" />}
-                <span>{formatTime(elapsed)} / {formatTime(duration)}</span>
-              </button>
-            </div>
-          </footer>
+                <div className="desktop-viewer-progress-fill" style={{ width: `${progressPercent}%` }} />
+                <span className="desktop-viewer-progress-thumb" style={{ left: `${progressPercent}%` }} />
+              </div>
+              <div className="desktop-home-player-controls">
+                <button
+                  type="button"
+                  aria-label={paused ? 'Tiếp tục phát' : 'Tạm dừng'}
+                  onClick={() => setPaused((p) => !p)}
+                  className="desktop-home-play-btn"
+                >
+                  {paused ? <Play size={15} fill="currentColor" strokeWidth={0} /> : <img src={pauseIcon} alt="" />}
+                  <span>{formatTime(elapsed)} / {formatTime(duration)}</span>
+                </button>
+              </div>
+            </footer>
+          )}
         </section>
 
         <aside className="desktop-viewer-panel" aria-label="Thông tin và bình luận bài đăng">
@@ -744,40 +758,57 @@ export default function PostFeedViewer({
                     className="grid h-full w-full snap-start snap-always overflow-hidden bg-black text-white"
                   >
                     {isCurrent ? (
-                      <>
-                        <video {...videoProps} src={post.videoSrc || undefined} poster={post.media} aria-label={post.mediaAlt} className="col-start-1 row-start-1 h-0 min-h-full w-full bg-black object-contain" />
-                        <VideoLoadingOverlay
-                          buffering={buffering}
-                          networkError={networkError}
-                          offline={offline}
-                          onRetry={retry}
-                          className="pointer-events-none col-start-1 row-start-1 z-20 grid place-items-center"
-                        />
-                        <DoubleTapHeartOverlay hearts={hearts} />
-                      </>
+                      post.videoSrc ? (
+                        <>
+                          <video {...videoProps} src={post.videoSrc} poster={post.media} aria-label={post.mediaAlt} className="col-start-1 row-start-1 h-0 min-h-full w-full bg-black object-contain" />
+                          <VideoLoadingOverlay
+                            buffering={buffering}
+                            networkError={networkError}
+                            offline={offline}
+                            onRetry={retry}
+                            className="pointer-events-none col-start-1 row-start-1 z-20 grid place-items-center"
+                          />
+                          <DoubleTapHeartOverlay hearts={hearts} />
+                        </>
+                      ) : (
+                        <>
+                          <PhotoSlideshow
+                            images={post.mediaUrls?.length ? post.mediaUrls : [post.media]}
+                            alt={post.mediaAlt}
+                            className="col-start-1 row-start-1 h-0 min-h-full w-full"
+                            onTap={handleVideoTap}
+                            onLongPress={() => {
+                              setActiveIndex(index)
+                              setOptions({ postId: post.id })
+                            }}
+                          />
+                          <DoubleTapHeartOverlay hearts={hearts} />
+                        </>
+                      )
                     ) : (
                       <img src={post.media} alt={post.mediaAlt} className="col-start-1 row-start-1 h-0 min-h-full w-full bg-black object-contain" />
                     )}
-                    <div className="col-start-1 row-start-1 bg-gradient-to-b from-black/30 via-transparent to-black/45" />
+                    <div className="pointer-events-none col-start-1 row-start-1 bg-gradient-to-b from-black/30 via-transparent to-black/45" />
 
-                    <button
-                      type="button"
-                      aria-label={paused ? 'Tiếp tục phát' : 'Tạm dừng'}
-                      aria-haspopup="dialog"
-                      onPointerDown={(event) => {
-                        if (!event.isPrimary || event.button !== 0) return
-                        didLongPress.current = false
-                        cancelHold()
-                        hold.current = {
-                          x: event.clientX,
-                          y: event.clientY,
-                          timer: window.setTimeout(() => {
-                            hold.current = null
-                            didLongPress.current = true
-                            setActiveIndex(index)
-                            setOptions({ postId: post.id })
-                          }, 500),
-                        }
+                    {post.videoSrc && (
+                      <button
+                        type="button"
+                        aria-label={paused ? 'Tiếp tục phát' : 'Tạm dừng'}
+                        aria-haspopup="dialog"
+                        onPointerDown={(event) => {
+                          if (!event.isPrimary || event.button !== 0) return
+                          didLongPress.current = false
+                          cancelHold()
+                          hold.current = {
+                            x: event.clientX,
+                            y: event.clientY,
+                            timer: window.setTimeout(() => {
+                              hold.current = null
+                              didLongPress.current = true
+                              setActiveIndex(index)
+                              setOptions({ postId: post.id })
+                            }, 500),
+                          }
                       }}
                       onPointerMove={(event) => {
                         const start = hold.current
@@ -805,6 +836,7 @@ export default function PostFeedViewer({
                         <Play aria-hidden="true" size={50} fill="currentColor" strokeWidth={0} className="-translate-y-[30px] text-white/85" />
                       )}
                     </button>
+                    )}
 
                     <div className="col-start-1 row-start-1 flex min-w-0 items-end justify-between gap-2 self-end px-2.5 pb-4">
                       <div className="min-w-0 flex-1">
@@ -920,17 +952,19 @@ export default function PostFeedViewer({
                       </aside>
                     </div>
 
-                    <div
-                      aria-hidden="true"
-                      onClick={(event) => {
-                        const rect = event.currentTarget.getBoundingClientRect()
-                        const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
-                        seek(ratio)
-                      }}
-                      className="col-start-1 row-start-1 h-[3px] cursor-pointer self-end bg-white/35"
-                    >
-                      <div className="h-full bg-white transition-[width] duration-200 ease-linear" style={{ width: `${progress}%` }} />
-                    </div>
+                    {post.videoSrc && (
+                      <div
+                        aria-hidden="true"
+                        onClick={(event) => {
+                          const rect = event.currentTarget.getBoundingClientRect()
+                          const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
+                          seek(ratio)
+                        }}
+                        className="col-start-1 row-start-1 h-[3px] cursor-pointer self-end bg-white/35"
+                      >
+                        <div className="h-full bg-white transition-[width] duration-200 ease-linear" style={{ width: `${progress}%` }} />
+                      </div>
+                    )}
                   </section>
                 )
               })}
