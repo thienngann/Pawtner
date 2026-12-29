@@ -97,6 +97,14 @@ export function EditProfileSettings({ shop = false }: { shop?: boolean }) {
     setAvatarPreview(URL.createObjectURL(file))
   }
 
+  function removeAvatar() {
+    setAvatarFile(null)
+    setAvatarPreview(null)
+    setCustomAvatar(null)
+    setAvatarError('')
+    setProfile((current) => ({ ...current, avatar: '' }))
+  }
+
   async function saveToApi() {
     if (!devUser) return true
     setSaving(true)
@@ -193,16 +201,28 @@ export function EditProfileSettings({ shop = false }: { shop?: boolean }) {
         )}
         <SettingsCard title={shop ? 'Thông tin của chủ tài khoản' : 'Thông tin cá nhân'} description={shop ? undefined : 'Thông tin này giúp bạn kết nối và đặt lịch chăm sóc thú cưng.'}>
           <div>
-            <label className={`flex cursor-pointer items-center gap-4 rounded-field focus-within:outline focus-within:outline-amber ${stackedAvatar ? 'flex-col text-center' : ''}`}>
-              <input type="file" accept="image/jpeg,image/png" disabled={loading || saving} className="sr-only" onChange={changeAvatar} />
-              {(avatarPreview || profile.avatar)
-                ? <img src={avatarPreview || profile.avatar} alt="" className={`shrink-0 rounded-full object-cover ${stackedAvatar ? 'size-24' : 'size-[68px]'}`} />
-                : <InitialAvatar initials={initialsFromName(profile.name)} className={`shrink-0 bg-amber text-white ${stackedAvatar ? 'size-24 text-2xl' : 'size-[68px] text-xl'}`} />}
-              <span className="flex flex-col gap-3">
-                <strong className="text-sm">Đổi ảnh đại diện</strong>
-                <span className="text-xs font-medium text-settings-copy">JPG hoặc PNG · Tối đa 2 MB</span>
-              </span>
-            </label>
+            <div className={`flex items-center justify-between gap-3 ${stackedAvatar ? 'flex-col text-center' : ''}`}>
+              <label className={`flex cursor-pointer items-center gap-4 rounded-field focus-within:outline focus-within:outline-amber ${stackedAvatar ? 'flex-col text-center' : ''}`}>
+                <input type="file" accept="image/jpeg,image/png" disabled={loading || saving} className="sr-only" onChange={changeAvatar} />
+                {(avatarPreview || profile.avatar)
+                  ? <img src={avatarPreview || profile.avatar} alt="" className={`shrink-0 rounded-full object-cover ${stackedAvatar ? 'size-24' : 'size-[68px]'}`} />
+                  : <InitialAvatar initials={initialsFromName(profile.name)} className={`shrink-0 bg-amber text-white ${stackedAvatar ? 'size-24 text-2xl' : 'size-[68px] text-xl'}`} />}
+                <span className="flex flex-col gap-3">
+                  <strong className="text-sm">Đổi ảnh đại diện</strong>
+                  <span className="text-xs font-medium text-settings-copy">JPG hoặc PNG · Tối đa 2 MB</span>
+                </span>
+              </label>
+              {(avatarPreview || profile.avatar) && (
+                <button
+                  type="button"
+                  disabled={loading || saving}
+                  onClick={removeAvatar}
+                  className="shrink-0 rounded-pill border border-auth-line px-3 py-1.5 text-xs font-bold text-booking-danger hover:bg-booking-danger/5 disabled:opacity-50"
+                >
+                  Xóa ảnh đại diện
+                </button>
+              )}
+            </div>
             {avatarError && <p role="alert" className="mt-2 text-xs text-booking-danger">{avatarError}</p>}
           </div>
           <SettingsField id="profile-name" label="Họ và tên" autoComplete="name" value={profile.name} onChange={(event) => update('name', event.target.value)} />

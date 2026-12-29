@@ -6,6 +6,8 @@ import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.text.Normalizer;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
@@ -22,6 +24,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pawtner.common.ApiException;
 import pawtner.common.Role;
+import pawtner.notification.NotificationService;
+import pawtner.notification.NotificationType;
 
 @Service
 public class AuthService {
@@ -30,12 +34,16 @@ public class AuthService {
     private static final Pattern PASSWORD = Pattern.compile("(?s)(?=.*\\p{Lu})(?=.*\\p{Ll})(?=.*[0-9]).{8,}");
     private static final Set<String> RESERVED_USERNAMES = Set.of("me", "settings", "friends", "saved-places", "pets", "admin");
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final DateTimeFormatter VN_DATE_TIME =
+            DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy").withZone(ZoneId.of("Asia/Ho_Chi_Minh"));
     private final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder();
     private final String dummyPasswordHash = passwords.encode(randomToken());
     private final JdbcClient jdbc;
+    private final NotificationService notifications;
 
-    AuthService(JdbcClient jdbc) {
+    AuthService(JdbcClient jdbc, NotificationService notifications) {
         this.jdbc = jdbc;
+        this.notifications = notifications;
     }
 
     void register(String email, String fullName, String password) {
@@ -106,7 +114,7 @@ public class AuthService {
         if (!matches(password, account == null ? dummyPasswordHash : account.passwordHash()) || account == null) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS", "Email hoặc mật khẩu không đúng.");
         }
-        if (account.lockReason() != null) throw locked();
+        if (account.lockReason() != null) throw locked(account.lockReason(), account.lockUntil());
 
         UUID userId = account.identity().id();
         jdbc.sql("DELETE FROM auth_sessions WHERE user_id = :id AND expires_at <= clock_timestamp()")
@@ -176,7 +184,39 @@ public class AuthService {
         validateLockUntil(reason, lockUntil);
         var account = lockAccount(email).orElseThrow(() ->
                 new ApiException(HttpStatus.NOT_FOUND, "ACCOUNT_NOT_FOUND", "Không tìm thấy tài khoản."));
-        applyAccountLock(account.identity().id(), reason, reason == null ? null : lockUntil);
+        UUID targetId = account.identity().id();
+        applyAccountLock(targetId, reason, reason == null ? null : lockUntil);
+        if (reason != null && !reason.isBlank()) {
+            String cleanReason = reason.strip();
+            String untilPart = lockUntil != null ? " tới " + VN_DATE_TIME.format(lockUntil) : " vĩnh viễn";
+            String message = "Tài khoản của bạn đã vi phạm quy định, bị khóa" + untilPart + ". Lý do: " + cleanReason;
+            notifications.send(targetId, NotificationType.SYSTEM, "Tài khoản đã bị khóa", message, "/profile");
+            UUID moderationId = jdbc.sql("""
+                    INSERT INTO content_moderations (target_type, target_id, status, decision_note, account_locked, lock_until, updated_at)
+                    VALUES ('ACCOUNT', :id, 'LOCK', :note, TRUE, :lockUntil, clock_timestamp())
+                    ON CONFLICT (target_type, target_id) DO UPDATE
+                    SET status = 'LOCK',
+                        decision_note = EXCLUDED.decision_note,
+                        account_locked = TRUE,
+                        lock_until = EXCLUDED.lock_until,
+                        updated_at = clock_timestamp()
+                    RETURNING id
+                    """).param("id", targetId).param("note", cleanReason).param("lockUntil", lockUntil)
+                    .query(UUID.class).single();
+            jdbc.sql("DELETE FROM moderation_warnings WHERE moderation_id = :id AND acknowledged_at IS NULL")
+                    .param("id", moderationId).update();
+            jdbc.sql("""
+                    INSERT INTO moderation_warnings (moderation_id, user_id, target_type, target_id, target_text, reason, note)
+                    VALUES (:moderationId, :userId, 'ACCOUNT', :targetId, :targetText, :reason, :note)
+                    """)
+                    .param("moderationId", moderationId)
+                    .param("userId", targetId)
+                    .param("targetId", targetId)
+                    .param("targetText", account.identity().fullName())
+                    .param("reason", "Vi phạm quy định cộng đồng")
+                    .param("note", message)
+                    .update();
+        }
     }
 
     /** Locks a user account on behalf of an admin and revokes all active auth sessions and recovery tokens. */
@@ -208,7 +248,23 @@ public class AuthService {
     private void applyAccountLock(UUID userId, String reason, OffsetDateTime lockUntil) {
         jdbc.sql("UPDATE users SET lock_reason = :reason, lock_until = :lockUntil WHERE id = :id")
                 .param("id", userId).param("reason", reason).param("lockUntil", lockUntil).update();
-        if (reason != null) revokeCredentials(userId);
+        if (reason != null) {
+            revokeCredentials(userId);
+        } else {
+            clearAccountModerationLock(userId);
+        }
+    }
+
+    private void clearAccountModerationLock(UUID userId) {
+        jdbc.sql("""
+                UPDATE content_moderations
+                SET account_locked = FALSE,
+                    lock_until = NULL,
+                    lock_duration_label = NULL,
+                    status = CASE WHEN status IN ('LOCK', 'REMOVE') THEN 'DISMISS' ELSE status END,
+                    updated_at = clock_timestamp()
+                WHERE target_type = 'ACCOUNT' AND target_id = :id
+                """).param("id", userId).update();
     }
 
     Optional<Account> lockAccount(String email) {
@@ -222,6 +278,7 @@ public class AuthService {
             Account expired = account.get();
             jdbc.sql("UPDATE users SET lock_reason = NULL, lock_until = NULL WHERE id = :id")
                     .param("id", expired.id()).update();
+            clearAccountModerationLock(expired.id());
             return Optional.of(new Account(expired.id(), expired.email(), expired.fullName(),
                     expired.username(), expired.role(), expired.passwordHash(), null, null));
         }
@@ -296,8 +353,13 @@ public class AuthService {
         return new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Phiên đăng nhập không hợp lệ hoặc đã hết hạn.");
     }
 
-    private static ApiException locked() {
-        return new ApiException(HttpStatus.FORBIDDEN, "ACCOUNT_LOCKED", "Tài khoản đã bị khóa.");
+    private static ApiException locked(String reason, OffsetDateTime lockUntil) {
+        String untilPart = lockUntil != null ? " tới " + VN_DATE_TIME.format(lockUntil) : " vĩnh viễn";
+        String cleanReason = reason == null ? "" : reason.strip();
+        String message = cleanReason.isEmpty()
+                ? "Tài khoản đã bị khóa" + untilPart + "."
+                : "Tài khoản đã bị khóa" + untilPart + " vì lý do: " + cleanReason;
+        return new ApiException(HttpStatus.FORBIDDEN, "ACCOUNT_LOCKED", message);
     }
 
     static boolean validToken(String token) {

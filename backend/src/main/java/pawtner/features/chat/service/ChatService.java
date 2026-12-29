@@ -16,6 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import pawtner.common.ApiException;
 import pawtner.features.chat.model.ChatMessageItem;
+import pawtner.moderation.ModerationData;
+import pawtner.moderation.ModerationService;
 import tools.jackson.databind.ObjectMapper;
 
 @Service
@@ -31,10 +33,12 @@ public class ChatService {
 
     private final JdbcClient db;
     private final ObjectMapper json;
+    private final ModerationService moderation;
 
-    public ChatService(JdbcClient db, ObjectMapper json) {
+    public ChatService(JdbcClient db, ObjectMapper json, ModerationService moderation) {
         this.db = db;
         this.json = json;
+        this.moderation = moderation;
     }
 
     public record ConversationSummary(
@@ -497,6 +501,31 @@ public class ChatService {
                 .param("reason", cleanReason)
                 .param("note", note == null ? "" : note.strip())
                 .query(UUID.class).single();
+
+        String targetType = null;
+        UUID targetId = null;
+        if ("DIRECT".equals(resolved.kind()) && resolved.participantA() != null && resolved.participantB() != null) {
+            targetType = "ACCOUNT";
+            targetId = currentUser.equals(resolved.participantA()) ? resolved.participantB() : resolved.participantA();
+        } else if ("SHOP_CUSTOMER".equals(resolved.kind()) && resolved.shopId() != null && resolved.customerId() != null) {
+            if (currentUser.equals(resolved.customerId())) {
+                targetType = "SHOP";
+                targetId = resolved.shopId();
+            } else {
+                targetType = "ACCOUNT";
+                targetId = resolved.customerId();
+            }
+        }
+        if (targetType != null && targetId != null) {
+            try {
+                moderation.createReport(currentUser, new ModerationData.CreateReportRequest(
+                        targetType, targetId, cleanReason, note == null ? "" : note.strip()));
+            } catch (ApiException ex) {
+                if (ex.status() != HttpStatus.CONFLICT) {
+                    throw ex;
+                }
+            }
+        }
         return Map.of("reportId", reportId.toString(), "status", "received");
     }
 

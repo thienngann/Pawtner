@@ -22,6 +22,7 @@ import {
 } from '../../features/moderation/moderation'
 import { fetchAdminReportsApi } from '../../features/moderation/moderationApi'
 import { fetchPostByIdApi, fetchPostCommentsApi, resolveUserEmail, type DesktopFeedItem, type FeedCommentItem } from '../../features/feed/feedData'
+import PostAuthorAvatar from '../../features/feed/PostAuthorAvatar'
 import { isUuid } from '../../features/profile/socialApi'
 import { signedInEmail } from '../../features/moderation/session'
 import { authApi, authMessage, type AccountSummary, type Role } from '../../features/auth/authApi'
@@ -387,7 +388,13 @@ function ReportedContentDetail({ kind, groups, onRefresh }: { kind: 'post' | 'co
                   {kind === 'post' ? 'Thông tin bài đăng gốc' : 'Bài đăng chứa bình luận'}
                 </strong>
                 <div className="flex items-center gap-3">
-                  <img src={livePost.avatar} alt="" className="size-9 rounded-full object-cover" />
+                  <PostAuthorAvatar
+                    avatar={livePost.avatar}
+                    author={livePost.author}
+                    isShop={Boolean(livePost.shopId)}
+                    className="size-9"
+                    textClassName="text-sm"
+                  />
                   <div>
                     <p className="font-bold">{livePost.author}</p>
                     {livePost.createdAt && <small>{new Date(livePost.createdAt).toLocaleString('vi-VN')}</small>}

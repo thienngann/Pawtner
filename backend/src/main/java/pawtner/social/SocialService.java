@@ -283,7 +283,9 @@ public class SocialService {
         notifications.send(recipient, NotificationType.COMMUNITY,
                 "Lời mời kết bạn mới",
                 created.requester().fullName() + " đã gửi cho bạn lời mời kết bạn.",
-                "/profile/friends/requests");
+                "/profile/friends/requests",
+                created.requester().fullName(),
+                created.requester().avatarUrl());
         return created;
     }
 
@@ -305,7 +307,9 @@ public class SocialService {
             notifications.send(requester, NotificationType.COMMUNITY,
                     "Đã chấp nhận lời mời kết bạn",
                     resolved.recipient().fullName() + " đã chấp nhận lời mời kết bạn của bạn.",
-                    "/profile/friends");
+                    "/profile/friends",
+                    resolved.recipient().fullName(),
+                    resolved.recipient().avatarUrl());
         }
         return resolved;
     }

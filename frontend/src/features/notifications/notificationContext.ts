@@ -8,6 +8,9 @@ export type InboxItem = {
   time: string
   unread: boolean
   to?: string
+  avatarUrl?: string
+  actorName?: string
+  isShop?: boolean
 }
 
 export const NotificationContext = createContext<{

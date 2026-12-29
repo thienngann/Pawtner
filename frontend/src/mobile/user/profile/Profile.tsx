@@ -1,6 +1,6 @@
 import { SavedPostsGrid } from '../../shared/profile/SavedPosts'
 import PostFeedViewer from '../../shared/feed/PostFeedViewer'
-import { Bookmark, Check, Grid2X2, Heart, MapPin, Menu, PawPrint, Settings, UserRoundMinus, UserRoundPlus, X } from 'lucide-react'
+import { Bookmark, Check, Grid2X2, Heart, MapPin, Menu, PawPrint, Settings, Undo2, UserRoundMinus, UserRoundPlus, X } from 'lucide-react'
 import { useCallback, useEffect, useState, type MouseEvent, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { readBlockedAccounts, readPreference, setAccountBlocked, settingsPath, shopSettingsPath } from '../../../features/settings/accountPreferences'
@@ -601,6 +601,7 @@ function UserProfile({ showSettings, showFriends, desktop, devUser }: {
           views={formattedViews}
           likes={formattedLikes}
           desktop={desktop}
+          onEditAvatar={accountId ? undefined : () => navigate(`${settingsPath}/edit-profile`)}
         />
 
         {desktop ? (
@@ -620,7 +621,7 @@ function UserProfile({ showSettings, showFriends, desktop, devUser }: {
                   </>
                 ) : (
                   <Button size="social" variant="socialOutline" className="min-h-11 gap-1.5 bg-post-cream !px-4 !text-xs !font-bold disabled:opacity-60" aria-haspopup={sent ? undefined : 'dialog'} disabled={busyAction} onClick={handleFriendActionClick}>
-                    {connected ? <UserRoundMinus size={16} aria-hidden="true" /> : <UserRoundPlus size={16} aria-hidden="true" />}
+                    {connected ? <UserRoundMinus size={16} aria-hidden="true" /> : sent ? <Undo2 size={16} aria-hidden="true" /> : <UserRoundPlus size={16} aria-hidden="true" />}
                     {connected ? 'Hủy kết bạn' : sent ? 'Hủy lời mời' : 'Kết bạn'}
                   </Button>
                 )}
@@ -646,7 +647,7 @@ function UserProfile({ showSettings, showFriends, desktop, devUser }: {
                 <ProfileShortcut icon={X} title="Từ chối lời mời" aria-haspopup="dialog" disabled={busyAction} onClick={() => setFriendDialog('decline')} />
               </>
             ) : (
-              <ProfileShortcut icon={connected ? UserRoundMinus : UserRoundPlus}
+              <ProfileShortcut icon={connected ? UserRoundMinus : sent ? Undo2 : UserRoundPlus}
                 title={connected ? 'Hủy kết bạn' : sent ? 'Hủy lời mời' : 'Kết bạn'}
                 aria-haspopup={sent ? undefined : 'dialog'} disabled={busyAction} onClick={handleFriendActionClick} />
             )}
@@ -761,7 +762,12 @@ function UserProfile({ showSettings, showFriends, desktop, devUser }: {
           desktop={desktop}
           initialIndex={viewerIndex}
           posts={videos.map(({ post }) => isVideoTabSelected
-            ? { ...post, author: profile.name, avatar: profile.image ?? post.avatar }
+            ? {
+                ...post,
+                authorId: post.authorId ?? (accountId ? undefined : ownApiProfile?.id),
+                author: profile.name,
+                avatar: profile.image ?? '',
+              }
             : post)}
           onClose={() => setViewerIndex(null)}
         />

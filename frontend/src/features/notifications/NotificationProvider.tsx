@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom'
 import { readModeration } from '../moderation/moderation'
 import { useAuthSession } from '../auth/authSession'
 import { notifyAppointmentsChanged, notifyBookingNotification } from '../booking/appointmentEvents'
-import { bookingAppointmentId, bookingEventType, notificationApi, notificationTargetPath, type NotificationItem, type NotificationPreferences } from './notificationApi'
+import { bookingAppointmentId, bookingEventType, notificationActor, notificationApi, notificationTargetPath, type NotificationItem, type NotificationPreferences } from './notificationApi'
 import { NotificationContext } from './notificationContext'
 import { useNotificationStream } from './useNotificationStream'
 
@@ -272,6 +272,7 @@ function NotificationSession({ email, user, children }: { email: string; user?: 
           time: new Date(item.createdAt).toLocaleString('vi-VN'),
           unread: item.readAt === null,
           to: notificationTargetPath(item) ?? undefined,
+          ...notificationActor(item),
         })),
       ],
       unreadCount: unreadCount + localUnread.length,
