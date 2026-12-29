@@ -111,7 +111,7 @@ export default function DesktopHome({
 
   const { elapsed, duration, progress: videoProgress, buffering, networkError, offline, retry, seek, videoProps } = useFeedPlayback(
     currentPost?.id ?? '',
-    Boolean(currentPost?.videoSrc) && mediaAllowed && !paused && !comments && !modalOpen && !(isDemoPost && (blocked || unavailable)),
+    Boolean(currentPost?.videoSrc) && mediaAllowed && !paused && !modalOpen && !(isDemoPost && (blocked || unavailable)),
     onQualified,
     watchKey,
   )
@@ -123,20 +123,20 @@ export default function DesktopHome({
   }, [transition])
 
   const goPrev = useCallback(() => {
-    if (modalOpen || comments || currentIndex <= 0) return
+    if (modalOpen || currentIndex <= 0) return
     if (currentPost) setTransition({ from: currentPost, dir: 'prev' })
     onIndexChange(currentIndex - 1)
-  }, [currentIndex, currentPost, onIndexChange, modalOpen, comments])
+  }, [currentIndex, currentPost, onIndexChange, modalOpen])
 
   const goNext = useCallback(() => {
-    if (modalOpen || comments) return
+    if (modalOpen) return
     if (currentIndex >= posts.length - 1) {
       onNextPage?.()
       return
     }
     if (currentPost) setTransition({ from: currentPost, dir: 'next' })
     onIndexChange(currentIndex + 1)
-  }, [currentIndex, currentPost, posts.length, onIndexChange, onNextPage, modalOpen, comments])
+  }, [currentIndex, currentPost, posts.length, onIndexChange, onNextPage, modalOpen])
 
   function handleWheel(event: WheelEvent<HTMLElement>) {
     if (Math.abs(event.deltaY) < 25) return
@@ -433,7 +433,10 @@ export default function DesktopHome({
               </div>
             )}
           </article>
-          {comments && <div className="desktop-home-comments">{comments}</div>}
+          {comments && (
+            // Scrolling the comment list must not switch videos.
+            <div className="desktop-home-comments" onWheel={(event) => event.stopPropagation()}>{comments}</div>
+          )}
         </>
       )}
     </main>

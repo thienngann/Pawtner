@@ -168,10 +168,12 @@ export default function PostComments({
   const [expanded, setExpanded] = useState<string[]>([])
   const [optionsState, setOptionsState] = useState<{ id: string; anchor?: DOMRect }>()
   const [apiComments, setApiComments] = useState<Comment[] | null>(null)
+  const [settledPostId, setSettledPostId] = useState<string>()
   const [previousPostId, setPreviousPostId] = useState(targetPostId)
   if (previousPostId !== targetPostId) {
     setPreviousPostId(targetPostId)
     setApiComments(null)
+    setSettledPostId(undefined)
     setReplying(undefined)
     setExpanded([])
     setOptionsState(undefined)
@@ -183,7 +185,9 @@ export default function PostComments({
   useEffect(() => {
     let cancelled = false
     fetchPostCommentsApi(targetPostId, resolveUserEmail()).then((items) => {
-      if (cancelled || !items) return
+      if (cancelled) return
+      setSettledPostId(targetPostId)
+      if (!items) return
       setApiComments(
         items.map((item) => ({
           id: item.id,
@@ -208,9 +212,10 @@ export default function PostComments({
     }
   }, [targetPostId])
 
-  const activeList = apiComments ?? comments
+  const loading = apiComments === null && settledPostId !== targetPostId
+  const activeList = apiComments ?? (loading ? [] : comments)
   const visible = activeList.filter((comment) => !comment.hidden)
-  const visibleCount = String(visible.length).padStart(2, '0')
+  const visibleCount = loading ? '' : String(visible.length).padStart(2, '0')
   const visibleIds = new Set(visible.map(({ id }) => id))
   const threads = visible.filter(({ threadId }) => !threadId || !visibleIds.has(threadId))
   const highlightedTarget = highlightCommentId
@@ -298,7 +303,13 @@ export default function PostComments({
 
       <div className={`min-h-0 flex-1 space-y-3 overflow-y-auto pb-2 ${embedded ? 'pt-4' : 'pt-2'}`}>
         {threads.length === 0 && (
-          <p className="py-6 text-center text-xs text-neutral-500">Chưa có bình luận nào. Hãy là người đầu tiên bình luận!</p>
+          <p role="status" className="py-6 text-center text-xs text-neutral-500">
+            {loading
+              ? 'Đang tải bình luận…'
+              : apiComments === null
+                ? 'Không tải được bình luận. Vui lòng thử lại sau.'
+                : 'Chưa có bình luận nào. Hãy là người đầu tiên bình luận!'}
+          </p>
         )}
         {threads.map((comment) => {
           const replies = visible.filter(({ threadId }) => threadId === comment.id)

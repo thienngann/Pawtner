@@ -1246,9 +1246,6 @@ function ChatThread({
   const pressTimer = useRef<number | undefined>(undefined)
   const pressFired = useRef(false)
   const { id, name, messages, unread, appointment, isShop } = conversation
-  const renderedMessages = appointment
-    ? messages.filter((message) => message.messageType !== 'SYSTEM')
-    : messages
   const selectedMessage = messages.find((message) => message.id === selectedMessageId)
   const Bubble = desktop ? 'p' : 'button'
 
@@ -1274,9 +1271,9 @@ function ChatThread({
 
   useEffect(() => {
     const section = history.current
-    if (section && renderedMessages.length > previousCount.current) section.scrollTop = section.scrollHeight
-    previousCount.current = renderedMessages.length
-  }, [renderedMessages.length])
+    if (section && messages.length > previousCount.current) section.scrollTop = section.scrollHeight
+    previousCount.current = messages.length
+  }, [messages.length])
 
   useEffect(() => {
     const row = searchResult.current
@@ -1517,9 +1514,9 @@ function ChatThread({
       )}
 
       <section ref={history} aria-label="Tin nhắn" className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4 pt-3 ${desktop ? 'rounded-b-[25px] border border-t-0 border-auth-line' : ''}`}>
-        {ready && renderedMessages.length === 0 && <p className="mt-3 text-center text-sm text-muted">Chưa có tin nhắn. Hãy gửi lời chào để bắt đầu trò chuyện.</p>}
+        {ready && messages.length === 0 && <p className="mt-3 text-center text-sm text-muted">Chưa có tin nhắn. Hãy gửi lời chào để bắt đầu trò chuyện.</p>}
         <ol role="log" aria-label="Nội dung cuộc trò chuyện" className="flex flex-col gap-2.5">
-          {renderedMessages.map(({ id: messageId, text, outgoing, before, sentAt, sampleTime, attachments, removedForEveryone, messageType, appointmentId, metadata }, index) => {
+          {messages.map(({ id: messageId, text, outgoing, before, sentAt, sampleTime, attachments, removedForEveryone, messageType, appointmentId, metadata }, index) => {
             if (messageType === 'SYSTEM') {
               const timeLabel = sentAt ? formatChatMessageTime(sentAt) : sampleTime
               const highlighted = searchTarget?.messageId === messageId
@@ -1598,7 +1595,7 @@ function ChatThread({
                 </li>
               )
             }
-            const showAvatar = !outgoing && (index === renderedMessages.length - 1 || renderedMessages[index + 1].outgoing || renderedMessages[index + 1].before || renderedMessages[index + 1].messageType === 'SYSTEM')
+            const showAvatar = !outgoing && (index === messages.length - 1 || messages[index + 1].outgoing || messages[index + 1].before || messages[index + 1].messageType === 'SYSTEM')
             const highlighted = searchTarget?.messageId === messageId
             const highlightedAttachment = highlighted ? searchTarget.attachmentId : undefined
             const highlightedText = highlighted && !highlightedAttachment
@@ -2368,6 +2365,9 @@ export default function Chat() {
     : -1
   const activeAppointmentIndex = matchedIndex >= 0 ? matchedIndex : 0
   const appointment = appointmentsList[activeAppointmentIndex]
+  const threadMessages = conversation?.messages.filter((message) =>
+    !appointment || message.messageType !== 'SYSTEM' || message.metadata?.eventType === 'ACCEPTED',
+  ) ?? []
   const canManageAppointment = shopOwner && session?.user.role === 'SHOP_OWNER' && activeCustomerPeerId
   const customerOwnerRecords = canManageAppointment
     ? activeServerAppointments.filter((item) => item.shopId === activeShopPeerId && item.customerId === activeCustomerPeerId)
@@ -2663,7 +2663,7 @@ export default function Chat() {
     const trimmedQuery = query?.trim() ?? ''
     const normalized = normalizeSearch(trimmedQuery)
     const matchedIds = normalized
-      ? conversation.messages
+      ? threadMessages
           .filter((msg) => !msg.removedForEveryone && Boolean(findChatMessageMatch(msg, normalized)))
           .map((msg) => msg.id)
       : [messageId]
@@ -2747,7 +2747,7 @@ export default function Chat() {
   const thread = conversation && (
     <ChatThread
       key={conversation.id}
-      conversation={{ ...conversation, appointment }}
+      conversation={{ ...conversation, appointment, messages: threadMessages }}
       appointmentsList={appointmentsList}
       activeAppointmentIndex={activeAppointmentIndex}
       shopOwner={shopOwner}
@@ -2787,7 +2787,7 @@ export default function Chat() {
       <ChatSearchDialog
         key={conversation.id}
         name={displayName}
-        messages={appointment ? conversation.messages.filter((message) => message.messageType !== 'SYSTEM') : conversation.messages}
+        messages={threadMessages}
         onClose={() => setDialog(undefined)}
         onSelect={selectSearchResult}
       />
