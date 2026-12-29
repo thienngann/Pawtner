@@ -20,7 +20,6 @@ import HomeNavigation from '../../shared/layout/HomeNavigation'
 import PageHeader from '../../../shared/layout/PageHeader'
 import { readPreference } from '../../../features/settings/accountPreferences'
 import { ownShopReviewsPath } from '../../../features/profile/shop/shopProfileData'
-import { shopToday } from '../../../features/booking/shopBookingData'
 
 type DayChartPoint = { date: string; revenue: number; completed: number; total: number }
 type DateRange = { from: string; to: string }
@@ -525,7 +524,7 @@ export default function ShopOverview({ desktop = false }: { desktop?: boolean })
 
   if (!readPreference('shop-owner', false)) return <Navigate to="/map" replace />
 
-  const targetDay = shopToday()
+  const targetDay = todayVnIso()
   const appointments = serverAppointments.items
   const today = appointments.filter(({ date, status }) => isAppointmentToday(date, targetDay) && status !== 'Đã hủy')
   const pending = appointments.filter(({ status }) => status === 'Chờ xác nhận').length
