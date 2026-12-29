@@ -81,7 +81,7 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
   const unavailable = contentHidden(demoPost.id)
   const showComments = Boolean(useMatch('/home/comments'))
 
-  const feed = useVideoFeed(showComments)
+  const feed = useVideoFeed(showComments && !desktop)
   const legacy = feed.mode === 'legacy'
   const [legacyPosts, setLegacyPosts] = useState<DesktopFeedItem[]>(MOCK_DESKTOP_POSTS)
   const [legacyIndex, setLegacyIndex] = useState(0)
@@ -114,7 +114,7 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
 
   const activePost = posts[activeIndex]
   const [commentAnchor, setCommentAnchor] = useState<DesktopFeedItem>()
-  const commentsTargetPost = showComments ? commentAnchor ?? activePost : activePost
+  const commentsTargetPost = showComments && !desktop ? commentAnchor ?? activePost : activePost
   const isDemoPost = Boolean(activePost && demoPost && activePost.id === demoPost.id)
 
   const [following, setFollowing] = useState(false)
@@ -327,6 +327,7 @@ function HomeContent({ insideOwnerLayout }: { insideOwnerLayout: boolean }) {
   const isCommentsTargetDemo = commentsTargetPost?.id === demoPost.id
   const commentsPanel = showComments && commentsTargetPost && (
     <PostComments
+      key={commentsTargetPost.id}
       postId={commentsTargetPost.id}
       desktop={desktop}
       requireSavedComment={!legacy}

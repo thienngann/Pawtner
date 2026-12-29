@@ -41,11 +41,6 @@ const actionClass = 'flex min-h-10 min-w-10 flex-col items-center justify-center
 const visibilityOptions = Object.entries(visibilityLabels).map(([value, label]) => ({ value, label }))
 const keepVisibilityOption = { value: '', label: 'Giữ quyền riêng tư hiện tại' }
 
-const initialViewerComments: Comment[] = [
-  { id: 'original', author: 'Vitamin Mèo', text: 'ông nội Sú gơ và lục đại yang hồ', likes: 36 },
-  { id: 'reply', author: 'Việt Việt', text: 'Cả nhà đông đủ luôn!', likes: 4, parentAuthor: 'Vitamin Mèo', threadId: 'original' },
-]
-
 function PostAction({ label, count, pressed, onClick, children }: {
   label: string
   count: number
@@ -403,7 +398,7 @@ export default function PostFeedViewer({
   }
 
   function getComments(postId: string) {
-    return commentsByPost[postId] ?? initialViewerComments
+    return commentsByPost[postId] ?? []
   }
 
   function addComment(text: string, parent?: Comment) {

@@ -1,0 +1,89 @@
+/*
+ * Vietmap/MapLibre positions the root marker element via inline `transform`
+ * on every pan/zoom frame. Keep the root anchor strictly `position: absolute`
+ * with zero layout size and no CSS transitions so markers never push each
+ * other or lag behind their coordinates.
+ */
+.vietmap-pin-anchor {
+  position: absolute !important;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  pointer-events: none;
+  transition: none;
+  z-index: 10;
+}
+
+.vietmap-pin-anchor:hover,
+.vietmap-pin-anchor:focus-within {
+  z-index: 15;
+}
+
+.vietmap-pin-anchor[data-selected='true'] {
+  z-index: 20;
+}
+
+.vietmap-pin-button {
+  --pin-state-scale: 1;
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  line-height: 0;
+  cursor: pointer;
+  transform: translateX(-50%) scale(calc(var(--pin-scale, 1) * var(--pin-state-scale, 1)));
+  transform-origin: 50% 100%;
+  opacity: var(--pin-opacity, 1);
+  visibility: var(--pin-visibility, visible);
+  pointer-events: var(--pin-pointer-events, auto);
+  transition: none;
+  will-change: transform, opacity;
+}
+
+.vietmap-pin-button:hover {
+  --pin-state-scale: 1.08;
+}
+
+.vietmap-pin-button[data-selected='true'] {
+  --pin-state-scale: 1.24;
+}
+
+.vietmap-pin-button[data-selected='true']:hover {
+  --pin-state-scale: 1.28;
+}
+
+.vietmap-pin-button:focus-visible {
+  outline: 2px solid #703800;
+  outline-offset: 2px;
+  border-radius: 9999px;
+}
+
+.vietmap-pin-icon {
+  display: block;
+  width: 2rem;
+  height: 2.5rem;
+  object-fit: contain;
+  object-position: center bottom;
+  user-select: none;
+  -webkit-user-drag: none;
+  filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.18));
+}
+
+.vietmap-pin-icon--selected {
+  filter: drop-shadow(0 6px 12px rgba(112, 56, 0, 0.45));
+}
+
+.vietmap-pin-fallback {
+  display: block;
+  font-size: 1.5rem;
+  line-height: 1;
+  user-select: none;
+}
